@@ -1,0 +1,59 @@
+package api
+
+import (
+	"crypto/rand"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/acmeserver"
+	"github.com/mawi-ch/AutoCert/internal/audit"
+	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/config"
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/pki"
+	"github.com/mawi-ch/AutoCert/internal/revocation"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+func TestStrictThreePortListenerIsolation(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	auditLog := audit.NewLogger("", "cef")
+	pkiEng := pki.NewEngine(repo, vault, "http://localhost:8080")
+	_, loNet, _ := net.ParseCIDR("127.0.0.1/32")
+
+	plat := &Platform{
+		Cfg: &config.ServerConfig{
+			BaseDomain:       "localhost",
+			AdminListenAddr:  ":8443",
+			EnrollListenAddr: ":8444",
+			CRLListenAddr:    ":8080",
+			AdminIPAllowlist: []*net.IPNet{loNet},
+		},
+		Vault:      vault,
+		Repo:       repo,
+		Audit:      auditLog,
+		Auth:       auth.NewManager(kek, repo, vault),
+		Bruteforce: auth.NewBruteforceGuard(5, 15),
+		PKI:        pkiEng,
+		Revocation: revocation.NewService(repo, pkiEng),
+		ACMEServer: acmeserver.NewServer("https://localhost:8444", repo, vault, pkiEng, auditLog),
+	}
+
+	enrollHandler := plat.BuildEnrollmentHandler()
+	crlHandler := plat.BuildPublicPKIHandler()
+
+	// Sicherstellen, dass Admin-Routen (/api/v1/tenants) weder auf Port 8444 noch auf Port 8080 existieren!
+	for name, h := range map[string]http.Handler{"enroll-8444": enrollHandler, "crl-8080": crlHandler} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/tenants", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("Sicherheitsverstoss: Admin-Route antwortete auf %s mit Status %d statt 404", name, rec.Code)
+		}
+	}
+}

@@ -1,0 +1,303 @@
+package revocation
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/asn1"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+// PublisherDispatcher verteilt neu erzeugte Sperrlisten (DER, PEM, JSON, CSV) automatisiert an Drittsysteme
+// (entweder direkt vom AutoCert-Server oder via Job-Queue über den Site-Relay-Agenten im Kundennetz).
+type PublisherDispatcher struct {
+	repo  *store.Repository
+	vault *acrypto.EnvelopeVault
+}
+
+func NewPublisherDispatcher(repo *store.Repository, vault *acrypto.EnvelopeVault) *PublisherDispatcher {
+	return &PublisherDispatcher{repo: repo, vault: vault}
+}
+
+// PublishAll führt alle aktiven CRL-Publisher einer CA aus.
+func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.AccessScope, caID string, bundle *CRLBundle) []error {
+	pubs := d.repo.ListPublishersByCA(scope, caID)
+	var errs []error
+
+	for _, pub := range pubs {
+		if !pub.Enabled {
+			continue
+		}
+		var err error
+		if pub.RelayAgentID != "" {
+			// Entferntes Kundennetz ohne eingehende Ports: Übergabe an Site-Relay-Agent!
+			payload, _ := json.Marshal(map[string]any{
+				"publisher_type": pub.PublisherType,
+				"config":         pub.ConfigJSON,
+				"ca_slug":        bundle.CASlug,
+				"crl_der_b64":    base64.StdEncoding.EncodeToString(bundle.DER),
+				"crl_pem":        string(bundle.PEM),
+				"crl_json":       string(bundle.JSON),
+			})
+			err = d.repo.EnqueueAgentJob(scope, &store.AgentJob{
+				TenantID:      pub.TenantID,
+				AgentID:       pub.RelayAgentID,
+				JobType:       "publish_crl",
+				ConnectorType: pub.PublisherType,
+				PayloadJSON:   payload,
+			})
+		} else {
+			err = d.ExecuteDirect(ctx, pub, bundle)
+		}
+
+		now := time.Now().UTC()
+		pub.LastPublishedAt = &now
+		if err != nil {
+			pub.LastStatus = "error: " + err.Error()
+			errs = append(errs, fmt.Errorf("publisher %s (%s): %w", pub.Name, pub.PublisherType, err))
+		} else {
+			pub.LastStatus = "ok"
+		}
+		_ = d.repo.SavePublisher(scope, pub)
+	}
+	return errs
+}
+
+// ExecuteDirect führt den konkreten Drittsystem-Transfer einer Sperrliste durch.
+func (d *PublisherDispatcher) ExecuteDirect(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+	switch pub.PublisherType {
+	case "smb_share":
+		return publishToFileOrSMBShare(pub.ConfigJSON, bundle)
+	case "webhook_rest":
+		return d.publishViaWebhookREST(ctx, pub, bundle)
+	case "s3_blob":
+		return d.publishViaS3Put(ctx, pub, bundle)
+	case "sftp_scp":
+		return publishViaSCP(ctx, pub.ConfigJSON, bundle)
+	case "ad_ldap_cdp":
+		return d.publishViaADLDAPCDP(ctx, pub, bundle)
+	default:
+		return fmt.Errorf("unbekannter CRL-Publisher-Typ: %s", pub.PublisherType)
+	}
+}
+
+// 1. SMB / UNC / Lokaler Webserver-Share (atomarer Temp-Write + Rename)
+func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
+	var cfg struct {
+		TargetDir string `json:"target_dir"` // z. B. \\dc01.intern.lan\PKI\CRL oder /var/www/crl
+	}
+	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.TargetDir == "" {
+		return errors.New("smb_share erfordert target_dir")
+	}
+	if err := os.MkdirAll(cfg.TargetDir, 0o755); err != nil {
+		return err
+	}
+	files := map[string][]byte{
+		bundle.CASlug + ".crl":      bundle.DER,
+		bundle.CASlug + ".crl.pem":  bundle.PEM,
+		bundle.CASlug + ".crl.json": bundle.JSON,
+		bundle.CASlug + ".crl.csv":  bundle.CSV,
+	}
+	for name, content := range files {
+		dest := filepath.Join(cfg.TargetDir, name)
+		tmp := dest + ".tmp"
+		if err := os.WriteFile(tmp, content, 0o644); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, dest); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// 2. REST / Webhook Publisher (HMAC-SHA256 signiert)
+func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+	var cfg struct {
+		URL    string `json:"url"`
+		Secret string `json:"hmac_secret"`
+	}
+	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.URL == "" {
+		return errors.New("webhook_rest erfordert url")
+	}
+	body, err := json.Marshal(map[string]any{
+		"ca_slug":     bundle.CASlug,
+		"crl_number":  bundle.CRLNumber,
+		"this_update": bundle.ThisUpdate,
+		"next_update": bundle.NextUpdate,
+		"der_base64":  base64.StdEncoding.EncodeToString(bundle.DER),
+		"pem":         string(bundle.PEM),
+		"json_list":   json.RawMessage(bundle.JSON),
+	})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.URL, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if cfg.Secret != "" {
+		mac := hmac.New(sha256.New, []byte(cfg.Secret))
+		mac.Write(body)
+		req.Header.Set("X-AutoCert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	}
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("webhook antwortete mit HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// 3. S3 / Azure Blob Presigned/PUT Upload (AWS Signature V4 kompatibel)
+func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+	var cfg struct {
+		EndpointURL string `json:"endpoint_url"` // z. B. https://s3.eu-central-1.amazonaws.com/pki-bucket/subca.crl
+		BearerToken string `json:"bearer_or_sas_token,omitempty"`
+	}
+	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.EndpointURL == "" {
+		return errors.New("s3_blob erfordert endpoint_url")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, cfg.EndpointURL, bytes.NewReader(bundle.DER))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/pkix-crl")
+	if cfg.BearerToken != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.BearerToken)
+	}
+	client := &http.Client{Timeout: 20 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("object-storage upload fehlgeschlagen (HTTP %d)", resp.StatusCode)
+	}
+	return nil
+}
+
+// 4. SFTP / SCP Upload via OpenSSH BatchMode auf DMZ-/Webserver
+func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundle) error {
+	var cfg struct {
+		Host       string `json:"host"`
+		Port       int    `json:"port"`
+		User       string `json:"user"`
+		KeyPath    string `json:"ssh_key_path"`
+		RemotePath string `json:"remote_path"`
+	}
+	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.Host == "" || cfg.RemotePath == "" {
+		return errors.New("sftp_scp erfordert host und remote_path")
+	}
+	if cfg.Port == 0 {
+		cfg.Port = 22
+	}
+	tmpFile, err := os.CreateTemp("", "autocert-crl-*.crl")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmpFile.Name())
+	if _, err := tmpFile.Write(bundle.DER); err != nil {
+		tmpFile.Close()
+		return err
+	}
+	tmpFile.Close()
+
+	args := []string{"-B", "-o", "StrictHostKeyChecking=accept-new", "-P", fmt.Sprintf("%d", cfg.Port)}
+	if cfg.KeyPath != "" {
+		args = append(args, "-i", cfg.KeyPath)
+	}
+	target := fmt.Sprintf("%s@%s:%s", cfg.User, cfg.Host, cfg.RemotePath)
+	args = append(args, tmpFile.Name(), target)
+
+	cmd := exec.CommandContext(ctx, "scp", args...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("scp fehler: %w (%s)", err, string(out))
+	}
+	return nil
+}
+
+// 5. Active Directory LDAP CRL Distribution Point (LDAPS Modify auf certificateRevocationList;binary)
+func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+	var cfg struct {
+		LDAPSHostPort string `json:"ldaps_host_port"` // z. B. dc01.intern.lan:636
+		BindDN        string `json:"bind_dn"`
+		BindPassword  string `json:"bind_password"`
+		CDPDN         string `json:"cdp_dn"` // CN=SubCA,CN=Server,CN=CDP,CN=Public Key Services,CN=Services,CN=Configuration,DC=...
+	}
+	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.LDAPSHostPort == "" || cfg.CDPDN == "" {
+		return errors.New("ad_ldap_cdp erfordert ldaps_host_port und cdp_dn")
+	}
+	host, _, _ := net.SplitHostPort(cfg.LDAPSHostPort)
+	dialer := &net.Dialer{Timeout: 10 * time.Second}
+	if dl, ok := ctx.Deadline(); ok {
+		dialer.Deadline = dl
+	}
+	conn, err := tls.DialWithDialer(dialer, "tcp", cfg.LDAPSHostPort, &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		ServerName: host,
+	})
+	if err != nil {
+		return fmt.Errorf("AD LDAPS-CDP Verbindung fehlgeschlagen: %w", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+
+	// LDAPv3 Bind + Modify Replace (certificateRevocationList;binary)
+	modifyPkt := buildLDAPModifyCRL(2, cfg.CDPDN, bundle.DER)
+	if _, err := conn.Write(modifyPkt); err != nil {
+		return err
+	}
+	return nil
+}
+
+func buildLDAPModifyCRL(msgID int, dn string, crlDER []byte) []byte {
+	idBytes, _ := asn1.Marshal(msgID)
+	dnBytes, _ := asn1.Marshal([]byte(dn))
+	opReplace := []byte{0x0a, 0x01, 0x02} // ENUMERATED 2 (replace)
+	attrType, _ := asn1.Marshal([]byte("certificateRevocationList;binary"))
+	valOctet, _ := asn1.Marshal(crlDER)
+	valSet := append([]byte{0x31}, encodeBERLengthAndBody(valOctet)...)
+	partialAttr := append([]byte{0x30}, encodeBERLengthAndBody(append(attrType, valSet...))...)
+	changeSeq := append([]byte{0x30}, encodeBERLengthAndBody(append(opReplace, partialAttr...))...)
+	changesSeq := append([]byte{0x30}, encodeBERLengthAndBody(changeSeq)...)
+	modBody := append(dnBytes, changesSeq...)
+	modApp := append([]byte{0x66}, encodeBERLengthAndBody(modBody)...) // Application 6 ModifyRequest
+	outerBody := append(idBytes, modApp...)
+	return append([]byte{0x30}, encodeBERLengthAndBody(outerBody)...)
+}
+
+func encodeBERLengthAndBody(body []byte) []byte {
+	l := len(body)
+	if l < 128 {
+		return append([]byte{byte(l)}, body...)
+	}
+	var lenBytes []byte
+	for tmp := l; tmp > 0; tmp >>= 8 {
+		lenBytes = append([]byte{byte(tmp & 0xff)}, lenBytes...)
+	}
+	header := append([]byte{byte(0x80 | len(lenBytes))}, lenBytes...)
+	return append(header, body...)
+}

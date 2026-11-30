@@ -1,0 +1,353 @@
+package auth
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/asn1"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+// Permission definiert granulare Berechtigungen im Multi-Tenant-RBAC-Modell.
+type Permission string
+
+const (
+	PermManageTenants Permission = "tenants:manage"
+	PermReadAll       Permission = "global:read"
+	PermManageUsers   Permission = "users:manage"
+	PermManagePKI     Permission = "pki:manage"
+	PermIssueCert     Permission = "certs:issue"
+	PermRevokeCert    Permission = "certs:revoke"
+	PermDeployTarget  Permission = "targets:deploy"
+	PermReadTenant    Permission = "tenant:read"
+	PermVerifyAudit   Permission = "audit:verify"
+)
+
+// SessionClaims enthält die kryptografisch signierten Sitzungs- und Mandanteninformationen.
+type SessionClaims struct {
+	Subject    string `json:"sub"`
+	Username   string `json:"usr"`
+	TenantID   string `json:"tid,omitempty"`
+	GlobalRole string `json:"grole,omitempty"`
+	TenantRole string `json:"trole,omitempty"`
+	AuthSource string `json:"src"`
+	IssuedAt   int64  `json:"iat"`
+	ExpiresAt  int64  `json:"exp"`
+}
+
+// HasPermission prüft, ob die Sitzung eine bestimmte Aktion im Zielmandanten ausführen darf.
+func (c *SessionClaims) HasPermission(targetTenantID string, perm Permission) bool {
+	if c == nil || time.Now().Unix() >= c.ExpiresAt {
+		return false
+	}
+	if c.GlobalRole == "GlobalSuperAdmin" {
+		return true
+	}
+	if c.GlobalRole == "GlobalAuditor" {
+		return perm == PermReadAll || perm == PermReadTenant || perm == PermVerifyAudit
+	}
+	if targetTenantID == "" || c.TenantID != targetTenantID {
+		return false
+	}
+	switch c.TenantRole {
+	case "TenantAdmin":
+		return perm != PermManageTenants && perm != PermReadAll
+	case "PKIOperator":
+		return perm == PermManagePKI || perm == PermIssueCert || perm == PermRevokeCert || perm == PermReadTenant
+	case "DeployOperator":
+		return perm == PermIssueCert || perm == PermDeployTarget || perm == PermReadTenant
+	case "TenantAuditor":
+		return perm == PermReadTenant || perm == PermVerifyAudit
+	default:
+		return false
+	}
+}
+
+// Scope wandelt SessionClaims in einen verbindlichen Datenbank-RLS-AccessScope um.
+func (c *SessionClaims) Scope(requestedTenantID string) store.AccessScope {
+	isSuper := c.GlobalRole == "GlobalSuperAdmin"
+	effectiveTenant := c.TenantID
+	if (isSuper || c.GlobalRole == "GlobalAuditor") && requestedTenantID != "" {
+		effectiveTenant = requestedTenantID
+	}
+	return store.AccessScope{
+		TenantID:     effectiveTenant,
+		IsSuperAdmin: isSuper,
+		Actor:        c.Username,
+	}
+}
+
+// Manager verwaltet lokale Anmeldung (Argon2id + TOTP), Active Directory (LDAPS),
+// Microsoft Entra ID (OIDC/PKCE) sowie signierte Sitzungs- und CLI-Tokens.
+type Manager struct {
+	signingSecret []byte
+	repo          *store.Repository
+	vault         *crypto.EnvelopeVault
+}
+
+func NewManager(masterKey []byte, repo *store.Repository, vault *crypto.EnvelopeVault) *Manager {
+	mac := hmac.New(sha256.New, masterKey)
+	mac.Write([]byte("autocert-session-signing-key-v1"))
+	return &Manager{
+		signingSecret: mac.Sum(nil),
+		repo:          repo,
+		vault:         vault,
+	}
+}
+
+// AuthenticateLocal prüft Benutzername, Argon2id-Passwort und (falls aktiviert) den TOTP-Zweitfaktor.
+func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*SessionClaims, string, error) {
+	u, err := m.repo.FindUserByUsername(username)
+	if err != nil || u.Disabled || u.AuthSource != "local" {
+		return nil, "", errors.New("ungültige Anmeldedaten")
+	}
+	if !crypto.VerifyPassword(password, u.PasswordHash) {
+		return nil, "", errors.New("ungültige Anmeldedaten")
+	}
+	if u.TOTPEnabled && u.TOTPSecretSealed != nil {
+		secret, err := m.openUserTOTPSecret(u)
+		if err != nil {
+			return nil, "", errors.New("MFA-Prüfung fehlgeschlagen")
+		}
+		if !VerifyTOTP(secret, totpCode, time.Now()) {
+			return nil, "", errors.New("ungültiger oder fehlender MFA/TOTP-Code")
+		}
+	}
+	return m.issueSession(u, 8*time.Hour)
+}
+
+// AuthenticateADLDAPS führt einen direkten TLS-1.2/1.3-geschützten LDAP-Simple-Bind gegen einen
+// Windows Active Directory Domain Controller (Port 636) durch.
+func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUPN, password string, tlsCfg *tls.Config) error {
+	if userUPN == "" || password == "" {
+		return errors.New("leere AD-Anmeldedaten sind unzulässig (Unauthenticated Bind verboten)")
+	}
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	if d, ok := ctx.Deadline(); ok {
+		dialer.Deadline = d
+	}
+	if tlsCfg == nil {
+		host, _, _ := net.SplitHostPort(ldapsHostPort)
+		tlsCfg = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host}
+	}
+	conn, err := tls.DialWithDialer(dialer, "tcp", ldapsHostPort, tlsCfg)
+	if err != nil {
+		return fmt.Errorf("LDAPS-Verbindung zu %s fehlgeschlagen: %w", ldapsHostPort, err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+
+	bindReq := buildLDAPSimpleBindPacket(1, userUPN, password)
+	if _, err := conn.Write(bindReq); err != nil {
+		return err
+	}
+	resp := make([]byte, 512)
+	n, err := conn.Read(resp)
+	if err != nil {
+		return err
+	}
+	if !isLDAPBindSuccess(resp[:n]) {
+		return errors.New("Active Directory hat die Anmeldung abgelehnt")
+	}
+	return nil
+}
+
+// EntraOIDCConfig beschreibt die Microsoft Entra ID OpenID Connect Parameter (inkl. PKCE S256).
+type EntraOIDCConfig struct {
+	EntraTenantID string `json:"entra_tenant_id"`
+	ClientID      string `json:"client_id"`
+	RedirectURL   string `json:"redirect_url"`
+}
+
+// BuildEntraAuthURL erzeugt die Microsoft Entra ID OIDC Authorization URL mit PKCE (S256).
+func BuildEntraAuthURL(cfg EntraOIDCConfig) (authURL, state, codeVerifier string, err error) {
+	verifierBytes := make([]byte, 32)
+	stateBytes := make([]byte, 16)
+	if _, err := rand.Read(verifierBytes); err != nil {
+		return "", "", "", err
+	}
+	if _, err := rand.Read(stateBytes); err != nil {
+		return "", "", "", err
+	}
+	codeVerifier = base64.RawURLEncoding.EncodeToString(verifierBytes)
+	state = base64.RawURLEncoding.EncodeToString(stateBytes)
+	challengeHash := sha256.Sum256([]byte(codeVerifier))
+	codeChallenge := base64.RawURLEncoding.EncodeToString(challengeHash[:])
+
+	q := url.Values{}
+	q.Set("client_id", cfg.ClientID)
+	q.Set("response_type", "code")
+	q.Set("redirect_uri", cfg.RedirectURL)
+	q.Set("response_mode", "query")
+	q.Set("scope", "openid profile email")
+	q.Set("state", state)
+	q.Set("code_challenge", codeChallenge)
+	q.Set("code_challenge_method", "S256")
+
+	endpoint := fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/authorize?%s",
+		url.PathEscape(cfg.EntraTenantID), q.Encode())
+	return endpoint, state, codeVerifier, nil
+}
+
+// ExchangeEntraCode tauscht den Authorization Code gegen Entra ID Tokens ein.
+func ExchangeEntraCode(ctx context.Context, cfg EntraOIDCConfig, clientSecret, code, codeVerifier string) (map[string]any, error) {
+	tokenURL := fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/token", url.PathEscape(cfg.EntraTenantID))
+	form := url.Values{}
+	form.Set("client_id", cfg.ClientID)
+	form.Set("grant_type", "authorization_code")
+	form.Set("code", code)
+	form.Set("redirect_uri", cfg.RedirectURL)
+	form.Set("code_verifier", codeVerifier)
+	if clientSecret != "" {
+		form.Set("client_secret", clientSecret)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("entra token exchange fehlgeschlagen (HTTP %d)", resp.StatusCode)
+	}
+
+	var tokenResp struct {
+		IDToken string `json:"id_token"`
+	}
+	if err := json.Unmarshal(body, &tokenResp); err != nil || tokenResp.IDToken == "" {
+		return nil, errors.New("ungültiges ID-Token von Entra ID")
+	}
+	parts := strings.Split(tokenResp.IDToken, ".")
+	if len(parts) != 3 {
+		return nil, errors.New("ungültiges JWT-Format")
+	}
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return nil, err
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
+		return nil, err
+	}
+	return claims, nil
+}
+
+// SignToken signiert SessionClaims als kompaktes HMAC-SHA256-Token.
+func (m *Manager) SignToken(claims *SessionClaims) (string, error) {
+	payload, err := json.Marshal(claims)
+	if err != nil {
+		return "", err
+	}
+	encoded := base64.RawURLEncoding.EncodeToString(payload)
+	sig := crypto.ComputeHMACSHA256(m.signingSecret, []byte(encoded))
+	return encoded + "." + base64.RawURLEncoding.EncodeToString(sig), nil
+}
+
+// VerifyToken verifiziert Signatur und Ablaufzeit eines Bearer-Tokens zeitkonstant.
+func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 2 {
+		return nil, errors.New("ungültiges Token-Format")
+	}
+	expectedSig := crypto.ComputeHMACSHA256(m.signingSecret, []byte(parts[0]))
+	gotSig, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil || !hmac.Equal(expectedSig, gotSig) {
+		return nil, errors.New("ungültige Token-Signatur")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return nil, err
+	}
+	var claims SessionClaims
+	if err := json.Unmarshal(raw, &claims); err != nil {
+		return nil, err
+	}
+	if time.Now().Unix() >= claims.ExpiresAt {
+		return nil, errors.New("sitzung abgelaufen")
+	}
+	return &claims, nil
+}
+
+func (m *Manager) issueSession(u *store.User, ttl time.Duration) (*SessionClaims, string, error) {
+	now := time.Now().UTC()
+	claims := &SessionClaims{
+		Subject:    u.ID,
+		Username:   u.Username,
+		TenantID:   u.TenantID,
+		GlobalRole: u.GlobalRole,
+		TenantRole: u.TenantRole,
+		AuthSource: u.AuthSource,
+		IssuedAt:   now.Unix(),
+		ExpiresAt:  now.Add(ttl).Unix(),
+	}
+	tok, err := m.SignToken(claims)
+	return claims, tok, err
+}
+
+func (m *Manager) openUserTOTPSecret(u *store.User) (string, error) {
+	if u.TenantID == "" {
+		// Globaler Benutzer nutzt einen dedizierten System-Container-DEK-Kontext
+		sysDEK, err := m.vault.UnwrapTenantDEK("global-system", u.TOTPSecretSealed)
+		if err == nil {
+			s := string(sysDEK)
+			crypto.ZeroBytes(sysDEK)
+			return s, nil
+		}
+	}
+	tenant, err := m.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, u.TenantID)
+	if err != nil {
+		return "", err
+	}
+	plain, err := m.vault.OpenTenantSecret(u.TenantID, tenant.WrappedDEK, "user_totp", u.ID, u.TOTPSecretSealed)
+	if err != nil {
+		return "", err
+	}
+	defer crypto.ZeroBytes(plain)
+	return string(plain), nil
+}
+
+// buildLDAPSimpleBindPacket kodiert einen RFC-4511 LDAPv3 BindRequest in ASN.1 BER.
+func buildLDAPSimpleBindPacket(msgID int, bindDN, password string) []byte {
+	idBytes, _ := asn1.Marshal(msgID)
+	verBytes, _ := asn1.Marshal(3)
+	dnBytes, _ := asn1.Marshal([]byte(bindDN))
+	// Context-specific primitive tag [0] (0x80) für Simple Auth Password
+	pwBytes := append([]byte{0x80, byte(len(password))}, []byte(password)...)
+	bindBody := append(append(verBytes, dnBytes...), pwBytes...)
+	// Application 0 (0x60) BindRequest
+	bindApp := append([]byte{0x60, byte(len(bindBody))}, bindBody...)
+	seqBody := append(idBytes, bindApp...)
+	return append([]byte{0x30, byte(len(seqBody))}, seqBody...)
+}
+
+func isLDAPBindSuccess(packet []byte) bool {
+	// Prüft im LDAPMessage BindResponse (0x61) auf resultCode ENUMERATED 0 (success: 0x0a 0x01 0x00)
+	for i := 0; i+2 < len(packet); i++ {
+		if packet[i] == 0x0a && packet[i+1] == 0x01 && packet[i+2] == 0x00 {
+			return true
+		}
+	}
+	return false
+}

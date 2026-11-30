@@ -1,0 +1,223 @@
+package store
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/crypto"
+)
+
+type Tenant struct {
+	ID                string             `json:"id"`
+	Slug              string             `json:"slug"`
+	Name              string             `json:"name"`
+	ContactEmail      string             `json:"contact_email"`
+	WrappedDEK        *crypto.SealedBlob `json:"wrapped_dek"`
+	AgentUpdatePolicy string             `json:"agent_update_policy"`
+	IPAllowlist       []string           `json:"ip_allowlist"`
+	Active            bool               `json:"active"`
+	CreatedAt         time.Time          `json:"created_at"`
+}
+
+type User struct {
+	ID               string             `json:"id"`
+	TenantID         string             `json:"tenant_id,omitempty"` // leer = Global MSP User
+	Username         string             `json:"username"`
+	Email            string             `json:"email"`
+	AuthSource       string             `json:"auth_source"` // local, ad_ldaps, entra_oidc
+	PasswordHash     string             `json:"password_hash,omitempty"`
+	TOTPSecretSealed *crypto.SealedBlob `json:"totp_secret_sealed,omitempty"`
+	TOTPEnabled      bool               `json:"totp_enabled"`
+	GlobalRole       string             `json:"global_role,omitempty"`
+	TenantRole       string             `json:"tenant_role,omitempty"`
+	Disabled         bool               `json:"disabled"`
+	LastLoginAt      *time.Time         `json:"last_login_at,omitempty"`
+	CreatedAt        time.Time          `json:"created_at"`
+}
+
+type CertificateAuthority struct {
+	ID                 string             `json:"id"`
+	TenantID           string             `json:"tenant_id"`
+	ParentCAID         string             `json:"parent_ca_id,omitempty"`
+	Slug               string             `json:"slug"`
+	CommonName         string             `json:"common_name"`
+	CAType             string             `json:"ca_type"`       // root, issuing_subca, external_csr_subca
+	KeyAlgorithm       string             `json:"key_algorithm"` // RSA-4096, ECDSA-P256, ECDSA-P384
+	Status             string             `json:"status"`        // pending_csr, active, locked_offline, revoked
+	CertPEM            string             `json:"cert_pem,omitempty"`
+	ChainPEM           string             `json:"chain_pem,omitempty"`
+	CSRPEM             string             `json:"csr_pem,omitempty"`
+	PrivateKeySealed   *crypto.SealedBlob `json:"private_key_sealed"`
+	CRLNumber          int64              `json:"crl_number"`
+	CRLValidityHours   int                `json:"crl_validity_hours"`
+	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
+	NotBefore          time.Time          `json:"not_before"`
+	NotAfter           time.Time          `json:"not_after"`
+	CreatedAt          time.Time          `json:"created_at"`
+}
+
+type DNSProvider struct {
+	ID                        string             `json:"id"`
+	TenantID                  string             `json:"tenant_id"`
+	Name                      string             `json:"name"`
+	ProviderCode              string             `json:"provider_code"` // cloudflare, azure, route53, hetzner, rfc2136, infoblox, powerdns, webhook
+	ChallengeAliasDomain      string             `json:"challenge_alias_domain,omitempty"`
+	CredentialsSealed         *crypto.SealedBlob `json:"credentials_sealed"`
+	PropagationTimeoutSeconds int                `json:"propagation_timeout_seconds"`
+	CreatedAt                 time.Time          `json:"created_at"`
+}
+
+type ACMEAccount struct {
+	ID               string             `json:"id"`
+	TenantID         string             `json:"tenant_id"`
+	Name             string             `json:"name"`
+	DirectoryURL     string             `json:"directory_url"`
+	Email            string             `json:"email"`
+	EABKID           string             `json:"eab_kid,omitempty"`
+	EABHMACSealed    *crypto.SealedBlob `json:"eab_hmac_sealed,omitempty"`
+	AccountKeySealed *crypto.SealedBlob `json:"account_key_sealed"`
+	AccountURL       string             `json:"account_url,omitempty"`
+	CreatedAt        time.Time          `json:"created_at"`
+}
+
+type Certificate struct {
+	ID               string             `json:"id"`
+	TenantID         string             `json:"tenant_id"`
+	Name             string             `json:"name"`
+	SourceType       string             `json:"source_type"` // public_acme, internal_ca, imported
+	ACMEAccountID    string             `json:"acme_account_id,omitempty"`
+	DNSProviderID    string             `json:"dns_provider_id,omitempty"`
+	IssuingCAID      string             `json:"issuing_ca_id,omitempty"`
+	Profile          string             `json:"profile"` // tls_server, tls_client, domain_controller, nps_radius, exchange_mail
+	CommonName       string             `json:"common_name"`
+	SANDNS           []string           `json:"san_dns"`
+	SANIPs           []string           `json:"san_ips,omitempty"`
+	KeyAlgorithm     string             `json:"key_algorithm"`
+	RenewBeforeDays  int                `json:"renew_before_days"`
+	SerialNumber     string             `json:"serial_number"`
+	ThumbprintSHA256 string             `json:"thumbprint_sha256"`
+	ThumbprintSHA1   string             `json:"thumbprint_sha1"`
+	CertPEM          string             `json:"cert_pem"`
+	ChainPEM         string             `json:"chain_pem"`
+	PrivateKeySealed *crypto.SealedBlob `json:"private_key_sealed,omitempty"`
+	Status           string             `json:"status"` // pending, issued, expiring_soon, expired, revoked, error
+	RevokedAt        *time.Time         `json:"revoked_at,omitempty"`
+	RevocationReason int                `json:"revocation_reason,omitempty"`
+	NotBefore        time.Time          `json:"not_before"`
+	NotAfter         time.Time          `json:"not_after"`
+	LastRenewedAt    *time.Time         `json:"last_renewed_at,omitempty"`
+	LastError        string             `json:"last_error,omitempty"`
+	CreatedAt        time.Time          `json:"created_at"`
+}
+
+type EABToken struct {
+	ID                     string             `json:"id"`
+	TenantID               string             `json:"tenant_id"`
+	IssuingCAID            string             `json:"issuing_ca_id"`
+	Description            string             `json:"description"`
+	KID                    string             `json:"kid"`
+	HMACSecretSealed       *crypto.SealedBlob `json:"hmac_secret_sealed"`
+	AllowedDomains         []string           `json:"allowed_domains"`
+	AllowedSourceCIDRs     []string           `json:"allowed_source_cidrs"`
+	AllowPreauthorized     bool               `json:"allow_preauthorized"`
+	BoundAccountThumbprint string             `json:"bound_account_thumbprint,omitempty"`
+	ExpiresAt              *time.Time         `json:"expires_at,omitempty"`
+	Revoked                bool               `json:"revoked"`
+	CreatedAt              time.Time          `json:"created_at"`
+}
+
+type CRLPublisher struct {
+	ID                string             `json:"id"`
+	TenantID          string             `json:"tenant_id"`
+	CAID              string             `json:"ca_id"`
+	Name              string             `json:"name"`
+	PublisherType     string             `json:"publisher_type"` // sftp_scp, s3_blob, smb_share, ad_ldap_cdp, webhook_rest
+	Formats           []string           `json:"formats"`
+	ConfigJSON        json.RawMessage    `json:"config_json"`
+	CredentialsSealed *crypto.SealedBlob `json:"credentials_sealed,omitempty"`
+	RelayAgentID      string             `json:"relay_agent_id,omitempty"`
+	LastPublishedAt   *time.Time         `json:"last_published_at,omitempty"`
+	LastStatus        string             `json:"last_status,omitempty"`
+	Enabled           bool               `json:"enabled"`
+	CreatedAt         time.Time          `json:"created_at"`
+}
+
+type Agent struct {
+	ID                  string    `json:"id"`
+	TenantID            string    `json:"tenant_id"`
+	Name                string    `json:"name"`
+	Hostname            string    `json:"hostname"`
+	OSArch              string    `json:"os_arch"`
+	Version             string    `json:"version"`
+	Capabilities        []string  `json:"capabilities"`
+	IsSiteRelay         bool      `json:"is_site_relay"`
+	MTLSCertThumbprint  string    `json:"mtls_cert_thumbprint,omitempty"`
+	EnrollmentTokenHash string    `json:"enrollment_token_hash,omitempty"`
+	Status              string    `json:"status"` // pending, online, offline
+	LastSeenAt          time.Time `json:"last_seen_at"`
+	CreatedAt           time.Time `json:"created_at"`
+}
+
+type Target struct {
+	ID                string             `json:"id"`
+	TenantID          string             `json:"tenant_id"`
+	Name              string             `json:"name"`
+	ConnectorType     string             `json:"connector_type"`
+	ExecutionMode     string             `json:"execution_mode"` // direct, agent_local, site_relay
+	AgentID           string             `json:"agent_id,omitempty"`
+	ConfigJSON        json.RawMessage    `json:"config_json"`
+	CredentialsSealed *crypto.SealedBlob `json:"credentials_sealed,omitempty"`
+	AssignedCertID    string             `json:"assigned_cert_id,omitempty"`
+	LastDeployedAt    *time.Time         `json:"last_deployed_at,omitempty"`
+	LastDeployStatus  string             `json:"last_deploy_status,omitempty"`
+	Enabled           bool               `json:"enabled"`
+	CreatedAt         time.Time          `json:"created_at"`
+}
+
+type AgentJob struct {
+	ID                string          `json:"id"`
+	TenantID          string          `json:"tenant_id"`
+	AgentID           string          `json:"agent_id"`
+	JobType           string          `json:"job_type"` // deploy_cert, publish_crl, tls_probe, agent_update
+	ConnectorType     string          `json:"connector_type,omitempty"`
+	PayloadJSON       json.RawMessage `json:"payload_json"`
+	State             string          `json:"state"` // queued, leased, completed, failed
+	ResultMessage     string          `json:"result_message,omitempty"`
+	CreatedAt         time.Time       `json:"created_at"`
+	CompletedAt       *time.Time      `json:"completed_at,omitempty"`
+}
+
+type MonitoredEndpoint struct {
+	ID                 string     `json:"id"`
+	TenantID           string     `json:"tenant_id"`
+	TargetID           string     `json:"target_id,omitempty"`
+	ExpectedCertID     string     `json:"expected_cert_id,omitempty"`
+	RelayAgentID       string     `json:"relay_agent_id,omitempty"`
+	Name               string     `json:"name"`
+	Host               string     `json:"host"`
+	Port               int        `json:"port"`
+	Protocol           string     `json:"protocol"` // https, ldaps, smtp_starttls, smtps, imap_starttls, imaps, rdp_tls
+	SNI                string     `json:"sni,omitempty"`
+	ObservedThumbprint string     `json:"observed_thumbprint,omitempty"`
+	ObservedNotAfter   *time.Time `json:"observed_not_after,omitempty"`
+	DaysRemaining      int        `json:"days_remaining"`
+	ThumbprintMatches  bool       `json:"thumbprint_matches"`
+	ChainValid         bool       `json:"chain_valid"`
+	LastCheckedAt      *time.Time `json:"last_checked_at,omitempty"`
+	HealthState        string     `json:"health_state"` // unknown, healthy, warning, critical, unreachable
+	LastError          string     `json:"last_error,omitempty"`
+	CreatedAt          time.Time  `json:"created_at"`
+}
+
+type Incident struct {
+	ID                string     `json:"id"`
+	TenantID          string     `json:"tenant_id"`
+	DedupKey          string     `json:"dedup_key"`
+	Severity          string     `json:"severity"` // info, warning, critical
+	Title             string     `json:"title"`
+	Details           string     `json:"details"`
+	State             string     `json:"state"` // open, acknowledged, resolved
+	ExternalTicketRef string     `json:"external_ticket_ref,omitempty"`
+	OpenedAt          time.Time  `json:"opened_at"`
+	ResolvedAt        *time.Time `json:"resolved_at,omitempty"`
+}

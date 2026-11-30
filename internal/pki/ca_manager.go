@@ -1,0 +1,635 @@
+package pki
+
+import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha1"
+	"crypto/sha256"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
+	"encoding/hex"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"math/big"
+	"net"
+	"strings"
+	"time"
+
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+// Microsoft KDC / Smartcard Kerberos Authentication OID für Domain Controller LDAPS/Kerberos-Zertifikate
+var oidPKInitKDC = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 2, 3, 5}
+
+// Engine verwaltet die gesamte interne PKI (eigene Root-CA + Issuing Sub-CA sowie externe AD-CS/CSR Sub-CAs).
+type Engine struct {
+	repo             *store.Repository
+	vault            *acrypto.EnvelopeVault
+	publicCRLBaseURL string
+}
+
+func NewEngine(repo *store.Repository, vault *acrypto.EnvelopeVault, publicCRLBaseURL string) *Engine {
+	return &Engine{
+		repo:             repo,
+		vault:            vault,
+		publicCRLBaseURL: strings.TrimRight(publicCRLBaseURL, "/"),
+	}
+}
+
+// CreateRootCA erstellt eine neue eigene Root-CA und versiegelt deren Private Key per Argon2id-Passphrase + Tenant-DEK.
+// Im Regelbetrieb bleibt dieser Schlüssel gesperrt (Status: locked_offline).
+func (e *Engine) CreateRootCA(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg, rootPassphrase string, validityYears int) (*store.CertificateAuthority, error) {
+	tenant, err := e.repo.GetTenant(scope, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if validityYears <= 0 {
+		validityYears = 15
+	}
+	priv, keyPEM, err := GenerateKeyPair(keyAlg)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(keyPEM)
+
+	serial, err := randomSerial()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC().Add(-5 * time.Minute)
+	notAfter := now.AddDate(validityYears, 0, 0)
+
+	ski, err := computeSubjectKeyID(priv.Public())
+	if err != nil {
+		return nil, err
+	}
+
+	tmpl := &x509.Certificate{
+		SerialNumber: serial,
+		Subject: pkix.Name{
+			CommonName:   commonName,
+			Organization: []string{org},
+		},
+		NotBefore:             now,
+		NotAfter:              notAfter,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+		MaxPathLen:            1,
+		SubjectKeyId:          ski,
+	}
+
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, priv.Public(), priv)
+	if err != nil {
+		return nil, err
+	}
+	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+
+	caID := store.NewUUID()
+	sealedRoot, err := e.vault.SealRootCAKey(tenantID, tenant.WrappedDEK, caID, keyPEM, rootPassphrase)
+	if err != nil {
+		return nil, err
+	}
+
+	ca := &store.CertificateAuthority{
+		ID:               caID,
+		TenantID:         tenantID,
+		Slug:             slug,
+		CommonName:       commonName,
+		CAType:           "root",
+		KeyAlgorithm:     keyAlg,
+		Status:           "locked_offline",
+		CertPEM:          certPEM,
+		ChainPEM:         certPEM,
+		PrivateKeySealed: sealedRoot,
+		CRLNumber:        1,
+		CRLValidityHours: 168,
+		NotBefore:        now,
+		NotAfter:         notAfter,
+		CreatedAt:        time.Now().UTC(),
+	}
+	if err := e.repo.SaveCA(scope, ca); err != nil {
+		return nil, err
+	}
+	return ca, nil
+}
+
+// CreateIssuingSubCAFromRoot entsperrt die eigene Root-CA kurzzeitig im RAM per Passphrase,
+// signiert eine Issuing Sub-CA (inkl. RFC-5280 HTTP-CDP & OCSP-URLs sowie optionaler Name Constraints)
+// und verwirft den Root-Private-Key danach sofort wieder aus dem Speicher.
+func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, rootCAID, rootPassphrase, slug, commonName, org, keyAlg string, validityYears int, permittedDomains []string) (*store.CertificateAuthority, error) {
+	tenant, err := e.repo.GetTenant(scope, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	rootCA, err := e.repo.GetCA(scope, rootCAID)
+	if err != nil || rootCA.CAType != "root" {
+		return nil, errors.New("gültige Root-CA nicht gefunden")
+	}
+
+	rootKeyPEM, err := e.vault.OpenRootCAKey(tenantID, tenant.WrappedDEK, rootCA.ID, rootCA.PrivateKeySealed, rootPassphrase)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(rootKeyPEM)
+
+	rootSigner, err := ParsePrivateKeyPEM(rootKeyPEM)
+	if err != nil {
+		return nil, err
+	}
+	rootCert, err := ParseCertPEM(rootCA.CertPEM)
+	if err != nil {
+		return nil, err
+	}
+
+	if validityYears <= 0 {
+		validityYears = 5
+	}
+	subPriv, subKeyPEM, err := GenerateKeyPair(keyAlg)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(subKeyPEM)
+
+	serial, err := randomSerial()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC().Add(-5 * time.Minute)
+	notAfter := now.AddDate(validityYears, 0, 0)
+	if notAfter.After(rootCert.NotAfter) {
+		notAfter = rootCert.NotAfter
+	}
+	ski, err := computeSubjectKeyID(subPriv.Public())
+	if err != nil {
+		return nil, err
+	}
+
+	cdpURL := fmt.Sprintf("%s/crl/%s.crl", e.publicCRLBaseURL, rootCA.Slug)
+	tmpl := &x509.Certificate{
+		SerialNumber: serial,
+		Subject: pkix.Name{
+			CommonName:   commonName,
+			Organization: []string{org},
+		},
+		NotBefore:             now,
+		NotAfter:              notAfter,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+		MaxPathLen:            0,
+		MaxPathLenZero:        true,
+		SubjectKeyId:          ski,
+		AuthorityKeyId:        rootCert.SubjectKeyId,
+		CRLDistributionPoints: []string{cdpURL},
+	}
+	if len(permittedDomains) > 0 {
+		tmpl.PermittedDNSDomainsCritical = true
+		tmpl.PermittedDNSDomains = permittedDomains
+	}
+
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, rootCert, subPriv.Public(), rootSigner)
+	if err != nil {
+		return nil, err
+	}
+	subCertPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+
+	subID := store.NewUUID()
+	sealedSubKey, err := e.vault.SealTenantSecret(tenantID, tenant.WrappedDEK, "subca_key", subID, subKeyPEM)
+	if err != nil {
+		return nil, err
+	}
+
+	subCA := &store.CertificateAuthority{
+		ID:                 subID,
+		TenantID:           tenantID,
+		ParentCAID:         rootCA.ID,
+		Slug:               slug,
+		CommonName:         commonName,
+		CAType:             "issuing_subca",
+		KeyAlgorithm:       keyAlg,
+		Status:             "active",
+		CertPEM:            subCertPEM,
+		ChainPEM:           subCertPEM + rootCA.CertPEM,
+		PrivateKeySealed:   sealedSubKey,
+		CRLNumber:          1,
+		CRLValidityHours:   24,
+		NameConstraintsDNS: permittedDomains,
+		NotBefore:          now,
+		NotAfter:           notAfter,
+		CreatedAt:          time.Now().UTC(),
+	}
+	if err := e.repo.SaveCA(scope, subCA); err != nil {
+		return nil, err
+	}
+	return subCA, nil
+}
+
+// CreateExternalSubCACSR erzeugt einen Sub-CA Private Key im Vault und liefert einen X.509 CSR
+// zur Signierung durch eine bestehende Unternehmens-Root-CA (z. B. Microsoft AD CS oder Offline-Root-CA).
+func (e *Engine) CreateExternalSubCACSR(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg string) (*store.CertificateAuthority, error) {
+	tenant, err := e.repo.GetTenant(scope, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	priv, keyPEM, err := GenerateKeyPair(keyAlg)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(keyPEM)
+
+	csrTmpl := &x509.CertificateRequest{
+		Subject: pkix.Name{
+			CommonName:   commonName,
+			Organization: []string{org},
+		},
+	}
+	csrDER, err := x509.CreateCertificateRequest(rand.Reader, csrTmpl, priv)
+	if err != nil {
+		return nil, err
+	}
+	csrPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrDER}))
+
+	caID := store.NewUUID()
+	sealedKey, err := e.vault.SealTenantSecret(tenantID, tenant.WrappedDEK, "subca_key", caID, keyPEM)
+	if err != nil {
+		return nil, err
+	}
+
+	ca := &store.CertificateAuthority{
+		ID:               caID,
+		TenantID:         tenantID,
+		Slug:             slug,
+		CommonName:       commonName,
+		CAType:           "external_csr_subca",
+		KeyAlgorithm:     keyAlg,
+		Status:           "pending_csr",
+		CSRPEM:           csrPEM,
+		PrivateKeySealed: sealedKey,
+		CRLNumber:        1,
+		CRLValidityHours: 24,
+		CreatedAt:        time.Now().UTC(),
+	}
+	if err := e.repo.SaveCA(scope, ca); err != nil {
+		return nil, err
+	}
+	return ca, nil
+}
+
+// ActivateExternalSubCA importiert das von der externen Root-CA / AD CS signierte Sub-CA-Zertifikat.
+func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, chainPEM string) (*store.CertificateAuthority, error) {
+	ca, err := e.repo.GetCA(scope, caID)
+	if err != nil {
+		return nil, err
+	}
+	cert, err := ParseCertPEM(certPEM)
+	if err != nil {
+		return nil, fmt.Errorf("ungültiges Sub-CA-Zertifikat: %w", err)
+	}
+	if !cert.IsCA {
+		return nil, errors.New("importiertes Zertifikat besitzt kein BasicConstraints CA=TRUE Flag")
+	}
+	ca.CertPEM = certPEM
+	if chainPEM != "" {
+		ca.ChainPEM = chainPEM
+	} else {
+		ca.ChainPEM = certPEM
+	}
+	ca.NotBefore = cert.NotBefore
+	ca.NotAfter = cert.NotAfter
+	ca.Status = "active"
+	if err := e.repo.SaveCA(scope, ca); err != nil {
+		return nil, err
+	}
+	return ca, nil
+}
+
+// IssueCertificate stellt ein internes End-Entity-Zertifikat (mit neuem Schlüsselpaar im Vault) über eine aktive Issuing Sub-CA aus.
+func (e *Engine) IssueCertificate(scope store.AccessScope, tenantID, subCAID, name, profile, commonName string, sanDNS, sanIPs []string, keyAlg string, validityDays int) (*store.Certificate, error) {
+	tenant, err := e.repo.GetTenant(scope, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	priv, keyPEM, err := GenerateKeyPair(keyAlg)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(keyPEM)
+
+	var parsedIPs []net.IP
+	for _, rawIP := range sanIPs {
+		if ip := net.ParseIP(strings.TrimSpace(rawIP)); ip != nil {
+			parsedIPs = append(parsedIPs, ip)
+		}
+	}
+
+	certDER, subCA, err := e.signEndEntity(scope, tenant, subCAID, profile, commonName, sanDNS, parsedIPs, priv.Public(), validityDays)
+	if err != nil {
+		return nil, err
+	}
+	parsedCert, err := x509.ParseCertificate(certDER)
+	if err != nil {
+		return nil, err
+	}
+	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}))
+
+	certID := store.NewUUID()
+	sealedPriv, err := e.vault.SealTenantSecret(tenantID, tenant.WrappedDEK, "cert_key", certID, keyPEM)
+	if err != nil {
+		return nil, err
+	}
+
+	sha256Sum := sha256.Sum256(certDER)
+	sha1Sum := sha1.Sum(certDER)
+	now := time.Now().UTC()
+
+	record := &store.Certificate{
+		ID:               certID,
+		TenantID:         tenantID,
+		Name:             name,
+		SourceType:       "internal_ca",
+		IssuingCAID:      subCA.ID,
+		Profile:          profile,
+		CommonName:       commonName,
+		SANDNS:           sanDNS,
+		SANIPs:           sanIPs,
+		KeyAlgorithm:     keyAlg,
+		RenewBeforeDays:  14,
+		SerialNumber:     strings.ToUpper(hex.EncodeToString(parsedCert.SerialNumber.Bytes())),
+		ThumbprintSHA256: strings.ToUpper(hex.EncodeToString(sha256Sum[:])),
+		ThumbprintSHA1:   strings.ToUpper(hex.EncodeToString(sha1Sum[:])),
+		CertPEM:          certPEM,
+		ChainPEM:         subCA.ChainPEM,
+		PrivateKeySealed: sealedPriv,
+		Status:           "issued",
+		NotBefore:        parsedCert.NotBefore,
+		NotAfter:         parsedCert.NotAfter,
+		LastRenewedAt:    &now,
+	}
+	if err := e.repo.SaveCertificate(scope, record); err != nil {
+		return nil, err
+	}
+	return record, nil
+}
+
+// SignACMECSR signiert einen vom internen ACME-Server validierten CSR (z. B. von Synology, win-acme, certbot).
+func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequest, validityDays int) (*store.Certificate, error) {
+	sysScope := store.AccessScope{TenantID: tenantID, IsSuperAdmin: true, Actor: "internal-acme"}
+	tenant, err := e.repo.GetTenant(sysScope, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	if err := csr.CheckSignature(); err != nil {
+		return nil, fmt.Errorf("ungültige CSR-Signatur: %w", err)
+	}
+	cn := csr.Subject.CommonName
+	if cn == "" && len(csr.DNSNames) > 0 {
+		cn = csr.DNSNames[0]
+	}
+
+	certDER, subCA, err := e.signEndEntity(sysScope, tenant, subCAID, "tls_server", cn, csr.DNSNames, csr.IPAddresses, csr.PublicKey, validityDays)
+	if err != nil {
+		return nil, err
+	}
+	parsedCert, err := x509.ParseCertificate(certDER)
+	if err != nil {
+		return nil, err
+	}
+	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}))
+	sha256Sum := sha256.Sum256(certDER)
+	sha1Sum := sha1.Sum(certDER)
+	now := time.Now().UTC()
+
+	record := &store.Certificate{
+		ID:               store.NewUUID(),
+		TenantID:         tenantID,
+		Name:             "acme-" + cn,
+		SourceType:       "internal_ca",
+		IssuingCAID:      subCA.ID,
+		Profile:          "tls_server",
+		CommonName:       cn,
+		SANDNS:           csr.DNSNames,
+		KeyAlgorithm:     parsedCert.PublicKeyAlgorithm.String(),
+		RenewBeforeDays:  14,
+		SerialNumber:     strings.ToUpper(hex.EncodeToString(parsedCert.SerialNumber.Bytes())),
+		ThumbprintSHA256: strings.ToUpper(hex.EncodeToString(sha256Sum[:])),
+		ThumbprintSHA1:   strings.ToUpper(hex.EncodeToString(sha1Sum[:])),
+		CertPEM:          certPEM,
+		ChainPEM:         subCA.ChainPEM,
+		Status:           "issued",
+		NotBefore:        parsedCert.NotBefore,
+		NotAfter:         parsedCert.NotAfter,
+		LastRenewedAt:    &now,
+	}
+	if err := e.repo.SaveCertificate(sysScope, record); err != nil {
+		return nil, err
+	}
+	return record, nil
+}
+
+// RevokeCertificate widerruft ein ausgestelltes Zertifikat gemäss RFC 5280.
+func (e *Engine) RevokeCertificate(scope store.AccessScope, certID string, reason int) (*store.Certificate, error) {
+	cert, err := e.repo.GetCertificate(scope, certID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	cert.Status = "revoked"
+	cert.RevokedAt = &now
+	cert.RevocationReason = reason
+	if err := e.repo.SaveCertificate(scope, cert); err != nil {
+		return nil, err
+	}
+	return cert, nil
+}
+
+// OpenSubCASigner entschlüsselt den Signierschlüssel einer aktiven Issuing Sub-CA im Speicher.
+func (e *Engine) OpenSubCASigner(subCA *store.CertificateAuthority) (crypto.Signer, *x509.Certificate, error) {
+	if subCA.CAType == "root" || subCA.Status != "active" {
+		return nil, nil, errors.New("nur aktive Issuing Sub-CAs dürfen direkt im Betrieb signieren")
+	}
+	tenant, err := e.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, subCA.TenantID)
+	if err != nil {
+		return nil, nil, err
+	}
+	keyPEM, err := e.vault.OpenTenantSecret(subCA.TenantID, tenant.WrappedDEK, "subca_key", subCA.ID, subCA.PrivateKeySealed)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer acrypto.ZeroBytes(keyPEM)
+
+	signer, err := ParsePrivateKeyPEM(keyPEM)
+	if err != nil {
+		return nil, nil, err
+	}
+	caCert, err := ParseCertPEM(subCA.CertPEM)
+	if err != nil {
+		return nil, nil, err
+	}
+	return signer, caCert, nil
+}
+
+func (e *Engine) signEndEntity(scope store.AccessScope, tenant *store.Tenant, subCAID, profile, cn string, sanDNS []string, sanIPs []net.IP, pub crypto.PublicKey, validityDays int) ([]byte, *store.CertificateAuthority, error) {
+	subCA, err := e.repo.GetCA(scope, subCAID)
+	if err != nil {
+		return nil, nil, err
+	}
+	signer, caCert, err := e.OpenSubCASigner(subCA)
+	if err != nil {
+		return nil, nil, err
+	}
+	if validityDays <= 0 {
+		validityDays = 90
+	}
+	serial, err := randomSerial()
+	if err != nil {
+		return nil, nil, err
+	}
+	ski, err := computeSubjectKeyID(pub)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if len(sanDNS) == 0 && cn != "" {
+		sanDNS = []string{cn}
+	}
+
+	now := time.Now().UTC().Add(-2 * time.Minute)
+	notAfter := now.AddDate(0, 0, validityDays)
+	if notAfter.After(caCert.NotAfter) {
+		notAfter = caCert.NotAfter
+	}
+
+	cdpURL := fmt.Sprintf("%s/crl/%s.crl", e.publicCRLBaseURL, subCA.Slug)
+	ocspURL := fmt.Sprintf("%s/ocsp/%s", e.publicCRLBaseURL, subCA.Slug)
+
+	tmpl := &x509.Certificate{
+		SerialNumber:          serial,
+		Subject:               pkix.Name{CommonName: cn},
+		DNSNames:              sanDNS,
+		IPAddresses:           sanIPs,
+		NotBefore:             now,
+		NotAfter:              notAfter,
+		BasicConstraintsValid: true,
+		IsCA:                  false,
+		SubjectKeyId:          ski,
+		AuthorityKeyId:        caCert.SubjectKeyId,
+		CRLDistributionPoints: []string{cdpURL},
+		OCSPServer:            []string{ocspURL},
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+	}
+
+	switch profile {
+	case "tls_client":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
+	case "domain_controller":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
+		tmpl.ExtraExtensions = []pkix.Extension{}
+		tmpl.UnknownExtKeyUsage = []asn1.ObjectIdentifier{oidPKInitKDC}
+	case "nps_radius":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+	case "exchange_mail":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
+	default: // tls_server
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+	}
+
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, pub, signer)
+	if err != nil {
+		return nil, nil, err
+	}
+	return der, subCA, nil
+}
+
+// GenerateKeyPair erzeugt ein RSA-4096, ECDSA-P256 oder ECDSA-P384 Schlüsselpaar.
+func GenerateKeyPair(alg string) (crypto.Signer, []byte, error) {
+	switch strings.ToUpper(strings.TrimSpace(alg)) {
+	case "RSA-4096":
+		k, err := rsa.GenerateKey(rand.Reader, 4096)
+		if err != nil {
+			return nil, nil, err
+		}
+		der, err := x509.MarshalPKCS8PrivateKey(k)
+		if err != nil {
+			return nil, nil, err
+		}
+		return k, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
+	case "RSA-2048":
+		k, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			return nil, nil, err
+		}
+		der, err := x509.MarshalPKCS8PrivateKey(k)
+		if err != nil {
+			return nil, nil, err
+		}
+		return k, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
+	case "ECDSA-P384":
+		k, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+		if err != nil {
+			return nil, nil, err
+		}
+		der, err := x509.MarshalPKCS8PrivateKey(k)
+		if err != nil {
+			return nil, nil, err
+		}
+		return k, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
+	default: // ECDSA-P256
+		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			return nil, nil, err
+		}
+		der, err := x509.MarshalPKCS8PrivateKey(k)
+		if err != nil {
+			return nil, nil, err
+		}
+		return k, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
+	}
+}
+
+func ParsePrivateKeyPEM(keyPEM []byte) (crypto.Signer, error) {
+	block, _ := pem.Decode(keyPEM)
+	if block == nil {
+		return nil, errors.New("kein gültiger PEM-Schlüsselblock")
+	}
+	if k, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
+		if s, ok := k.(crypto.Signer); ok {
+			return s, nil
+		}
+	}
+	if k, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
+		return k, nil
+	}
+	if k, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
+		return k, nil
+	}
+	return nil, errors.New("unbekanntes Private-Key-Format")
+}
+
+func ParseCertPEM(certPEM string) (*x509.Certificate, error) {
+	block, _ := pem.Decode([]byte(certPEM))
+	if block == nil {
+		return nil, errors.New("kein gültiger Zertifikats-PEM-Block")
+	}
+	return x509.ParseCertificate(block.Bytes)
+}
+
+func randomSerial() (*big.Int, error) {
+	limit := new(big.Int).Lsh(big.NewInt(1), 159)
+	return rand.Int(rand.Reader, limit)
+}
+
+func computeSubjectKeyID(pub crypto.PublicKey) ([]byte, error) {
+	spki, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha1.Sum(spki)
+	return sum[:], nil
+}

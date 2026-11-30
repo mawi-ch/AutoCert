@@ -1,0 +1,271 @@
+package main
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/hex"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"log"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/acmeclient"
+	"github.com/mawi-ch/AutoCert/internal/acmeserver"
+	"github.com/mawi-ch/AutoCert/internal/api"
+	"github.com/mawi-ch/AutoCert/internal/audit"
+	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/config"
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
+	"github.com/mawi-ch/AutoCert/internal/monitor"
+	"github.com/mawi-ch/AutoCert/internal/pki"
+	"github.com/mawi-ch/AutoCert/internal/revocation"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+func main() {
+	cfg, err := config.LoadServerConfig()
+	if err != nil {
+		log.Fatalf("Konfigurationsfehler: %v", err)
+	}
+
+	masterKEK, err := config.LoadOrInitMasterKey(cfg.MasterKeyFile, true)
+	if err != nil {
+		log.Fatalf("Vault Master-Key Fehler: %v", err)
+	}
+	vault, err := acrypto.NewEnvelopeVault(masterKEK)
+	if err != nil {
+		log.Fatalf("EnvelopeVault Fehler: %v", err)
+	}
+
+	repo, err := store.NewRepository(vault, cfg.DataDir)
+	if err != nil {
+		log.Fatalf("Repository Fehler: %v", err)
+	}
+
+	auditLog := audit.NewLogger(cfg.SyslogAddr, cfg.SyslogFormat)
+	if err := bootstrapInitialAdminAndTenant(cfg, repo, auditLog); err != nil {
+		log.Fatalf("Bootstrap Fehler: %v", err)
+	}
+
+	if err := ensureServerTLSCert(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.BaseDomain); err != nil {
+		log.Fatalf("TLS-Bootstrap Fehler: %v", err)
+	}
+
+	pkiEngine := pki.NewEngine(repo, vault, cfg.PublicCRLBaseURL)
+	revSvc := revocation.NewService(repo, pkiEngine)
+	pubDisp := revocation.NewPublisherDispatcher(repo, vault)
+	enrollBase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.EnrollListenAddr)
+	intACME := acmeserver.NewServer(enrollBase, repo, vault, pkiEngine, auditLog)
+	pubACME := acmeclient.NewManager(repo, vault)
+
+	deployEngine := deploy.NewEngine(repo, vault, auditLog)
+	deployEngine.Register(&connectors.FortiGateConnector{})
+	deployEngine.Register(&connectors.FortiMailConnector{})
+	deployEngine.Register(&connectors.FortiPAMConnector{})
+	deployEngine.Register(&connectors.NetScalerConnector{})
+	deployEngine.Register(&connectors.SSHWebserverConnector{ServerKind: "ssh_nginx"})
+	deployEngine.Register(&connectors.SSHWebserverConnector{ServerKind: "ssh_apache"})
+	deployEngine.Register(&connectors.WinRMJEAConnector{})
+	deployEngine.Register(&connectors.CloudWebhookConnector{})
+
+	platform := &api.Platform{
+		Cfg:        cfg,
+		Vault:      vault,
+		Repo:       repo,
+		Audit:      auditLog,
+		Auth:       auth.NewManager(masterKEK, repo, vault),
+		Bruteforce: auth.NewBruteforceGuard(cfg.BruteforceMaxAttempts, cfg.BruteforceLockoutMinutes),
+		PKI:        pkiEngine,
+		Revocation: revSvc,
+		Publishers: pubDisp,
+		ACMEServer: intACME,
+		ACMEClient: pubACME,
+		Deploy:     deployEngine,
+		Alerts:     monitor.NewAlertDispatcher(repo),
+	}
+
+	hardenedTLS := &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		CurvePreferences: []tls.CurveID{
+			tls.X25519,
+			tls.CurveP256,
+		},
+	}
+
+	adminSrv := &http.Server{
+		Addr:              cfg.AdminListenAddr,
+		Handler:           platform.BuildAdminHandler(),
+		TLSConfig:         hardenedTLS,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	enrollSrv := &http.Server{
+		Addr:              cfg.EnrollListenAddr,
+		Handler:           platform.BuildEnrollmentHandler(),
+		TLSConfig:         hardenedTLS,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	crlSrv := &http.Server{
+		Addr:              cfg.CRLListenAddr,
+		Handler:           platform.BuildPublicPKIHandler(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog)
+
+	go func() {
+		log.Printf("[Admin Web-UI & CLI] HTTPS aktiv auf %s", cfg.AdminListenAddr)
+		if sErr := adminSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+			log.Fatalf("Admin-Listener Fehler: %v", sErr)
+		}
+	}()
+	go func() {
+		log.Printf("[Interner ACME & Site-Relay] HTTPS/mTLS aktiv auf %s", cfg.EnrollListenAddr)
+		if sErr := enrollSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+			log.Fatalf("Enrollment-Listener Fehler: %v", sErr)
+		}
+	}()
+	go func() {
+		log.Printf("[RFC-5280 CRL & OCSP Read-Only] HTTP aktiv auf %s", cfg.CRLListenAddr)
+		if sErr := crlSrv.ListenAndServe(); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+			log.Fatalf("CRL-Listener Fehler: %v", sErr)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Println("AutoCert Server fährt kontrolliert herunter...")
+	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = adminSrv.Shutdown(shutCtx)
+	_ = enrollSrv.Shutdown(shutCtx)
+	_ = crlSrv.Shutdown(shutCtx)
+}
+
+func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Repository, auditLog *audit.Logger) error {
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "bootstrap"}
+	if len(repo.ListTenants(super)) == 0 {
+		if _, err := repo.CreateTenant(super, "default", "Standard-Mandant", cfg.BootstrapAdminEmail); err != nil {
+			return err
+		}
+	}
+	if _, err := repo.FindUserByUsername(cfg.BootstrapAdminUser); err != nil {
+		pw := cfg.BootstrapAdminPassword
+		generated := false
+		if pw == "" {
+			raw := make([]byte, 12)
+			_, _ = rand.Read(raw)
+			pw = "AC#" + hex.EncodeToString(raw)
+			generated = true
+		}
+		hash, err := acrypto.HashPassword(pw)
+		if err != nil {
+			return err
+		}
+		u := &store.User{
+			Username:     cfg.BootstrapAdminUser,
+			Email:        cfg.BootstrapAdminEmail,
+			AuthSource:   "local",
+			PasswordHash: hash,
+			GlobalRole:   "GlobalSuperAdmin",
+		}
+		if err := repo.SaveUser(super, u); err != nil {
+			return err
+		}
+		auditLog.Record("", "bootstrap", "127.0.0.1", "user.bootstrap_created", "user", u.ID, map[string]string{"username": u.Username})
+		if generated {
+			log.Printf("========================================================================")
+			log.Printf("INITIALER SUPER-ADMIN ERSTELLT: Benutzer=%q | Einmal-Passwort=%q", u.Username, pw)
+			log.Printf("Bitte sofort nach dem ersten Login ändern und TOTP-MFA aktivieren!")
+			log.Printf("========================================================================")
+		}
+	}
+	return nil
+}
+
+func ensureServerTLSCert(certPath, keyPath, baseDomain string) error {
+	if _, err := os.Stat(certPath); err == nil {
+		if _, kErr := os.Stat(keyPath); kErr == nil {
+			return nil
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(certPath), 0o700); err != nil {
+		return err
+	}
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: baseDomain, Organization: []string{"AutoCert Bootstrap TLS"}},
+		DNSNames:     []string{baseDomain, "localhost"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
+		NotBefore:    time.Now().Add(-5 * time.Minute),
+		NotAfter:     time.Now().AddDate(2, 0, 0),
+		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &priv.PublicKey, priv)
+	if err != nil {
+		return err
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600)
+}
+
+func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault *acrypto.EnvelopeVault, repo *store.Repository, auditLog *audit.Logger) {
+	if cfg.BackupDir == "" || cfg.BackupScheduleHours <= 0 {
+		return
+	}
+	_ = os.MkdirAll(cfg.BackupDir, 0o700)
+	ticker := time.NewTicker(time.Duration(cfg.BackupScheduleHours) * time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			raw, err := repo.ExportSnapshot()
+			if err != nil {
+				continue
+			}
+			bDEK, err := vault.GenerateTenantDEK("system-backup")
+			if err != nil {
+				continue
+			}
+			sealed, err := vault.SealTenantSecret("system-backup", bDEK, "snapshot", time.Now().UTC().Format("20060102"), raw)
+			if err != nil {
+				continue
+			}
+			fname := filepath.Join(cfg.BackupDir, fmt.Sprintf("autocert_backup_%s.enc", time.Now().UTC().Format("20060102_150405")))
+			content := fmt.Sprintf(`{"dek":%q,"ciphertext":%q,"nonce":%q}`, bDEK.Ciphertext, sealed.Ciphertext, sealed.Nonce)
+			if wErr := os.WriteFile(fname, []byte(content), 0o600); wErr == nil {
+				auditLog.Record("", "system-backup", "127.0.0.1", "backup.created", "backup", fname, nil)
+			}
+		}
+	}
+}

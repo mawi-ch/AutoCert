@@ -1,0 +1,40 @@
+# Binaries (nur Root-Build-Artefakte ignorieren, nicht cmd/*!)
+/bin/
+/dist/
+/autocert-server
+/autocert-server.exe
+/autocert-cli
+/autocert-cli.exe
+/autocert-agent
+/autocert-agent.exe
+*.exe
+*.out
+*.test
+
+# Secrets & Keys (NIEMALS committen!)
+*.key
+*.pem
+*.pfx
+*.p12
+*.crl
+/secrets/
+/.secrets/
+.env
+.env.*
+!.env.example
+
+# Frontend Node Dependencies
+/web/node_modules/
+/web/dist/
+
+# Local Data, Logs & Backups
+/data/
+/backups/
+*.log
+coverage.txt
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,555 @@
+package api
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/acmeclient"
+	"github.com/mawi-ch/AutoCert/internal/acmeserver"
+	"github.com/mawi-ch/AutoCert/internal/audit"
+	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/config"
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/monitor"
+	"github.com/mawi-ch/AutoCert/internal/pki"
+	"github.com/mawi-ch/AutoCert/internal/revocation"
+	"github.com/mawi-ch/AutoCert/internal/store"
+	"github.com/mawi-ch/AutoCert/internal/ui"
+)
+
+// Platform bündelt alle Subsysteme und erzeugt die drei strikt voneinander isolierten HTTP-Handler:
+// 1. AdminHandler (:8443 HTTPS)  -> Web-UI & Admin/CLI REST-API (mit IP-Allowlist, Auth/MFA & RBAC)
+// 2. EnrollHandler (:8444 HTTPS) -> Interner RFC-8555 ACME-Server & Agent/Site-Relay mTLS-API
+// 3. CRLHandler (:8080 HTTP)     -> Read-Only RFC-5280 CRL (DER/PEM/JSON/CSV) & RFC-6960 OCSP
+type Platform struct {
+	Cfg        *config.ServerConfig
+	Vault      *acrypto.EnvelopeVault
+	Repo       *store.Repository
+	Audit      *audit.Logger
+	Auth       *auth.Manager
+	Bruteforce *auth.BruteforceGuard
+	PKI        *pki.Engine
+	Revocation *revocation.Service
+	Publishers *revocation.PublisherDispatcher
+	ACMEServer *acmeserver.Server
+	ACMEClient *acmeclient.Manager
+	Deploy     *deploy.Engine
+	Alerts     *monitor.AlertDispatcher
+}
+
+// BuildAdminHandler erstellt den Handler ausschliesslich für Port 8443 (IP-Allowlist + SecurityHeaders).
+func (p *Platform) BuildAdminHandler() http.Handler {
+	mux := http.NewServeMux()
+
+	// Unauthentifizierte Login-Endpunkte (geschützt durch IP-Allowlist + Bruteforce-Guard)
+	mux.HandleFunc("POST /api/v1/auth/login", p.handleLogin)
+	mux.HandleFunc("GET /api/v1/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "admin-8443"})
+	})
+
+	// Authentifizierte Multi-Tenant Admin- & CLI-Endpunkte
+	mux.HandleFunc("GET /api/v1/tenants", p.withAuth(auth.PermReadTenant, p.handleListTenants))
+	mux.HandleFunc("POST /api/v1/tenants", p.withAuth(auth.PermManageTenants, p.handleCreateTenant))
+
+	mux.HandleFunc("GET /api/v1/pki/cas", p.withAuth(auth.PermReadTenant, p.handleListCAs))
+	mux.HandleFunc("POST /api/v1/pki/root-ca", p.withAuth(auth.PermManagePKI, p.handleCreateRootCA))
+	mux.HandleFunc("POST /api/v1/pki/sub-ca", p.withAuth(auth.PermManagePKI, p.handleCreateSubCA))
+
+	mux.HandleFunc("GET /api/v1/certificates", p.withAuth(auth.PermReadTenant, p.handleListCerts))
+	mux.HandleFunc("POST /api/v1/certificates/internal", p.withAuth(auth.PermIssueCert, p.handleIssueInternalCert))
+	mux.HandleFunc("POST /api/v1/certificates/{id}/revoke", p.withAuth(auth.PermRevokeCert, p.handleRevokeCert))
+
+	mux.HandleFunc("POST /api/v1/acme/eab", p.withAuth(auth.PermManagePKI, p.handleCreateEAB))
+
+	mux.HandleFunc("GET /api/v1/targets", p.withAuth(auth.PermReadTenant, p.handleListTargets))
+	mux.HandleFunc("POST /api/v1/targets", p.withAuth(auth.PermDeployTarget, p.handleCreateTarget))
+	mux.HandleFunc("POST /api/v1/targets/{id}/deploy", p.withAuth(auth.PermDeployTarget, p.handleDeployTarget))
+
+	mux.HandleFunc("GET /api/v1/monitoring/summary", p.withAuth(auth.PermReadTenant, p.handleMonitoringSummary))
+	mux.HandleFunc("GET /api/v1/metrics", p.withAuth(auth.PermReadTenant, p.handlePrometheusMetrics))
+	mux.HandleFunc("POST /api/v1/monitoring/probe", p.withAuth(auth.PermReadTenant, p.handleLiveProbe))
+
+	mux.HandleFunc("GET /api/v1/audit", p.withAuth(auth.PermVerifyAudit, p.handleListAudit))
+	mux.HandleFunc("GET /api/v1/audit/verify", p.withAuth(auth.PermVerifyAudit, p.handleVerifyAudit))
+
+	// Eingebettetes Web-UI (React/SPA via embed.FS)
+	mux.Handle("/", ui.Handler())
+
+	secured := auth.SecurityHeadersMiddleware(mux)
+	return auth.IPAllowlistMiddleware(p.Cfg.AdminIPAllowlist, secured)
+}
+
+// BuildEnrollmentHandler erstellt den strikt getrennten Handler für Port 8444 (Interner ACME & Agent/Site-Relay).
+// KEIN einziger Admin- oder UI-Endpunkt ist hier registriert!
+func (p *Platform) BuildEnrollmentHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/acme/", p.ACMEServer)
+	mux.HandleFunc("POST /agent/v1/{agentID}/jobs", p.handleAgentLeaseJobs)
+	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.handleAgentAckJob)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "enroll-8444"})
+	})
+	return mux
+}
+
+// BuildPublicPKIHandler erstellt den Read-Only Plain-HTTP Handler für Port 8080 (RFC-5280 CRL & RFC-6960 OCSP).
+func (p *Platform) BuildPublicPKIHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /crl/{file}", p.handleServeCRL)
+	mux.HandleFunc("POST /ocsp/{caSlug}", p.handleServeOCSPPost)
+	mux.HandleFunc("GET /ocsp/{caSlug}/{reqB64}", p.handleServeOCSPGet)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "crl-ocsp-8080"})
+	})
+	return mux
+}
+
+// --- Admin Handlers ---
+
+func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
+	ip := auth.ExtractRemoteIP(r).String()
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		TOTPCode string `json:"totp_code"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "ungültige Anfrage")
+		return
+	}
+	if p.Bruteforce.IsBlocked(ip, req.Username) {
+		p.Audit.Record("", req.Username, ip, "auth.blocked_bruteforce", "user", req.Username, nil)
+		writeError(w, http.StatusTooManyRequests, "Konto oder Quell-IP vorübergehend wegen zu vieler Fehlversuche gesperrt")
+		return
+	}
+
+	claims, token, err := p.Auth.AuthenticateLocal(req.Username, req.Password, req.TOTPCode)
+	if err != nil {
+		p.Bruteforce.RecordFailure(ip, req.Username)
+		p.Audit.Record("", req.Username, ip, "auth.login_failed", "user", req.Username, map[string]string{"reason": err.Error()})
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+	p.Bruteforce.RecordSuccess(ip, req.Username)
+	p.Audit.Record(claims.TenantID, claims.Username, ip, "auth.login_success", "user", claims.Subject, nil)
+	writeJSON(w, http.StatusOK, map[string]any{"token": token, "claims": claims})
+}
+
+func (p *Platform) withAuth(requiredPerm auth.Permission, next func(http.ResponseWriter, *http.Request, *auth.SessionClaims, store.AccessScope)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		hdr := strings.TrimSpace(r.Header.Get("Authorization"))
+		if !strings.HasPrefix(hdr, "Bearer ") {
+			writeError(w, http.StatusUnauthorized, "Bearer-Token erforderlich")
+			return
+		}
+		claims, err := p.Auth.VerifyToken(strings.TrimPrefix(hdr, "Bearer "))
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		reqTenant := strings.TrimSpace(r.Header.Get("X-Tenant-ID"))
+		scope := claims.Scope(reqTenant)
+		if !claims.HasPermission(scope.TenantID, requiredPerm) {
+			writeError(w, http.StatusForbidden, "keine ausreichende RBAC-Berechtigung für diese Aktion")
+			return
+		}
+		next(w, r, claims, scope)
+	}
+}
+
+func (p *Platform) handleListTenants(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, p.Repo.ListTenants(scope))
+}
+
+func (p *Platform) handleCreateTenant(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Slug         string `json:"slug"`
+		Name         string `json:"name"`
+		ContactEmail string `json:"contact_email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	t, err := p.Repo.CreateTenant(scope, req.Slug, req.Name, req.ContactEmail)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p.Audit.Record(t.ID, claims.Username, r.RemoteAddr, "tenant.created", "tenant", t.ID, map[string]string{"slug": t.Slug})
+	writeJSON(w, http.StatusCreated, t)
+}
+
+func (p *Platform) handleListCAs(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, p.Repo.ListCAs(scope))
+}
+
+func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Slug           string `json:"slug"`
+		CommonName     string `json:"common_name"`
+		Organization   string `json:"organization"`
+		KeyAlgorithm   string `json:"key_algorithm"`
+		RootPassphrase string `json:"root_passphrase"`
+		ValidityYears  int    `json:"validity_years"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ca, err := p.PKI.CreateRootCA(scope, scope.TenantID, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.RootPassphrase, req.ValidityYears)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.root_created", "ca", ca.ID, map[string]string{"cn": ca.CommonName})
+	writeJSON(w, http.StatusCreated, ca)
+}
+
+func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		RootCAID         string   `json:"root_ca_id"`
+		RootPassphrase   string   `json:"root_passphrase"`
+		Slug             string   `json:"slug"`
+		CommonName       string   `json:"common_name"`
+		Organization     string   `json:"organization"`
+		KeyAlgorithm     string   `json:"key_algorithm"`
+		ValidityYears    int      `json:"validity_years"`
+		PermittedDomains []string `json:"permitted_domains"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var (
+		ca  *store.CertificateAuthority
+		err error
+	)
+	if strings.TrimSpace(req.RootCAID) == "" {
+		ca, err = p.PKI.CreateExternalSubCACSR(scope, scope.TenantID, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm)
+	} else {
+		ca, err = p.PKI.CreateIssuingSubCAFromRoot(scope, scope.TenantID, req.RootCAID, req.RootPassphrase, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.ValidityYears, req.PermittedDomains)
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.subca_created", "ca", ca.ID, map[string]string{"slug": ca.Slug, "type": ca.CAType})
+	writeJSON(w, http.StatusCreated, ca)
+}
+
+func (p *Platform) handleListCerts(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, p.Repo.ListCertificates(scope))
+}
+
+func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Name         string   `json:"name"`
+		SubCAID      string   `json:"sub_ca_id"`
+		Profile      string   `json:"profile"`
+		CommonName   string   `json:"common_name"`
+		SANDNS       []string `json:"san_dns"`
+		SANIPs       []string `json:"san_ips"`
+		KeyAlgorithm string   `json:"key_algorithm"`
+		ValidityDays int      `json:"validity_days"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cert, err := p.PKI.IssueCertificate(scope, scope.TenantID, req.SubCAID, req.Name, req.Profile, req.CommonName, req.SANDNS, req.SANIPs, req.KeyAlgorithm, req.ValidityDays)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.issued", "certificate", cert.ID, map[string]string{"cn": cert.CommonName, "profile": cert.Profile})
+	writeJSON(w, http.StatusCreated, cert)
+}
+
+func (p *Platform) handleRevokeCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	certID := r.PathValue("id")
+	var req struct {
+		Reason int `json:"reason"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	cert, err := p.PKI.RevokeCertificate(scope, certID, req.Reason)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	// Sofort neue CRL generieren und an alle konfigurierten Drittsysteme (SFTP/S3/SMB/AD-CDP/Webhook) pushen!
+	if cert.IssuingCAID != "" {
+		if bundle, gErr := p.Revocation.GenerateCRL(cert.IssuingCAID); gErr == nil {
+			_ = p.Publishers.PublishAll(r.Context(), scope, cert.IssuingCAID, bundle)
+		}
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.revoked", "certificate", cert.ID, map[string]any{"serial": cert.SerialNumber, "reason": req.Reason})
+	writeJSON(w, http.StatusOK, cert)
+}
+
+func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		SubCAID            string   `json:"sub_ca_id"`
+		Description        string   `json:"description"`
+		AllowedDomains     []string `json:"allowed_domains"`
+		AllowedCIDRs       []string `json:"allowed_cidrs"`
+		AllowPreauthorized bool     `json:"allow_preauthorized"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ca, err := p.Repo.GetCA(scope, req.SubCAID)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	tok, hmacB64, err := p.ACMEServer.CreateEABProvisionerToken(scope, scope.TenantID, ca.ID, req.Description, req.AllowedDomains, req.AllowedCIDRs, req.AllowPreauthorized)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "acme.eab_created", "eab_token", tok.ID, map[string]any{"kid": tok.KID, "domains": tok.AllowedDomains})
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"id":              tok.ID,
+		"kid":             tok.KID,
+		"hmac_key":        hmacB64,
+		"allowed_domains": tok.AllowedDomains,
+		"directory_url":   fmt.Sprintf("https://%s%s/acme/%s/directory", p.Cfg.BaseDomain, p.Cfg.EnrollListenAddr, ca.Slug),
+	})
+}
+
+func (p *Platform) handleListTargets(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, p.Repo.ListTargets(scope))
+}
+
+func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Name           string          `json:"name"`
+		ConnectorType  string          `json:"connector_type"`
+		ExecutionMode  string          `json:"execution_mode"`
+		AgentID        string          `json:"agent_id"`
+		AssignedCertID string          `json:"assigned_cert_id"`
+		Config         json.RawMessage `json:"config"`
+		Credentials    json.RawMessage `json:"credentials"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	tgID := store.NewUUID()
+	var sealedCreds *acrypto.SealedBlob
+	if len(req.Credentials) > 0 && string(req.Credentials) != "{}" {
+		sealedCreds, err = p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "target_cred", tgID, req.Credentials)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	tg := &store.Target{
+		ID:                tgID,
+		TenantID:          scope.TenantID,
+		Name:              req.Name,
+		ConnectorType:     req.ConnectorType,
+		ExecutionMode:     req.ExecutionMode,
+		AgentID:           req.AgentID,
+		ConfigJSON:        req.Config,
+		CredentialsSealed: sealedCreds,
+		AssignedCertID:    req.AssignedCertID,
+		Enabled:           true,
+	}
+	if err := p.Repo.SaveTarget(scope, tg); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.created", "target", tg.ID, map[string]string{"type": tg.ConnectorType, "mode": tg.ExecutionMode})
+	writeJSON(w, http.StatusCreated, tg)
+}
+
+func (p *Platform) handleDeployTarget(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	res, err := p.Deploy.DeployToTarget(r.Context(), scope, r.PathValue("id"))
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (p *Platform) handleMonitoringSummary(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, monitor.BuildMonitoringSummary(p.Repo, scope))
+}
+
+func (p *Platform) handlePrometheusMetrics(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	sum := monitor.BuildMonitoringSummary(p.Repo, scope)
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+	_, _ = w.Write([]byte(monitor.RenderPrometheusMetrics(sum)))
+}
+
+func (p *Platform) handleLiveProbe(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Host               string `json:"host"`
+		Port               int    `json:"port"`
+		Protocol           string `json:"protocol"`
+		SNI                string `json:"sni"`
+		ExpectedThumbprint string `json:"expected_thumbprint"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	res, err := monitor.ProbeEndpoint(r.Context(), req.Host, req.Port, req.Protocol, req.SNI, req.ExpectedThumbprint)
+	if err != nil {
+		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", "TLS-Endpunkt nicht erreichbar", err.Error())
+		writeJSON(w, http.StatusOK, map[string]any{"probe": res, "error": err.Error()})
+		return
+	}
+	if res.HealthState == "critical" {
+		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", "Kritischer Zertifikatsstatus auf "+req.Host, fmt.Sprintf("DaysLeft=%d Match=%v", res.DaysRemaining, res.ThumbprintMatches))
+	} else {
+		p.Alerts.ReportRecovery(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port))
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (p *Platform) handleListAudit(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, p.Audit.List(scope.TenantID, scope.IsSuperAdmin, 200))
+}
+
+func (p *Platform) handleVerifyAudit(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, _ store.AccessScope) {
+	all := p.Audit.All()
+	ok, count, err := audit.VerifyChain(all)
+	errMsg := ""
+	if err != nil {
+		errMsg = err.Error()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"valid":            ok,
+		"verified_entries": count,
+		"error":            errMsg,
+		"verified_at":      time.Now().UTC(),
+	})
+}
+
+// --- Enrollment / Agent Handlers (:8444) ---
+
+func (p *Platform) handleAgentLeaseJobs(w http.ResponseWriter, r *http.Request) {
+	agentID := r.PathValue("agentID")
+	jobs := p.Repo.LeaseAgentJobs(agentID)
+	if jobs == nil {
+		jobs = []*store.AgentJob{}
+	}
+	writeJSON(w, http.StatusOK, jobs)
+}
+
+func (p *Platform) handleAgentAckJob(w http.ResponseWriter, r *http.Request) {
+	agentID := r.PathValue("agentID")
+	jobID := r.PathValue("jobID")
+	var req struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	if err := p.Repo.CompleteAgentJob(agentID, jobID, req.Success, req.Message); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p.Audit.Record("", "agent:"+agentID, r.RemoteAddr, "agent.job_ack", "agent_job", jobID, req)
+	writeJSON(w, http.StatusOK, map[string]string{"status": "recorded"})
+}
+
+// --- Read-Only CRL & OCSP Handlers (:8080) ---
+
+func (p *Platform) handleServeCRL(w http.ResponseWriter, r *http.Request) {
+	file := r.PathValue("file")
+	var slug, ext string
+	switch {
+	case strings.HasSuffix(file, ".crl.pem"):
+		slug = strings.TrimSuffix(file, ".crl.pem")
+		ext = "pem"
+	case strings.HasSuffix(file, ".crl.json"):
+		slug = strings.TrimSuffix(file, ".crl.json")
+		ext = "json"
+	case strings.HasSuffix(file, ".crl.csv"):
+		slug = strings.TrimSuffix(file, ".crl.csv")
+		ext = "csv"
+	case strings.HasSuffix(file, ".crl"):
+		slug = strings.TrimSuffix(file, ".crl")
+		ext = "der"
+	default:
+		http.NotFound(w, r)
+		return
+	}
+
+	bundle, err := p.Revocation.GenerateCRL(slug)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	switch ext {
+	case "pem":
+		w.Header().Set("Content-Type", "application/x-pem-file")
+		_, _ = w.Write(bundle.PEM)
+	case "json":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(bundle.JSON)
+	case "csv":
+		w.Header().Set("Content-Type", "text/csv")
+		_, _ = w.Write(bundle.CSV)
+	default:
+		w.Header().Set("Content-Type", "application/pkix-crl")
+		_, _ = w.Write(bundle.DER)
+	}
+}
+
+func (p *Platform) handleServeOCSPPost(w http.ResponseWriter, r *http.Request) {
+	reqDER, err := io.ReadAll(io.LimitReader(r.Body, 16*1024))
+	if err != nil {
+		http.Error(w, "bad ocsp request", http.StatusBadRequest)
+		return
+	}
+	respDER, err := p.Revocation.HandleOCSPRequest(r.PathValue("caSlug"), reqDER)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/ocsp-response")
+	_, _ = w.Write(respDER)
+}
+
+func (p *Platform) handleServeOCSPGet(w http.ResponseWriter, r *http.Request) {
+	reqDER, err := base64.StdEncoding.DecodeString(r.PathValue("reqB64"))
+	if err != nil {
+		http.Error(w, "bad base64 ocsp request", http.StatusBadRequest)
+		return
+	}
+	respDER, err := p.Revocation.HandleOCSPRequest(r.PathValue("caSlug"), reqDER)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/ocsp-response")
+	_, _ = w.Write(respDER)
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}

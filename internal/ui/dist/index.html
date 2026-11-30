@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AutoCert – Enterprise PKI &amp; ACME Automation</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Login View -->
+  <div id="login-view" class="login-wrap">
+    <div class="card login-box">
+      <div class="brand">🛡️ AutoCert</div>
+      <p id="login-subtitle" style="color:var(--muted);margin-top:0">Mandantenfähige PKI- &amp; Zertifikatsplattform</p>
+      <form id="login-form">
+        <label>Benutzername / UPN</label>
+        <input id="login-user" autocomplete="username" required placeholder="admin" />
+        <label>Passwort</label>
+        <input id="login-pass" type="password" autocomplete="current-password" required />
+        <label>MFA / TOTP-Code (falls aktiviert)</label>
+        <input id="login-totp" inputmode="numeric" maxlength="6" placeholder="123456" />
+        <button type="submit" class="btn" style="width:100%;margin-top:0.4rem">Anmelden (Lokal / AD)</button>
+      </form>
+      <div style="margin-top:0.75rem;display:flex;gap:0.5rem">
+        <button id="btn-entra-sso" type="button" class="btn secondary" style="width:100%">Mit Microsoft Entra ID (OIDC) anmelden</button>
+      </div>
+      <p id="login-error" style="color:var(--crit);font-size:0.88rem;margin-bottom:0"></p>
+    </div>
+  </div>
+
+  <!-- Authenticated App Shell -->
+  <div id="app-view" class="layout hidden">
+    <aside class="sidebar">
+      <div class="brand">🛡️ AutoCert</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:0.6rem">3-Port Isolated PKI Core</div>
+      <button class="nav-btn active" data-tab="dashboard" data-i18n="nav_dashboard">Übersicht &amp; Status</button>
+      <button class="nav-btn" data-tab="tenants" data-i18n="nav_tenants">Mandanten (RLS)</button>
+      <button class="nav-btn" data-tab="pki" data-i18n="nav_pki">Interne PKI &amp; Sub-CA</button>
+      <button class="nav-btn" data-tab="certs" data-i18n="nav_certs">Zertifikate (ACME &amp; Intern)</button>
+      <button class="nav-btn" data-tab="eab" data-i18n="nav_eab">Interner ACME &amp; EAB</button>
+      <button class="nav-btn" data-tab="targets" data-i18n="nav_targets">Zielsysteme &amp; Agenten</button>
+      <button class="nav-btn" data-tab="monitor" data-i18n="nav_monitor">Live-TLS-Scanner &amp; PRTG</button>
+      <button class="nav-btn" data-tab="audit" data-i18n="nav_audit">Hash-Audit &amp; Backups</button>
+    </aside>
+
+    <div>
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:0.75rem">
+          <strong data-i18n="tenant_label">Aktiver Mandant:</strong>
+          <select id="tenant-select" style="width:240px;margin:0"></select>
+          <span class="badge ok">Outbound-Only DNS-01</span>
+          <span class="badge ok">Envelope AES-256-GCM</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <button id="lang-toggle" class="btn secondary">DE / EN</button>
+          <button id="theme-toggle" class="btn secondary">☀/🌙</button>
+          <button id="logout-btn" class="btn secondary">Logout</button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <div id="status-banner" style="margin-bottom:1rem;color:var(--ok);font-weight:600"></div>
+
+        <!-- TAB: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-pane">
+          <div class="cards">
+            <div class="card"><div style="color:var(--muted)">Gültige Zertifikate</div><div id="kpi-valid" class="kpi-val">0</div></div>
+            <div class="card"><div style="color:var(--muted)">Ablauf-Warnung (&le;21d)</div><div id="kpi-warn" class="kpi-val" style="color:var(--warn)">0</div></div>
+            <div class="card"><div style="color:var(--muted)">Kritisch / Mismatch</div><div id="kpi-crit" class="kpi-val" style="color:var(--crit)">0</div></div>
+            <div class="card"><div style="color:var(--muted)">Offene PSA-Incidents</div><div id="kpi-inc" class="kpi-val">0</div></div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Netzwerk- &amp; Listener-Isolation</h3>
+              <table>
+                <tr><td>Admin Web-UI &amp; CLI</td><td><code>HTTPS :8443</code></td><td><span class="badge ok">IP-ACL + MFA</span></td></tr>
+                <tr><td>Interner ACME &amp; Site-Relay</td><td><code>HTTPS/mTLS :8444</code></td><td><span class="badge ok">EAB + mTLS</span></td></tr>
+                <tr><td>RFC-5280 CRL &amp; OCSP</td><td><code>HTTP :8080</code></td><td><span class="badge ok">Read-Only</span></td></tr>
+              </table>
+            </div>
+            <div class="card">
+              <h3>Monitoring-Endpunkte (PRTG / Checkmk / Prometheus)</h3>
+              <div class="codebox">GET /api/v1/monitoring/summary
+GET /api/v1/metrics</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: TENANTS -->
+        <section id="tab-tenants" class="tab-pane hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3>Neuen Mandanten anlegen (eigener AES-256 DEK + RLS)</h3>
+              <form id="form-tenant">
+                <label>Slug (z. B. kunde-alpha)</label><input id="t-slug" required />
+                <label>Mandantenname</label><input id="t-name" required />
+                <label>Kontakt-E-Mail</label><input id="t-email" type="email" required />
+                <button class="btn" type="submit">Mandant isoliert erstellen</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Vorhandene Mandanten</h3>
+              <table id="tbl-tenants"><thead><tr><th>Slug</th><th>Name</th><th>Agent-Policy</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: PKI -->
+        <section id="tab-pki" class="tab-pane hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3>1. Eigene Root-CA erstellen (Passphrase-gesperrt / Offline-at-Rest)</h3>
+              <form id="form-rootca">
+                <label>CA-Slug</label><input id="rca-slug" placeholder="corp-root-g1" required />
+                <label>Common Name</label><input id="rca-cn" placeholder="Corp Root CA G1" required />
+                <label>Organisation</label><input id="rca-org" placeholder="Muster AG" required />
+                <label>Algorithmus</label>
+                <select id="rca-alg"><option>ECDSA-P384</option><option>RSA-4096</option><option>ECDSA-P256</option></select>
+                <label>Root-Offline-Passphrase (min. 12 Zeichen)</label>
+                <input id="rca-pass" type="password" minlength="12" required />
+                <button class="btn" type="submit">Root-CA versiegelt erzeugen</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>2. Issuing Sub-CA ableiten (oder externen AD-CS CSR erzeugen)</h3>
+              <form id="form-subca">
+                <label>Parent Root-CA ID (leer lassen für externen AD-CS CSR)</label>
+                <input id="sca-parent" placeholder="UUID der Root-CA oder leer für CSR" />
+                <label>Root-CA Passphrase (nur bei eigener Root-CA)</label>
+                <input id="sca-pass" type="password" />
+                <label>Sub-CA Slug (für ACME &amp; CRL URL)</label>
+                <input id="sca-slug" placeholder="corp-issuing-01" required />
+                <label>Common Name</label>
+                <input id="sca-cn" placeholder="Corp Issuing Sub-CA 01" required />
+                <button class="btn" type="submit">Sub-CA / CSR erstellen</button>
+              </form>
+            </div>
+          </div>
+          <div class="card" style="margin-top:1.25rem">
+            <h3>Zertifizierungsstellen &amp; Sperrlisten (DER / PEM / JSON / CSV / OCSP)</h3>
+            <table id="tbl-cas"><thead><tr><th>Slug</th><th>Typ</th><th>CN</th><th>Status</th><th>CRL &amp; OCSP Links (Port 8080)</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+
+        <!-- TAB: CERTS -->
+        <section id="tab-certs" class="tab-pane hidden">
+          <div class="card">
+            <h3>Zertifikat ausstellen (Interne Sub-CA Profile: Server, Windows DC LDAPS/KDC, Exchange, NPS RADIUS)</h3>
+            <form id="form-cert" class="grid-2">
+              <div>
+                <label>Bezeichnung</label><input id="c-name" placeholder="Exchange Mailcluster" required />
+                <label>Issuing Sub-CA ID</label><input id="c-caid" required />
+                <label>Zertifikatsprofil</label>
+                <select id="c-profile">
+                  <option value="tls_server">TLS Server (Web / FortiGate / NetScaler / Synology)</option>
+                  <option value="domain_controller">Windows Domain Controller (LDAPS + Kerberos KDC)</option>
+                  <option value="exchange_mail">Microsoft Exchange (SMTP / IIS / IMAP)</option>
+                  <option value="nps_radius">Windows NPS (802.1X RADIUS EAP-TLS / PEAP)</option>
+                  <option value="tls_client">TLS Client (Agent mTLS)</option>
+                </select>
+              </div>
+              <div>
+                <label>Common Name (FQDN oder *.wildcard)</label><input id="c-cn" placeholder="mail.intern.lan" required />
+                <label>SAN DNS-Namen (kommagetrennt)</label><input id="c-sans" placeholder="mail.intern.lan,autodiscover.intern.lan" />
+                <label>Laufzeit (Tage)</label><input id="c-days" type="number" value="90" />
+                <button class="btn" type="submit">Zertifikat jetzt ausstellen</button>
+              </div>
+            </form>
+          </div>
+          <div class="card" style="margin-top:1.25rem">
+            <h3>Verwaltete Zertifikate</h3>
+            <table id="tbl-certs"><thead><tr><th>Name</th><th>CN</th><th>Profil</th><th>Seriennummer</th><th>Gültig bis</th><th>Status</th><th>Aktion</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+
+        <!-- TAB: EAB -->
+        <section id="tab-eab" class="tab-pane hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3>Internen ACME EAB-Provisioner erstellen (Synology / Windows / Linux)</h3>
+              <form id="form-eab">
+                <label>Issuing Sub-CA ID</label><input id="eab-ca" required />
+                <label>Beschreibung</label><input id="eab-desc" placeholder="Synology NAS01" required />
+                <label>Erlaubte FQDNs / Wildcards (kommagetrennt)</label><input id="eab-domains" placeholder="nas01.intern.lan,*.nas.intern.lan" required />
+                <label>Erlaubte Quell-CIDRs (optional)</label><input id="eab-cidrs" placeholder="10.10.20.0/24" />
+                <button class="btn" type="submit">EAB-Token generieren</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Fertige ACME-Client-Befehle (Pre-Authorized ohne Port 80!)</h3>
+              <div id="eab-snippet" class="codebox"># Nach dem Erstellen erscheinen hier sofort die fertigen Befehle für Synology DSM, win-acme (wacs.exe) und certbot.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: TARGETS -->
+        <section id="tab-targets" class="tab-pane hidden">
+          <div class="card">
+            <h3>Zielsystem-Konnektor einrichten (Direct Push, Lokaler Agent oder Kunden-Site-Relay)</h3>
+            <form id="form-target" class="grid-2">
+              <div>
+                <label>Zielsystem-Name</label><input id="tg-name" placeholder="FortiGate HQ Cluster" required />
+                <label>Konnektor-Typ</label>
+                <select id="tg-type">
+                  <option value="fortigate">FortiGate (FortiOS REST API – SSL-VPN / GUI / VIP)</option>
+                  <option value="fortimail">FortiMail (REST API – SMTP/STARTTLS &amp; Webmail)</option>
+                  <option value="fortipam">FortiPAM (REST API – GUI &amp; PAM-Gateway)</option>
+                  <option value="netscaler">Citrix NetScaler / ADC (NITRO REST API)</option>
+                  <option value="ssh_nginx">NGINX Webserver (SSH + nginx -t + Auto-Rollback)</option>
+                  <option value="ssh_apache">Apache Webserver (SSH + configtest + Auto-Rollback)</option>
+                  <option value="agent_windows_dc">Windows Domain Controller (Agent: LDAPS RootDSE Reload)</option>
+                  <option value="agent_exchange">Microsoft Exchange (Agent: Enable-ExchangeCertificate)</option>
+                  <option value="agent_windows_nps">Windows NPS (Agent: 802.1X RADIUS EAP-Thumbprint)</option>
+                  <option value="agent_windows_rds">Microsoft RDS / Terminalserver (Agent: Gateway/Web/Broker/RDP)</option>
+                  <option value="agent_windows_iis">Microsoft IIS (Agent: SNI HTTPS Binding)</option>
+                  <option value="winrm_jea">Windows Member-Server (Agentless WinRM JEA)</option>
+                  <option value="cloud_webhook">Cloud / Azure Key Vault / Signierter Webhook</option>
+                </select>
+                <label>Ausführungsmodus</label>
+                <select id="tg-mode">
+                  <option value="direct">Direkter Push (LAN / VPN)</option>
+                  <option value="site_relay">Kunden-Site-Relay Agent (kein VPN / keine Inbound-Ports!)</option>
+                  <option value="agent_local">Lokaler Tier-0/1 Agent auf Zielserver</option>
+                </select>
+              </div>
+              <div>
+                <label>Zugewiesene Zertifikats-ID</label><input id="tg-cert" required />
+                <label>Konfiguration (JSON)</label>
+                <textarea id="tg-cfg" rows="3">{"base_url":"https://fw01.intern.lan:8443","vdom":"root","bind_sslvpn":true}</textarea>
+                <label>Geheime Zugangsdaten (JSON – wird AES-256-GCM versiegelt)</label>
+                <textarea id="tg-creds" rows="2">{"api_token":""}</textarea>
+                <button class="btn" type="submit">Zielsystem speichern</button>
+              </div>
+            </form>
+          </div>
+          <div class="card" style="margin-top:1.25rem">
+            <h3>Konfigurierte Zielsysteme</h3>
+            <table id="tbl-targets"><thead><tr><th>Name</th><th>Konnektor</th><th>Modus</th><th>Status</th><th>Rollout</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+
+        <!-- TAB: MONITOR -->
+        <section id="tab-monitor" class="tab-pane hidden">
+          <div class="grid-2">
+            <div class="card">
+              <h3>Sofortiger Live-TLS / STARTTLS Endpunkt-Check</h3>
+              <form id="form-probe">
+                <label>Host / FQDN</label><input id="pr-host" placeholder="mail.firma.ch" required />
+                <label>Port</label><input id="pr-port" type="number" value="443" required />
+                <label>Protokoll</label>
+                <select id="pr-proto">
+                  <option value="https">HTTPS / Generic TLS (443 / 8443 / 10443)</option>
+                  <option value="ldaps">Active Directory LDAPS (636)</option>
+                  <option value="smtp_starttls">SMTP + STARTTLS (25 / 587)</option>
+                  <option value="smtps">SMTPS (465)</option>
+                  <option value="imaps">IMAPS (993)</option>
+                  <option value="rdp_tls">Microsoft RDP / Terminalserver TLS (3389)</option>
+                </select>
+                <label>Erwarteter SHA-256 Thumbprint (optional für Soll/Ist-Abgleich)</label>
+                <input id="pr-expected" placeholder="Leer lassen für reinen Laufzeit-Check" />
+                <button class="btn" type="submit">Live-Zertifikat jetzt prüfen</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Live-Prüfergebnis</h3>
+              <div id="probe-result" class="codebox">Noch keine Prüfung ausgeführt.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: AUDIT -->
+        <section id="tab-audit" class="tab-pane hidden">
+          <div class="card" style="margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <h3 style="margin:0">Manipulationssichere SHA-256 Audit-Hashkette</h3>
+              <p id="audit-verify-msg" style="color:var(--muted);margin:0.35rem 0 0 0">Prüft lückenlos alle Sequenzen und Vorgänger-Hashes.</p>
+            </div>
+            <button id="btn-verify-audit" class="btn">Hashkette kryptografisch verifizieren</button>
+          </div>
+          <div class="card">
+            <table id="tbl-audit"><thead><tr><th>Seq</th><th>Zeitpunkt (UTC)</th><th>Akteur</th><th>Aktion</th><th>Ressource</th><th>SHA-256 Entry-Hash</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
