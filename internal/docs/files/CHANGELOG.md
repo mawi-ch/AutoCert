@@ -6,7 +6,18 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Schritte
-- `0.9.2-alpha`: Automatisierter Hintergrund-Scheduler (TLS-Probes, Auto-Renewal, CRL-Refresh) & Multi-User/Admin-RBAC-Verwaltung inkl. Ausschluss-Schutz für den letzten SuperAdmin.
+- Vorbereitung der ersten Beta-Phase (`0.9.x-beta` / `1.0.0`): Automatisierte E2E-Browser-Tests, Multi-Node-HA-Optionen und erweiterte Entra-ID-Gruppen-Mappings.
+
+---
+
+## [0.9.2-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Automatisierter Hintergrund-Scheduler (`internal/scheduler`, `App.tsx`):** Führt im Hintergrund periodische Live-TLS-Prüfungen (inkl. Incident-Alerting), automatische Zertifikats-Verlängerungen (inkl. Zielsystem-Redeploy) und CRL-Refreshes aus – inkl. Status-Anzeige und *„Scheduler jetzt ausführen“*-Button unter *System & Audit*.
+- **Multi-User & Admin-RBAC-Verwaltung (`handlers_users.go`, `UsersAndRBACView.tsx`, `repository.go`):** Benutzer anlegen, aktivieren/deaktivieren, Rollen zuweisen (`GlobalSuperAdmin`, `GlobalAuditor`, `TenantAdmin`, `PKIOperator`, `DeployOperator`, `TenantAuditor`) sowie strikter **Ausschluss-Schutz** (`ErrLastSuperAdmin` / HTTP `409 Conflict`), sodass der letzte aktive `GlobalSuperAdmin` weder gelöscht noch deaktiviert oder herabgestuft werden kann.
+
+### Verbessert (Changed)
+- **Kürzere Menübezeichnungen (`App.tsx`):** Prägnante deutsche/englische Navigationspunkte (`Öffentl. SSL / DNS`, `Interne CA`, `Windows AD / GPO`, `Tresor (.pfx) & CRL`, `Rollout & Agenten`, `Monitoring & SSO`, `Firewall-Matrix`, `Mandanten`, `Benutzer & RBAC`, `Konto & MFA`, `System & Audit`).
 
 ---
 

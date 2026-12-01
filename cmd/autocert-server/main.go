@@ -34,6 +34,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
+	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
@@ -156,6 +157,9 @@ func main() {
 	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_vcenter"})
 	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_esxi"})
 
+	alerts := monitor.NewAlertDispatcher(repo)
+	sched := scheduler.NewService(repo, pkiEngine, revSvc, pubDisp, deployEngine, alerts, auditLog, 15*time.Minute)
+
 	platform := &api.Platform{
 		Cfg:        cfg,
 		Vault:      vault,
@@ -170,7 +174,8 @@ func main() {
 		CEPCES:     cepCES,
 		ACMEClient: pubACME,
 		Deploy:     deployEngine,
-		Alerts:     monitor.NewAlertDispatcher(repo),
+		Alerts:     alerts,
+		Scheduler:  sched,
 	}
 
 	hardenedTLS := &tls.Config{
@@ -209,6 +214,7 @@ func main() {
 	defer stop()
 
 	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog)
+	sched.Start(ctx)
 
 	go func() {
 		log.Printf("[Admin Web-UI & CLI %s] HTTPS aktiv auf %s", version.Version, cfg.AdminListenAddr)

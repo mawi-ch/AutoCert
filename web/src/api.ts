@@ -20,6 +20,32 @@ export interface UserMe {
   totp_enabled: boolean;
 }
 
+export interface UserAccountItem {
+  id: string;
+  username: string;
+  email: string;
+  tenant_id?: string;
+  global_role?: string;
+  tenant_role?: string;
+  auth_source: string;
+  totp_enabled: boolean;
+  disabled: boolean;
+  created_at: string;
+}
+
+export interface SchedulerStatusItem {
+  enabled: boolean;
+  running: boolean;
+  interval_minutes: number;
+  last_run_at?: string;
+  next_run_at?: string;
+  run_count: number;
+  last_probes_count: number;
+  last_renewed_count: number;
+  last_crls_count: number;
+  last_error?: string;
+}
+
 export interface SystemInfo {
   version: string;
   stage: string;

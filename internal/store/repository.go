@@ -426,6 +426,18 @@ func (r *Repository) ListTenants(scope AccessScope) []*Tenant {
 
 // --- Users ---
 
+var ErrLastSuperAdmin = errors.New("der letzte aktive GlobalSuperAdmin kann nicht gelöscht, deaktiviert oder herabgestuft werden")
+
+func (r *Repository) countActiveSuperAdminsLocked() int {
+	n := 0
+	for _, u := range r.state.Users {
+		if !u.Disabled && u.GlobalRole == "GlobalSuperAdmin" {
+			n++
+		}
+	}
+	return n
+}
+
 func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 	if u.TenantID == "" && !scope.IsSuperAdmin {
 		return ErrTenantAccessDenied
@@ -438,11 +450,44 @@ func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if u.ID == "" {
+		for _, existing := range r.state.Users {
+			if strings.EqualFold(existing.Username, u.Username) {
+				return errors.New("Benutzername existiert bereits")
+			}
+		}
 		u.ID = NewUUID()
 		u.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.Users[u.ID]; exists {
+		if !prev.Disabled && prev.GlobalRole == "GlobalSuperAdmin" && (u.Disabled || u.GlobalRole != "GlobalSuperAdmin") {
+			if r.countActiveSuperAdminsLocked() <= 1 {
+				return ErrLastSuperAdmin
+			}
+		}
 	}
 	cp := *u
 	r.state.Users[u.ID] = &cp
+	return r.persistLocked()
+}
+
+func (r *Repository) DeleteUser(scope AccessScope, userID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	u, ok := r.state.Users[userID]
+	if !ok {
+		return errors.New("Benutzer nicht gefunden")
+	}
+	if u.TenantID == "" && !scope.IsSuperAdmin {
+		return ErrTenantAccessDenied
+	}
+	if u.TenantID != "" {
+		if err := AssertScope(scope, u.TenantID); err != nil {
+			return err
+		}
+	}
+	if !u.Disabled && u.GlobalRole == "GlobalSuperAdmin" && r.countActiveSuperAdminsLocked() <= 1 {
+		return ErrLastSuperAdmin
+	}
+	delete(r.state.Users, userID)
 	return r.persistLocked()
 }
 

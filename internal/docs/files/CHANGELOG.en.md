@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.2-alpha] – 2026-12-01
+
+### Added
+- **Automated Background Scheduler (`internal/scheduler`, `App.tsx`):** Periodically runs live TLS endpoint probes (with incident alerting), internal certificate auto-renewals (with target re-deployment), and CRL refreshes — with live status and a *Run Scheduler Now* trigger under *System & Audit*.
+- **Multi-User & Admin RBAC Management (`handlers_users.go`, `UsersAndRBACView.tsx`, `repository.go`):** Create/update/delete users and assign roles (`GlobalSuperAdmin`, `GlobalAuditor`, `TenantAdmin`, `PKIOperator`, `DeployOperator`, `TenantAuditor`) with strict **last-admin lockout protection** (`ErrLastSuperAdmin` / HTTP `409 Conflict`).
+
+### Changed
+- **Concise Sidebar Labels (`App.tsx`):** Shorter, cleaner navigation labels with ellipsis protection.
+
+---
+
 ## [0.9.1-alpha] – 2026-12-01
 
 ### Added

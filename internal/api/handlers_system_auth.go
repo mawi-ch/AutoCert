@@ -270,6 +270,27 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	})
 }
 
+func (p *Platform) handleSchedulerStatus(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
+	if p.Scheduler == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "running": false})
+		return
+	}
+	writeJSON(w, http.StatusOK, p.Scheduler.Status())
+}
+
+func (p *Platform) handleSchedulerRunNow(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	if claims.GlobalRole != "GlobalSuperAdmin" {
+		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf einen sofortigen Scheduler-Lauf auslösen")
+		return
+	}
+	if p.Scheduler == nil {
+		writeError(w, http.StatusServiceUnavailable, "Scheduler nicht initialisiert")
+		return
+	}
+	st := p.Scheduler.RunOnce(r.Context())
+	writeJSON(w, http.StatusOK, st)
+}
+
 func (p *Platform) handleToggleDBEncryption(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
 		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf die Datenbank-Feldverschlüsselung umschalten")

@@ -19,6 +19,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
+	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/ui"
 	"github.com/mawi-ch/AutoCert/internal/version"
@@ -43,6 +44,7 @@ type Platform struct {
 	ACMEClient *acmeclient.Manager
 	Deploy     *deploy.Engine
 	Alerts     *monitor.AlertDispatcher
+	Scheduler  *scheduler.Service
 }
 
 // BuildAdminHandler erstellt den Handler ausschliesslich für Port 8443 (IP-Allowlist + SecurityHeaders).
@@ -69,6 +71,12 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/system/info", p.withSession(p.handleSystemInfo))
 	mux.HandleFunc("GET /api/v1/system/settings", p.withSession(p.handleGetSystemSettings))
 	mux.HandleFunc("PUT /api/v1/system/settings", p.withSession(p.handleUpdateSystemSettings))
+	mux.HandleFunc("GET /api/v1/system/scheduler/status", p.withSession(p.handleSchedulerStatus))
+	mux.HandleFunc("POST /api/v1/system/scheduler/run", p.withSession(p.handleSchedulerRunNow))
+	mux.HandleFunc("GET /api/v1/users", p.withAuth(auth.PermManageUsers, p.handleListUsers))
+	mux.HandleFunc("POST /api/v1/users", p.withAuth(auth.PermManageUsers, p.handleCreateUser))
+	mux.HandleFunc("PUT /api/v1/users/{id}", p.withAuth(auth.PermManageUsers, p.handleUpdateUser))
+	mux.HandleFunc("DELETE /api/v1/users/{id}", p.withAuth(auth.PermManageUsers, p.handleDeleteUser))
 	mux.HandleFunc("GET /api/v1/system/docs", p.withSession(p.handleGetSystemDocs))
 	mux.HandleFunc("GET /api/v1/system/modules", p.withSession(p.handleGetModules))
 	mux.HandleFunc("POST /api/v1/system/modules", p.withSession(p.handleToggleModules))

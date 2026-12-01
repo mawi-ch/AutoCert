@@ -28,6 +28,8 @@ import {
   HelpCircle,
   Network,
   Laptop,
+  Users,
+  Clock,
 } from "lucide-react";
 import PublicACMEView from "./PublicACMEView";
 import VaultAndCRLView from "./VaultAndCRLView";
@@ -35,6 +37,7 @@ import { TargetsAndAgentsView } from "./TargetsAndAgentsView";
 import { MonitoringAndSSOView } from "./MonitoringAndSSOView";
 import { FirewallMatrixView } from "./FirewallMatrixView";
 import { ADAutoEnrollmentView } from "./ADAutoEnrollmentView";
+import { UsersAndRBACView } from "./UsersAndRBACView";
 import { HelpAndChangelogModal } from "./HelpAndChangelogModal";
 import {
   apiRequest,
@@ -45,6 +48,7 @@ import {
   type UserMe,
   type SystemInfo,
   type SystemSettingsItem,
+  type SchedulerStatusItem,
   type CAItem,
   type CertItem,
   type TargetItem,
@@ -52,7 +56,7 @@ import {
   type MonitoringSummary,
 } from "./api";
 
-type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "ad_enroll" | "vault" | "targets" | "monitoring" | "firewall" | "account" | "system";
+type TabKey = "dashboard" | "tenants" | "users" | "public_acme" | "pki" | "ad_enroll" | "vault" | "targets" | "monitoring" | "firewall" | "account" | "system";
 
 interface ToastMsg {
   id: number;
@@ -152,6 +156,7 @@ export default function App() {
   // Audit Verification & System Settings
   const [auditResult, setAuditResult] = useState<{ valid: boolean; verified_entries: number } | null>(null);
   const [sysSettings, setSysSettings] = useState<SystemSettingsItem | null>(null);
+  const [schedStatus, setSchedStatus] = useState<SchedulerStatusItem | null>(null);
   const [restartPending, setRestartPending] = useState<boolean>(false);
 
   const pushToast = useCallback((kind: "ok" | "err", text: string) => {
@@ -214,15 +219,17 @@ export default function App() {
     async (tok: string) => {
       if (!tok) return;
       try {
-        const [meResp, sysResp, tenantList, settingsResp] = await Promise.all([
+        const [meResp, sysResp, tenantList, settingsResp, schedResp] = await Promise.all([
           apiRequest<UserMe>("/api/v1/auth/me", { token: tok }),
           apiRequest<SystemInfo>("/api/v1/system/info", { token: tok }),
           apiRequest<Tenant[]>("/api/v1/tenants", { token: tok }),
           apiRequest<SystemSettingsItem>("/api/v1/system/settings", { token: tok }).catch(() => null),
+          apiRequest<SchedulerStatusItem>("/api/v1/system/scheduler/status", { token: tok }).catch(() => null),
         ]);
         setMe(meResp);
         setSys(sysResp);
         if (settingsResp) setSysSettings(settingsResp);
+        if (schedResp) setSchedStatus(schedResp);
         const safeTenants = asArray(tenantList);
         setTenants(safeTenants);
 
@@ -583,6 +590,26 @@ export default function App() {
     }
   }
 
+  async function handleRunSchedulerNow() {
+    setBusy(true);
+    try {
+      const out = await apiRequest<SchedulerStatusItem>("/api/v1/system/scheduler/run", { method: "POST" });
+      setSchedStatus(out);
+      pushToast(
+        "ok",
+        t(
+          `Scheduler-Lauf abgeschlossen (Probes: ${out.last_probes_count}, Renewals: ${out.last_renewed_count}, CRLs: ${out.last_crls_count}).`,
+          `Scheduler run completed (Probes: ${out.last_probes_count}, Renewals: ${out.last_renewed_count}, CRLs: ${out.last_crls_count}).`
+        )
+      );
+      await loadTenantScopedData(selectedTenantId, token);
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleVerifyAudit() {
     setBusy(true);
     try {
@@ -623,7 +650,7 @@ export default function App() {
                 {lang.toUpperCase()}
               </button>
               <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
-                v0.9.1-alpha
+                v0.9.2-alpha
               </span>
             </div>
           </div>
@@ -704,33 +731,33 @@ export default function App() {
       items: [
         {
           id: "public_acme",
-          label: lang === "de" ? "Öffentl. SSL & DNS-01" : "Public SSL & DNS-01",
+          label: lang === "de" ? "Öffentl. SSL / DNS" : "Public SSL / DNS",
           icon: <Globe className="w-4 h-4" />,
           badge: sysSettings && !sysSettings.public_acme_enabled ? (lang === "de" ? "AUS" : "OFF") : "DNS-01",
         },
         {
           id: "pki",
-          label: lang === "de" ? "Interne CA & Zertifikate" : "Internal CA & Certs",
+          label: lang === "de" ? "Interne CA" : "Internal CA",
           icon: <Award className="w-4 h-4" />,
           badge: sysSettings && !sysSettings.internal_pki_enabled ? (lang === "de" ? "AUS" : "OFF") : String(cas.length),
         },
         {
           id: "ad_enroll",
-          label: lang === "de" ? "Windows AD Auto-Enroll" : "Windows AD Auto-Enroll",
+          label: lang === "de" ? "Windows AD / GPO" : "Windows AD / GPO",
           icon: <Laptop className="w-4 h-4" />,
           badge: sysSettings && !sysSettings.win_ca_enabled ? (lang === "de" ? "AUS" : "OFF") : (sysSettings?.win_ca_listen_addr || ":8445"),
         },
-        { id: "vault", label: lang === "de" ? "Zertifikatsspeicher (.pfx) & Sperrlisten" : "Cert Vault (.pfx) & CRL", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
+        { id: "vault", label: lang === "de" ? "Tresor (.pfx) & CRL" : "Vault (.pfx) & CRL", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
       ],
     },
     {
       title: lang === "de" ? "Infrastruktur & Netz" : "Infrastructure & Net",
       items: [
-        { id: "targets", label: lang === "de" ? "Server-Rollout & Agenten" : "Targets & Agents", icon: <ServerCog className="w-4 h-4" /> },
-        { id: "monitoring", label: lang === "de" ? "Überwachung, Alarme & Login (SSO)" : "Monitoring, Alerts & SSO", icon: <Activity className="w-4 h-4" /> },
+        { id: "targets", label: lang === "de" ? "Rollout & Agenten" : "Rollout & Agents", icon: <ServerCog className="w-4 h-4" /> },
+        { id: "monitoring", label: lang === "de" ? "Monitoring & SSO" : "Monitoring & SSO", icon: <Activity className="w-4 h-4" /> },
         {
           id: "firewall",
-          label: lang === "de" ? "Firewall-Regeln & Schema" : "Firewall Rules & Map",
+          label: lang === "de" ? "Firewall-Matrix" : "Firewall Matrix",
           icon: <Network className="w-4 h-4" />,
           badge: fwHint ? (lang === "de" ? "! Prüfen" : "! Review") : undefined,
           alert: Boolean(fwHint),
@@ -740,9 +767,10 @@ export default function App() {
     {
       title: "System",
       items: [
-        { id: "tenants", label: lang === "de" ? "Mandanten (Kunden)" : "Tenants (Customers)", icon: <Building2 className="w-4 h-4" />, badge: String(tenants.length) },
-        { id: "account", label: lang === "de" ? "Mein Konto & MFA" : "My Account & MFA", icon: <UserCheck className="w-4 h-4" />, badge: me.totp_enabled ? "MFA" : undefined },
-        { id: "system", label: lang === "de" ? "System, Module & Audit" : "System, Modules & Audit", icon: <Database className="w-4 h-4" /> },
+        { id: "tenants", label: lang === "de" ? "Mandanten" : "Tenants", icon: <Building2 className="w-4 h-4" />, badge: String(tenants.length) },
+        { id: "users", label: lang === "de" ? "Benutzer & RBAC" : "Users & RBAC", icon: <Users className="w-4 h-4" /> },
+        { id: "account", label: lang === "de" ? "Konto & MFA" : "Account & MFA", icon: <UserCheck className="w-4 h-4" />, badge: me.totp_enabled ? "MFA" : undefined },
+        { id: "system", label: lang === "de" ? "System & Audit" : "System & Audit", icon: <Database className="w-4 h-4" /> },
       ],
     },
   ];
@@ -808,13 +836,13 @@ export default function App() {
                             : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent"
                         }`}
                       >
-                        <span className="flex items-center gap-2.5">
-                          {item.icon}
-                          {item.label}
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className="shrink-0">{item.icon}</span>
+                          <span className="truncate">{item.label}</span>
                         </span>
                         {item.badge && (
                           <span
-                            className={`px-2 py-0.5 text-[11px] rounded-full font-semibold ${
+                            className={`shrink-0 ml-2 px-2 py-0.5 text-[11px] rounded-full font-semibold ${
                               item.alert
                                 ? "bg-amber-500 text-slate-950 animate-pulse"
                                 : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
@@ -1743,8 +1771,50 @@ export default function App() {
           )}
 
           {/* ==================== TAB 6: SYSTEM, DB ENCRYPTION & AUDIT ==================== */}
+          {activeTab === "users" && (
+            <UsersAndRBACView
+              lang={lang}
+              isSuperAdmin={Boolean(sys?.is_superadmin)}
+              currentUserId={me.id}
+              tenants={tenants}
+              pushToast={pushToast}
+            />
+          )}
+
           {activeTab === "system" && (
             <div className="space-y-6">
+              {/* Automatisierter Hintergrund-Scheduler */}
+              {schedStatus && (
+                <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-sky-500" />
+                      {t("Automatisierter Hintergrund-Scheduler", "Automated Background Scheduler")}
+                      <span className="px-2 py-0.5 rounded-full text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        {t(`Alle ${schedStatus.interval_minutes} Min.`, `Every ${schedStatus.interval_minutes} min`)}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {t(
+                        "Führt automatisch Live-TLS-Prüfungen (inkl. Alerting), Zertifikats-Auto-Renewals (inkl. Target-Redeploy) und CRL-Refreshes aus.",
+                        "Automatically runs live TLS probes (with alerting), certificate auto-renewals (with target re-deploy), and CRL refreshes."
+                      )}
+                    </p>
+                    <div className="text-xs font-mono text-slate-600 dark:text-slate-300 pt-1">
+                      {t("Läufe:", "Runs:")} {schedStatus.run_count} · Probes: {schedStatus.last_probes_count} · Renewals: {schedStatus.last_renewed_count} · CRLs: {schedStatus.last_crls_count}
+                      {schedStatus.last_run_at ? ` · ${t("Letzter Lauf:", "Last run:")} ${schedStatus.last_run_at.slice(0, 19).replace("T", " ")} UTC` : ""}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRunSchedulerNow}
+                    disabled={busy || !sys?.is_superadmin}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {t("Scheduler jetzt ausführen", "Run Scheduler Now")}
+                  </button>
+                </div>
+              )}
               {/* Modulare PKI-Schalter, Listener-Ports & Betriebsparameter */}
               {sysSettings && (
                 <form
