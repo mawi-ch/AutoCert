@@ -130,6 +130,61 @@ export interface AgentItem {
   created_at: string;
 }
 
+export interface MonitoredEndpointItem {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  protocol: string;
+  sni?: string;
+  expected_cert_id?: string;
+  observed_thumbprint?: string;
+  observed_not_after?: string;
+  days_remaining: number;
+  thumbprint_matches: boolean;
+  chain_valid: boolean;
+  health_state: string;
+  last_checked_at?: string;
+  last_error?: string;
+}
+
+export interface IncidentItem {
+  id: string;
+  dedup_key: string;
+  severity: string;
+  title: string;
+  details: string;
+  state: string;
+  opened_at: string;
+  resolved_at?: string;
+}
+
+export interface AlertChannelConfigItem {
+  tenant_id: string;
+  teams_webhook_url: string;
+  ticket_hook_url: string;
+  ticket_hmac_key?: string;
+  smtp_host_port: string;
+  smtp_from: string;
+  smtp_to: string[];
+}
+
+export interface SSOProviderConfigItem {
+  ad_enabled: boolean;
+  ad_ldaps_host_port: string;
+  ad_domain_suffix: string;
+  ad_insecure_skip_tls: boolean;
+  ad_default_tenant_id: string;
+  ad_default_role: string;
+  entra_enabled: boolean;
+  entra_tenant_id: string;
+  entra_client_id: string;
+  entra_client_secret?: string;
+  entra_redirect_url: string;
+  entra_default_tenant_id: string;
+  entra_default_role: string;
+}
+
 export interface AuditEntry {
   seq: number;
   occurred_at: string;

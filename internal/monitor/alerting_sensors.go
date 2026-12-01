@@ -61,8 +61,38 @@ func (a *AlertDispatcher) ReportRecovery(ctx context.Context, scope store.Access
 }
 
 func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, inc *store.Incident) {
+	teamsURL := a.TeamsWebhookURL
+	ticketURL := a.TicketHookURL
+	ticketKey := a.TicketHMACKey
+	smtpHost := a.SMTPHostPort
+	smtpFrom := a.SMTPFrom
+	smtpTo := a.SMTPTo
+
+	if a.repo != nil && inc.TenantID != "" {
+		if cfg := a.repo.GetAlertConfig(store.AccessScope{IsSuperAdmin: true}, inc.TenantID); cfg != nil {
+			if cfg.TeamsWebhookURL != "" {
+				teamsURL = cfg.TeamsWebhookURL
+			}
+			if cfg.TicketHookURL != "" {
+				ticketURL = cfg.TicketHookURL
+			}
+			if cfg.TicketHMACKey != "" {
+				ticketKey = cfg.TicketHMACKey
+			}
+			if cfg.SMTPHostPort != "" {
+				smtpHost = cfg.SMTPHostPort
+			}
+			if cfg.SMTPFrom != "" {
+				smtpFrom = cfg.SMTPFrom
+			}
+			if len(cfg.SMTPTo) > 0 {
+				smtpTo = cfg.SMTPTo
+			}
+		}
+	}
+
 	// 1. PSA / Ticketsystem Webhook (mit Korrelations-ID & HMAC-SHA256 Signatur)
-	if a.TicketHookURL != "" {
+	if ticketURL != "" {
 		payload, _ := json.Marshal(map[string]any{
 			"event":          eventType,
 			"correlation_id": inc.ID,
@@ -74,11 +104,11 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 			"state":          inc.State,
 			"timestamp":      time.Now().UTC(),
 		})
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.TicketHookURL, bytes.NewReader(payload))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, ticketURL, bytes.NewReader(payload))
 		if err == nil {
 			req.Header.Set("Content-Type", "application/json")
-			if a.TicketHMACKey != "" {
-				mac := hmac.New(sha256.New, []byte(a.TicketHMACKey))
+			if ticketKey != "" {
+				mac := hmac.New(sha256.New, []byte(ticketKey))
 				mac.Write(payload)
 				req.Header.Set("X-AutoCert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 			}
@@ -89,7 +119,7 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 	}
 
 	// 2. Microsoft Teams Workflow / Adaptive Card Webhook
-	if a.TeamsWebhookURL != "" {
+	if teamsURL != "" {
 		card, _ := json.Marshal(map[string]any{
 			"type": "message",
 			"attachments": []map[string]any{
@@ -112,7 +142,7 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 				},
 			},
 		})
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.TeamsWebhookURL, bytes.NewReader(card))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, teamsURL, bytes.NewReader(card))
 		if err == nil {
 			req.Header.Set("Content-Type", "application/json")
 			if resp, dErr := (&http.Client{Timeout: 10 * time.Second}).Do(req); dErr == nil {
@@ -122,9 +152,9 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 	}
 
 	// 3. Klassischer SMTP-Alarm
-	if a.SMTPHostPort != "" && len(a.SMTPTo) > 0 {
+	if smtpHost != "" && len(smtpTo) > 0 {
 		subject := fmt.Sprintf("Subject: [AutoCert %s] %s (%s)\r\n\r\n%s\r\n", strings.ToUpper(inc.Severity), inc.Title, eventType, inc.Details)
-		_ = smtp.SendMail(a.SMTPHostPort, nil, a.SMTPFrom, a.SMTPTo, []byte(subject))
+		_ = smtp.SendMail(smtpHost, nil, smtpFrom, smtpTo, []byte(subject))
 	}
 }
 

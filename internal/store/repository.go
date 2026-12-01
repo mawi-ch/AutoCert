@@ -43,8 +43,10 @@ type persistedState struct {
 	Agents       map[string]*Agent                `json:"agents"`
 	Targets      map[string]*Target               `json:"targets"`
 	AgentJobs    map[string]*AgentJob             `json:"agent_jobs"`
-	Endpoints    map[string]*MonitoredEndpoint    `json:"endpoints"`
-	Incidents    map[string]*Incident             `json:"incidents"`
+	Endpoints     map[string]*MonitoredEndpoint    `json:"endpoints"`
+	Incidents     map[string]*Incident             `json:"incidents"`
+	AlertConfigs  map[string]*AlertChannelConfig   `json:"alert_configs"`
+	SSOConfig     *SSOProviderConfig               `json:"sso_config,omitempty"`
 }
 
 func newEmptyState() persistedState {
@@ -62,6 +64,7 @@ func newEmptyState() persistedState {
 		AgentJobs:    make(map[string]*AgentJob),
 		Endpoints:    make(map[string]*MonitoredEndpoint),
 		Incidents:    make(map[string]*Incident),
+		AlertConfigs: make(map[string]*AlertChannelConfig),
 	}
 }
 
@@ -104,6 +107,9 @@ func (s *persistedState) ensureMaps() {
 	}
 	if s.Incidents == nil {
 		s.Incidents = make(map[string]*Incident)
+	}
+	if s.AlertConfigs == nil {
+		s.AlertConfigs = make(map[string]*AlertChannelConfig)
 	}
 }
 
@@ -1025,6 +1031,105 @@ func (r *Repository) ListEndpoints(scope AccessScope) []*MonitoredEndpoint {
 		}
 	}
 	return out
+}
+
+func (r *Repository) GetEndpoint(scope AccessScope, id string) (*MonitoredEndpoint, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	ep, ok := r.state.Endpoints[id]
+	if !ok {
+		return nil, errors.New("Überwachungsendpunkt nicht gefunden")
+	}
+	if err := AssertScope(scope, ep.TenantID); err != nil {
+		return nil, err
+	}
+	cp := *ep
+	return &cp, nil
+}
+
+func (r *Repository) DeleteEndpoint(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ep, ok := r.state.Endpoints[id]
+	if !ok {
+		return errors.New("Überwachungsendpunkt nicht gefunden")
+	}
+	if err := AssertScope(scope, ep.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.Endpoints, id)
+	return r.persistLocked()
+}
+
+func (r *Repository) ResolveIncidentByID(scope AccessScope, id string) (*Incident, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	inc, ok := r.state.Incidents[id]
+	if !ok {
+		return nil, errors.New("Incident nicht gefunden")
+	}
+	if err := AssertScope(scope, inc.TenantID); err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	inc.State = "resolved"
+	inc.ResolvedAt = &now
+	cp := *inc
+	return &cp, r.persistLocked()
+}
+
+func (r *Repository) GetAlertConfig(scope AccessScope, tenantID string) *AlertChannelConfig {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if err := AssertScope(scope, tenantID); err != nil {
+		return nil
+	}
+	cfg, ok := r.state.AlertConfigs[tenantID]
+	if !ok {
+		return &AlertChannelConfig{TenantID: tenantID, SMTPTo: []string{}}
+	}
+	cp := *cfg
+	if cp.SMTPTo == nil {
+		cp.SMTPTo = []string{}
+	}
+	return &cp
+}
+
+func (r *Repository) SaveAlertConfig(scope AccessScope, cfg *AlertChannelConfig) error {
+	if err := AssertScope(scope, cfg.TenantID); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cfg.UpdatedAt = time.Now().UTC()
+	cp := *cfg
+	if cp.SMTPTo == nil {
+		cp.SMTPTo = []string{}
+	}
+	r.state.AlertConfigs[cfg.TenantID] = &cp
+	return r.persistLocked()
+}
+
+func (r *Repository) GetSSOConfig() *SSOProviderConfig {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.state.SSOConfig == nil {
+		return &SSOProviderConfig{ADDefaultRole: "TenantAuditor", EntraDefaultRole: "TenantAuditor"}
+	}
+	cp := *r.state.SSOConfig
+	return &cp
+}
+
+func (r *Repository) SaveSSOConfig(scope AccessScope, cfg *SSOProviderConfig) error {
+	if !scope.IsSuperAdmin {
+		return ErrTenantAccessDenied
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cfg.UpdatedAt = time.Now().UTC()
+	cp := *cfg
+	r.state.SSOConfig = &cp
+	return r.persistLocked()
 }
 
 func (r *Repository) UpsertIncident(scope AccessScope, inc *Incident) (*Incident, bool, error) {

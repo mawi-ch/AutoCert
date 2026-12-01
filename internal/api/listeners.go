@@ -50,11 +50,16 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 
 	// Unauthentifizierte Login-Endpunkte (geschützt durch IP-Allowlist + Bruteforce-Guard)
 	mux.HandleFunc("POST /api/v1/auth/login", p.handleLogin)
+	mux.HandleFunc("GET /api/v1/auth/sso/providers", p.handlePublicSSOProviders)
+	mux.HandleFunc("GET /api/v1/auth/entra/login", p.handleEntraLoginURL)
 	mux.HandleFunc("GET /api/v1/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "admin-8443", "version": version.Version})
 	})
 
-	// Sitzungs-, Konto-, MFA- & System-Endpunkte (0.2.0-alpha)
+	// Sitzungs-, Konto-, MFA-, SSO- & System-Endpunkte
+	mux.HandleFunc("GET /api/v1/auth/sso/config", p.withSession(p.handleGetSSOConfig))
+	mux.HandleFunc("PUT /api/v1/auth/sso/config", p.withSession(p.handleSaveSSOConfig))
+	mux.HandleFunc("POST /api/v1/auth/sso/test-ad", p.withSession(p.handleTestADLDAPS))
 	mux.HandleFunc("GET /api/v1/auth/me", p.withSession(p.handleAuthMe))
 	mux.HandleFunc("POST /api/v1/auth/change-password", p.withSession(p.handleChangePassword))
 	mux.HandleFunc("POST /api/v1/auth/mfa/setup", p.withSession(p.handleMFASetup))
@@ -125,6 +130,15 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/monitoring/summary", p.withAuth(auth.PermReadTenant, p.handleMonitoringSummary))
 	mux.HandleFunc("GET /api/v1/metrics", p.withAuth(auth.PermReadTenant, p.handlePrometheusMetrics))
 	mux.HandleFunc("POST /api/v1/monitoring/probe", p.withAuth(auth.PermReadTenant, p.handleLiveProbe))
+	mux.HandleFunc("GET /api/v1/monitoring/endpoints", p.withAuth(auth.PermReadTenant, p.handleListEndpoints))
+	mux.HandleFunc("POST /api/v1/monitoring/endpoints", p.withAuth(auth.PermManagePKI, p.handleCreateEndpoint))
+	mux.HandleFunc("POST /api/v1/monitoring/endpoints/{id}/check", p.withAuth(auth.PermReadTenant, p.handleCheckEndpoint))
+	mux.HandleFunc("DELETE /api/v1/monitoring/endpoints/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteEndpoint))
+	mux.HandleFunc("GET /api/v1/monitoring/incidents", p.withAuth(auth.PermReadTenant, p.handleListIncidents))
+	mux.HandleFunc("POST /api/v1/monitoring/incidents/{id}/resolve", p.withAuth(auth.PermManagePKI, p.handleResolveIncident))
+	mux.HandleFunc("GET /api/v1/monitoring/alerts/config", p.withAuth(auth.PermReadTenant, p.handleGetAlertConfig))
+	mux.HandleFunc("PUT /api/v1/monitoring/alerts/config", p.withAuth(auth.PermManagePKI, p.handleSaveAlertConfig))
+	mux.HandleFunc("POST /api/v1/monitoring/alerts/test", p.withAuth(auth.PermManagePKI, p.handleSendTestAlert))
 
 	mux.HandleFunc("GET /api/v1/audit", p.withAuth(auth.PermVerifyAudit, p.handleListAudit))
 	mux.HandleFunc("GET /api/v1/audit/verify", p.withAuth(auth.PermVerifyAudit, p.handleVerifyAudit))

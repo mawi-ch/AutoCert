@@ -221,3 +221,31 @@ type Incident struct {
 	OpenedAt          time.Time  `json:"opened_at"`
 	ResolvedAt        *time.Time `json:"resolved_at,omitempty"`
 }
+
+type AlertChannelConfig struct {
+	TenantID        string   `json:"tenant_id"`
+	TeamsWebhookURL string   `json:"teams_webhook_url"`
+	TicketHookURL   string   `json:"ticket_hook_url"`
+	TicketHMACKey   string   `json:"ticket_hmac_key,omitempty"`
+	SMTPHostPort    string   `json:"smtp_host_port"`
+	SMTPFrom        string   `json:"smtp_from"`
+	SMTPTo          []string `json:"smtp_to"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type SSOProviderConfig struct {
+	ADEnabled          bool      `json:"ad_enabled"`
+	ADLDAPSHostPort    string    `json:"ad_ldaps_host_port"`
+	ADDomainSuffix     string    `json:"ad_domain_suffix"`
+	ADInsecureSkipTLS  bool      `json:"ad_insecure_skip_tls"`
+	ADDefaultTenantID  string    `json:"ad_default_tenant_id"`
+	ADDefaultRole      string    `json:"ad_default_role"`
+	EntraEnabled       bool      `json:"entra_enabled"`
+	EntraTenantID      string    `json:"entra_tenant_id"`
+	EntraClientID      string    `json:"entra_client_id"`
+	EntraClientSecret  string    `json:"entra_client_secret,omitempty"`
+	EntraRedirectURL   string    `json:"entra_redirect_url"`
+	EntraDefaultTenant string    `json:"entra_default_tenant_id"`
+	EntraDefaultRole   string    `json:"entra_default_role"`
+	UpdatedAt          time.Time `json:"updated_at"`
+}

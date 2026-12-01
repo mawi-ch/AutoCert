@@ -5,8 +5,21 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
-## [Unreleased] – Geplante nächste Alpha-Schritte
-- **`0.6.0-alpha`:** Dauerhafte Live-TLS-Endpunkt-Überwachungsliste, Konfigurations-UI für Alarmkanäle (SMTP/M365, Microsoft Teams Adaptive Cards, PSA-Ticket-Webhooks) sowie UI-Verwaltung für Active Directory (LDAPS) & Microsoft Entra ID (OIDC).
+## [Unreleased] – Geplante nächste Schritte
+- Vorbereitung der ersten Beta-Phase (`0.9.x-beta` / `1.0.0`): Automatisierte E2E-Browser-Tests, Multi-Node-HA-Optionen und erweiterte Entra-ID-Gruppen-Mappings.
+
+---
+
+## [0.6.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Dauerhafte Live-TLS-Endpunkt-Überwachung & Incidents (`MonitoringAndSSOView.tsx`, `/api/v1/monitoring/endpoints`):**
+  - Speichern, sofortiges Prüfen und erneutes Validieren beliebiger HTTPS-, LDAPS-, SMTP/STARTTLS-, IMAPS- und RDP-TLS-Endpunkte inkl. Soll-Zertifikat-Thumbprint-Abgleich.
+  - Automatische Incident-Erstellung und Selbstheilungs-Auflösung (`incident.created` / `incident.resolved`) sowie manuelles Schliessen in der WebGUI.
+- **Konfigurations-UI für Alarmkanäle (`/api/v1/monitoring/alerts/config`, `/api/v1/monitoring/alerts/test`):**
+  - Geführte Verwaltung von **Microsoft Teams Adaptive Cards**, **PSA-/Ticketsystem-Webhooks** (inkl. HMAC-SHA256-Signatur) und **SMTP/M365-Alarmen** direkt pro Mandant in PostgreSQL 17 inkl. 1-Klick-Testalarm.
+- **Active Directory (LDAPS) & Microsoft Entra ID (OIDC/PKCE) UI (`/api/v1/auth/sso/config`, `/api/v1/auth/sso/test-ad`):**
+  - Konfigurationsmasken für AD LDAPS (Port 636 inkl. direktem Live-Bind-Test) und Microsoft Entra ID OIDC mit PKCE S256 für `GlobalSuperAdmin`.
 
 ---
 

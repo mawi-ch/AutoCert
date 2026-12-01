@@ -29,6 +29,7 @@ import {
 import PublicACMEView from "./PublicACMEView";
 import VaultAndCRLView from "./VaultAndCRLView";
 import { TargetsAndAgentsView } from "./TargetsAndAgentsView";
+import { MonitoringAndSSOView } from "./MonitoringAndSSOView";
 import {
   apiRequest,
   asArray,
@@ -44,7 +45,7 @@ import {
   type MonitoringSummary,
 } from "./api";
 
-type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "vault" | "targets" | "account" | "system";
+type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "vault" | "targets" | "monitoring" | "account" | "system";
 
 interface ToastMsg {
   id: number;
@@ -646,8 +647,13 @@ export default function App() {
     },
     {
       id: "targets",
-      label: lang === "de" ? "Zielsysteme & TLS-Scanner" : "Targets & TLS Scanner",
+      label: lang === "de" ? "Zielsysteme & Agenten" : "Targets & Agents",
       icon: <ServerCog className="w-4 h-4" />,
+    },
+    {
+      id: "monitoring",
+      label: lang === "de" ? "Monitoring, Alerts & SSO" : "Monitoring, Alerts & SSO",
+      icon: <Activity className="w-4 h-4" />,
     },
     {
       id: "account",
@@ -699,7 +705,7 @@ export default function App() {
               </div>
             </div>
             <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50">
-              {sys?.version || "0.4.0-alpha"}
+              {sys?.version || "0.6.0-alpha"}
             </span>
           </div>
 
@@ -738,9 +744,9 @@ export default function App() {
             <span>Alpha-Entwicklungsstand</span>
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-            Aktiv: <strong>0.4.0-alpha</strong> (Tresor mit .pfx-Export/Import, AD-CS CSR &amp; 5 CRL-Publisher).
+            Aktiv: <strong>0.6.0-alpha</strong> (CH DNS-01, Tresor .pfx, 14 Konnektoren, Agent-Download, Monitoring &amp; SSO).
             <br />
-            Nächster Schritt: <strong>0.5.0-alpha</strong> (Geführte Konnektor-Masken &amp; 1-Klick Agent-Download).
+            Status: Alle Alpha-Meilensteine im Browser &amp; CLI nutzbar.
           </p>
         </div>
       </aside>
@@ -1396,6 +1402,20 @@ export default function App() {
               certs={certs}
               cas={cas}
               targets={targets}
+              onRefresh={async () => {
+                await loadTenantScopedData(selectedTenantId, token);
+              }}
+              pushToast={pushToast}
+            />
+          )}
+
+          {/* ==================== TAB 5: MONITORING, ALERTS & SSO ==================== */}
+          {activeTab === "monitoring" && (
+            <MonitoringAndSSOView
+              tenantId={selectedTenantId}
+              isSuperAdmin={me.global_role === "GlobalSuperAdmin"}
+              tenants={tenants}
+              certs={certs}
               onRefresh={async () => {
                 await loadTenantScopedData(selectedTenantId, token);
               }}
