@@ -1,0 +1,174 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-autocert0040",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-01T13:50:00Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:golang/github.com/mawi-ch/AutoCert@0.4.0-alpha",
+      "name": "AutoCert",
+      "version": "0.4.0-alpha",
+      "description": "Mandantenfähige Enterprise-PKI-, ACME-DNS-01- und Zertifikats-Automatisierungsplattform ohne eingehende Firewall-Ports",
+      "authors": [
+        {
+          "name": "Marco Widmer (mawi-ch)"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgx/v5@v5.7.2",
+      "name": "github.com/jackc/pgx/v5",
+      "version": "v5.7.2",
+      "purl": "pkg:golang/github.com/jackc/pgx/v5@v5.7.2",
+      "scope": "required",
+      "description": "PostgreSQL Driver and Toolkit for Go (Row-Level Security & Connection Pool)",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/crypto@v0.33.0",
+      "name": "golang.org/x/crypto",
+      "version": "v0.33.0",
+      "purl": "pkg:golang/golang.org/x/crypto@v0.33.0",
+      "scope": "required",
+      "description": "Go Supplementary Cryptography Libraries (Argon2id Memory-Hard Hashing)",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/software.sslmate.com/src/go-pkcs12@v0.5.0",
+      "name": "software.sslmate.com/src/go-pkcs12",
+      "version": "v0.5.0",
+      "purl": "pkg:golang/software.sslmate.com/src/go-pkcs12@v0.5.0",
+      "scope": "required",
+      "description": "PKCS#12 (.pfx / .p12) Encoding and Decoding for X.509 Certificates and Private Keys",
+      "licenses": [{ "license": { "id": "BSD-2-Clause" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+      "name": "github.com/jackc/puddle/v2",
+      "version": "v2.2.2",
+      "purl": "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+      "scope": "required",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/sync@v0.11.0",
+      "name": "golang.org/x/sync",
+      "version": "v0.11.0",
+      "purl": "pkg:golang/golang.org/x/sync@v0.11.0",
+      "scope": "required",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/text@v0.22.0",
+      "name": "golang.org/x/text",
+      "version": "v0.22.0",
+      "purl": "pkg:golang/golang.org/x/text@v0.22.0",
+      "scope": "required",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react@19.0.0",
+      "name": "react",
+      "version": "19.0.0",
+      "purl": "pkg:npm/react@19.0.0",
+      "scope": "required",
+      "description": "Embedded SPA UI Library (compiled into static assets at build time)",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-dom@19.0.0",
+      "name": "react-dom",
+      "version": "19.0.0",
+      "purl": "pkg:npm/react-dom@19.0.0",
+      "scope": "required",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/lucide-react@0.475.0",
+      "name": "lucide-react",
+      "version": "0.475.0",
+      "purl": "pkg:npm/lucide-react@0.475.0",
+      "scope": "required",
+      "description": "SVG Icon Set for Enterprise UI",
+      "licenses": [{ "license": { "id": "ISC" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/qrcode@1.5.4",
+      "name": "qrcode",
+      "version": "1.5.4",
+      "purl": "pkg:npm/qrcode@1.5.4",
+      "scope": "required",
+      "description": "Offline TOTP QR-Code Generator in Browser",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tailwindcss@4.0.9",
+      "name": "tailwindcss",
+      "version": "4.0.9",
+      "purl": "pkg:npm/tailwindcss@4.0.9",
+      "scope": "optional",
+      "description": "Build-time CSS Framework (no runtime code)",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/vite@6.2.0",
+      "name": "vite",
+      "version": "6.2.0",
+      "purl": "pkg:npm/vite@6.2.0",
+      "scope": "optional",
+      "description": "Frontend Build Bundler (build-stage only, excluded from runtime image)",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "type": "container",
+      "bom-ref": "pkg:oci/distroless/static-debian12@nonroot",
+      "name": "gcr.io/distroless/static-debian12:nonroot",
+      "version": "nonroot",
+      "purl": "pkg:oci/static-debian12?repository_url=gcr.io/distroless&tag=nonroot",
+      "scope": "required",
+      "description": "Gehärtetes Laufzeit-Container-Image ohne Shell und ohne Paketmanager (UID 65532)"
+    },
+    {
+      "type": "container",
+      "bom-ref": "pkg:oci/postgres@17-alpine",
+      "name": "docker.io/library/postgres:17-alpine",
+      "version": "17-alpine",
+      "purl": "pkg:oci/postgres?repository_url=docker.io/library&tag=17-alpine",
+      "scope": "required",
+      "description": "Isolierte Datenbank-Engine mit Row-Level Security (RLS)",
+      "licenses": [{ "license": { "id": "PostgreSQL" } }]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:golang/github.com/mawi-ch/AutoCert@0.4.0-alpha",
+      "dependsOn": [
+        "pkg:golang/github.com/jackc/pgx/v5@v5.7.2",
+        "pkg:golang/golang.org/x/crypto@v0.33.0",
+        "pkg:golang/software.sslmate.com/src/go-pkcs12@v0.5.0",
+        "pkg:npm/react@19.0.0",
+        "pkg:npm/react-dom@19.0.0",
+        "pkg:npm/lucide-react@0.475.0",
+        "pkg:npm/qrcode@1.5.4",
+        "pkg:oci/distroless/static-debian12@nonroot",
+        "pkg:oci/postgres@17-alpine"
+      ]
+    }
+  ]
+}

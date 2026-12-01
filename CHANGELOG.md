@@ -1,0 +1,62 @@
+# Changelog
+
+Alle relevanten Änderungen an **AutoCert** werden in dieser Datei dokumentiert.
+Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/) (aktuell im **Alpha-Stadium `< 1.0`**).
+
+---
+
+## [Unreleased] – Geplante nächste Alpha-Schritte
+- **`0.5.0-alpha`:** Geführte, typspezifische Zielsystem-Konfigurationsmasken im WebGUI (FortiGate, FortiMail, FortiPAM, Citrix NetScaler NITRO, NGINX/Apache, Windows DC, Exchange, NPS, RDS, IIS) & 1-Klick Agent-Onboarding inkl. direktem Binary-Download (`.exe` / Linux).
+- **`0.6.0-alpha`:** Dauerhafte Live-TLS-Endpunkt-Überwachungsliste, Konfigurations-UI für Alarmkanäle (SMTP/M365, Microsoft Teams Adaptive Cards, PSA-Ticket-Webhooks) sowie UI-Verwaltung für Active Directory (LDAPS) & Microsoft Entra ID (OIDC).
+
+---
+
+## [0.4.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Zertifikats-Tresor (`VaultAndCRLView.tsx` & `/api/v1/certificates/{id}`):** Durchsuchbare Gesamtübersicht aller öffentlichen, internen und importierten Zertifikate inkl. Detail-Modal für Seriennummer, SANs sowie SHA-256- und SHA-1-Thumbprints.
+- **Auditierter PKCS#12 (`.pfx`) & PEM-Export (`internal/pki/pkcs12_bundle.go`):** Export ausgestellter Zertifikate als `.crt`, `fullchain.pem`, `bundle.pem` oder passwortgeschützte **`.pfx`-Datei** (`software.sslmate.com/src/go-pkcs12`). Jeder Private-Key-/PFX-Export ist RBAC-geschützt und erzeugt zwingend einen `cert.private_key_exported`-Eintrag in der SHA-256-Audit-Hashkette.
+- **Zertifikats-Import (`POST /api/v1/certificates/import`):** Datei-Upload bestehender `.pfx`/`.p12`-Archive oder Einfügen von PEM-Zertifikaten inkl. kryptografischer Schlüssel-Paar-Prüfung.
+- **Externe Sub-CA-Aktivierung (`POST /api/v1/pki/cas/{id}/activate`):** Import signierter Sub-CA-Zertifikate aus Microsoft AD CS oder einer bestehenden Offline-Root-CA im WebGUI.
+- **Geführtes CRL-Publisher-Center im WebGUI:** Konfigurationsmasken (ohne Roh-JSON) und Sofort-Übertragung (`Jetzt übertragen`) für alle fünf Sperrlisten-Kanäle (`smb_share`, `ad_ldap_cdp`, `sftp_scp`, `s3_blob`, `webhook_rest`).
+- **EAB-Token-Verwaltung:** Übersicht und sofortige Sperrmöglichkeit (`DELETE /api/v1/acme/eab/{id}`) für interne ACME-Provisioner.
+- **Compliance & Dokumentation:** Einführung von `CHANGELOG.md`, maschinenlesbarer CycloneDX-1.5-SBOM (`SBOM.cdx.json`) sowie `docs/07-sbom-und-komponentenverzeichnis.md`.
+
+### Behoben (Fixed)
+- **Lesbarkeit & Kontrast von Hinweisboxen:** Überarbeitung aller orangen/gelben (`amber`) Hinweis-, Status- und CNAME-Boxen für hohen Kontrast sowohl im Light- als auch im Dark-Mode.
+
+---
+
+## [0.3.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Schweizer (CH) DNS-01 Treiber & Provider-Vorlagen (`internal/acmeclient/provider_catalog.go`):**
+  - Native Go REST-API-Integration für **Infomaniak DNS v2 (CH)** und **Exoscale Cloud DNS v2 (CH – Zürich `ch-dk-2` / Genf `ch-gva-2` mit `EXO2-HMAC-SHA256`)**.
+  - Geführte Schweizer CNAME-Delegations-Vorlagen inkl. Control-Panel-Anleitungen für **Hostpoint**, **cyon (`my.cyon.ch`)**, **Metanet**, **Hoststar** und **Swisscom / SWITCH**.
+  - Erweiterung der DACH-Direkt-APIs um **IONOS DNS v1** und **netcup CCP API** (ergänzend zu Cloudflare, Microsoft Azure DNS, Hetzner, PowerDNS/Infoblox, Windows/BIND RFC 2136 TSIG & Webhook).
+- **Interaktiver CNAME-Delegations-Rechner & Live-DNS-Prüfer (`POST /api/v1/dns-providers/check-cname`):** Berechnet den exakten `_acme-challenge`-CNAME-Record und prüft ihn live im öffentlichen DNS.
+- **Öffentliche ACME-Verwaltung im WebGUI (`PublicACMEView.tsx`):** 1-Klick-Vorlagen für Let's Encrypt Staging/Production, ZeroSSL, Google Trust Services und kommerzielle CAs mit EAB (SwissSign, Sectigo, DigiCert) sowie Wildcard-/FQDN-Bestellmaske.
+
+---
+
+## [0.2.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Komplettes WebGUI-Redesign (`web/`):** Neubau mit **React 19, TypeScript, Vite, Tailwind CSS v4 und Lucide Icons** im Multi-Stage-Docker-Build (statisch via `embed.FS` in `autocert-server` eingebettet, kein Node.js im Laufzeit-Container).
+- **Echte PostgreSQL-17-Persistenz (`internal/store/postgres_persistence.go`):** Transaktionale Speicherung aller Mandanten, CAs, Zertifikate, Benutzer und der kanonischen SHA-256-Audit-Hashkette über `jackc/pgx/v5`.
+- **Ein- und ausschaltbare PostgreSQL-Feldverschlüsselung (`AUTOCERT_DB_ENCRYPTION_ENABLED` & `POST /api/v1/system/encryption`):** Wahlweiser Betrieb mit `AES-256-GCM` Envelope Encryption (`v=1`) oder lesbarem Klartext in PostgreSQL (`v=0`) inklusive verlustfreier Live-Migration im laufenden Betrieb.
+- **Konto- & TOTP-MFA-Assistent:** Passwortwechsel (`Argon2id`) sowie Einrichtung der Zwei-Faktor-Authentifizierung mit direkt im Browser gerendertem QR-Code für Bitwarden / Microsoft Authenticator.
+- **Zentrale Alpha-Versionierung (`internal/version/version.go`):** Einheitliche Versionsausgabe `< 1.0` über Server, CLI, Agent, Healthcheck und UI.
+
+### Behoben (Fixed)
+- **JSON-`null`-Listen behoben:** Alle leeren Listen im Backend geben garantiert `[]` statt `null` zurück.
+- **Session-Guard & Fehler-Toasts:** Automatischer Login-Redirect bei abgelaufenen Sitzungen (`HTTP 401`) und klare Erfolgs-/Fehler-Benachrichtigungen bei jeder Aktion.
+
+---
+
+## [0.1.0-alpha] – 2026-11-30
+
+### Hinzugefügt (Added)
+- Initiale Gesamtarchitektur inkl. Design-Interview (`docs/00-design-interview.md`) und Implementierungsplan (`docs/01-implementierungsplan.md`).
+- Physische **3-Port-Listener-Trennung** (`:8443` Admin HTTPS + IP-Allowlist, `:8444` Interner RFC-8555 ACME & Agent mTLS, `:8080` Read-Only HTTP RFC-5280 CRL & RFC-6960 OCSP).
+- Zweistufige interne PKI (Root-CA mit Offline-Passphrase-Sperre + Issuing Sub-CA + externe CSR-Sub-CA), SHA-256 Audit-Hashkette mit Syslog/CEF-Export, `autocert-cli` und `autocert-agent` (Windows DC LDAPS/RootDSE, Exchange, NPS, RDS, IIS, Linux, Site-Relay & Ed25519 Auto-Updater) sowie Push-Konnektoren für FortiGate, FortiMail, FortiPAM, Citrix NetScaler NITRO, NGINX/Apache, WinRM-JEA und Cloud.

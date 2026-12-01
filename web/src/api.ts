@@ -40,6 +40,8 @@ export interface CAItem {
   ca_type: string;
   key_algorithm: string;
   status: string;
+  cert_pem?: string;
+  chain_pem?: string;
   csr_pem?: string;
   not_after?: string;
 }
@@ -47,12 +49,40 @@ export interface CAItem {
 export interface CertItem {
   id: string;
   name: string;
+  source_type?: string;
   common_name: string;
+  san_dns?: string[];
   profile: string;
   serial_number: string;
   thumbprint_sha256: string;
+  thumbprint_sha1?: string;
   status: string;
+  not_before?: string;
   not_after: string;
+  cert_pem?: string;
+  chain_pem?: string;
+  has_private_key?: boolean;
+}
+
+export interface EABTokenItem {
+  id: string;
+  issuing_ca_id: string;
+  description: string;
+  kid: string;
+  allowed_domains: string[];
+  allow_preauthorized: boolean;
+  revoked: boolean;
+  created_at: string;
+}
+
+export interface CRLPublisherItem {
+  id: string;
+  ca_id: string;
+  name: string;
+  publisher_type: string;
+  last_published_at?: string;
+  last_status?: string;
+  enabled: boolean;
 }
 
 export interface TargetItem {

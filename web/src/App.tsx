@@ -24,8 +24,10 @@ import {
   KeyRound,
   Sparkles,
   Globe,
+  FileKey2,
 } from "lucide-react";
 import PublicACMEView from "./PublicACMEView";
+import VaultAndCRLView from "./VaultAndCRLView";
 import {
   apiRequest,
   asArray,
@@ -41,7 +43,7 @@ import {
   type MonitoringSummary,
 } from "./api";
 
-type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "targets" | "account" | "system";
+type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "vault" | "targets" | "account" | "system";
 
 interface ToastMsg {
   id: number;
@@ -543,8 +545,8 @@ export default function App() {
                 <p className="text-xs text-slate-400">Enterprise PKI &amp; ACME Automation</p>
               </div>
             </div>
-            <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              v0.3.0-alpha
+            <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
+              v0.4.0-alpha
             </span>
           </div>
 
@@ -631,8 +633,14 @@ export default function App() {
     },
     {
       id: "pki",
-      label: lang === "de" ? "Interne PKI & Zertifikate" : "Internal PKI & Certificates",
+      label: lang === "de" ? "Interne PKI & Ausstellung" : "Internal PKI & Issuance",
       icon: <Award className="w-4 h-4" />,
+      badge: String(cas.length),
+    },
+    {
+      id: "vault",
+      label: lang === "de" ? "Tresor (.pfx) & CRL-Push" : "Vault (.pfx) & CRL Push",
+      icon: <FileKey2 className="w-4 h-4" />,
       badge: String(certs.length),
     },
     {
@@ -689,8 +697,8 @@ export default function App() {
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">Zero-Inbound PKI Suite</div>
               </div>
             </div>
-            <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
-              {sys?.version || "0.3.0-alpha"}
+            <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50">
+              {sys?.version || "0.4.0-alpha"}
             </span>
           </div>
 
@@ -728,10 +736,10 @@ export default function App() {
             <Sparkles className="w-3.5 h-3.5" />
             <span>Alpha-Entwicklungsstand</span>
           </div>
-          <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-            Aktiv: <strong>0.3.0-alpha</strong> (CH DNS-Templates, CNAME-Prüfer &amp; Public ACME).
+          <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+            Aktiv: <strong>0.4.0-alpha</strong> (Tresor mit .pfx-Export/Import, AD-CS CSR &amp; 5 CRL-Publisher).
             <br />
-            Nächster Schritt: <strong>0.4.0-alpha</strong> (Zertifikats-Tresor mit .pfx-Export/Import &amp; CRL-Publisher).
+            Nächster Schritt: <strong>0.5.0-alpha</strong> (Geführte Konnektor-Masken &amp; 1-Klick Agent-Download).
           </p>
         </div>
       </aside>
@@ -767,7 +775,7 @@ export default function App() {
                 <Lock className="w-3.5 h-3.5" /> DB: AES-256-GCM
               </span>
             ) : (
-              <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+              <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50">
                 <Unlock className="w-3.5 h-3.5" /> DB: Klartext (v=0)
               </span>
             )}
@@ -812,6 +820,16 @@ export default function App() {
           {activeTab === "public_acme" && (
             <PublicACMEView
               tenantId={selectedTenantId}
+              onChanged={() => loadTenantScopedData(selectedTenantId, token)}
+              pushToast={pushToast}
+            />
+          )}
+
+          {activeTab === "vault" && (
+            <VaultAndCRLView
+              tenantId={selectedTenantId}
+              cas={cas}
+              certs={certs}
               onChanged={() => loadTenantScopedData(selectedTenantId, token)}
               pushToast={pushToast}
             />

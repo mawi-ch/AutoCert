@@ -78,6 +78,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/pki/cas", p.withAuth(auth.PermReadTenant, p.handleListCAs))
 	mux.HandleFunc("POST /api/v1/pki/root-ca", p.withAuth(auth.PermManagePKI, p.handleCreateRootCA))
 	mux.HandleFunc("POST /api/v1/pki/sub-ca", p.withAuth(auth.PermManagePKI, p.handleCreateSubCA))
+	mux.HandleFunc("POST /api/v1/pki/cas/{id}/activate", p.withAuth(auth.PermManagePKI, p.handleActivateExternalSubCA))
 
 	// Öffentliche ACME-Accounts & Schweizer/DACH DNS-01 Provider (0.3.0-alpha)
 	mux.HandleFunc("GET /api/v1/dns-providers/templates", p.withSession(p.handleListDNSTemplates))
@@ -91,11 +92,21 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/acme/accounts/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteACMEAccount))
 
 	mux.HandleFunc("GET /api/v1/certificates", p.withAuth(auth.PermReadTenant, p.handleListCerts))
+	mux.HandleFunc("GET /api/v1/certificates/{id}", p.withAuth(auth.PermReadTenant, p.handleGetCertificateDetail))
 	mux.HandleFunc("POST /api/v1/certificates/public", p.withAuth(auth.PermIssueCert, p.handleOrderPublicCertificate))
 	mux.HandleFunc("POST /api/v1/certificates/internal", p.withAuth(auth.PermIssueCert, p.handleIssueInternalCert))
+	mux.HandleFunc("POST /api/v1/certificates/import", p.withAuth(auth.PermIssueCert, p.handleImportCertificate))
+	mux.HandleFunc("POST /api/v1/certificates/{id}/export", p.withAuth(auth.PermReadTenant, p.handleExportCertificate))
 	mux.HandleFunc("POST /api/v1/certificates/{id}/revoke", p.withAuth(auth.PermRevokeCert, p.handleRevokeCert))
 
+	mux.HandleFunc("GET /api/v1/acme/eab", p.withAuth(auth.PermReadTenant, p.handleListEABTokens))
 	mux.HandleFunc("POST /api/v1/acme/eab", p.withAuth(auth.PermManagePKI, p.handleCreateEAB))
+	mux.HandleFunc("DELETE /api/v1/acme/eab/{id}", p.withAuth(auth.PermManagePKI, p.handleRevokeEABToken))
+
+	mux.HandleFunc("GET /api/v1/crl-publishers", p.withAuth(auth.PermReadTenant, p.handleListCRLPublishers))
+	mux.HandleFunc("POST /api/v1/crl-publishers", p.withAuth(auth.PermManagePKI, p.handleCreateCRLPublisher))
+	mux.HandleFunc("POST /api/v1/crl-publishers/{id}/publish", p.withAuth(auth.PermManagePKI, p.handlePublishCRLNow))
+	mux.HandleFunc("DELETE /api/v1/crl-publishers/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteCRLPublisher))
 
 	mux.HandleFunc("GET /api/v1/targets", p.withAuth(auth.PermReadTenant, p.handleListTargets))
 	mux.HandleFunc("POST /api/v1/targets", p.withAuth(auth.PermDeployTarget, p.handleCreateTarget))

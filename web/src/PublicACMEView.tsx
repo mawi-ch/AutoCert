@@ -290,10 +290,10 @@ export default function PublicACMEView({ tenantId, onChanged, pushToast }: Props
                     >
                       <span>🇨🇭 {t.name}</span>
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] ${
+                        className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                           t.mode === "native_api"
-                            ? "bg-emerald-500/15 text-emerald-400"
-                            : "bg-amber-500/15 text-amber-300"
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
+                            : "bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200"
                         }`}
                       >
                         {t.mode === "native_api" ? "Direkt-API" : "CNAME-Vorlage"}
@@ -406,13 +406,18 @@ export default function PublicACMEView({ tenantId, onChanged, pushToast }: Props
                       </button>
                     </form>
                   ) : (
-                    <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 space-y-2">
-                      <strong>So funktioniert die sichere CNAME-Kopplung für {activeTemplate.name}:</strong>
+                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 space-y-2 leading-relaxed">
+                      <strong className="block text-amber-900 dark:text-amber-300 text-sm">
+                        So funktioniert die sichere CNAME-Kopplung für {activeTemplate.name}:
+                      </strong>
                       <p>
                         1. Lege einmalig einen API-fähigen Challenge-Provider an (z. B.{" "}
                         <strong>Infomaniak DNS (CH)</strong>, <strong>Exoscale (CH)</strong> oder{" "}
                         <strong>Cloudflare</strong>) und trage dort deine Challenge-Zone (z. B.{" "}
-                        <code>acme-auth.mawi.ch</code>) ins Feld <em>Isolierte CNAME-Challenge-Zone</em> ein.
+                        <code className="px-1.5 py-0.5 rounded bg-amber-200/70 dark:bg-slate-950 text-amber-950 dark:text-sky-300">
+                          acme-auth.mawi.ch
+                        </code>
+                        ) ins Feld <em>Isolierte CNAME-Challenge-Zone</em> ein.
                       </p>
                       <p>
                         2. Berechne und prüfe unten im <strong>Live-CNAME-Rechner</strong> den exakten CNAME-Eintrag für
@@ -489,19 +494,19 @@ export default function PublicACMEView({ tenantId, onChanged, pushToast }: Props
               <div
                 className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
                   cnameDiag.delegation_ready
-                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                    : "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                    ? "bg-emerald-50 dark:bg-emerald-950/70 border-emerald-400 dark:border-emerald-500/40 text-emerald-950 dark:text-emerald-100"
+                    : "bg-amber-50 dark:bg-slate-800/90 border-amber-400/70 dark:border-amber-500/50 text-slate-900 dark:text-slate-100"
                 }`}
               >
                 {cnameDiag.delegation_ready ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                 )}
                 <div>
                   <div className="font-semibold">{cnameDiag.message}</div>
                   {cnameDiag.observed_cname && (
-                    <div className="mt-1 font-mono opacity-80">Aktuell im DNS beobachtet: {cnameDiag.observed_cname}</div>
+                    <div className="mt-1 font-mono opacity-90">Aktuell im DNS beobachtet: {cnameDiag.observed_cname}</div>
                   )}
                 </div>
               </div>
@@ -693,7 +698,7 @@ export default function PublicACMEView({ tenantId, onChanged, pushToast }: Props
           </div>
 
           {accounts.length === 0 || providers.length === 0 ? (
-            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+            <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 leading-relaxed">
               Bitte lege zuerst unter Reiter <strong>1. DNS-01 Provider</strong> mindestens einen API-Provider und unter{" "}
               <strong>2. Öffentliche CAs</strong> mindestens einen ACME-Account an.
             </div>

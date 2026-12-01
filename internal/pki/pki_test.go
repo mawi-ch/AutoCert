@@ -138,4 +138,25 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	if acmeserver.MatchesDomainPolicy("dc01.alpha.intern", []string{"*.app.alpha.intern"}) {
 		t.Fatal("nicht erlaubte Domain fälschlich akzeptiert")
 	}
+
+	// 5. PKCS#12 (.pfx) Export & Re-Import Roundtrip prüfen (0.4.0-alpha)
+	srvCert, err := engine.IssueCertificate(tScope, tenant.ID, subCA.ID, "Web Portal", "tls_server", "portal.alpha.intern", []string{"portal.alpha.intern"}, nil, "ECDSA-P256", 90)
+	if err != nil {
+		t.Fatalf("IssueCertificate für PFX-Test fehlgeschlagen: %v", err)
+	}
+	privPEM, err := vault.OpenTenantSecret(tenant.ID, tenant.WrappedDEK, "cert_key", srvCert.ID, srvCert.PrivateKeySealed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pfxBytes, err := pki.ExportPKCS12(srvCert.CertPEM, srvCert.ChainPEM, string(privPEM), "SwissPfx#2026")
+	if err != nil || len(pfxBytes) == 0 {
+		t.Fatalf("ExportPKCS12 fehlgeschlagen: %v", err)
+	}
+	reimported, err := engine.ImportCertificate(tScope, tenant.ID, "Reimported PFX", pfxBytes, "SwissPfx#2026", "", "", "")
+	if err != nil {
+		t.Fatalf("ImportCertificate (PFX) fehlgeschlagen: %v", err)
+	}
+	if reimported.ThumbprintSHA256 != srvCert.ThumbprintSHA256 || reimported.PrivateKeySealed == nil {
+		t.Fatalf("PFX-Roundtrip Thumbprint oder PrivateKey stimmt nicht überein")
+	}
 }

@@ -517,12 +517,19 @@ func (r *Repository) GetCABySlugUnauthenticated(caSlug string) (*CertificateAuth
 	return nil, errors.New("CA nicht gefunden")
 }
 
+func matchesTenantFilter(scope AccessScope, itemTenantID string) bool {
+	if scope.TenantID != "" {
+		return itemTenantID == scope.TenantID
+	}
+	return scope.IsSuperAdmin
+}
+
 func (r *Repository) ListCAs(scope AccessScope) []*CertificateAuthority {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]*CertificateAuthority, 0)
 	for _, ca := range r.state.CAs {
-		if scope.IsSuperAdmin || ca.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, ca.TenantID) {
 			cp := *ca
 			out = append(out, &cp)
 		}
@@ -566,7 +573,7 @@ func (r *Repository) ListCertificates(scope AccessScope) []*Certificate {
 	defer r.mu.RUnlock()
 	out := make([]*Certificate, 0)
 	for _, c := range r.state.Certificates {
-		if scope.IsSuperAdmin || c.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, c.TenantID) {
 			cp := *c
 			out = append(out, &cp)
 		}
@@ -621,7 +628,7 @@ func (r *Repository) ListDNSProviders(scope AccessScope) []*DNSProvider {
 	defer r.mu.RUnlock()
 	out := make([]*DNSProvider, 0)
 	for _, p := range r.state.DNSProviders {
-		if scope.IsSuperAdmin || p.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, p.TenantID) {
 			cp := *p
 			out = append(out, &cp)
 		}
@@ -691,7 +698,7 @@ func (r *Repository) ListACMEAccounts(scope AccessScope) []*ACMEAccount {
 	defer r.mu.RUnlock()
 	out := make([]*ACMEAccount, 0)
 	for _, acc := range r.state.ACMEAccounts {
-		if scope.IsSuperAdmin || acc.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, acc.TenantID) {
 			cp := *acc
 			out = append(out, &cp)
 		}
@@ -745,12 +752,26 @@ func (r *Repository) ListEABTokens(scope AccessScope) []*EABToken {
 	defer r.mu.RUnlock()
 	out := make([]*EABToken, 0)
 	for _, t := range r.state.EABTokens {
-		if scope.IsSuperAdmin || t.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, t.TenantID) {
 			cp := *t
 			out = append(out, &cp)
 		}
 	}
 	return out
+}
+
+func (r *Repository) RevokeEABToken(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.state.EABTokens[id]
+	if !ok {
+		return errors.New("EAB-Token nicht gefunden")
+	}
+	if err := AssertScope(scope, t.TenantID); err != nil {
+		return err
+	}
+	t.Revoked = true
+	return r.persistLocked()
 }
 
 // --- CRL Publishers, Targets, Agents, Jobs, Endpoints & Incidents ---
@@ -775,12 +796,40 @@ func (r *Repository) ListPublishersByCA(scope AccessScope, caID string) []*CRLPu
 	defer r.mu.RUnlock()
 	out := make([]*CRLPublisher, 0)
 	for _, p := range r.state.Publishers {
-		if (scope.IsSuperAdmin || p.TenantID == scope.TenantID) && (caID == "" || p.CAID == caID) {
+		if matchesTenantFilter(scope, p.TenantID) && (caID == "" || p.CAID == caID) {
 			cp := *p
 			out = append(out, &cp)
 		}
 	}
 	return out
+}
+
+func (r *Repository) GetPublisher(scope AccessScope, id string) (*CRLPublisher, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	p, ok := r.state.Publishers[id]
+	if !ok {
+		return nil, errors.New("CRL-Publisher nicht gefunden")
+	}
+	if err := AssertScope(scope, p.TenantID); err != nil {
+		return nil, err
+	}
+	cp := *p
+	return &cp, nil
+}
+
+func (r *Repository) DeletePublisher(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.state.Publishers[id]
+	if !ok {
+		return errors.New("CRL-Publisher nicht gefunden")
+	}
+	if err := AssertScope(scope, p.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.Publishers, id)
+	return r.persistLocked()
 }
 
 func (r *Repository) SaveTarget(scope AccessScope, t *Target) error {
@@ -817,7 +866,7 @@ func (r *Repository) ListTargets(scope AccessScope) []*Target {
 	defer r.mu.RUnlock()
 	out := make([]*Target, 0)
 	for _, t := range r.state.Targets {
-		if scope.IsSuperAdmin || t.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, t.TenantID) {
 			cp := *t
 			out = append(out, &cp)
 		}
@@ -845,7 +894,7 @@ func (r *Repository) ListAgents(scope AccessScope) []*Agent {
 	defer r.mu.RUnlock()
 	out := make([]*Agent, 0)
 	for _, a := range r.state.Agents {
-		if scope.IsSuperAdmin || a.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, a.TenantID) {
 			cp := *a
 			out = append(out, &cp)
 		}
@@ -924,7 +973,7 @@ func (r *Repository) ListEndpoints(scope AccessScope) []*MonitoredEndpoint {
 	defer r.mu.RUnlock()
 	out := make([]*MonitoredEndpoint, 0)
 	for _, ep := range r.state.Endpoints {
-		if scope.IsSuperAdmin || ep.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, ep.TenantID) {
 			cp := *ep
 			out = append(out, &cp)
 		}
@@ -980,7 +1029,7 @@ func (r *Repository) ListIncidents(scope AccessScope) []*Incident {
 	defer r.mu.RUnlock()
 	out := make([]*Incident, 0)
 	for _, inc := range r.state.Incidents {
-		if scope.IsSuperAdmin || inc.TenantID == scope.TenantID {
+		if matchesTenantFilter(scope, inc.TenantID) {
 			cp := *inc
 			out = append(out, &cp)
 		}

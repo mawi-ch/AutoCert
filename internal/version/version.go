@@ -1,6 +1,6 @@
 package version
 
 const (
-	Version = "0.3.0-alpha"
+	Version = "0.4.0-alpha"
 	Stage   = "alpha"
 )
