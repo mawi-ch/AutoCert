@@ -90,7 +90,44 @@ export interface TargetItem {
   name: string;
   connector_type: string;
   execution_mode: string;
+  agent_id?: string;
+  assigned_cert_id?: string;
+  last_deployed_at?: string;
   last_deploy_status?: string;
+}
+
+export interface TargetFieldSpec {
+  key: string;
+  label: string;
+  input_type: "text" | "password" | "number" | "checkbox" | "textarea";
+  required: boolean;
+  default_val?: string | number | boolean;
+  placeholder?: string;
+  hint?: string;
+}
+
+export interface TargetTemplate {
+  type: string;
+  name: string;
+  category: "appliance" | "webserver_cloud" | "agent_local";
+  default_mode: "direct" | "site_relay" | "agent_local";
+  supports_site_relay: boolean;
+  description: string;
+  config_fields: TargetFieldSpec[];
+  credential_fields: TargetFieldSpec[];
+}
+
+export interface AgentItem {
+  id: string;
+  name: string;
+  hostname: string;
+  os_arch: string;
+  version?: string;
+  is_site_relay: boolean;
+  mtls_cert_thumbprint?: string;
+  status: string;
+  last_seen_at?: string;
+  created_at: string;
 }
 
 export interface AuditEntry {
@@ -199,6 +236,26 @@ export async function apiRequest<T>(
     throw new Error(data.error || `Anfrage fehlgeschlagen (HTTP ${res.status})`);
   }
   return data as T;
+}
+
+export async function downloadAuthorizedFile(path: string, filename: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  const tok = sessionStorage.getItem("autocert_token") ?? "";
+  const tid = sessionStorage.getItem("autocert_tenant") ?? "";
+  if (tok) headers["Authorization"] = `Bearer ${tok}`;
+  if (tid) headers["X-Tenant-ID"] = tid;
+  const res = await fetch(path, { headers });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || `Download fehlgeschlagen (HTTP ${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 export function previewSlug(raw: string): string {

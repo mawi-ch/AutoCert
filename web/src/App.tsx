@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import PublicACMEView from "./PublicACMEView";
 import VaultAndCRLView from "./VaultAndCRLView";
+import { TargetsAndAgentsView } from "./TargetsAndAgentsView";
 import {
   apiRequest,
   asArray,
@@ -1388,69 +1389,18 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== TAB 4: TARGETS & LIVE SCANNER ==================== */}
+          {/* ==================== TAB 4: TARGETS, AGENTS & LIVE SCANNER ==================== */}
           {activeTab === "targets" && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Search className="w-4 h-4 text-sky-400" /> Live-TLS / STARTTLS / LDAPS / RDP Scanner
-                </h3>
-                <p className="text-xs text-slate-400 mb-4">
-                  Prüft in Echtzeit das ausgelieferte Zertifikat, die Kette und die verbleibende Laufzeit eines Servers.
-                </p>
-                <form onSubmit={handleRunProbe} className="space-y-3">
-                  <div className="grid grid-cols-3 gap-3">
-                    <input
-                      value={probeHost}
-                      onChange={(e) => setProbeHost(e.target.value)}
-                      placeholder="github.com"
-                      required
-                      className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-                    />
-                    <input
-                      type="number"
-                      value={probePort}
-                      onChange={(e) => setProbePort(Number(e.target.value))}
-                      required
-                      className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-                    />
-                  </div>
-                  <select
-                    value={probeProto}
-                    onChange={(e) => setProbeProto(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-                  >
-                    <option value="https">HTTPS / SSL-VPN / Web (443, 8443, 10443)</option>
-                    <option value="ldaps">Active Directory LDAPS (636)</option>
-                    <option value="smtp_starttls">Mailserver SMTP + STARTTLS (25, 587)</option>
-                    <option value="imaps">IMAPS (993)</option>
-                    <option value="rdp_tls">Microsoft RDP / Terminalserver TLS (3389)</option>
-                  </select>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
-                  >
-                    Endpunkt jetzt live prüfen
-                  </button>
-                </form>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-3">Live-Messergebnis</h3>
-                {probeOut ? (
-                  <pre className="p-4 rounded-xl bg-slate-950 text-xs text-emerald-300 overflow-x-auto">
-                    {JSON.stringify(probeOut, null, 2)}
-                  </pre>
-                ) : (
-                  <p className="text-sm text-slate-400">
-                    Klicke links auf „Endpunkt jetzt live prüfen“ (z. B. <code>github.com:443</code>). Die geführten
-                    Zielsystem-Assistenten für FortiGate, NetScaler, Exchange, DC &amp; NPS folgen planmässig in{" "}
-                    <code>0.5.0-alpha</code> ({targets.length} Zielsysteme gespeichert).
-                  </p>
-                )}
-              </div>
-            </div>
+            <TargetsAndAgentsView
+              tenantId={selectedTenantId}
+              certs={certs}
+              cas={cas}
+              targets={targets}
+              onRefresh={async () => {
+                await loadTenantScopedData(selectedTenantId, token);
+              }}
+              pushToast={pushToast}
+            />
           )}
 
           {/* ==================== TAB 5: ACCOUNT & MFA ==================== */}

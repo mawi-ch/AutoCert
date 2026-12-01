@@ -6,8 +6,20 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Alpha-Schritte
-- **`0.5.0-alpha`:** Geführte, typspezifische Zielsystem-Konfigurationsmasken im WebGUI (FortiGate, FortiMail, FortiPAM, Citrix NetScaler NITRO, NGINX/Apache, Windows DC, Exchange, NPS, RDS, IIS) & 1-Klick Agent-Onboarding inkl. direktem Binary-Download (`.exe` / Linux).
 - **`0.6.0-alpha`:** Dauerhafte Live-TLS-Endpunkt-Überwachungsliste, Konfigurations-UI für Alarmkanäle (SMTP/M365, Microsoft Teams Adaptive Cards, PSA-Ticket-Webhooks) sowie UI-Verwaltung für Active Directory (LDAPS) & Microsoft Entra ID (OIDC).
+
+---
+
+## [0.5.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Geführter Zielsystem-Assistent (`TargetsAndAgentsView.tsx` & `GET /api/v1/targets/templates`):** Typspezifische Konfigurationsmasken ohne Roh-JSON für alle 14 Zielsystem-Konnektoren in drei Kategorien:
+  - *Firewalls & ADC:* Fortinet FortiGate (REST API v2), FortiMail, FortiPAM, Citrix NetScaler / ADC (NITRO API).
+  - *Web & Cloud:* NGINX (SSH inkl. `nginx -t` & Rollback), Apache HTTPD (SSH), Windows WinRM JEA, Azure Key Vault / Signierter Cloud-Webhook.
+  - *Windows/Linux-Agent (Tier-0/1):* Windows Domain Controller (LDAPS + KDC RootDSE), Microsoft Exchange (SMTP/IIS/IMAP), Windows NPS (RADIUS 802.1X), Microsoft RDS / Terminalserver, Microsoft IIS SNI-Binding sowie lokale Linux-Dienste.
+- **Zertifikatszuweisung & 1-Klick-Rollout (`PUT /api/v1/targets/{id}/assign`, `DELETE /api/v1/targets/{id}`):** Nachträgliche Zuweisung ausgestellter oder importierter Zertifikate pro Zielsystem inkl. direkter Ausrollung (`direct`), Ausführung über Site-Relay (`site_relay`) oder lokalem Agent (`agent_local`).
+- **1-Klick Agent-Onboarding & Binary-Download (`GET /api/v1/agents/releases/{file}`, `POST /api/v1/agents`):** Direkter Download der im Container gebauten `autocert-agent-windows-amd64.exe` und `autocert-agent-linux-amd64` Binaries aus der WebGUI, optionale Sofort-Ausstellung eines mTLS-Client-Zertifikats (`agent.crt`, `agent.key`, `ca.crt`) sowie fertige PowerShell-/Linux-Startbefehle.
+- **Agent-Heartbeat & Online-Status:** Automatische Aktualisierung von `last_seen_at`, `version` und `os_arch` beim Polling auf Port `8444`.
 
 ---
 

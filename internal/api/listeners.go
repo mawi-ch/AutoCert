@@ -108,9 +108,19 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/crl-publishers/{id}/publish", p.withAuth(auth.PermManagePKI, p.handlePublishCRLNow))
 	mux.HandleFunc("DELETE /api/v1/crl-publishers/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteCRLPublisher))
 
+	mux.HandleFunc("GET /api/v1/targets/templates", p.withSession(p.handleListTargetTemplates))
 	mux.HandleFunc("GET /api/v1/targets", p.withAuth(auth.PermReadTenant, p.handleListTargets))
 	mux.HandleFunc("POST /api/v1/targets", p.withAuth(auth.PermDeployTarget, p.handleCreateTarget))
+	mux.HandleFunc("PUT /api/v1/targets/{id}/assign", p.withAuth(auth.PermDeployTarget, p.handleAssignTargetCert))
 	mux.HandleFunc("POST /api/v1/targets/{id}/deploy", p.withAuth(auth.PermDeployTarget, p.handleDeployTarget))
+	mux.HandleFunc("DELETE /api/v1/targets/{id}", p.withAuth(auth.PermDeployTarget, p.handleDeleteTarget))
+
+	mux.HandleFunc("GET /api/v1/agents", p.withAuth(auth.PermReadTenant, p.handleListAgents))
+	mux.HandleFunc("POST /api/v1/agents", p.withAuth(auth.PermManagePKI, p.handleCreateAgent))
+	mux.HandleFunc("DELETE /api/v1/agents/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteAgent))
+	mux.HandleFunc("GET /api/v1/agents/releases/{file}", p.withSession(func(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
+		p.handleDownloadAgentBinary(w, r)
+	}))
 
 	mux.HandleFunc("GET /api/v1/monitoring/summary", p.withAuth(auth.PermReadTenant, p.handleMonitoringSummary))
 	mux.HandleFunc("GET /api/v1/metrics", p.withAuth(auth.PermReadTenant, p.handlePrometheusMetrics))
@@ -418,11 +428,13 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.created", "target", tg.ID, map[string]string{"type": tg.ConnectorType, "mode": tg.ExecutionMode})
+	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusCreated, tg)
 }
 
 func (p *Platform) handleDeployTarget(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	res, err := p.Deploy.DeployToTarget(r.Context(), scope, r.PathValue("id"))
+	p.Repo.SyncAudit()
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
@@ -489,6 +501,13 @@ func (p *Platform) handleVerifyAudit(w http.ResponseWriter, _ *http.Request, _ *
 
 func (p *Platform) handleAgentLeaseJobs(w http.ResponseWriter, r *http.Request) {
 	agentID := r.PathValue("agentID")
+	var hb struct {
+		Version string `json:"version"`
+		OSArch  string `json:"os_arch"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&hb)
+	p.Repo.TouchAgentHeartbeat(agentID, hb.Version, hb.OSArch)
+
 	jobs := p.Repo.LeaseAgentJobs(agentID)
 	if jobs == nil {
 		jobs = []*store.AgentJob{}

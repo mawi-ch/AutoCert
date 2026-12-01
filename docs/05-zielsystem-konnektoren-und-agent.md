@@ -1,5 +1,7 @@
 # 05 – Zielsystem-Konnektoren, Windows/Linux-Agent & Site-Relay
 
+> **Stand `0.5.0-alpha`:** Alle 14 Zielsystem-Konnektoren sowie das 1-Klick Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) und mTLS-Client-Zertifikatserzeugung sind vollständig über den Reiter **„Zielsysteme & Live-Scan“** in der WebGUI (ohne manuelles JSON) bedienbar.
+
 ## 1. Übersicht der Verteilmodelle
 
 1. **`direct` (Agentless Push):** AutoCert installiert das Zertifikat direkt per HTTPS-REST-API oder SSH (ideal für Appliances im selben Netz/VPN).

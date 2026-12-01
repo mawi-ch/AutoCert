@@ -874,6 +874,20 @@ func (r *Repository) ListTargets(scope AccessScope) []*Target {
 	return out
 }
 
+func (r *Repository) DeleteTarget(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.state.Targets[id]
+	if !ok {
+		return errors.New("Zielsystem nicht gefunden")
+	}
+	if err := AssertScope(scope, t.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.Targets, id)
+	return r.persistLocked()
+}
+
 func (r *Repository) SaveAgent(scope AccessScope, a *Agent) error {
 	if err := AssertScope(scope, a.TenantID); err != nil {
 		return err
@@ -900,6 +914,38 @@ func (r *Repository) ListAgents(scope AccessScope) []*Agent {
 		}
 	}
 	return out
+}
+
+func (r *Repository) DeleteAgent(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.state.Agents[id]
+	if !ok {
+		return errors.New("Agent nicht gefunden")
+	}
+	if err := AssertScope(scope, a.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.Agents, id)
+	return r.persistLocked()
+}
+
+func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.state.Agents[agentID]
+	if !ok {
+		return
+	}
+	a.LastSeenAt = time.Now().UTC()
+	a.Status = "online"
+	if version != "" {
+		a.Version = version
+	}
+	if osArch != "" {
+		a.OSArch = osArch
+	}
+	_ = r.persistLocked()
 }
 
 func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
