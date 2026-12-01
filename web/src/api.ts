@@ -85,6 +85,53 @@ export interface MonitoringSummary {
   unhealthy_targets: number;
 }
 
+export interface ProviderField {
+  key: string;
+  label: string;
+  placeholder: string;
+  secret: boolean;
+  required: boolean;
+}
+
+export interface ProviderTemplate {
+  code: string;
+  name: string;
+  region: "CH" | "DACH" | "GLOBAL";
+  mode: "native_api" | "cname_guide";
+  summary: string;
+  panel_steps?: string[];
+  fields: ProviderField[];
+}
+
+export interface DNSProviderItem {
+  id: string;
+  name: string;
+  provider_code: string;
+  challenge_alias_domain?: string;
+  propagation_timeout_seconds: number;
+  storage_mode: string;
+  created_at: string;
+}
+
+export interface ACMEAccountItem {
+  id: string;
+  name: string;
+  directory_url: string;
+  email: string;
+  eab_kid?: string;
+  created_at: string;
+}
+
+export interface CNAMEDiagnostic {
+  domain: string;
+  acme_record_fqdn: string;
+  expected_target_fqdn?: string;
+  observed_cname?: string;
+  observed_txt: string[];
+  delegation_ready: boolean;
+  message: string;
+}
+
 export function asArray<T>(val: T[] | null | undefined): T[] {
   return Array.isArray(val) ? val : [];
 }

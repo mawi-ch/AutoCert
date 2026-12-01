@@ -23,7 +23,9 @@ import {
   Search,
   KeyRound,
   Sparkles,
+  Globe,
 } from "lucide-react";
+import PublicACMEView from "./PublicACMEView";
 import {
   apiRequest,
   asArray,
@@ -39,7 +41,7 @@ import {
   type MonitoringSummary,
 } from "./api";
 
-type TabKey = "dashboard" | "tenants" | "pki" | "targets" | "account" | "system";
+type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "targets" | "account" | "system";
 
 interface ToastMsg {
   id: number;
@@ -542,7 +544,7 @@ export default function App() {
               </div>
             </div>
             <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              v0.2.0-alpha
+              v0.3.0-alpha
             </span>
           </div>
 
@@ -622,8 +624,14 @@ export default function App() {
       badge: String(tenants.length),
     },
     {
+      id: "public_acme",
+      label: lang === "de" ? "Öffentl. ACME & CH-DNS" : "Public ACME & CH-DNS",
+      icon: <Globe className="w-4 h-4" />,
+      badge: "CH",
+    },
+    {
       id: "pki",
-      label: lang === "de" ? "PKI, ACME & Zertifikate" : "PKI, ACME & Certificates",
+      label: lang === "de" ? "Interne PKI & Zertifikate" : "Internal PKI & Certificates",
       icon: <Award className="w-4 h-4" />,
       badge: String(certs.length),
     },
@@ -682,7 +690,7 @@ export default function App() {
               </div>
             </div>
             <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
-              {sys?.version || "0.2.0-alpha"}
+              {sys?.version || "0.3.0-alpha"}
             </span>
           </div>
 
@@ -721,9 +729,9 @@ export default function App() {
             <span>Alpha-Entwicklungsstand</span>
           </div>
           <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-            Aktiv: <strong>0.2.0-alpha</strong> (Postgres RLS, schaltbare DB-Crypto &amp; React-UI).
+            Aktiv: <strong>0.3.0-alpha</strong> (CH DNS-Templates, CNAME-Prüfer &amp; Public ACME).
             <br />
-            Nächster Schritt: <strong>0.3.0-alpha</strong> (CH DNS-Templates Infomaniak, Hostpoint, cyon, Exoscale &amp; Let&apos;s Encrypt).
+            Nächster Schritt: <strong>0.4.0-alpha</strong> (Zertifikats-Tresor mit .pfx-Export/Import &amp; CRL-Publisher).
           </p>
         </div>
       </aside>
@@ -801,6 +809,14 @@ export default function App() {
         {/* Page Content */}
         <main className="p-6 max-w-7xl w-full mx-auto space-y-6">
           {/* ==================== TAB 1: DASHBOARD ==================== */}
+          {activeTab === "public_acme" && (
+            <PublicACMEView
+              tenantId={selectedTenantId}
+              onChanged={() => loadTenantScopedData(selectedTenantId, token)}
+              pushToast={pushToast}
+            />
+          )}
+
           {activeTab === "dashboard" && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-4">

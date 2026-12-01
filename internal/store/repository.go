@@ -629,6 +629,90 @@ func (r *Repository) ListDNSProviders(scope AccessScope) []*DNSProvider {
 	return out
 }
 
+func (r *Repository) GetDNSProvider(scope AccessScope, id string) (*DNSProvider, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	p, ok := r.state.DNSProviders[id]
+	if !ok {
+		return nil, errors.New("DNS-Provider nicht gefunden")
+	}
+	if err := AssertScope(scope, p.TenantID); err != nil {
+		return nil, err
+	}
+	cp := *p
+	return &cp, nil
+}
+
+func (r *Repository) DeleteDNSProvider(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.state.DNSProviders[id]
+	if !ok {
+		return errors.New("DNS-Provider nicht gefunden")
+	}
+	if err := AssertScope(scope, p.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.DNSProviders, id)
+	return r.persistLocked()
+}
+
+func (r *Repository) SaveACMEAccount(scope AccessScope, acc *ACMEAccount) error {
+	if err := AssertScope(scope, acc.TenantID); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if acc.ID == "" {
+		acc.ID = NewUUID()
+		acc.CreatedAt = time.Now().UTC()
+	}
+	cp := *acc
+	r.state.ACMEAccounts[acc.ID] = &cp
+	return r.persistLocked()
+}
+
+func (r *Repository) GetACMEAccount(scope AccessScope, id string) (*ACMEAccount, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	acc, ok := r.state.ACMEAccounts[id]
+	if !ok {
+		return nil, errors.New("ACME-Account nicht gefunden")
+	}
+	if err := AssertScope(scope, acc.TenantID); err != nil {
+		return nil, err
+	}
+	cp := *acc
+	return &cp, nil
+}
+
+func (r *Repository) ListACMEAccounts(scope AccessScope) []*ACMEAccount {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*ACMEAccount, 0)
+	for _, acc := range r.state.ACMEAccounts {
+		if scope.IsSuperAdmin || acc.TenantID == scope.TenantID {
+			cp := *acc
+			out = append(out, &cp)
+		}
+	}
+	return out
+}
+
+func (r *Repository) DeleteACMEAccount(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	acc, ok := r.state.ACMEAccounts[id]
+	if !ok {
+		return errors.New("ACME-Account nicht gefunden")
+	}
+	if err := AssertScope(scope, acc.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.ACMEAccounts, id)
+	return r.persistLocked()
+}
+
 func (r *Repository) SaveEABToken(scope AccessScope, tok *EABToken) error {
 	if err := AssertScope(scope, tok.TenantID); err != nil {
 		return err

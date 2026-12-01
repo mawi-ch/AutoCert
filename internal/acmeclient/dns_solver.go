@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -62,6 +63,30 @@ func WaitForDNSPropagation(ctx context.Context, lookupRecordName, expectedTXT st
 // NewSolver erstellt anhand des Provider-Codes und der entschlüsselten Credentials den passenden DNS-01-Treiber.
 func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver, error) {
 	switch strings.ToLower(strings.TrimSpace(providerCode)) {
+	case "infomaniak":
+		var ik infomaniakSolver
+		if err := json.Unmarshal(credentialsJSON, &ik); err != nil || ik.APIToken == "" || ik.ZoneName == "" {
+			return nil, errors.New("infomaniak erfordert api_token und zone_name")
+		}
+		return &ik, nil
+	case "exoscale":
+		var ex exoscaleSolver
+		if err := json.Unmarshal(credentialsJSON, &ex); err != nil || ex.APIKey == "" || ex.APISecret == "" || ex.DomainID == "" {
+			return nil, errors.New("exoscale erfordert api_key, api_secret und domain_id")
+		}
+		return &ex, nil
+	case "ionos":
+		var ioS ionosSolver
+		if err := json.Unmarshal(credentialsJSON, &ioS); err != nil || ioS.APIKey == "" || ioS.ZoneID == "" {
+			return nil, errors.New("ionos erfordert api_key und zone_id")
+		}
+		return &ioS, nil
+	case "netcup":
+		var nc netcupSolver
+		if err := json.Unmarshal(credentialsJSON, &nc); err != nil || nc.CustomerNumber == "" || nc.APIKey == "" || nc.APIPassword == "" || nc.ZoneName == "" {
+			return nil, errors.New("netcup erfordert customer_number, api_key, api_password und zone_name")
+		}
+		return &nc, nil
 	case "cloudflare":
 		var c cloudflareSolver
 		if err := json.Unmarshal(credentialsJSON, &c); err != nil || c.APIToken == "" || c.ZoneID == "" {
@@ -461,4 +486,306 @@ func (w *webhookDNSSolver) call(ctx context.Context, targetURL, fqdn, txtValue s
 		return fmt.Errorf("webhook DNS solver HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// =============================================================================
+// 7. Schweizer Anbieter: Infomaniak DNS REST API v2 (Genf / Winterthur)
+// =============================================================================
+
+type infomaniakSolver struct {
+	APIToken string `json:"api_token"`
+	ZoneName string `json:"zone_name"`
+	recID    string
+}
+
+func (ik *infomaniakSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(ik.ZoneName)), ".")
+	source := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
+	source = strings.TrimSuffix(source, "."+zone)
+	if source == zone {
+		source = "@"
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"source": source,
+		"type":   "TXT",
+		"target": txtValue,
+		"ttl":    60,
+	})
+	u := fmt.Sprintf("https://api.infomaniak.com/2/zones/%s/records", zone)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+ik.APIToken)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("infomaniak DNS POST HTTP %d", resp.StatusCode)
+	}
+	var out struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	ik.recID = out.Data.ID
+	return nil
+}
+
+func (ik *infomaniakSolver) CleanUpTXT(ctx context.Context, _, _ string) error {
+	if ik.recID == "" {
+		return nil
+	}
+	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(ik.ZoneName)), ".")
+	u := fmt.Sprintf("https://api.infomaniak.com/2/zones/%s/records/%s", zone, ik.recID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+ik.APIToken)
+	if resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req); err == nil {
+		resp.Body.Close()
+	}
+	return nil
+}
+
+// =============================================================================
+// 8. Schweizer Cloud: Exoscale DNS v2 (ch-dk-2 Zürich / ch-gva-2 Genf)
+// =============================================================================
+
+type exoscaleSolver struct {
+	APIKey       string `json:"api_key"`
+	APISecret    string `json:"api_secret"`
+	DomainID     string `json:"domain_id"`
+	ZoneEndpoint string `json:"zone_endpoint"`
+	recID        string
+}
+
+func (ex *exoscaleSolver) endpoint() string {
+	if strings.TrimSpace(ex.ZoneEndpoint) != "" {
+		return strings.TrimRight(ex.ZoneEndpoint, "/")
+	}
+	return "https://api-ch-dk-2.exoscale.com" // Standard: Schweizer Rechenzentrum Zürich
+}
+
+func (ex *exoscaleSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
+	path := fmt.Sprintf("/v2/dns-domain/%s/record", ex.DomainID)
+	body, _ := json.Marshal(map[string]any{
+		"name":   fqdn,
+		"type":   "TXT",
+		"string": txtValue,
+		"ttl":    60,
+	})
+	respBody, err := ex.doSignedV2(ctx, http.MethodPost, path, body)
+	if err != nil {
+		return err
+	}
+	var out struct {
+		Reference struct {
+			ID string `json:"id"`
+		} `json:"reference"`
+	}
+	_ = json.Unmarshal(respBody, &out)
+	ex.recID = out.Reference.ID
+	return nil
+}
+
+func (ex *exoscaleSolver) CleanUpTXT(ctx context.Context, _, _ string) error {
+	if ex.recID == "" {
+		return nil
+	}
+	path := fmt.Sprintf("/v2/dns-domain/%s/record/%s", ex.DomainID, ex.recID)
+	_, _ = ex.doSignedV2(ctx, http.MethodDelete, path, nil)
+	return nil
+}
+
+func (ex *exoscaleSolver) doSignedV2(ctx context.Context, method, reqPath string, body []byte) ([]byte, error) {
+	exp := time.Now().UTC().Add(5 * time.Minute).Unix()
+	msg := fmt.Sprintf("%s %s\n%s\n\n\n%d", method, reqPath, string(body), exp)
+	mac := hmac.New(sha256.New, []byte(ex.APISecret))
+	mac.Write([]byte(msg))
+	sig := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	authHdr := fmt.Sprintf("EXO2-HMAC-SHA256 credential=%s,expires=%d,signature=%s", ex.APIKey, exp, sig)
+
+	req, err := http.NewRequestWithContext(ctx, method, ex.endpoint()+reqPath, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", authHdr)
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("exoscale DNS v2 HTTP %d", resp.StatusCode)
+	}
+	var out bytes.Buffer
+	_, _ = out.ReadFrom(resp.Body)
+	return out.Bytes(), nil
+}
+
+// =============================================================================
+// 9. IONOS DNS v1 & 10. Netcup CCP JSON API (DACH)
+// =============================================================================
+
+type ionosSolver struct {
+	APIKey string `json:"api_key"`
+	ZoneID string `json:"zone_id"`
+}
+
+func (ioS *ionosSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
+	payload, _ := json.Marshal([]map[string]any{
+		{"name": fqdn, "type": "TXT", "content": txtValue, "ttl": 60, "disabled": false},
+	})
+	u := fmt.Sprintf("https://api.hosting.ionos.com/dns/v1/zones/%s/records", ioS.ZoneID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("X-API-Key", ioS.APIKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("ionos DNS POST HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func (ioS *ionosSolver) CleanUpTXT(_ context.Context, _, _ string) error { return nil }
+
+type netcupSolver struct {
+	CustomerNumber string `json:"customer_number"`
+	APIKey         string `json:"api_key"`
+	APIPassword    string `json:"api_password"`
+	ZoneName       string `json:"zone_name"`
+}
+
+func (nc *netcupSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
+	return nc.modifyTXT(ctx, fqdn, txtValue, false)
+}
+
+func (nc *netcupSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) error {
+	return nc.modifyTXT(ctx, fqdn, txtValue, true)
+}
+
+func (nc *netcupSolver) modifyTXT(ctx context.Context, fqdn, txtValue string, del bool) error {
+	endpoint := "https://ccp.netcup.net/run/webservice/servers/endpoint.php?JSON"
+	loginBody, _ := json.Marshal(map[string]any{
+		"action": "login",
+		"param": map[string]string{
+			"customernumber": nc.CustomerNumber,
+			"apikey":         nc.APIKey,
+			"apipassword":    nc.APIPassword,
+		},
+	})
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(loginBody))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	var loginResp struct {
+		ResponseData struct {
+			APISessionID string `json:"apisessionid"`
+		} `json:"responsedata"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&loginResp)
+	resp.Body.Close()
+	if loginResp.ResponseData.APISessionID == "" {
+		return errors.New("netcup CCP API-Login fehlgeschlagen")
+	}
+
+	host := strings.TrimSuffix(strings.TrimSuffix(fqdn, "."), "."+strings.TrimSuffix(nc.ZoneName, "."))
+	updBody, _ := json.Marshal(map[string]any{
+		"action": "updateDnsRecords",
+		"param": map[string]any{
+			"domainname":     nc.ZoneName,
+			"customernumber": nc.CustomerNumber,
+			"apikey":         nc.APIKey,
+			"apisessionid":   loginResp.ResponseData.APISessionID,
+			"dnsrecordset": map[string]any{
+				"dnsrecords": []map[string]any{
+					{
+						"hostname":     host,
+						"type":         "TXT",
+						"destination":  txtValue,
+						"deleterecord": del,
+					},
+				},
+			},
+		},
+	})
+	uReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(updBody))
+	uReq.Header.Set("Content-Type", "application/json")
+	uResp, err := (&http.Client{Timeout: 15 * time.Second}).Do(uReq)
+	if err != nil {
+		return err
+	}
+	uResp.Body.Close()
+	return nil
+}
+
+// =============================================================================
+// Live CNAME-Delegations- & DNS-Prüfer für das WebGUI
+// =============================================================================
+
+type CNAMEDiagnostic struct {
+	Domain             string   `json:"domain"`
+	AcmeRecordFQDN     string   `json:"acme_record_fqdn"`
+	ExpectedTargetFQDN string   `json:"expected_target_fqdn,omitempty"`
+	ObservedCNAME      string   `json:"observed_cname,omitempty"`
+	ObservedTXT        []string `json:"observed_txt"`
+	DelegationReady    bool     `json:"delegation_ready"`
+	Message            string   `json:"message"`
+}
+
+func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain string) CNAMEDiagnostic {
+	cleanDom := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), "*.")
+	cleanDom = strings.TrimSuffix(cleanDom, ".")
+	acmeFQDN := "_acme-challenge." + cleanDom
+	expected := ""
+	if strings.TrimSpace(challengeAliasDomain) != "" {
+		expected = ResolveChallengeRecordName(cleanDom, challengeAliasDomain)
+	}
+
+	cname, cnameErr := net.DefaultResolver.LookupCNAME(ctx, acmeFQDN)
+	cname = strings.TrimSuffix(strings.ToLower(cname), ".")
+	txts, _ := net.DefaultResolver.LookupTXT(ctx, acmeFQDN)
+	if txts == nil {
+		txts = []string{}
+	}
+
+	diag := CNAMEDiagnostic{
+		Domain:             cleanDom,
+		AcmeRecordFQDN:     acmeFQDN,
+		ExpectedTargetFQDN: expected,
+		ObservedCNAME:      cname,
+		ObservedTXT:        txts,
+	}
+
+	if expected != "" {
+		if cnameErr == nil && cname == strings.ToLower(expected) {
+			diag.DelegationReady = true
+			diag.Message = fmt.Sprintf("Perfekt! %s zeigt korrekt per CNAME auf %s.", acmeFQDN, expected)
+		} else {
+			diag.DelegationReady = false
+			diag.Message = fmt.Sprintf("Noch kein passender CNAME gefunden. Bitte im DNS-Panel (z. B. Hostpoint/cyon/Metanet) setzen: %s CNAME %s.", acmeFQDN, expected)
+		}
+	} else {
+		diag.DelegationReady = true
+		diag.Message = fmt.Sprintf("Direktmodus aktiv (Schreibzugriff direkt auf %s). Beobachtete TXT-Einträge: %d", acmeFQDN, len(txts))
+	}
+	return diag
 }
