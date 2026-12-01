@@ -55,12 +55,15 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
   const outboundPreview = asArray(matrix?.rules)
     .filter((r) => r.direction === "outbound")
     .slice(0, 4);
+  const agentPreview = asArray(matrix?.rules)
+    .filter((r) => r.direction === "inbound" && r.category.includes("Agent"))
+    .slice(0, 2);
 
   return (
     <div className="space-y-6">
       {/* KPI & Export Leiste */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="text-[11px] text-slate-500">{tr(lang, "Eingehend (Core)", "Inbound (Core)")}</div>
             <div className="text-xl font-bold text-sky-600 dark:text-sky-400">{matrix?.inbound_count ?? 3}</div>
@@ -72,6 +75,10 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
           <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="text-[11px] text-slate-500">{tr(lang, "Site-Relay (LAN)", "Site-Relay (LAN)")}</div>
             <div className="text-xl font-bold text-purple-600 dark:text-purple-400">{matrix?.relay_count ?? 0}</div>
+          </div>
+          <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div className="text-[11px] text-slate-500">{tr(lang, "Externe Agenten", "External Agents")}</div>
+            <div className="text-xl font-bold text-amber-600 dark:text-amber-400">{matrix?.agents_count ?? 0}</div>
           </div>
         </div>
 
@@ -120,22 +127,26 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
 
             {/* Zone 1: Admin & Interne Clients */}
             <rect x="16" y="24" width="230" height="252" rx="16" className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
-            <text x="32" y="50" className="fill-slate-800 dark:fill-slate-100 text-[13px] font-bold">Admin &amp; Interne Netze</text>
+            <text x="32" y="50" className="fill-slate-800 dark:fill-slate-100 text-[13px] font-bold">{tr(lang, "Admin & Interne Netze", "Admin & Internal Networks")}</text>
             <rect x="30" y="68" width="202" height="44" rx="10" className="fill-white dark:fill-slate-900 stroke-sky-500/60" />
             <text x="42" y="87" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Admin-Workstations / CLI</text>
             <text x="42" y="103" className="fill-sky-600 dark:fill-sky-400 text-[10px] font-mono">IP-Allowlist → :8443 HTTPS</text>
 
-            <rect x="30" y="122" width="202" height="44" rx="10" className="fill-white dark:fill-slate-900 stroke-sky-500/60" />
-            <text x="42" y="141" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">NAS / Agenten / Site-Relays</text>
-            <text x="42" y="157" className="fill-sky-600 dark:fill-sky-400 text-[10px] font-mono">Rein ausgehend → :8444 mTLS</text>
+            <rect x="30" y="122" width="202" height="44" rx="10" className="fill-white dark:fill-slate-900 stroke-amber-500/70" />
+            <text x="42" y="140" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">
+              {tr(lang, "Externe Agenten / Relays", "External Agents / Relays")} ({matrix?.agents_count ?? 0})
+            </text>
+            <text x="42" y="156" className="fill-amber-600 dark:fill-amber-400 text-[10px] font-mono">
+              {agentPreview.length > 0 ? agentPreview[0].source.slice(0, 18) + " → :8444 mTLS" : tr(lang, "Ausgehend → :8444 mTLS", "Outbound → :8444 mTLS")}
+            </text>
 
             <rect x="30" y="176" width="202" height="44" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-400/60" />
-            <text x="42" y="195" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">CRL / OCSP Abrufer</text>
+            <text x="42" y="195" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">{tr(lang, "CRL / OCSP Abrufer", "CRL / OCSP Clients")}</text>
             <text x="42" y="211" className="fill-slate-600 dark:fill-slate-400 text-[10px] font-mono">Read-Only → :8080 HTTP</text>
 
             <rect x="30" y="230" width="202" height="36" rx="10" className={matrix?.win_ca_enabled ? "fill-white dark:fill-slate-900 stroke-emerald-500" : "fill-slate-200/60 dark:fill-slate-900/50 stroke-slate-400/50"} strokeDasharray={matrix?.win_ca_enabled ? "" : "4 3"} />
             <text x="42" y="252" className="fill-slate-700 dark:fill-slate-300 text-[10px] font-mono">
-              Win-CA (:8445) {matrix?.win_ca_enabled ? "AKTIV" : "AUS (Modular)"}
+              Win-CA (:8445) {matrix?.win_ca_enabled ? tr(lang, "AKTIV", "ACTIVE") : tr(lang, "AUS (Modular)", "OFF (Modular)")}
             </text>
 
             {/* Zone 2: AutoCert Core */}
@@ -151,21 +162,21 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
 
             <rect x="366" y="192" width="228" height="54" rx="10" className="fill-emerald-500/10 stroke-emerald-500/50" />
             <text x="378" y="214" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-semibold">PostgreSQL 17 + Envelope Vault</text>
-            <text x="378" y="232" className="fill-slate-600 dark:fill-slate-400 text-[10px]">Mandanten-RLS · SHA-256 Audit</text>
+            <text x="378" y="232" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Mandanten-RLS · SHA-256 Audit", "Tenant RLS · SHA-256 Audit")}</text>
 
             {/* Zone 3: Internet / Public */}
             <rect x="714" y="24" width="250" height="114" rx="16" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/60" strokeWidth="1.5" />
-            <text x="730" y="50" className="fill-emerald-900 dark:fill-emerald-200 text-[13px] font-bold">Internet (Nur Ausgehend :443)</text>
+            <text x="730" y="50" className="fill-emerald-900 dark:fill-emerald-200 text-[13px] font-bold">{tr(lang, "Internet (Nur Ausgehend :443)", "Internet (Outbound Only :443)")}</text>
             <text x="730" y="72" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• Public ACME CAs (Let&apos;s Encrypt, …)</text>
-            <text x="730" y="90" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• CH/DACH DNS-01 APIs (Infomaniak, …)</text>
-            <text x="730" y="108" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• Entra ID / Microsoft Teams Webhooks</text>
+            <text x="730" y="90" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• DNS-01 APIs (Cloudflare, Infomaniak, …)</text>
+            <text x="730" y="108" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• Entra ID / Teams / M365 Graph</text>
 
             {/* Zone 4: Interne Zielsysteme & Site-Relay */}
             <rect x="714" y="156" width="250" height="120" rx="16" className="fill-purple-50/70 dark:fill-purple-950/20 stroke-purple-500/60" strokeWidth="1.5" />
-            <text x="730" y="182" className="fill-purple-900 dark:fill-purple-200 text-[13px] font-bold">Zielsysteme &amp; Monitoring</text>
+            <text x="730" y="182" className="fill-purple-900 dark:fill-purple-200 text-[13px] font-bold">{tr(lang, "Zielsysteme & Monitoring", "Targets & Monitoring")}</text>
             {outboundPreview.length === 0 ? (
               <text x="730" y="208" className="fill-slate-600 dark:fill-slate-400 text-[11px]">
-                Noch keine Zielsysteme angelegt
+                {tr(lang, "Noch keine Zielsysteme angelegt", "No target systems configured yet")}
               </text>
             ) : (
               outboundPreview.map((r, i) => (

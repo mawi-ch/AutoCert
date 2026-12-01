@@ -214,6 +214,7 @@ export interface FirewallMatrix {
   inbound_count: number;
   outbound_count: number;
   relay_count: number;
+  agents_count?: number;
   rules: FirewallRule[];
 }
 

@@ -6,7 +6,21 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Schritte
-- Vorbereitung der ersten Beta-Phase (`0.9.x-beta` / `1.0.0`): Automatisierte E2E-Browser-Tests, Multi-Node-HA-Optionen und erweiterte Entra-ID-Gruppen-Mappings.
+- `0.9.1-alpha`: Modulare Ein-/Ausschalter für alle 3 PKI-Module, konfigurierbare 4-Port-Listener & Betriebsparameter im GUI, Microsoft 365 Graph OAuth2 Mailversand.
+- `0.9.2-alpha`: Automatisierter Hintergrund-Scheduler (TLS-Probes, Auto-Renewal, CRL-Refresh) & Multi-User/Admin-RBAC-Verwaltung inkl. Ausschluss-Schutz für den letzten SuperAdmin.
+
+---
+
+## [0.9.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Externe Agenten im Firewall-Schema & Matrix (`handlers_firewall.go`, `FirewallMatrixView.tsx`):** Registrierte Agenten und Site-Relays werden inklusive `:8444/TCP (HTTPS/mTLS)` explizit in der Firewall-Matrix und im grafischen SVG-Zonendiagramm dargestellt.
+- **Bestätigungspflichtiger Firewall-Hinweis (`App.tsx`):** Persistentes `! Prüfen` / `! Review`-Badge am Menüpunkt *Firewall-Regeln & Schema* sowie Hinweisleiste nach netzwerkrelevanten Änderungen bis zur expliziten Bestätigung.
+- **Grafische Agenten-Erklärung (`TargetsAndAgentsView.tsx`):** SVG-Architekturkarte zur Unterscheidung zwischen *Lokalem Server-Agent (`agent_local`)* und *Site-Relay (`site_relay`)*.
+- **Erweiterbare DE/EN-Architektur (`web/src/locales/`, `docs/en/`, `CHANGELOG.en.md`, `GET /api/v1/system/docs?lang=...`):** Durchgängige Zweisprachigkeit inkl. Handbuch-Kapiteln (sauber nummeriert `1.`–`6.`) und englischem Changelog.
+
+### Geändert (Changed)
+- **Selbsterklärende Menüs & neutrale DNS-01-Benennung:** Klarere Menübezeichnungen (*Öffentl. SSL & DNS-01*, *Interne CA & Zertifikate*, *Zertifikatsspeicher (.pfx) & Sperrlisten*, *Server-Rollout & Agenten*, *Firewall-Regeln & Schema*), Ersetzung persönlicher Domain-Beispiele durch `example.com` sowie erweiterte Anleitungen zu CNAME-Delegation und Offline-Root-CAs (XCA, OpenSSL, Easy-RSA, AD CS).
 
 ---
 

@@ -568,14 +568,107 @@ export function TargetsAndAgentsView({
       {/* ==================== 2. AGENTEN & SITE-RELAY ==================== */}
       {subTab === "agents" && (
         <div className="space-y-6">
+          {/* Grafische Agenten-Erklärung (Lokal vs. Site-Relay) */}
+          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold flex items-center gap-2">
+                  <Bot className="w-4 h-4 text-sky-500" />
+                  {tr(lang, "Wie funktioniert ein AutoCert-Agent?", "How Does an AutoCert Agent Work?")}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {tr(
+                    lang,
+                    "Zero-Inbound-Prinzip: Der Agent baut ausschliesslich eine ausgehende mTLS-Verbindung zu AutoCert (:8444) auf – es sind keine eingehenden Firewall-Ports im Zielnetz nötig.",
+                    "Zero-Inbound principle: The agent initiates an outbound-only mTLS connection to AutoCert (:8444) — no inbound firewall ports are needed in the target network."
+                  )}
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                {tr(lang, "Ausgehend :8444 HTTPS/mTLS", "Outbound :8444 HTTPS/mTLS")}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <svg viewBox="0 0 920 190" className="w-full min-w-[680px] h-auto select-none">
+                <defs>
+                  <marker id="agArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                    <path d="M0,0 L8,4 L0,8 Z" fill="#0284c7" />
+                  </marker>
+                  <marker id="agArrowPurple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                    <path d="M0,0 L8,4 L0,8 Z" fill="#9333ea" />
+                  </marker>
+                </defs>
+
+                {/* AutoCert Core */}
+                <rect x="16" y="34" width="210" height="122" rx="14" className="fill-sky-50 dark:fill-sky-950/40 stroke-sky-500" strokeWidth="1.8" />
+                <text x="32" y="62" className="fill-sky-800 dark:fill-sky-200 text-[13px] font-bold">AutoCert Core Server</text>
+                <text x="32" y="82" className="fill-slate-600 dark:fill-slate-400 text-[11px] font-mono">:8444 Agent / mTLS API</text>
+                <rect x="32" y="98" width="178" height="42" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
+                <text x="42" y="116" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-semibold">
+                  {tr(lang, "Job-Queue & Vault", "Job Queue & Vault")}
+                </text>
+                <text x="42" y="131" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+                  {tr(lang, "Signiert & verschlüsselt", "Signed & encrypted")}
+                </text>
+
+                {/* Mode A: Lokaler Agent */}
+                <rect x="330" y="14" width="270" height="72" rx="12" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70" strokeWidth="1.5" />
+                <text x="346" y="36" className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold">
+                  {tr(lang, "Modus A: Lokaler Server-Agent", "Mode A: Local Server Agent")}
+                </text>
+                <text x="346" y="54" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+                  {tr(lang, "Läuft direkt auf Windows DC, IIS, NGINX, Apache", "Runs directly on Windows DC, IIS, NGINX, Apache")}
+                </text>
+                <text x="346" y="70" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+                  {tr(lang, "Importiert Cert in LocalMachine\\My & startet Dienst neu", "Imports cert into store & reloads service")}
+                </text>
+
+                {/* Mode B: Site-Relay */}
+                <rect x="330" y="104" width="270" height="72" rx="12" className="fill-purple-50/70 dark:fill-purple-950/20 stroke-purple-500/70" strokeWidth="1.5" />
+                <text x="346" y="126" className="fill-purple-800 dark:fill-purple-300 text-[12px] font-bold">
+                  {tr(lang, "Modus B: Site-Relay (LAN-Proxy)", "Mode B: Site-Relay (LAN Proxy)")}
+                </text>
+                <text x="346" y="144" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+                  {tr(lang, "Ein Agent pro Standort ohne VPN zum AutoCert-Server", "One agent per remote site without VPN to AutoCert")}
+                </text>
+                <text x="346" y="160" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+                  {tr(lang, "Verteilt im Kunden-LAN an Appliances weiter", "Pushes inside customer LAN to appliances")}
+                </text>
+
+                {/* LAN Targets */}
+                <rect x="688" y="104" width="216" height="72" rx="12" className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+                <text x="704" y="127" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-bold">
+                  {tr(lang, "Zielsysteme im Kunden-LAN", "Targets in Customer LAN")}
+                </text>
+                <text x="704" y="146" className="fill-slate-600 dark:fill-slate-400 text-[10px]">• FortiGate / Sophos / NetScaler</text>
+                <text x="704" y="162" className="fill-slate-600 dark:fill-slate-400 text-[10px]">• Synology / Proxmox / ESXi / SSH</text>
+
+                {/* Arrows: Agent -> Core (outbound poll) */}
+                <line x1="330" y1="50" x2="230" y2="74" stroke="#0284c7" strokeWidth="2" markerEnd="url(#agArrow)" />
+                <line x1="330" y1="140" x2="230" y2="118" stroke="#0284c7" strokeWidth="2" markerEnd="url(#agArrow)" />
+                <text x="242" y="54" className="fill-sky-700 dark:fill-sky-300 text-[10px] font-mono">mTLS Poll</text>
+                <text x="242" y="144" className="fill-sky-700 dark:fill-sky-300 text-[10px] font-mono">mTLS Poll</text>
+
+                {/* Arrow: Site-Relay -> LAN Targets */}
+                <line x1="600" y1="140" x2="684" y2="140" stroke="#9333ea" strokeWidth="2" markerEnd="url(#agArrowPurple)" />
+                <text x="610" y="131" className="fill-purple-700 dark:fill-purple-300 text-[10px] font-mono">LAN Push</text>
+              </svg>
+            </div>
+          </div>
+
           {/* Binary Download Leiste */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" /> Vorkompilierte AutoCert-Agent Binaries
+                <ShieldCheck className="w-4 h-4 text-emerald-500" /> {tr(lang, "Vorkompilierte AutoCert-Agent Binaries", "Precompiled AutoCert Agent Binaries")}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                Keine offenen Firewall-Ports im Kundennetz nötig – der Agent pollt rein ausgehend über Port 8444 (HTTPS/mTLS).
+                {tr(
+                  lang,
+                  "Keine offenen Firewall-Ports im Kundennetz nötig – der Agent pollt rein ausgehend über Port 8444 (HTTPS/mTLS).",
+                  "No inbound firewall ports required in the target network — the agent polls outbound-only via port 8444 (HTTPS/mTLS)."
+                )}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

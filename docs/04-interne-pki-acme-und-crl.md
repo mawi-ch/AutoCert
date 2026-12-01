@@ -1,19 +1,25 @@
-# 04 – Interne PKI, Zertifikats-Tresor (`.pfx` / Import), ACME-EAB & CRL/AD-CDP
+# Interne PKI, Zertifikatsspeicher (`.pfx`), ACME-EAB & Sperrlisten
 
-## 1. Zweistufige CA-Hierarchie & AD-CS CSR-Workflow
+## 1. Zweistufige CA-Hierarchie & Anbindung an Offline-Root-CAs (XCA / OpenSSL / AD CS)
 
-1. **Eigene 2-stufige PKI:**
+AutoCert unterstützt zwei Betriebsmodelle für Ihre interne PKI:
+
+1. **Eigene 2-stufige PKI in AutoCert:**
    - **Root-CA (`ECDSA-P384` / `RSA-4096`):** Wird mit Ihrer Admin-Passphrase (`Argon2id`) versiegelt und bleibt im Normalbetrieb gesperrt (`locked_offline`).
    - **Issuing Sub-CA:** Wird einmalig mit der Root-CA signiert und übernimmt den täglichen ACME-, Zertifikats-, CRL- und OCSP-Betrieb.
-2. **Betrieb als Sub-CA unter Microsoft AD CS / Offline-Root-CA:**
-   - Unter *Interne PKI* erzeugen Sie einen externen Sub-CA-CSR (`pending_csr`).
-   - Nach Signierung durch Ihre Unternehmens-Root-CA importieren Sie das ausgestellte Sub-CA-Zertifikat samt Chain im WebGUI unter **Tresor (.pfx) & CRL-Push -> AD-CS CSR Aktivierung**.
+2. **Betrieb als Issuing Sub-CA unter einer bestehenden Offline-Root-CA (z. B. XCA, OpenSSL, Easy-RSA, EJBCA oder Microsoft AD CS):**
+   - Unter **Interne CA & Zertifikate** lassen Sie das Feld *Übergeordnete Root-CA* leer und erzeugen einen **externen Sub-CA-CSR** (`pending_csr`).
+   - Diesen CSR signieren Sie in Ihrer bestehenden Offline-Root-CA:
+     - **In XCA (X Certificate and Key Management):** CSR importieren → Tab *Sign* → Vorlage **`[default] CA`** wählen (wichtig: `Basic Constraints: CA=TRUE`, `Key Usage: Certificate Sign, CRL Sign`, `Path Length` beachten).
+     - **In Microsoft AD CS:** `certreq -submit -attrib "CertificateTemplate:SubCA" subca.csr subca.cer`
+     - **Mit OpenSSL / Easy-RSA:** Mit der `v3_intermediate_ca` Extension signieren.
+   - Anschliessend laden Sie das signierte Sub-CA-Zertifikat samt Root-CA-Kette im WebGUI unter **Zertifikatsspeicher (.pfx) & Sperrlisten → Sub-CA CSR aktivieren** hoch.
 
 ---
 
-## 2. Zertifikats-Tresor: Auditierter `.pfx`-Export & Fremd-Import
+## 2. Zertifikatsspeicher: Auditierter `.pfx`-Export & Fremd-Import
 
-Im Menü **Tresor (.pfx) & CRL-Push** stehen für alle Zertifikate folgende Funktionen bereit:
+Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifikate folgende Funktionen bereit:
 - **Öffentlicher PEM-Download:** Einzelzertifikat (`.crt`) und vollständige Kette (`fullchain.pem`).
 - **Passwortgeschützter PKCS#12 (`.pfx`) & PEM-Key-Export:** Erfordert ein Schutzpasswort (mindestens 6 Zeichen) sowie mindestens die Rolle `PKIOperator` oder `TenantAdmin`. Jeder Schlüssel-Export wird unveränderlich als `cert.private_key_exported` in der SHA-256-Audit-Hashkette protokolliert.
 - **Import bestehender Zertifikate:** Vorhandene `.pfx`/`.p12`-Dateien oder PEM-Paare können per Datei-Upload in den Tresor geladen werden (inkl. kryptografischer Prüfung, ob Private Key und Public Key zusammenpassen).

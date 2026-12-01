@@ -219,11 +219,19 @@ export function HelpAndChangelogModal({ open, lang = "de", onClose }: Props) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open || docsData) return;
-    apiRequest<SystemDocsResponse>("/api/v1/system/docs")
-      .then((res) => setDocsData(res))
-      .catch((err) => setError((err as Error).message));
-  }, [open, docsData]);
+    if (!open) return;
+    let cancelled = false;
+    apiRequest<SystemDocsResponse>(`/api/v1/system/docs?lang=${encodeURIComponent(lang)}`)
+      .then((res) => {
+        if (!cancelled) setDocsData(res);
+      })
+      .catch((err) => {
+        if (!cancelled) setError((err as Error).message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, lang]);
 
   if (!open) return null;
 

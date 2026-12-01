@@ -14,10 +14,12 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
-func (p *Platform) handleGetSystemDocs(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
-	changelog, chapters := docs.LoadAll()
+func (p *Platform) handleGetSystemDocs(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
+	lang := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("lang")))
+	changelog, chapters := docs.LoadAllForLang(lang)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":   version.Version,
+		"lang":      lang,
 		"changelog": changelog,
 		"chapters":  chapters,
 	})
@@ -35,12 +37,13 @@ type FirewallRule struct {
 }
 
 type FirewallMatrix struct {
-	ServerHost   string         `json:"server_host"`
-	WinCAEnabled bool           `json:"win_ca_enabled"`
-	InboundCount int            `json:"inbound_count"`
-	OutboundCount int           `json:"outbound_count"`
-	RelayCount   int            `json:"relay_count"`
-	Rules        []FirewallRule `json:"rules"`
+	ServerHost    string         `json:"server_host"`
+	WinCAEnabled  bool           `json:"win_ca_enabled"`
+	InboundCount  int            `json:"inbound_count"`
+	OutboundCount int            `json:"outbound_count"`
+	RelayCount    int            `json:"relay_count"`
+	AgentsCount   int            `json:"agents_count"`
+	Rules         []FirewallRule `json:"rules"`
 }
 
 func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
@@ -204,6 +207,30 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			}
 		}
 
+		// 4b. Registrierte externe Agenten / Site-Relays (rein ausgehend zum Server Port :8444)
+		agents := repo.ListAgents(scope)
+		for _, ag := range agents {
+			src := ag.Name
+			if ag.Hostname != "" {
+				src = fmt.Sprintf("%s (%s)", ag.Name, ag.Hostname)
+			}
+			cat := "Externer Agent (mTLS)"
+			purpose := "Holt lokale Zertifikate rein ausgehend ab (keine eingehenden Ports auf dem Client)"
+			if ag.IsSiteRelay {
+				cat = "Site-Relay-Agent (Kundennetz)"
+				purpose = "Pollt rein ausgehend :8444 und verteilt Zertifikate/CRLs im Kunden-LAN ohne VPN"
+			}
+			add(FirewallRule{
+				Direction:   "inbound",
+				Source:      src,
+				Destination: host,
+				PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS/mTLS)",
+				Category:    cat,
+				Purpose:     purpose,
+				Status:      "active",
+			})
+		}
+
 		// 5. Überwachte TLS-Endpunkte (Ausgehend)
 		for _, ep := range repo.ListEndpoints(scope) {
 			add(FirewallRule{
@@ -248,7 +275,11 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 	m := FirewallMatrix{
 		ServerHost:   host,
 		WinCAEnabled: winCAEnabled,
+		AgentsCount:  0,
 		Rules:        rules,
+	}
+	if repo != nil {
+		m.AgentsCount = len(repo.ListAgents(scope))
 	}
 	for _, r := range rules {
 		switch r.Direction {

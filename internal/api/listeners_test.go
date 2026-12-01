@@ -76,10 +76,16 @@ func TestFirewallRuleGeneration(t *testing.T) {
 		ExecutionMode: "direct",
 		ConfigJSON:    []byte(`{"base_url":"https://10.50.0.1:8443"}`),
 	})
+	_ = repo.SaveAgent(scope, &store.Agent{
+		TenantID:    ten.ID,
+		Name:        "Relay01",
+		Hostname:    "relay01.example.com",
+		IsSiteRelay: true,
+	})
 
 	_, cidr, _ := net.ParseCIDR("10.0.0.0/8")
 	cfg := &config.ServerConfig{
-		BaseDomain:       "pki.test.ch",
+		BaseDomain:       "pki.example.com",
 		AdminListenAddr:  ":8443",
 		EnrollListenAddr: ":8444",
 		CRLListenAddr:    ":8080",
@@ -87,11 +93,11 @@ func TestFirewallRuleGeneration(t *testing.T) {
 	}
 
 	mOff := BuildFirewallMatrix(cfg, repo, scope, false)
-	if mOff.InboundCount != 3 || mOff.OutboundCount != 1 {
-		t.Fatalf("unerwartete Regelzahl bei winCA=false: inbound=%d outbound=%d", mOff.InboundCount, mOff.OutboundCount)
+	if mOff.InboundCount != 4 || mOff.OutboundCount != 1 || mOff.AgentsCount != 1 {
+		t.Fatalf("unerwartete Regelzahl bei winCA=false: inbound=%d outbound=%d agents=%d", mOff.InboundCount, mOff.OutboundCount, mOff.AgentsCount)
 	}
 	mOn := BuildFirewallMatrix(cfg, repo, scope, true)
-	if mOn.InboundCount != 4 {
-		t.Fatalf("erwartet 4 aktive Inbound-Regeln bei winCA=true, erhalten: %d", mOn.InboundCount)
+	if mOn.InboundCount != 5 {
+		t.Fatalf("erwartet 5 aktive Inbound-Regeln bei winCA=true + 1 Agent, erhalten: %d", mOn.InboundCount)
 	}
 }

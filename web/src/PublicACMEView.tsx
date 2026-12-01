@@ -44,7 +44,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
 
   // Live CNAME Calculator & Checker
   const [testDomain, setTestDomain] = useState<string>("kunde.ch");
-  const [testAlias, setTestAlias] = useState<string>("acme-auth.mawi.ch");
+  const [testAlias, setTestAlias] = useState<string>("acme-auth.example.com");
   const [cnameDiag, setCnameDiag] = useState<CNAMEDiagnostic | null>(null);
 
   // Public ACME Account Form
@@ -230,11 +230,14 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-            <Globe className="w-6 h-6 text-sky-400" /> Öffentliche Zertifikate &amp; DNS-01 (Let&apos;s Encrypt / EAB)
+            <Globe className="w-6 h-6 text-sky-400" /> {tr(lang, "Öffentliche Zertifikate & DNS-01 (Let's Encrypt / EAB)", "Public Certificates & DNS-01 (Let's Encrypt / EAB)")}
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            100 % Outbound-Only (keine eingehenden Firewall-Ports nötig) · Unterstützung für Wildcards &amp; Schweizer
-            DNS-Anbieter.
+            {tr(
+              lang,
+              "100 % Outbound-Only (keine eingehenden Firewall-Ports nötig) · Wildcard- & SAN-Zertifikate per Direkt-API oder CNAME-Delegation.",
+              "100% Outbound-Only (no inbound firewall ports required) · Wildcard & SAN certificates via Direct API or CNAME delegation."
+            )}
           </p>
         </div>
 
@@ -245,7 +248,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
               subTab === "dns" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
             }`}
           >
-            1. 🇨🇭 DNS-01 Provider &amp; Vorlagen ({providers.length})
+            1. {tr(lang, "DNS-01 Provider & Vorlagen", "DNS-01 Providers & Templates")} ({providers.length})
           </button>
           <button
             onClick={() => setSubTab("accounts")}
@@ -273,8 +276,8 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
             {/* Left: Provider Catalog */}
             <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-rose-500 mb-2">
-                  🇨🇭 Schweizer Anbieter (CH-Templates)
+                <div className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-2">
+                  {tr(lang, "Europäische & DACH DNS-Provider", "European & Regional DNS Providers")}
                 </div>
                 <div className="space-y-1.5">
                   {chTemplates.map((t) => (
@@ -290,7 +293,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                           : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-700"
                       }`}
                     >
-                      <span>🇨🇭 {t.name}</span>
+                      <span>{t.name}</span>
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                           t.mode === "native_api"
@@ -298,7 +301,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                             : "bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200"
                         }`}
                       >
-                        {t.mode === "native_api" ? "Direkt-API" : "CNAME-Vorlage"}
+                        {t.mode === "native_api" ? tr(lang, "Direkt-API", "Direct API") : tr(lang, "CNAME-Delegation", "CNAME Delegation")}
                       </span>
                     </button>
                   ))}
@@ -307,7 +310,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
 
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  🌍 DACH &amp; International (Direkt-API)
+                  {tr(lang, "Globale DNS-01 APIs (Cloudflare, Route53, Hetzner, …)", "Global DNS-01 APIs (Cloudflare, Route53, Hetzner, …)")}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {otherTemplates.map((t) => (
@@ -377,7 +380,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                           <input
                             value={aliasDomain}
                             onChange={(e) => setAliasDomain(e.target.value)}
-                            placeholder="z. B. acme-auth.mawi.ch"
+                            placeholder="z. B. acme-auth.example.com"
                             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                           />
                         </div>
@@ -417,7 +420,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                         <strong>Infomaniak DNS (CH)</strong>, <strong>Exoscale (CH)</strong> oder{" "}
                         <strong>Cloudflare</strong>) und trage dort deine Challenge-Zone (z. B.{" "}
                         <code className="px-1.5 py-0.5 rounded bg-amber-200/70 dark:bg-slate-950 text-amber-950 dark:text-sky-300">
-                          acme-auth.mawi.ch
+                          acme-auth.example.com
                         </code>
                         ) ins Feld <em>Isolierte CNAME-Challenge-Zone</em> ein.
                       </p>
@@ -470,7 +473,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                 <input
                   value={testAlias}
                   onChange={(e) => setTestAlias(e.target.value)}
-                  placeholder="acme-auth.mawi.ch"
+                  placeholder="acme-auth.example.com"
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
               </div>

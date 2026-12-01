@@ -33,8 +33,8 @@ func ResolveChallengeRecordName(domain, challengeAliasDomain string) string {
 	if alias == "" {
 		return "_acme-challenge." + base
 	}
-	// Beispiel: domain="*.kunde.ch", alias="acme-auth.mawi.ch"
-	// Kunde setzt einmalig CNAME: _acme-challenge.kunde.ch -> _acme-challenge.kunde.ch.acme-auth.mawi.ch
+	// Beispiel: domain="*.example.org", alias="acme-auth.example.com"
+	// Kunde setzt einmalig CNAME: _acme-challenge.example.org -> _acme-challenge.example.org.acme-auth.example.com
 	return fmt.Sprintf("_acme-challenge.%s.%s", base, alias)
 }
 

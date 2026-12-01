@@ -336,7 +336,7 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
               subTab === "adcs" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
             }`}
           >
-            AD-CS CSR Aktivierung ({pendingCSRCAs.length})
+            {tr(lang, "Offline-Root / AD-CS CSR", "Offline Root / AD-CS CSR")} ({pendingCSRCAs.length})
           </button>
           <button
             onClick={() => setSubTab("eab")}
@@ -344,7 +344,7 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
               subTab === "eab" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
             }`}
           >
-            EAB-Tokens ({eabList.length})
+            {tr(lang, "EAB-Tokens", "EAB Tokens")} ({eabList.length})
           </button>
         </div>
       </div>
@@ -358,7 +358,7 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Suche nach FQDN, Name, Seriennummer, Profil..."
+                placeholder={tr(lang, "Suche nach FQDN, Name, Seriennummer, Profil...", "Search by FQDN, name, serial number, profile...")}
                 className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
               />
             </div>
@@ -366,13 +366,13 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
               onClick={() => setShowImport(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
             >
-              <Upload className="w-4 h-4" /> Bestehendes Zertifikat (.pfx / PEM) importieren
+              <Upload className="w-4 h-4" /> {tr(lang, "Bestehendes Zertifikat (.pfx / PEM) importieren", "Import Existing Certificate (.pfx / PEM)")}
             </button>
           </div>
 
           {filteredCerts.length === 0 ? (
             <p className="text-sm text-slate-500 py-6 text-center">
-              Keine passenden Zertifikate im Tresor gefunden.
+              {tr(lang, "Keine passenden Zertifikate im Tresor gefunden.", "No matching certificates found in vault.")}
             </p>
           ) : (
             <div className="overflow-x-auto">

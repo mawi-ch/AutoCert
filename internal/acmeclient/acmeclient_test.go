@@ -13,8 +13,8 @@ func TestCNAMEDelegationAndDNS01DigestAndEAB(t *testing.T) {
 		t.Fatalf("unerwarteter DNS-01 Record: %s", rec1)
 	}
 
-	rec2 := ResolveChallengeRecordName("*.kunde.ch", "acme-auth.mawi.ch")
-	if rec2 != "_acme-challenge.kunde.ch.acme-auth.mawi.ch" {
+	rec2 := ResolveChallengeRecordName("*.example.org", "acme-auth.example.com")
+	if rec2 != "_acme-challenge.example.org.acme-auth.example.com" {
 		t.Fatalf("unerwarteter CNAME-Alias-Record: %s", rec2)
 	}
 
@@ -46,10 +46,10 @@ func TestSwissAndDACHProviderTemplatesAndSolvers(t *testing.T) {
 	}
 
 	// Infomaniak (CH) Validierung
-	if _, err := NewSolver("infomaniak", []byte(`{"api_token":"ik_test","zone_name":"mawi.ch"}`)); err != nil {
+	if _, err := NewSolver("infomaniak", []byte(`{"api_token":"ik_test","zone_name":"example.com"}`)); err != nil {
 		t.Fatalf("Infomaniak Solver Init fehlgeschlagen: %v", err)
 	}
-	if _, err := NewSolver("infomaniak", []byte(`{"zone_name":"mawi.ch"}`)); err == nil {
+	if _, err := NewSolver("infomaniak", []byte(`{"zone_name":"example.com"}`)); err == nil {
 		t.Fatal("Infomaniak ohne api_token hätte abgelehnt werden müssen")
 	}
 

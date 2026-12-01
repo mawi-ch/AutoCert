@@ -73,9 +73,16 @@ export default function App() {
   const t = (de: string, en: string) => (lang === "de" ? de : en);
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
-  const [fwHint, setFwHint] = useState<string | null>(null);
+  const [fwHint, setFwHint] = useState<string | null>(
+    () => localStorage.getItem("autocert_fw_ack_reason")
+  );
   const notifyFirewallChange = useCallback((reason: string) => {
+    localStorage.setItem("autocert_fw_ack_reason", reason);
     setFwHint(reason);
+  }, []);
+  const acknowledgeFirewallHint = useCallback(() => {
+    localStorage.removeItem("autocert_fw_ack_reason");
+    setFwHint(null);
   }, []);
   const [busy, setBusy] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
@@ -566,12 +573,21 @@ export default function App() {
               </div>
               <div>
                 <h1 className="text-xl font-bold tracking-tight text-white">AutoCert</h1>
-                <p className="text-xs text-slate-400">Enterprise PKI &amp; ACME Automation</p>
+                <p className="text-xs text-slate-400">{t("Enterprise PKI & ACME-Automatisierung", "Enterprise PKI & ACME Automation")}</p>
               </div>
             </div>
-            <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
-              v0.4.0-alpha
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLang(lang === "de" ? "en" : "de")}
+                className="px-2 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+              >
+                {lang.toUpperCase()}
+              </button>
+              <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
+                v0.9.0-alpha
+              </span>
+            </div>
           </div>
 
           {loginError && (
@@ -583,7 +599,7 @@ export default function App() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Benutzername / UPN</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">{t("Benutzername / UPN", "Username / UPN")}</label>
               <input
                 value={loginUser}
                 onChange={(e) => setLoginUser(e.target.value)}
@@ -593,7 +609,7 @@ export default function App() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Passwort</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">{t("Passwort", "Password")}</label>
               <input
                 type="password"
                 value={loginPass}
@@ -605,7 +621,8 @@ export default function App() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Authenticator / TOTP-Code <span className="text-slate-500">(falls aktiviert)</span>
+                {t("Authenticator / TOTP-Code", "Authenticator / TOTP Code")}{" "}
+                <span className="text-slate-500">{t("(falls aktiviert)", "(if enabled)")}</span>
               </label>
               <input
                 value={loginTotp}
@@ -620,12 +637,12 @@ export default function App() {
               disabled={busy}
               className="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold text-sm transition cursor-pointer shadow-lg shadow-sky-900/30"
             >
-              {busy ? "Prüfe Anmeldung..." : "Sicher anmelden"}
+              {busy ? t("Prüfe Anmeldung...", "Signing in...") : t("Sicher anmelden", "Sign In Securely")}
             </button>
           </form>
 
           <div className="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-            <span>3-Port Isolated Listener (:8443)</span>
+            <span>4-Port Isolated Listener (:8443)</span>
             <span>PostgreSQL 17 RLS Ready</span>
           </div>
         </div>
@@ -637,7 +654,7 @@ export default function App() {
   const rootCAs = cas.filter((c) => c.ca_type === "root");
   const subCAs = cas.filter((c) => c.ca_type !== "root");
 
-  const navGroups: { title: string; items: { id: TabKey; label: string; icon: React.ReactNode; badge?: string }[] }[] = [
+  const navGroups: { title: string; items: { id: TabKey; label: string; icon: React.ReactNode; badge?: string; alert?: boolean }[] }[] = [
     {
       title: lang === "de" ? "Übersicht" : "Overview",
       items: [
@@ -647,26 +664,32 @@ export default function App() {
     {
       title: lang === "de" ? "Zertifikate & PKI" : "Certificates & PKI",
       items: [
-        { id: "public_acme", label: lang === "de" ? "Öffentl. ACME & CH-DNS" : "Public ACME & CH DNS", icon: <Globe className="w-4 h-4" />, badge: "CH" },
-        { id: "pki", label: lang === "de" ? "Interne PKI & Ausstellung" : "Internal PKI & Issuance", icon: <Award className="w-4 h-4" />, badge: String(cas.length) },
-        { id: "ad_enroll", label: lang === "de" ? "Windows CA & AD-GPO" : "Windows CA & AD GPO", icon: <Laptop className="w-4 h-4" />, badge: ":8445" },
-        { id: "vault", label: lang === "de" ? "Tresor (.pfx) & CRL-Push" : "Vault (.pfx) & CRL Push", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
+        { id: "public_acme", label: lang === "de" ? "Öffentl. SSL & DNS-01" : "Public SSL & DNS-01", icon: <Globe className="w-4 h-4" />, badge: "DNS-01" },
+        { id: "pki", label: lang === "de" ? "Interne CA & Zertifikate" : "Internal CA & Certs", icon: <Award className="w-4 h-4" />, badge: String(cas.length) },
+        { id: "ad_enroll", label: lang === "de" ? "Windows AD Auto-Enroll" : "Windows AD Auto-Enroll", icon: <Laptop className="w-4 h-4" />, badge: ":8445" },
+        { id: "vault", label: lang === "de" ? "Zertifikatsspeicher (.pfx) & Sperrlisten" : "Cert Vault (.pfx) & CRL", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
       ],
     },
     {
       title: lang === "de" ? "Infrastruktur & Netz" : "Infrastructure & Net",
       items: [
-        { id: "targets", label: lang === "de" ? "Zielsysteme & Agenten" : "Targets & Agents", icon: <ServerCog className="w-4 h-4" /> },
-        { id: "monitoring", label: lang === "de" ? "Monitoring, Alerts & SSO" : "Monitoring, Alerts & SSO", icon: <Activity className="w-4 h-4" /> },
-        { id: "firewall", label: lang === "de" ? "Netzwerk & Firewall" : "Network & Firewall", icon: <Network className="w-4 h-4" /> },
+        { id: "targets", label: lang === "de" ? "Server-Rollout & Agenten" : "Targets & Agents", icon: <ServerCog className="w-4 h-4" /> },
+        { id: "monitoring", label: lang === "de" ? "Überwachung, Alarme & Login (SSO)" : "Monitoring, Alerts & SSO", icon: <Activity className="w-4 h-4" /> },
+        {
+          id: "firewall",
+          label: lang === "de" ? "Firewall-Regeln & Schema" : "Firewall Rules & Map",
+          icon: <Network className="w-4 h-4" />,
+          badge: fwHint ? (lang === "de" ? "! Prüfen" : "! Review") : undefined,
+          alert: Boolean(fwHint),
+        },
       ],
     },
     {
       title: "System",
       items: [
-        { id: "tenants", label: lang === "de" ? "Mandanten" : "Tenants", icon: <Building2 className="w-4 h-4" />, badge: String(tenants.length) },
-        { id: "account", label: lang === "de" ? "Konto & TOTP-MFA" : "Account & TOTP MFA", icon: <UserCheck className="w-4 h-4" />, badge: me.totp_enabled ? "MFA" : undefined },
-        { id: "system", label: lang === "de" ? "PostgreSQL, Crypto & Audit" : "PostgreSQL, Crypto & Audit", icon: <Database className="w-4 h-4" /> },
+        { id: "tenants", label: lang === "de" ? "Mandanten (Kunden)" : "Tenants (Customers)", icon: <Building2 className="w-4 h-4" />, badge: String(tenants.length) },
+        { id: "account", label: lang === "de" ? "Mein Konto & MFA" : "My Account & MFA", icon: <UserCheck className="w-4 h-4" />, badge: me.totp_enabled ? "MFA" : undefined },
+        { id: "system", label: lang === "de" ? "System, Module & Audit" : "System, Modules & Audit", icon: <Database className="w-4 h-4" /> },
       ],
     },
   ];
@@ -709,7 +732,7 @@ export default function App() {
               </div>
             </div>
             <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50">
-              {sys?.version || "0.6.0-alpha"}
+              {sys?.version || "0.9.0-alpha"}
             </span>
           </div>
 
@@ -737,7 +760,13 @@ export default function App() {
                           {item.label}
                         </span>
                         {item.badge && (
-                          <span className="px-2 py-0.5 text-[11px] rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                          <span
+                            className={`px-2 py-0.5 text-[11px] rounded-full font-semibold ${
+                              item.alert
+                                ? "bg-amber-500 text-slate-950 animate-pulse"
+                                : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
                             {item.badge}
                           </span>
                         )}
@@ -757,7 +786,7 @@ export default function App() {
             <span>{t("Systemstatus", "System Status")}</span>
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-            {t("Aktive Version:", "Active Version:")} <strong>{sys?.version || "0.8.2-alpha"}</strong>
+            {t("Aktive Version:", "Active Version:")} <strong>{sys?.version || "0.9.0-alpha"}</strong>
             <br />
             {t("4-Port-Isolation aktiv · Zero-Inbound", "4-Port Isolation Active · Zero-Inbound")}
           </p>
@@ -840,34 +869,33 @@ export default function App() {
           </div>
         </header>
 
-        {/* Firewall-Änderungshinweis */}
-        {fwHint && activeTab !== "firewall" && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-slate-900 dark:text-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <Network className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
+        {/* Firewall-Änderungshinweis (Bestätigung erforderlich) */}
+        {fwHint && (
+          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-amber-100 dark:bg-amber-950/70 border-2 border-amber-500 text-slate-900 dark:text-amber-100 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <Network className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
               <span>
-                <strong>{t("Firewall-Hinweis:", "Firewall Notice:")}</strong>{" "}
+                <strong>{t("Firewall-Matrix prüfen:", "Firewall Matrix Review Required:")}</strong>{" "}
                 {t(
-                  `Systemänderung (${fwHint}) – möglicherweise sind neue Firewall-Regeln erforderlich.`,
-                  `System change (${fwHint}) – new firewall rules may be required.`
+                  `Systemänderung (${fwHint}) – bitte neue oder geänderte Firewall-Regeln prüfen und bestätigen.`,
+                  `System change (${fwHint}) – please review and acknowledge new or updated firewall rules.`
                 )}
               </span>
             </div>
             <div className="flex items-center gap-2">
+              {activeTab !== "firewall" && (
+                <button
+                  onClick={() => setActiveTab("firewall")}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold cursor-pointer"
+                >
+                  {t("Zur Firewall-Matrix", "Open Firewall Matrix")}
+                </button>
+              )}
               <button
-                onClick={() => {
-                  setActiveTab("firewall");
-                  setFwHint(null);
-                }}
+                onClick={acknowledgeFirewallHint}
                 className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
               >
-                {t("Firewall-Matrix prüfen", "Check Firewall Matrix")}
-              </button>
-              <button
-                onClick={() => setFwHint(null)}
-                className="px-2 py-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
-              >
-                ✕
+                {t("Verstanden & Bestätigen", "Acknowledge")}
               </button>
             </div>
           </div>
