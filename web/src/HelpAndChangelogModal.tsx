@@ -7,6 +7,209 @@ interface Props {
   onClose: () => void;
 }
 
+function renderInline(text: string): React.ReactNode[] {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g);
+  return tokens.map((tok, idx) => {
+    if (tok.startsWith("**") && tok.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900 dark:text-white">
+          {tok.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (tok.startsWith("`") && tok.endsWith("`")) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-700 dark:text-sky-300 font-mono text-[12px]"
+        >
+          {tok.slice(1, -1)}
+        </code>
+      );
+    }
+    const linkMatch = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      return (
+        <span key={idx} className="text-sky-600 dark:text-sky-400 underline decoration-sky-400/50">
+          {linkMatch[1]}
+        </span>
+      );
+    }
+    return tok;
+  });
+}
+
+function MarkdownView({ text }: { text: string }) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Code block
+    if (line.trim().startsWith("```")) {
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      i++;
+      blocks.push(
+        <pre
+          key={`code-${i}`}
+          className="p-3.5 rounded-xl bg-slate-950 text-emerald-300 text-xs font-mono overflow-x-auto border border-slate-800"
+        >
+          {codeLines.join("\n")}
+        </pre>
+      );
+      continue;
+    }
+
+    // Markdown table
+    if (line.trim().startsWith("|") && i + 1 < lines.length && lines[i + 1].includes("---")) {
+      const parseRow = (r: string) =>
+        r
+          .trim()
+          .replace(/^\|/, "")
+          .replace(/\|$/, "")
+          .split("|")
+          .map((c) => c.trim());
+      const headers = parseRow(line);
+      i += 2; // skip header & separator
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        rows.push(parseRow(lines[i]));
+        i++;
+      }
+      blocks.push(
+        <div key={`tbl-${i}`} className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-100 dark:bg-slate-950 text-left">
+              <tr>
+                {headers.map((h, hi) => (
+                  <th key={hi} className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200">
+                    {renderInline(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {rows.map((row, ri) => (
+                <tr key={ri} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                  {row.map((cell, ci) => (
+                    <td key={ci} className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                      {renderInline(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    // Headings
+    if (line.startsWith("# ")) {
+      blocks.push(
+        <h1 key={`h1-${i}`} className="text-xl font-bold text-slate-900 dark:text-white pt-1">
+          {renderInline(line.slice(2))}
+        </h1>
+      );
+      i++;
+      continue;
+    }
+    if (line.startsWith("## ")) {
+      blocks.push(
+        <h2
+          key={`h2-${i}`}
+          className="text-base font-bold text-sky-700 dark:text-sky-300 pt-4 pb-1 border-b border-slate-200 dark:border-slate-800"
+        >
+          {renderInline(line.slice(3))}
+        </h2>
+      );
+      i++;
+      continue;
+    }
+    if (line.startsWith("### ")) {
+      blocks.push(
+        <h3 key={`h3-${i}`} className="text-sm font-bold text-slate-800 dark:text-slate-100 pt-2">
+          {renderInline(line.slice(4))}
+        </h3>
+      );
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (line.trim() === "---") {
+      blocks.push(<hr key={`hr-${i}`} className="border-slate-200 dark:border-slate-800 my-2" />);
+      i++;
+      continue;
+    }
+
+    // Blockquote / Note
+    if (line.trim().startsWith("> ")) {
+      blocks.push(
+        <div
+          key={`bq-${i}`}
+          className="p-3 rounded-xl bg-amber-50 dark:bg-slate-800/80 border-l-4 border-amber-500 text-xs text-slate-800 dark:text-slate-200"
+        >
+          {renderInline(line.trim().slice(2))}
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Bullet list
+    if (line.trim().startsWith("- ") || /^\s*\d+\.\s/.test(line)) {
+      const listItems: string[] = [];
+      const ordered = /^\s*\d+\.\s/.test(line);
+      while (
+        i < lines.length &&
+        (lines[i].trim().startsWith("- ") || /^\s*\d+\.\s/.test(lines[i]))
+      ) {
+        listItems.push(lines[i].trim().replace(/^(-\s+|\d+\.\s+)/, ""));
+        i++;
+      }
+      const ListTag = ordered ? "ol" : "ul";
+      blocks.push(
+        <ListTag
+          key={`list-${i}`}
+          className={`${ordered ? "list-decimal" : "list-disc"} pl-5 space-y-1 text-sm text-slate-700 dark:text-slate-300`}
+        >
+          {listItems.map((item, li) => (
+            <li key={li} className="leading-relaxed">
+              {renderInline(item)}
+            </li>
+          ))}
+        </ListTag>
+      );
+      continue;
+    }
+
+    // Empty line
+    if (line.trim() === "") {
+      i++;
+      continue;
+    }
+
+    // Paragraph
+    blocks.push(
+      <p key={`p-${i}`} className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+        {renderInline(line)}
+      </p>
+    );
+    i++;
+  }
+
+  return <div className="space-y-3">{blocks}</div>;
+}
+
 export function HelpAndChangelogModal({ open, onClose }: Props) {
   const [docsData, setDocsData] = useState<SystemDocsResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string>("changelog");
@@ -36,11 +239,6 @@ export function HelpAndChangelogModal({ open, onClose }: Props) {
         docsData?.chapters?.find((c) => c.id === selectedId)?.content ||
         "";
 
-  const activeTitle =
-    selectedId === "changelog"
-      ? `Changelog (Stand ${docsData?.version || ""})`
-      : docsData?.chapters?.find((c) => c.id === selectedId)?.title || "Dokumentation";
-
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-6xl h-[85vh] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
@@ -51,7 +249,7 @@ export function HelpAndChangelogModal({ open, onClose }: Props) {
             <div>
               <h2 className="text-base font-bold">AutoCert Hilfe, Handbuch &amp; Changelog</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Direkt aus dem laufenden Server-Binary geladen ({docsData?.version || "lädt..."})
+                Dokumentation &amp; Versionshistorie ({docsData?.version || "lädt..."})
               </p>
             </div>
           </div>
@@ -118,13 +316,8 @@ export function HelpAndChangelogModal({ open, onClose }: Props) {
             ) : !docsData ? (
               <p className="text-sm text-slate-500">Lade Dokumentation...</p>
             ) : (
-              <div className="max-w-4xl space-y-4">
-                <h3 className="text-lg font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
-                  {activeTitle}
-                </h3>
-                <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                  {activeText}
-                </pre>
+              <div className="max-w-4xl">
+                <MarkdownView text={activeText} />
               </div>
             )}
           </div>

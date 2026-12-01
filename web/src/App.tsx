@@ -63,7 +63,10 @@ export default function App() {
   const [token, setToken] = useState<string>(() => sessionStorage.getItem("autocert_token") || "");
   const [me, setMe] = useState<UserMe | null>(null);
   const [sys, setSys] = useState<SystemInfo | null>(null);
-  const [dark, setDark] = useState<boolean>(true);
+  const [dark, setDark] = useState<boolean>(() => {
+    const saved = localStorage.getItem("autocert_theme");
+    return saved ? saved === "dark" : true;
+  });
   const [lang, setLang] = useState<"de" | "en">("de");
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
@@ -144,6 +147,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    localStorage.setItem("autocert_theme", dark ? "dark" : "light");
   }, [dark]);
 
   useEffect(() => {

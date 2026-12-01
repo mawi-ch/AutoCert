@@ -10,6 +10,14 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
+## [0.8.1-alpha] – 2026-12-01
+
+### Behoben (Fixed)
+- **Light/Dark-Mode Persistenz:** Die gewählte Darstellungsart (`autocert_theme` in `localStorage`) bleibt nun über Browser-Refreshes (`F5` / `Strg+F5`) hinweg erhalten.
+- **Formatierte In-App Hilfe & Changelog (`HelpAndChangelogModal.tsx`, `internal/docs/embed.go`):** Vollständiger Markdown-Renderer (Überschriften, Tabellen, Code-Blöcke, Listen, Hervorhebungen) statt Rohtext; interne Planungsdokumente (`00-design-interview.md`, `01-implementierungsplan.md`) wurden aus dem Hilfe-Menü entfernt.
+
+---
+
 ## [0.8.0-alpha] – 2026-12-01
 
 ### Hinzugefügt (Added)

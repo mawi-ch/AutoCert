@@ -29,6 +29,9 @@ func LoadAll() (changelog string, chapters []DocEntry) {
 	sort.Strings(names)
 
 	for _, name := range names {
+		if name == "00-design-interview.md" || name == "01-implementierungsplan.md" {
+			continue
+		}
 		raw, rErr := embeddedFS.ReadFile("files/" + name)
 		if rErr != nil {
 			continue
