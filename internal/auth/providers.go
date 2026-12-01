@@ -306,15 +306,34 @@ func (m *Manager) issueSession(u *store.User, ttl time.Duration) (*SessionClaims
 	return claims, tok, err
 }
 
+// SealUserTOTPSecret speichert das TOTP-Geheimnis eines Benutzers (global oder mandantengebunden) im Vault.
+func (m *Manager) SealUserTOTPSecret(u *store.User, rawSecret string) (*crypto.SealedBlob, error) {
+	if u.TenantID == "" {
+		gDEK, err := m.vault.WrapTenantDEK("global-users", m.signingSecret)
+		if err != nil {
+			return nil, err
+		}
+		return m.vault.SealTenantSecret("global-users", gDEK, "user_totp", u.ID, []byte(rawSecret))
+	}
+	tenant, err := m.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, u.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	return m.vault.SealTenantSecret(u.TenantID, tenant.WrappedDEK, "user_totp", u.ID, []byte(rawSecret))
+}
+
 func (m *Manager) openUserTOTPSecret(u *store.User) (string, error) {
 	if u.TenantID == "" {
-		// Globaler Benutzer nutzt einen dedizierten System-Container-DEK-Kontext
-		sysDEK, err := m.vault.UnwrapTenantDEK("global-system", u.TOTPSecretSealed)
-		if err == nil {
-			s := string(sysDEK)
-			crypto.ZeroBytes(sysDEK)
-			return s, nil
+		gDEK, err := m.vault.WrapTenantDEK("global-users", m.signingSecret)
+		if err != nil {
+			return "", err
 		}
+		plain, err := m.vault.OpenTenantSecret("global-users", gDEK, "user_totp", u.ID, u.TOTPSecretSealed)
+		if err != nil {
+			return "", err
+		}
+		defer crypto.ZeroBytes(plain)
+		return string(plain), nil
 	}
 	tenant, err := m.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, u.TenantID)
 	if err != nil {

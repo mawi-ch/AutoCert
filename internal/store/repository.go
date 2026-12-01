@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -8,18 +9,25 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/crypto"
 )
 
-// Repository bietet mandantenisolierten Zugriff auf alle Domänenobjekte mit atomarer,
-// AES-256-GCM-verschlüsselter Snapshot-Persistenz sowie PostgreSQL-RLS-Kompatibilität.
+var validSlugRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
+
+// Repository bietet mandantenisolierten Zugriff auf alle Domänenobjekte mit produktiver
+// PostgreSQL-17-Persistenz (sowie optionalem Datei-Fallback für isolierte Unit-Tests).
 type Repository struct {
 	mu       sync.RWMutex
 	vault    *crypto.EnvelopeVault
 	dataPath string
+	pg       *PostgresBackend
+	auditLog *audit.Logger
 	state    persistedState
 }
 
@@ -39,24 +47,70 @@ type persistedState struct {
 	Incidents    map[string]*Incident             `json:"incidents"`
 }
 
+func newEmptyState() persistedState {
+	return persistedState{
+		Tenants:      make(map[string]*Tenant),
+		Users:        make(map[string]*User),
+		CAs:          make(map[string]*CertificateAuthority),
+		DNSProviders: make(map[string]*DNSProvider),
+		ACMEAccounts: make(map[string]*ACMEAccount),
+		Certificates: make(map[string]*Certificate),
+		EABTokens:    make(map[string]*EABToken),
+		Publishers:   make(map[string]*CRLPublisher),
+		Agents:       make(map[string]*Agent),
+		Targets:      make(map[string]*Target),
+		AgentJobs:    make(map[string]*AgentJob),
+		Endpoints:    make(map[string]*MonitoredEndpoint),
+		Incidents:    make(map[string]*Incident),
+	}
+}
+
+func (s *persistedState) ensureMaps() {
+	if s.Tenants == nil {
+		s.Tenants = make(map[string]*Tenant)
+	}
+	if s.Users == nil {
+		s.Users = make(map[string]*User)
+	}
+	if s.CAs == nil {
+		s.CAs = make(map[string]*CertificateAuthority)
+	}
+	if s.DNSProviders == nil {
+		s.DNSProviders = make(map[string]*DNSProvider)
+	}
+	if s.ACMEAccounts == nil {
+		s.ACMEAccounts = make(map[string]*ACMEAccount)
+	}
+	if s.Certificates == nil {
+		s.Certificates = make(map[string]*Certificate)
+	}
+	if s.EABTokens == nil {
+		s.EABTokens = make(map[string]*EABToken)
+	}
+	if s.Publishers == nil {
+		s.Publishers = make(map[string]*CRLPublisher)
+	}
+	if s.Agents == nil {
+		s.Agents = make(map[string]*Agent)
+	}
+	if s.Targets == nil {
+		s.Targets = make(map[string]*Target)
+	}
+	if s.AgentJobs == nil {
+		s.AgentJobs = make(map[string]*AgentJob)
+	}
+	if s.Endpoints == nil {
+		s.Endpoints = make(map[string]*MonitoredEndpoint)
+	}
+	if s.Incidents == nil {
+		s.Incidents = make(map[string]*Incident)
+	}
+}
+
 func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, error) {
 	r := &Repository{
 		vault: vault,
-		state: persistedState{
-			Tenants:      make(map[string]*Tenant),
-			Users:        make(map[string]*User),
-			CAs:          make(map[string]*CertificateAuthority),
-			DNSProviders: make(map[string]*DNSProvider),
-			ACMEAccounts: make(map[string]*ACMEAccount),
-			Certificates: make(map[string]*Certificate),
-			EABTokens:    make(map[string]*EABToken),
-			Publishers:   make(map[string]*CRLPublisher),
-			Agents:       make(map[string]*Agent),
-			Targets:      make(map[string]*Target),
-			AgentJobs:    make(map[string]*AgentJob),
-			Endpoints:    make(map[string]*MonitoredEndpoint),
-			Incidents:    make(map[string]*Incident),
-		},
+		state: newEmptyState(),
 	}
 	if dataDir != "" {
 		if err := os.MkdirAll(dataDir, 0o700); err != nil {
@@ -68,6 +122,201 @@ func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, er
 		}
 	}
 	return r, nil
+}
+
+// AttachPostgres aktiviert die dauerhafte PostgreSQL-17-Speicherung und lädt vorhandene Daten + Audit-Kette.
+func (r *Repository) AttachPostgres(ctx context.Context, pg *PostgresBackend, auditLog *audit.Logger) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.pg = pg
+	r.auditLog = auditLog
+
+	rawState, rawAudit, encEnabled, found, err := pg.LoadState(ctx)
+	if err != nil {
+		return err
+	}
+	if found && len(rawState) > 0 {
+		loaded := newEmptyState()
+		if err := json.Unmarshal(rawState, &loaded); err != nil {
+			return fmt.Errorf("fehler beim Dekodieren des PostgreSQL-Zustands: %w", err)
+		}
+		loaded.ensureMaps()
+		r.state = loaded
+		if encEnabled != nil {
+			r.vault.SetEncryptionEnabled(*encEnabled)
+		}
+		if auditLog != nil && len(rawAudit) > 0 {
+			var entries []audit.Entry
+			if json.Unmarshal(rawAudit, &entries) == nil && len(entries) > 0 {
+				_ = auditLog.Restore(entries)
+			}
+		}
+	}
+	return nil
+}
+
+func (r *Repository) HasPostgres() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.pg != nil
+}
+
+// SyncAudit speichert neu hinzugekommene Audit-Einträge dauerhaft in PostgreSQL.
+func (r *Repository) SyncAudit() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_ = r.persistLocked()
+}
+
+// NormalizeSlug bereinigt Benutzereingaben (z. B. "Kunde Nord AG" -> "kunde-nord-ag").
+func NormalizeSlug(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	replacer := strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss", " ", "-", "_", "-")
+	s = replacer.Replace(s)
+	var b strings.Builder
+	lastDash := false
+	for _, ch := range s {
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+			b.WriteRune(ch)
+			lastDash = false
+		} else if ch == '-' && !lastDash && b.Len() > 0 {
+			b.WriteRune('-')
+			lastDash = true
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}
+
+// SetDatabaseEncryptionMode schaltet die PostgreSQL-Feldverschlüsselung live ein (AES-256-GCM, v=1)
+// oder aus (Klartext, v=0) und migriert sämtliche vorhandenen Geheimnisse verlustfrei!
+func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncryption bool) (int, error) {
+	if !scope.IsSuperAdmin {
+		return 0, ErrTenantAccessDenied
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.vault.IsEncryptionEnabled() == enableEncryption {
+		return 0, r.persistLocked()
+	}
+
+	// 1. Aktuelle Klartext-DEKs aller Mandanten vor dem Umschalten auslesen
+	oldDEKs := make(map[string]*crypto.SealedBlob, len(r.state.Tenants))
+	rawDEKs := make(map[string][]byte, len(r.state.Tenants))
+	for id, t := range r.state.Tenants {
+		oldDEKs[id] = t.WrappedDEK
+		raw, err := r.vault.UnwrapTenantDEK(id, t.WrappedDEK)
+		if err != nil {
+			return 0, fmt.Errorf("mandant %s DEK konnte vor Migration nicht gelesen werden: %w", t.Slug, err)
+		}
+		rawDEKs[id] = raw
+	}
+	defer func() {
+		for _, b := range rawDEKs {
+			crypto.ZeroBytes(b)
+		}
+	}()
+
+	// 2. Zielmodus im Vault aktivieren und alle Mandanten-DEKs neu einpacken (v=1 oder v=0)
+	r.vault.SetEncryptionEnabled(enableEncryption)
+	newDEKs := make(map[string]*crypto.SealedBlob, len(r.state.Tenants))
+	migrated := 0
+
+	for id, t := range r.state.Tenants {
+		wrapped, err := r.vault.WrapTenantDEK(id, rawDEKs[id])
+		if err != nil {
+			return 0, err
+		}
+		t.WrappedDEK = wrapped
+		newDEKs[id] = wrapped
+		migrated++
+	}
+
+	// 3. Alle mandantenbezogenen Geheimnisse verlustfrei umhüllen
+	for _, ca := range r.state.CAs {
+		if ca.PrivateKeySealed != nil {
+			objType := "subca_key"
+			if ca.CAType == "root" {
+				objType = "root_ca_key"
+			}
+			b, err := r.vault.RewrapTenantSecret(ca.TenantID, oldDEKs[ca.TenantID], newDEKs[ca.TenantID], objType, ca.ID, ca.PrivateKeySealed)
+			if err != nil {
+				return 0, err
+			}
+			ca.PrivateKeySealed = b
+			migrated++
+		}
+	}
+	for _, cert := range r.state.Certificates {
+		if cert.PrivateKeySealed != nil {
+			b, err := r.vault.RewrapTenantSecret(cert.TenantID, oldDEKs[cert.TenantID], newDEKs[cert.TenantID], "cert_key", cert.ID, cert.PrivateKeySealed)
+			if err != nil {
+				return 0, err
+			}
+			cert.PrivateKeySealed = b
+			migrated++
+		}
+	}
+	for _, dp := range r.state.DNSProviders {
+		if dp.CredentialsSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(dp.TenantID, oldDEKs[dp.TenantID], newDEKs[dp.TenantID], "dns_creds", dp.ID, dp.CredentialsSealed)
+			if err != nil {
+				return 0, err
+			}
+			dp.CredentialsSealed = b
+			migrated++
+		}
+	}
+	for _, acc := range r.state.ACMEAccounts {
+		if acc.AccountKeySealed != nil {
+			b, err := r.vault.RewrapTenantSecret(acc.TenantID, oldDEKs[acc.TenantID], newDEKs[acc.TenantID], "acme_acc_key", acc.ID, acc.AccountKeySealed)
+			if err != nil {
+				return 0, err
+			}
+			acc.AccountKeySealed = b
+			migrated++
+		}
+		if acc.EABHMACSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(acc.TenantID, oldDEKs[acc.TenantID], newDEKs[acc.TenantID], "acme_eab_hmac", acc.ID, acc.EABHMACSealed)
+			if err != nil {
+				return 0, err
+			}
+			acc.EABHMACSealed = b
+			migrated++
+		}
+	}
+	for _, tok := range r.state.EABTokens {
+		if tok.HMACSecretSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(tok.TenantID, oldDEKs[tok.TenantID], newDEKs[tok.TenantID], "acme_eab", tok.ID, tok.HMACSecretSealed)
+			if err != nil {
+				return 0, err
+			}
+			tok.HMACSecretSealed = b
+			migrated++
+		}
+	}
+	for _, tg := range r.state.Targets {
+		if tg.CredentialsSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(tg.TenantID, oldDEKs[tg.TenantID], newDEKs[tg.TenantID], "target_cred", tg.ID, tg.CredentialsSealed)
+			if err != nil {
+				return 0, err
+			}
+			tg.CredentialsSealed = b
+			migrated++
+		}
+	}
+	for _, pub := range r.state.Publishers {
+		if pub.CredentialsSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(pub.TenantID, oldDEKs[pub.TenantID], newDEKs[pub.TenantID], "pub_cred", pub.ID, pub.CredentialsSealed)
+			if err != nil {
+				return 0, err
+			}
+			pub.CredentialsSealed = b
+			migrated++
+		}
+	}
+
+	return migrated, r.persistLocked()
 }
 
 func NewUUID() string {
@@ -84,17 +333,27 @@ func NewUUID() string {
 	)
 }
 
-// CreateTenant legt einen isolierten Mandanten inkl. frisch erzeugtem, KEK-umhülltem Tenant-DEK an.
+// CreateTenant legt einen isolierten Mandanten inkl. Tenant-DEK an.
 func (r *Repository) CreateTenant(scope AccessScope, slug, name, email string) (*Tenant, error) {
 	if !scope.IsSuperAdmin {
 		return nil, ErrTenantAccessDenied
 	}
+	cleanSlug := NormalizeSlug(slug)
+	if !validSlugRegex.MatchString(cleanSlug) {
+		return nil, errors.New("ungültiger Mandanten-Slug (mindestens 2 Zeichen, Kleinbuchstaben/Zahlen/Bindestrich)")
+	}
+	name = strings.TrimSpace(name)
+	email = strings.TrimSpace(email)
+	if name == "" || email == "" {
+		return nil, errors.New("Mandantenname und Kontakt-E-Mail sind Pflichtfelder")
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	for _, existing := range r.state.Tenants {
-		if existing.Slug == slug {
-			return nil, fmt.Errorf("mandanten-slug %q existiert bereits", slug)
+		if existing.Slug == cleanSlug {
+			return nil, fmt.Errorf("Mandanten-Slug %q existiert bereits", cleanSlug)
 		}
 	}
 	id := NewUUID()
@@ -104,16 +363,17 @@ func (r *Repository) CreateTenant(scope AccessScope, slug, name, email string) (
 	}
 	t := &Tenant{
 		ID:                id,
-		Slug:              slug,
+		Slug:              cleanSlug,
 		Name:              name,
 		ContactEmail:      email,
 		WrappedDEK:        wrappedDEK,
 		AgentUpdatePolicy: "maintenance_window",
+		IPAllowlist:       []string{},
 		Active:            true,
 		CreatedAt:         time.Now().UTC(),
 	}
 	r.state.Tenants[id] = t
-	return t, r.saveToDiskLocked()
+	return t, r.persistLocked()
 }
 
 func (r *Repository) GetTenant(scope AccessScope, tenantID string) (*Tenant, error) {
@@ -124,7 +384,7 @@ func (r *Repository) GetTenant(scope AccessScope, tenantID string) (*Tenant, err
 	defer r.mu.RUnlock()
 	t, ok := r.state.Tenants[tenantID]
 	if !ok {
-		return nil, errors.New("mandant nicht gefunden")
+		return nil, errors.New("Mandant nicht gefunden")
 	}
 	cp := *t
 	return &cp, nil
@@ -139,13 +399,13 @@ func (r *Repository) GetTenantBySlug(slug string) (*Tenant, error) {
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("mandant nicht gefunden")
+	return nil, errors.New("Mandant nicht gefunden")
 }
 
 func (r *Repository) ListTenants(scope AccessScope) []*Tenant {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*Tenant
+	out := make([]*Tenant, 0)
 	for _, t := range r.state.Tenants {
 		if scope.IsSuperAdmin || scope.TenantID == t.ID {
 			cp := *t
@@ -174,29 +434,40 @@ func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 	}
 	cp := *u
 	r.state.Users[u.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
+}
+
+func (r *Repository) GetUserByID(userID string) (*User, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	u, ok := r.state.Users[userID]
+	if !ok {
+		return nil, errors.New("Benutzer nicht gefunden")
+	}
+	cp := *u
+	return &cp, nil
 }
 
 func (r *Repository) FindUserByUsername(username string) (*User, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	for _, u := range r.state.Users {
-		if u.Username == username {
+		if strings.EqualFold(u.Username, username) {
 			cp := *u
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("benutzer nicht gefunden")
+	return nil, errors.New("Benutzer nicht gefunden")
 }
 
 func (r *Repository) ListUsers(scope AccessScope) []*User {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*User
+	out := make([]*User, 0)
 	for _, u := range r.state.Users {
 		if scope.IsSuperAdmin || (u.TenantID != "" && u.TenantID == scope.TenantID) {
 			cp := *u
-			cp.PasswordHash = "" // Niemals Passwort-Hashes ausliefern
+			cp.PasswordHash = ""
 			out = append(out, &cp)
 		}
 	}
@@ -217,7 +488,7 @@ func (r *Repository) SaveCA(scope AccessScope, ca *CertificateAuthority) error {
 	}
 	cp := *ca
 	r.state.CAs[ca.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) GetCA(scope AccessScope, caID string) (*CertificateAuthority, error) {
@@ -249,7 +520,7 @@ func (r *Repository) GetCABySlugUnauthenticated(caSlug string) (*CertificateAuth
 func (r *Repository) ListCAs(scope AccessScope) []*CertificateAuthority {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*CertificateAuthority
+	out := make([]*CertificateAuthority, 0)
 	for _, ca := range r.state.CAs {
 		if scope.IsSuperAdmin || ca.TenantID == scope.TenantID {
 			cp := *ca
@@ -273,7 +544,7 @@ func (r *Repository) SaveCertificate(scope AccessScope, cert *Certificate) error
 	}
 	cp := *cert
 	r.state.Certificates[cert.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) GetCertificate(scope AccessScope, certID string) (*Certificate, error) {
@@ -281,7 +552,7 @@ func (r *Repository) GetCertificate(scope AccessScope, certID string) (*Certific
 	defer r.mu.RUnlock()
 	c, ok := r.state.Certificates[certID]
 	if !ok {
-		return nil, errors.New("zertifikat nicht gefunden")
+		return nil, errors.New("Zertifikat nicht gefunden")
 	}
 	if err := AssertScope(scope, c.TenantID); err != nil {
 		return nil, err
@@ -293,7 +564,7 @@ func (r *Repository) GetCertificate(scope AccessScope, certID string) (*Certific
 func (r *Repository) ListCertificates(scope AccessScope) []*Certificate {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*Certificate
+	out := make([]*Certificate, 0)
 	for _, c := range r.state.Certificates {
 		if scope.IsSuperAdmin || c.TenantID == scope.TenantID {
 			cp := *c
@@ -306,7 +577,7 @@ func (r *Repository) ListCertificates(scope AccessScope) []*Certificate {
 func (r *Repository) ListRevokedByCA(caID string) []*Certificate {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*Certificate
+	out := make([]*Certificate, 0)
 	for _, c := range r.state.Certificates {
 		if c.IssuingCAID == caID && c.Status == "revoked" {
 			cp := *c
@@ -325,7 +596,7 @@ func (r *Repository) FindCertBySerial(caID, serialHex string) (*Certificate, err
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("seriennummer unbekannt")
+	return nil, errors.New("Seriennummer unbekannt")
 }
 
 // --- DNS Providers, ACME Accounts & EAB Tokens ---
@@ -342,13 +613,13 @@ func (r *Repository) SaveDNSProvider(scope AccessScope, p *DNSProvider) error {
 	}
 	cp := *p
 	r.state.DNSProviders[p.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) ListDNSProviders(scope AccessScope) []*DNSProvider {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*DNSProvider
+	out := make([]*DNSProvider, 0)
 	for _, p := range r.state.DNSProviders {
 		if scope.IsSuperAdmin || p.TenantID == scope.TenantID {
 			cp := *p
@@ -370,7 +641,7 @@ func (r *Repository) SaveEABToken(scope AccessScope, tok *EABToken) error {
 	}
 	cp := *tok
 	r.state.EABTokens[tok.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) FindEABByKID(kid string) (*EABToken, error) {
@@ -388,7 +659,7 @@ func (r *Repository) FindEABByKID(kid string) (*EABToken, error) {
 func (r *Repository) ListEABTokens(scope AccessScope) []*EABToken {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*EABToken
+	out := make([]*EABToken, 0)
 	for _, t := range r.state.EABTokens {
 		if scope.IsSuperAdmin || t.TenantID == scope.TenantID {
 			cp := *t
@@ -412,13 +683,13 @@ func (r *Repository) SavePublisher(scope AccessScope, pub *CRLPublisher) error {
 	}
 	cp := *pub
 	r.state.Publishers[pub.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) ListPublishersByCA(scope AccessScope, caID string) []*CRLPublisher {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*CRLPublisher
+	out := make([]*CRLPublisher, 0)
 	for _, p := range r.state.Publishers {
 		if (scope.IsSuperAdmin || p.TenantID == scope.TenantID) && (caID == "" || p.CAID == caID) {
 			cp := *p
@@ -440,7 +711,7 @@ func (r *Repository) SaveTarget(scope AccessScope, t *Target) error {
 	}
 	cp := *t
 	r.state.Targets[t.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) GetTarget(scope AccessScope, id string) (*Target, error) {
@@ -448,7 +719,7 @@ func (r *Repository) GetTarget(scope AccessScope, id string) (*Target, error) {
 	defer r.mu.RUnlock()
 	t, ok := r.state.Targets[id]
 	if !ok {
-		return nil, errors.New("zielsystem nicht gefunden")
+		return nil, errors.New("Zielsystem nicht gefunden")
 	}
 	if err := AssertScope(scope, t.TenantID); err != nil {
 		return nil, err
@@ -460,7 +731,7 @@ func (r *Repository) GetTarget(scope AccessScope, id string) (*Target, error) {
 func (r *Repository) ListTargets(scope AccessScope) []*Target {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*Target
+	out := make([]*Target, 0)
 	for _, t := range r.state.Targets {
 		if scope.IsSuperAdmin || t.TenantID == scope.TenantID {
 			cp := *t
@@ -482,13 +753,13 @@ func (r *Repository) SaveAgent(scope AccessScope, a *Agent) error {
 	}
 	cp := *a
 	r.state.Agents[a.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) ListAgents(scope AccessScope) []*Agent {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*Agent
+	out := make([]*Agent, 0)
 	for _, a := range r.state.Agents {
 		if scope.IsSuperAdmin || a.TenantID == scope.TenantID {
 			cp := *a
@@ -511,13 +782,13 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 	job.State = "queued"
 	cp := *job
 	r.state.AgentJobs[job.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []*AgentJob
+	out := make([]*AgentJob, 0)
 	for _, j := range r.state.AgentJobs {
 		if j.AgentID == agentID && j.State == "queued" {
 			j.State = "leased"
@@ -526,7 +797,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 		}
 	}
 	if len(out) > 0 {
-		_ = r.saveToDiskLocked()
+		_ = r.persistLocked()
 	}
 	return out
 }
@@ -536,7 +807,7 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	defer r.mu.Unlock()
 	j, ok := r.state.AgentJobs[jobID]
 	if !ok || j.AgentID != agentID {
-		return errors.New("agent-job nicht gefunden")
+		return errors.New("Agent-Job nicht gefunden")
 	}
 	now := time.Now().UTC()
 	j.CompletedAt = &now
@@ -546,7 +817,7 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	} else {
 		j.State = "failed"
 	}
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) SaveEndpoint(scope AccessScope, ep *MonitoredEndpoint) error {
@@ -561,13 +832,13 @@ func (r *Repository) SaveEndpoint(scope AccessScope, ep *MonitoredEndpoint) erro
 	}
 	cp := *ep
 	r.state.Endpoints[ep.ID] = &cp
-	return r.saveToDiskLocked()
+	return r.persistLocked()
 }
 
 func (r *Repository) ListEndpoints(scope AccessScope) []*MonitoredEndpoint {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*MonitoredEndpoint
+	out := make([]*MonitoredEndpoint, 0)
 	for _, ep := range r.state.Endpoints {
 		if scope.IsSuperAdmin || ep.TenantID == scope.TenantID {
 			cp := *ep
@@ -589,7 +860,7 @@ func (r *Repository) UpsertIncident(scope AccessScope, inc *Incident) (*Incident
 			existing.Details = inc.Details
 			existing.Severity = inc.Severity
 			cp := *existing
-			return &cp, false, r.saveToDiskLocked() // Kein Duplikat-Ticket!
+			return &cp, false, r.persistLocked()
 		}
 	}
 
@@ -598,7 +869,7 @@ func (r *Repository) UpsertIncident(scope AccessScope, inc *Incident) (*Incident
 	inc.OpenedAt = time.Now().UTC()
 	cp := *inc
 	r.state.Incidents[inc.ID] = &cp
-	return &cp, true, r.saveToDiskLocked()
+	return &cp, true, r.persistLocked()
 }
 
 func (r *Repository) ResolveIncidentByDedupKey(scope AccessScope, tenantID, dedupKey string) (*Incident, bool, error) {
@@ -614,7 +885,7 @@ func (r *Repository) ResolveIncidentByDedupKey(scope AccessScope, tenantID, dedu
 			existing.State = "resolved"
 			existing.ResolvedAt = &now
 			cp := *existing
-			return &cp, true, r.saveToDiskLocked()
+			return &cp, true, r.persistLocked()
 		}
 	}
 	return nil, false, nil
@@ -623,7 +894,7 @@ func (r *Repository) ResolveIncidentByDedupKey(scope AccessScope, tenantID, dedu
 func (r *Repository) ListIncidents(scope AccessScope) []*Incident {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*Incident
+	out := make([]*Incident, 0)
 	for _, inc := range r.state.Incidents {
 		if scope.IsSuperAdmin || inc.TenantID == scope.TenantID {
 			cp := *inc
@@ -640,7 +911,18 @@ func (r *Repository) ExportSnapshot() ([]byte, error) {
 	return json.MarshalIndent(r.state, "", "  ")
 }
 
-func (r *Repository) saveToDiskLocked() error {
+func (r *Repository) persistLocked() error {
+	if r.pg != nil {
+		var auditEntries []audit.Entry
+		if r.auditLog != nil {
+			auditEntries = r.auditLog.All()
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := r.pg.SaveState(ctx, r.vault.IsEncryptionEnabled(), &r.state, auditEntries); err != nil {
+			return err
+		}
+	}
 	if r.dataPath == "" {
 		return nil
 	}
@@ -663,5 +945,9 @@ func (r *Repository) loadFromDisk() error {
 		}
 		return err
 	}
-	return json.Unmarshal(raw, &r.state)
+	if err := json.Unmarshal(raw, &r.state); err != nil {
+		return err
+	}
+	r.state.ensureMaps()
+	return nil
 }

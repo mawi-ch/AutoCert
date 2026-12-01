@@ -9,8 +9,10 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"sync"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -19,35 +21,61 @@ const (
 	KeySize   = 32 // AES-256
 	NonceSize = 12 // GCM Standard Nonce
 	SaltSize  = 16
+
+	BlobVersionPlaintext = 0 // Klartext in PostgreSQL (wenn DB-Feldverschlüsselung deaktiviert ist)
+	BlobVersionAES256GCM = 1 // AES-256-GCM Envelope Encryption mit Tenant-DEK & AAD
 )
 
-// EnvelopeVault implementiert zweistufige AES-256-GCM Envelope Encryption:
-// Globaler Master-KEK -> Mandanten-spezifischer DEK -> Geheimnisse / Sub-CA Keys (mit AAD-Bindung).
-// Eigene Root-CAs werden zusätzlich mit einer separaten Passphrase (Argon2id) verschlüsselt.
+// EnvelopeVault implementiert zweistufige AES-256-GCM Envelope Encryption (v=1)
+// sowie einen optional schaltbaren Klartext-Modus (v=0) für PostgreSQL inkl. verlustfreier Live-Migration.
 type EnvelopeVault struct {
-	masterKEK []byte
+	mu                sync.RWMutex
+	masterKEK         []byte
+	encryptionEnabled bool
 }
 
-// SealedBlob repräsentiert ein kryptografisch versiegeltes Objekt inkl. Nonce und Versionskennung.
+// SealedBlob repräsentiert ein gespeichertes Geheimnis (Version 1 = AES-256-GCM, Version 0 = Klartext).
 type SealedBlob struct {
 	Version    int    `json:"v"`
-	Nonce      string `json:"nonce"`
+	Nonce      string `json:"nonce,omitempty"`
 	Ciphertext string `json:"ct"`
+	Encoding   string `json:"enc,omitempty"`  // bei v=0: "utf8" oder "hex"
 	Salt       string `json:"salt,omitempty"` // Nur bei Passphrase-geschützten Root-CA-Keys
 }
 
-// NewEnvelopeVault initialisiert den Vault mit einem 32-Byte Master-KEK.
+// NewEnvelopeVault initialisiert den Vault mit einem 32-Byte Master-KEK (Verschlüsselung standardmässig aktiv).
 func NewEnvelopeVault(masterKEK []byte) (*EnvelopeVault, error) {
+	return NewConfigurableEnvelopeVault(masterKEK, true)
+}
+
+// NewConfigurableEnvelopeVault initialisiert den Vault mit wählbarem Startzustand für die DB-Feldverschlüsselung.
+func NewConfigurableEnvelopeVault(masterKEK []byte, encryptionEnabled bool) (*EnvelopeVault, error) {
 	if len(masterKEK) != KeySize {
 		return nil, fmt.Errorf("ungültige Master-KEK-Länge: erwartet %d Bytes, erhalten %d", KeySize, len(masterKEK))
 	}
 	kekCopy := make([]byte, KeySize)
 	copy(kekCopy, masterKEK)
-	return &EnvelopeVault{masterKEK: kekCopy}, nil
+	return &EnvelopeVault{
+		masterKEK:         kekCopy,
+		encryptionEnabled: encryptionEnabled,
+	}, nil
 }
 
-// GenerateTenantDEK erzeugt einen neuen zufälligen 256-Bit Data Encryption Key für einen Mandanten
-// und gibt ihn ausschliesslich KEK-umhüllt (mit tenantID als AAD) zurück.
+// IsEncryptionEnabled meldet, ob neue/migrierte DB-Felder AES-256-GCM-verschlüsselt abgelegt werden.
+func (v *EnvelopeVault) IsEncryptionEnabled() bool {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.encryptionEnabled
+}
+
+// SetEncryptionEnabled schaltet den Schreibmodus für die DB-Feldverschlüsselung um.
+func (v *EnvelopeVault) SetEncryptionEnabled(enabled bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.encryptionEnabled = enabled
+}
+
+// GenerateTenantDEK erzeugt einen neuen zufälligen 256-Bit Data Encryption Key für einen Mandanten.
 func (v *EnvelopeVault) GenerateTenantDEK(tenantID string) (*SealedBlob, error) {
 	if tenantID == "" {
 		return nil, errors.New("tenantID darf für DEK-Erzeugung nicht leer sein")
@@ -58,23 +86,47 @@ func (v *EnvelopeVault) GenerateTenantDEK(tenantID string) (*SealedBlob, error) 
 	}
 	defer ZeroBytes(dek)
 
+	return v.WrapTenantDEK(tenantID, dek)
+}
+
+// WrapTenantDEK speichert einen vorhandenen Mandanten-DEK gemäss aktuellem Verschlüsselungsmodus (v=1 oder v=0).
+func (v *EnvelopeVault) WrapTenantDEK(tenantID string, dek []byte) (*SealedBlob, error) {
+	if !v.IsEncryptionEnabled() {
+		return &SealedBlob{
+			Version:    BlobVersionPlaintext,
+			Encoding:   "hex",
+			Ciphertext: hex.EncodeToString(dek),
+		}, nil
+	}
 	aad := []byte("tenant-dek:" + tenantID)
 	return sealGCM(v.masterKEK, dek, aad)
 }
 
-// UnwrapTenantDEK entschlüsselt den DEK eines Mandanten im Arbeitsspeicher.
-// Der Aufrufer MUSS das zurückgegebene Slice nach Gebrauch mit ZeroBytes() löschen.
+// UnwrapTenantDEK liest den DEK eines Mandanten unabhängig davon, ob er als v=0 (Klartext-Hex) oder v=1 (KEK-GCM) vorliegt.
 func (v *EnvelopeVault) UnwrapTenantDEK(tenantID string, wrappedDEK *SealedBlob) ([]byte, error) {
 	if wrappedDEK == nil {
 		return nil, errors.New("wrappedDEK ist nil")
+	}
+	if wrappedDEK.Version == BlobVersionPlaintext {
+		raw, err := hex.DecodeString(wrappedDEK.Ciphertext)
+		if err != nil || len(raw) != KeySize {
+			return nil, errors.New("ungültiger unverschlüsselter Tenant-DEK")
+		}
+		return raw, nil
 	}
 	aad := []byte("tenant-dek:" + tenantID)
 	return openGCM(v.masterKEK, wrappedDEK, aad)
 }
 
-// SealTenantSecret verschlüsselt ein Geheimnis (z. B. Private Key, DNS-Token, Appliance-Token)
-// mit dem Mandanten-DEK und bindet TenantID, Objekttyp und Objekt-ID untrennbar per GCM-AAD ein.
+// SealTenantSecret speichert ein Geheimnis je nach Modus AES-256-GCM-verschlüsselt (v=1) oder im Klartext (v=0).
 func (v *EnvelopeVault) SealTenantSecret(tenantID string, wrappedDEK *SealedBlob, objectType, objectID string, plaintext []byte) (*SealedBlob, error) {
+	if !v.IsEncryptionEnabled() {
+		return &SealedBlob{
+			Version:    BlobVersionPlaintext,
+			Encoding:   "utf8",
+			Ciphertext: string(plaintext),
+		}, nil
+	}
 	dek, err := v.UnwrapTenantDEK(tenantID, wrappedDEK)
 	if err != nil {
 		return nil, fmt.Errorf("mandanten-DEK konnte nicht entsperrt werden: %w", err)
@@ -85,9 +137,20 @@ func (v *EnvelopeVault) SealTenantSecret(tenantID string, wrappedDEK *SealedBlob
 	return sealGCM(dek, plaintext, aad)
 }
 
-// OpenTenantSecret entschlüsselt ein mandantengebundenes Geheimnis und prüft die AAD-Integrität.
-// Ein Kopieren eines verschlüsselten Wertes in einen anderen Mandanten oder Objekttyp schlägt fehl.
+// OpenTenantSecret liest ein Geheimnis transparent sowohl aus v=0 (Klartext) als auch aus v=1 (AES-256-GCM).
 func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob, objectType, objectID string, blob *SealedBlob) ([]byte, error) {
+	if blob == nil {
+		return nil, errors.New("secret blob ist nil")
+	}
+	if blob.Version == BlobVersionPlaintext {
+		if blob.Encoding == "hex" {
+			return hex.DecodeString(blob.Ciphertext)
+		}
+		cp := make([]byte, len(blob.Ciphertext))
+		copy(cp, blob.Ciphertext)
+		return cp, nil
+	}
+
 	dek, err := v.UnwrapTenantDEK(tenantID, wrappedDEK)
 	if err != nil {
 		return nil, fmt.Errorf("mandanten-DEK konnte nicht entsperrt werden: %w", err)
@@ -98,9 +161,29 @@ func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob
 	return openGCM(dek, blob, aad)
 }
 
-// SealRootCAKey verschlüsselt den Private Key einer eigenen Root-CA doppelt:
-// 1. Mit einem aus der Admin-Passphrase via Argon2id abgeleiteten Schlüssel (Offline-Sperre im Betrieb)
-// 2. Zusätzlich umhüllt mit dem Mandanten-DEK.
+// RewrapTenantSecret konvertiert ein einzelnes Geheimnis verlustfrei in den aktuell aktiven Modus (v=0 <-> v=1).
+func (v *EnvelopeVault) RewrapTenantSecret(tenantID string, currentDEK, newDEK *SealedBlob, objectType, objectID string, blob *SealedBlob) (*SealedBlob, error) {
+	if blob == nil {
+		return nil, nil
+	}
+	// Bewahre ggf. das Argon2id-Salt einer Root-CA über die äußere Migration hinweg!
+	origSalt := blob.Salt
+	plain, err := v.OpenTenantSecret(tenantID, currentDEK, objectType, objectID, blob)
+	if err != nil {
+		return nil, err
+	}
+	defer ZeroBytes(plain)
+
+	rewrapped, err := v.SealTenantSecret(tenantID, newDEK, objectType, objectID, plain)
+	if err != nil {
+		return nil, err
+	}
+	rewrapped.Salt = origSalt
+	return rewrapped, nil
+}
+
+// SealRootCAKey verschlüsselt den Private Key einer eigenen Root-CA mit der Admin-Passphrase (Argon2id)
+// und legt ihn zusätzlich im jeweiligen Mandanten-Speichermodus ab.
 func (v *EnvelopeVault) SealRootCAKey(tenantID string, wrappedDEK *SealedBlob, caID string, rootKeyPEM []byte, passphrase string) (*SealedBlob, error) {
 	if len(passphrase) < 12 {
 		return nil, errors.New("root-CA-Passphrase muss mindestens 12 Zeichen lang sein")
@@ -272,7 +355,7 @@ func sealGCM(key, plaintext, aad []byte) (*SealedBlob, error) {
 	}
 	ct := gcm.Seal(nil, nonce, plaintext, aad)
 	return &SealedBlob{
-		Version:    1,
+		Version:    BlobVersionAES256GCM,
 		Nonce:      base64.RawStdEncoding.EncodeToString(nonce),
 		Ciphertext: base64.RawStdEncoding.EncodeToString(ct),
 	}, nil

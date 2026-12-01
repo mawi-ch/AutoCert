@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
 const GenesisHash = "0000000000000000000000000000000000000000000000000000000000000000"
@@ -122,7 +124,7 @@ func (l *Logger) List(tenantID string, isSuperAdmin bool, limit int) []Entry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	var out []Entry
+	out := make([]Entry, 0)
 	for i := len(l.entries) - 1; i >= 0; i-- {
 		e := l.entries[i]
 		if isSuperAdmin || e.TenantID == tenantID {
@@ -169,7 +171,8 @@ func FormatCEF(e Entry) string {
 		s = strings.ReplaceAll(s, "=", "\\=")
 		return s
 	}
-	return fmt.Sprintf("CEF:0|AutoCert|PKIPlatform|1.0|%s|%s|5|rt=%s src=%s suser=%s cs1Label=TenantID cs1=%s cs2Label=ResourceID cs2=%s cs3Label=Hash cs3=%s",
+	return fmt.Sprintf("CEF:0|AutoCert|PKIPlatform|%s|%s|%s|5|rt=%s src=%s suser=%s cs1Label=TenantID cs1=%s cs2Label=ResourceID cs2=%s cs3Label=Hash cs3=%s",
+		version.Version,
 		clean(e.Action),
 		clean(e.ResourceType+":"+e.Action),
 		e.OccurredAt.Format(time.RFC3339),

@@ -34,6 +34,9 @@ func TestEnvelopeVaultTenantIsolationAndRootPassphrase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if sealed.Version != BlobVersionAES256GCM {
+		t.Fatalf("erwartet Version 1 (AES-256-GCM), erhalten: %d", sealed.Version)
+	}
 
 	// Reguläre Entschlüsselung für Mandant A muss funktionieren
 	opened, err := vault.OpenTenantSecret(tenantA, dekA, "target_cred", "fg-01", sealed)
@@ -64,6 +67,57 @@ func TestEnvelopeVaultTenantIsolationAndRootPassphrase(t *testing.T) {
 	}
 }
 
+func TestToggleableDBEncryptionAndLosslessRewrap(t *testing.T) {
+	kek := make([]byte, KeySize)
+	_, _ = rand.Read(kek)
+	vault, err := NewConfigurableEnvelopeVault(kek, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tenantID := "tenant-ch-01"
+	dekEnc, err := vault.GenerateTenantDEK(tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	origSecret := []byte("infomaniak-api-token-swiss-123")
+	blobV1, err := vault.SealTenantSecret(tenantID, dekEnc, "dns_creds", "dns-1", origSecret)
+	if err != nil || blobV1.Version != BlobVersionAES256GCM {
+		t.Fatalf("v1 seal fehlgeschlagen: %v", err)
+	}
+
+	// Live-Umschaltung auf Unverschlüsselt (v=0) testen
+	vault.SetEncryptionEnabled(false)
+	rawDEK, err := vault.UnwrapTenantDEK(tenantID, dekEnc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dekPlain, err := vault.WrapTenantDEK(tenantID, rawDEK)
+	if err != nil || dekPlain.Version != BlobVersionPlaintext {
+		t.Fatalf("erwartet DEK v=0, erhalten %+v err=%v", dekPlain, err)
+	}
+
+	blobV0, err := vault.RewrapTenantSecret(tenantID, dekEnc, dekPlain, "dns_creds", "dns-1", blobV1)
+	if err != nil || blobV0.Version != BlobVersionPlaintext || blobV0.Ciphertext != string(origSecret) {
+		t.Fatalf("erwartet Klartext in v=0, erhalten %+v err=%v", blobV0, err)
+	}
+
+	// Und wieder zurück auf AES-256-GCM (v=1) migrieren!
+	vault.SetEncryptionEnabled(true)
+	dekReEnc, err := vault.WrapTenantDEK(tenantID, rawDEK)
+	if err != nil || dekReEnc.Version != BlobVersionAES256GCM {
+		t.Fatal("re-wrap DEK nach v=1 fehlgeschlagen")
+	}
+	blobReV1, err := vault.RewrapTenantSecret(tenantID, dekPlain, dekReEnc, "dns_creds", "dns-1", blobV0)
+	if err != nil || blobReV1.Version != BlobVersionAES256GCM || blobReV1.Ciphertext == string(origSecret) {
+		t.Fatalf("re-wrap nach v=1 fehlgeschlagen: %+v err=%v", blobReV1, err)
+	}
+	recovered, err := vault.OpenTenantSecret(tenantID, dekReEnc, "dns_creds", "dns-1", blobReV1)
+	if err != nil || !bytes.Equal(recovered, origSecret) {
+		t.Fatalf("wiederhergestelltes Geheimnis stimmt nicht überein: %v", err)
+	}
+}
+
 func TestArgon2idAndEd25519ReleaseSigning(t *testing.T) {
 	hash, err := HashPassword("UltraStrongAdmin#2026")
 	if err != nil {
@@ -81,12 +135,12 @@ func TestArgon2idAndEd25519ReleaseSigning(t *testing.T) {
 		t.Fatal(err)
 	}
 	binary := []byte("fake-autocert-agent-windows-amd64-binary")
-	sig := SignReleaseArtifact(priv, "1.2.0", "windows/amd64", binary)
-	if !VerifyReleaseArtifact(pub, "1.2.0", "windows/amd64", binary, sig) {
+	sig := SignReleaseArtifact(priv, "0.2.0-alpha", "windows/amd64", binary)
+	if !VerifyReleaseArtifact(pub, "0.2.0-alpha", "windows/amd64", binary, sig) {
 		t.Fatal("gültige Ed25519-Agent-Signatur abgelehnt")
 	}
 	binary[0] ^= 0xff
-	if VerifyReleaseArtifact(pub, "1.2.0", "windows/amd64", binary, sig) {
+	if VerifyReleaseArtifact(pub, "0.2.0-alpha", "windows/amd64", binary, sig) {
 		t.Fatal("manipuliertes Agent-Binary hätte abgelehnt werden müssen")
 	}
 }

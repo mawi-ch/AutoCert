@@ -1,7 +1,17 @@
 # ==============================================================================
-# AutoCert – Gehärtetes Multi-Stage Distroless/Non-Root Dockerfile
-# Kompiliert Server, CLI & Multi-Platform Agenten ohne Runtime-Abhängigkeiten
+# AutoCert v0.2.0-alpha – Gehärtetes Multi-Stage Dockerfile
+# Stage 1: React 19 + TypeScript + Tailwind CSS v4 Build (Node 22 Alpine)
+# Stage 2: Go 1.24 Static Build + Automated Security & Unit Tests
+# Stage 3: Distroless Non-Root Runtime (kein Node.js, keine Shell im Betrieb!)
 # ==============================================================================
+
+FROM node:22-alpine AS ui-builder
+
+WORKDIR /web
+COPY web/package.json ./
+RUN npm install --no-audit --no-fund
+COPY web/ ./
+RUN mkdir -p /internal/ui/dist && npm run build
 
 FROM golang:1.24-alpine AS builder
 
@@ -11,6 +21,8 @@ WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download || true
 COPY . .
+RUN rm -rf ./internal/ui/dist/*
+COPY --from=ui-builder /internal/ui/dist ./internal/ui/dist
 RUN go mod tidy
 
 # Alle Unit- & Sicherheits-Tests während des Image-Builds erzwingen

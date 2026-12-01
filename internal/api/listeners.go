@@ -21,6 +21,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/ui"
+	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
 // Platform bündelt alle Subsysteme und erzeugt die drei strikt voneinander isolierten HTTP-Handler:
@@ -50,12 +51,29 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	// Unauthentifizierte Login-Endpunkte (geschützt durch IP-Allowlist + Bruteforce-Guard)
 	mux.HandleFunc("POST /api/v1/auth/login", p.handleLogin)
 	mux.HandleFunc("GET /api/v1/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "admin-8443"})
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "admin-8443", "version": version.Version})
 	})
 
+	// Sitzungs-, Konto-, MFA- & System-Endpunkte (0.2.0-alpha)
+	mux.HandleFunc("GET /api/v1/auth/me", p.withSession(p.handleAuthMe))
+	mux.HandleFunc("POST /api/v1/auth/change-password", p.withSession(p.handleChangePassword))
+	mux.HandleFunc("POST /api/v1/auth/mfa/setup", p.withSession(p.handleMFASetup))
+	mux.HandleFunc("POST /api/v1/auth/mfa/enable", p.withSession(p.handleMFAEnable))
+	mux.HandleFunc("POST /api/v1/auth/mfa/disable", p.withSession(p.handleMFADisable))
+	mux.HandleFunc("GET /api/v1/system/info", p.withSession(p.handleSystemInfo))
+	mux.HandleFunc("POST /api/v1/system/encryption", p.withSession(p.handleToggleDBEncryption))
+
 	// Authentifizierte Multi-Tenant Admin- & CLI-Endpunkte
-	mux.HandleFunc("GET /api/v1/tenants", p.withAuth(auth.PermReadTenant, p.handleListTenants))
-	mux.HandleFunc("POST /api/v1/tenants", p.withAuth(auth.PermManageTenants, p.handleCreateTenant))
+	mux.HandleFunc("GET /api/v1/tenants", p.withSession(func(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+		p.handleListTenants(w, r, claims, claims.Scope(""))
+	}))
+	mux.HandleFunc("POST /api/v1/tenants", p.withSession(func(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+		if claims.GlobalRole != "GlobalSuperAdmin" {
+			writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf neue Mandanten erstellen")
+			return
+		}
+		p.handleCreateTenant(w, r, claims, store.AccessScope{IsSuperAdmin: true, Actor: claims.Username})
+	}))
 
 	mux.HandleFunc("GET /api/v1/pki/cas", p.withAuth(auth.PermReadTenant, p.handleListCAs))
 	mux.HandleFunc("POST /api/v1/pki/root-ca", p.withAuth(auth.PermManagePKI, p.handleCreateRootCA))
@@ -138,6 +156,7 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Bruteforce.RecordSuccess(ip, req.Username)
 	p.Audit.Record(claims.TenantID, claims.Username, ip, "auth.login_success", "user", claims.Subject, nil)
+	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "claims": claims})
 }
 
@@ -183,6 +202,7 @@ func (p *Platform) handleCreateTenant(w http.ResponseWriter, r *http.Request, cl
 		return
 	}
 	p.Audit.Record(t.ID, claims.Username, r.RemoteAddr, "tenant.created", "tenant", t.ID, map[string]string{"slug": t.Slug})
+	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusCreated, t)
 }
 

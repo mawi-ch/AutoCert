@@ -27,9 +27,10 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/updater"
+	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
-const AgentVersion = "1.0.0"
+const AgentVersion = version.Version
 
 func main() {
 	var (

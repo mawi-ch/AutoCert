@@ -35,9 +35,12 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
+	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
 func main() {
+	log.Printf("Starte AutoCert Server %s ...", version.Version)
+
 	cfg, err := config.LoadServerConfig()
 	if err != nil {
 		log.Fatalf("Konfigurationsfehler: %v", err)
@@ -47,7 +50,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Vault Master-Key Fehler: %v", err)
 	}
-	vault, err := acrypto.NewEnvelopeVault(masterKEK)
+	vault, err := acrypto.NewConfigurableEnvelopeVault(masterKEK, cfg.DBEncryptionEnabled)
 	if err != nil {
 		log.Fatalf("EnvelopeVault Fehler: %v", err)
 	}
@@ -58,6 +61,27 @@ func main() {
 	}
 
 	auditLog := audit.NewLogger(cfg.SyslogAddr, cfg.SyslogFormat)
+
+	// Produktive PostgreSQL-17-Anbindung aktivieren (falls AUTOCERT_DATABASE_URL gesetzt ist)
+	var pgBackend *store.PostgresBackend
+	if cfg.DatabaseURL != "" {
+		pgCtx, pgCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		pgBackend, err = store.NewPostgresBackend(pgCtx, cfg.DatabaseURL)
+		pgCancel()
+		if err != nil {
+			log.Fatalf("PostgreSQL-17 Verbindungsfehler: %v", err)
+		}
+		defer pgBackend.Close()
+
+		attachCtx, attachCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if err := repo.AttachPostgres(attachCtx, pgBackend, auditLog); err != nil {
+			attachCancel()
+			log.Fatalf("PostgreSQL-Zustandsinitialisierung fehlgeschlagen: %v", err)
+		}
+		attachCancel()
+		log.Printf("[PostgreSQL 17] Verbunden (DB-Feldverschlüsselung aktiv=%v)", vault.IsEncryptionEnabled())
+	}
+
 	if err := bootstrapInitialAdminAndTenant(cfg, repo, auditLog); err != nil {
 		log.Fatalf("Bootstrap Fehler: %v", err)
 	}
@@ -131,19 +155,19 @@ func main() {
 	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog)
 
 	go func() {
-		log.Printf("[Admin Web-UI & CLI] HTTPS aktiv auf %s", cfg.AdminListenAddr)
+		log.Printf("[Admin Web-UI & CLI %s] HTTPS aktiv auf %s", version.Version, cfg.AdminListenAddr)
 		if sErr := adminSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("Admin-Listener Fehler: %v", sErr)
 		}
 	}()
 	go func() {
-		log.Printf("[Interner ACME & Site-Relay] HTTPS/mTLS aktiv auf %s", cfg.EnrollListenAddr)
+		log.Printf("[Interner ACME & Site-Relay %s] HTTPS/mTLS aktiv auf %s", version.Version, cfg.EnrollListenAddr)
 		if sErr := enrollSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("Enrollment-Listener Fehler: %v", sErr)
 		}
 	}()
 	go func() {
-		log.Printf("[RFC-5280 CRL & OCSP Read-Only] HTTP aktiv auf %s", cfg.CRLListenAddr)
+		log.Printf("[RFC-5280 CRL & OCSP Read-Only %s] HTTP aktiv auf %s", version.Version, cfg.CRLListenAddr)
 		if sErr := crlSrv.ListenAndServe(); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("CRL-Listener Fehler: %v", sErr)
 		}
@@ -189,6 +213,7 @@ func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Reposi
 			return err
 		}
 		auditLog.Record("", "bootstrap", "127.0.0.1", "user.bootstrap_created", "user", u.ID, map[string]string{"username": u.Username})
+		repo.SyncAudit()
 		if generated {
 			log.Printf("========================================================================")
 			log.Printf("INITIALER SUPER-ADMIN ERSTELLT: Benutzer=%q | Einmal-Passwort=%q", u.Username, pw)
@@ -265,6 +290,7 @@ func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault
 			content := fmt.Sprintf(`{"dek":%q,"ciphertext":%q,"nonce":%q}`, bDEK.Ciphertext, sealed.Ciphertext, sealed.Nonce)
 			if wErr := os.WriteFile(fname, []byte(content), 0o600); wErr == nil {
 				auditLog.Record("", "system-backup", "127.0.0.1", "backup.created", "backup", fname, nil)
+				repo.SyncAudit()
 			}
 		}
 	}

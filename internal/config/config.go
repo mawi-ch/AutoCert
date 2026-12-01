@@ -33,8 +33,9 @@ type ServerConfig struct {
 	BruteforceLockoutMinutes int
 
 	// Datenbank & Persistenz
-	DatabaseURL string
-	DataDir     string
+	DatabaseURL         string
+	DBEncryptionEnabled bool
+	DataDir             string
 
 	// Envelope Encryption Master-KEK
 	MasterKeyFile string
@@ -80,6 +81,7 @@ func LoadServerConfig() (*ServerConfig, error) {
 		BruteforceMaxAttempts:    getEnvInt("AUTOCERT_BRUTEFORCE_MAX_ATTEMPTS", 5),
 		BruteforceLockoutMinutes: getEnvInt("AUTOCERT_BRUTEFORCE_LOCKOUT_MINUTES", 15),
 		DatabaseURL:              os.Getenv("AUTOCERT_DATABASE_URL"),
+		DBEncryptionEnabled:      getEnvBool("AUTOCERT_DB_ENCRYPTION_ENABLED", true),
 		DataDir:                  getEnv("AUTOCERT_DATA_DIR", "./data"),
 		MasterKeyFile:            getEnv("AUTOCERT_MASTER_KEY_FILE", "./secrets/autocert_master_key"),
 		BootstrapAdminUser:       getEnv("AUTOCERT_BOOTSTRAP_ADMIN_USER", "admin"),

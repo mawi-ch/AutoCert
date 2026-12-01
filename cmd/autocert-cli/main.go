@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
 func main() {
@@ -71,6 +73,10 @@ func main() {
 	}
 
 	switch args[0] {
+	case "version":
+		fmt.Printf("autocert-cli %s\n", version.Version)
+	case "system-info":
+		call(http.MethodGet, "/api/v1/system/info", nil)
 	case "login":
 		if len(args) < 3 {
 			fatalf("Verwendung: autocert-cli login <username> <password> [totp]")
