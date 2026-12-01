@@ -10,6 +10,13 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
+## [0.8.3-alpha] – 2026-12-01
+
+### Behoben (Fixed)
+- **Durchgängige DE/EN-Übersetzung:** Dashboard, Mandanten, Konto/MFA, System/Audit, Hilfe-Modal, Firewall-Matrix, Windows-CA/AD-GPO sowie die Unter-Reiter der übrigen Module reagieren nun konsistent auf den `DE`/`EN`-Umschalter.
+
+---
+
 ## [0.8.2-alpha] – 2026-12-01
 
 ### Hinzugefügt (Added)

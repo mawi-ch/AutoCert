@@ -20,9 +20,11 @@ import {
   apiRequest,
   asArray,
 } from "./api";
+import { Lang, tr } from "./i18n";
 
 interface Props {
   tenantId: string;
+  lang?: Lang;
   isSuperAdmin: boolean;
   tenants: Tenant[];
   certs: CertItem[];
@@ -33,6 +35,7 @@ interface Props {
 
 export function MonitoringAndSSOView({
   tenantId,
+  lang = "de",
   isSuperAdmin,
   tenants,
   certs,
@@ -278,7 +281,7 @@ export function MonitoringAndSSOView({
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
           }`}
         >
-          <Activity className="w-3.5 h-3.5" /> Live-Endpunkte &amp; Incidents ({endpoints.length})
+          <Activity className="w-3.5 h-3.5" /> {tr(lang, "Live-Endpunkte & Incidents", "Live Endpoints & Incidents")} ({endpoints.length})
         </button>
         <button
           onClick={() => setSubTab("alerts")}
@@ -288,7 +291,7 @@ export function MonitoringAndSSOView({
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
           }`}
         >
-          <Bell className="w-3.5 h-3.5" /> Alarmkanäle (Teams / PSA / SMTP)
+          <Bell className="w-3.5 h-3.5" /> {tr(lang, "Alarmkanäle (Teams / PSA / SMTP)", "Alert Channels (Teams / PSA / SMTP)")}
         </button>
         {isSuperAdmin && (
           <button
@@ -299,7 +302,7 @@ export function MonitoringAndSSOView({
                 : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
             }`}
           >
-            <KeyRound className="w-3.5 h-3.5" /> Active Directory (LDAPS) &amp; Entra ID
+            <KeyRound className="w-3.5 h-3.5" /> {tr(lang, "Active Directory (LDAPS) & Entra ID", "Active Directory (LDAPS) & Entra ID")}
           </button>
         )}
       </div>

@@ -19,14 +19,16 @@ import {
   type ACMEAccountItem,
   type CNAMEDiagnostic,
 } from "./api";
+import { Lang, tr } from "./i18n";
 
 interface Props {
   tenantId: string;
+  lang?: Lang;
   onChanged: () => void;
   pushToast: (kind: "ok" | "err", text: string) => void;
 }
 
-export default function PublicACMEView({ tenantId, onChanged, pushToast }: Props) {
+export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushToast }: Props) {
   const [subTab, setSubTab] = useState<"dns" | "accounts" | "order">("dns");
   const [busy, setBusy] = useState(false);
 
@@ -251,7 +253,7 @@ export default function PublicACMEView({ tenantId, onChanged, pushToast }: Props
               subTab === "accounts" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
             }`}
           >
-            2. Öffentliche CAs / Accounts ({accounts.length})
+            2. {tr(lang, "Öffentliche CAs / Accounts", "Public CAs / Accounts")} ({accounts.length})
           </button>
           <button
             onClick={() => setSubTab("order")}
@@ -259,7 +261,7 @@ export default function PublicACMEView({ tenantId, onChanged, pushToast }: Props
               subTab === "order" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
             }`}
           >
-            3. Wildcard / FQDN bestellen
+            3. {tr(lang, "Wildcard / FQDN bestellen", "Order Wildcard / FQDN")}
           </button>
         </div>
       </div>

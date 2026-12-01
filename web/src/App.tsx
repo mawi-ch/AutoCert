@@ -879,6 +879,7 @@ export default function App() {
           {activeTab === "public_acme" && (
             <PublicACMEView
               tenantId={selectedTenantId}
+              lang={lang}
               onChanged={() => {
                 notifyFirewallChange(t("Public ACME / DNS-01", "Public ACME / DNS-01"));
                 return loadTenantScopedData(selectedTenantId, token);
@@ -890,6 +891,7 @@ export default function App() {
           {activeTab === "vault" && (
             <VaultAndCRLView
               tenantId={selectedTenantId}
+              lang={lang}
               cas={cas}
               certs={certs}
               onChanged={() => {
@@ -964,23 +966,29 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
                   <h3 className="font-semibold text-base flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-sky-400" /> Physische 3-Port-Listener-Trennung
+                    <Activity className="w-4 h-4 text-sky-400" /> {t("Physische 4-Port-Listener-Trennung", "Physical 4-Port Listener Isolation")}
                   </h3>
                   <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                     <div className="py-2.5 flex items-center justify-between">
-                      <span>Admin WebGUI &amp; CLI REST-API</span>
+                      <span>{t("Admin WebGUI & CLI REST-API", "Admin WebGUI & CLI REST API")}</span>
                       <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-400">
                         HTTPS {sys?.listeners.admin_https}
                       </code>
                     </div>
                     <div className="py-2.5 flex items-center justify-between">
-                      <span>Interner RFC-8555 ACME &amp; Agent mTLS</span>
+                      <span>{t("Interner RFC-8555 ACME & Agent mTLS", "Internal RFC-8555 ACME & Agent mTLS")}</span>
                       <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-400">
                         HTTPS {sys?.listeners.enroll_acme_mtls}
                       </code>
                     </div>
                     <div className="py-2.5 flex items-center justify-between">
-                      <span>Read-Only RFC-5280 CRL &amp; OCSP</span>
+                      <span>{t("Windows CA / AD-GPO (Modular)", "Windows CA / AD GPO (Modular)")}</span>
+                      <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-purple-400">
+                        HTTPS :8445
+                      </code>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between">
+                      <span>{t("Read-Only RFC-5280 CRL & OCSP", "Read-Only RFC-5280 CRL & OCSP")}</span>
                       <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-400">
                         HTTP {sys?.listeners.crl_ocsp_http}
                       </code>
@@ -989,9 +997,9 @@ export default function App() {
                 </div>
 
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-                  <h3 className="font-semibold text-base">Letzte Audit-Ereignisse (SHA-256 verkettet)</h3>
+                  <h3 className="font-semibold text-base">{t("Letzte Audit-Ereignisse (SHA-256 verkettet)", "Recent Audit Events (SHA-256 Chained)")}</h3>
                   {audits.length === 0 ? (
-                    <p className="text-sm text-slate-500">Noch keine Einträge im ausgewählten Kontext.</p>
+                    <p className="text-sm text-slate-500">{t("Noch keine Einträge im ausgewählten Kontext.", "No entries in the selected context yet.")}</p>
                   ) : (
                     <div className="space-y-2">
                       {audits.slice(0, 5).map((a) => (
@@ -1002,7 +1010,7 @@ export default function App() {
                           <div>
                             <span className="font-semibold text-sky-400 mr-2">#{a.seq}</span>
                             <code className="font-semibold">{a.action}</code>
-                            <span className="text-slate-400 ml-2">von {a.actor}</span>
+                            <span className="text-slate-400 ml-2">{t("von", "by")} {a.actor}</span>
                           </div>
                           <code className="text-slate-500">{a.entry_hash.slice(0, 12)}…</code>
                         </div>
@@ -1018,14 +1026,16 @@ export default function App() {
           {activeTab === "tenants" && (
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
               <div className="lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-1">Neuen Mandanten erstellen</h3>
+                <h3 className="text-lg font-bold mb-1">{t("Neuen Mandanten erstellen", "Create New Tenant")}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
-                  Jeder Mandant erhält automatisch einen eigenen 256-Bit Data Encryption Key (DEK) und ist per
-                  PostgreSQL Row-Level Security isoliert.
+                  {t(
+                    "Jeder Mandant erhält automatisch einen eigenen 256-Bit Data Encryption Key (DEK) und ist per PostgreSQL Row-Level Security isoliert.",
+                    "Each tenant receives a dedicated 256-bit Data Encryption Key (DEK) and is isolated via PostgreSQL Row-Level Security."
+                  )}
                 </p>
                 <form onSubmit={handleCreateTenant} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Firmen- / Mandantenname *</label>
+                    <label className="block text-xs font-medium mb-1">{t("Firmen- / Mandantenname *", "Company / Tenant Name *")}</label>
                     <input
                       value={tName}
                       onChange={(e) => {
@@ -1066,20 +1076,20 @@ export default function App() {
                     disabled={busy}
                     className="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold text-sm cursor-pointer"
                   >
-                    Mandant jetzt in PostgreSQL anlegen
+                    {t("Mandant jetzt in PostgreSQL anlegen", "Create Tenant in PostgreSQL")}
                   </button>
                 </form>
               </div>
 
               <div className="lg:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-4">Aktive Mandanten ({tenants.length})</h3>
+                <h3 className="text-lg font-bold mb-4">{t("Aktive Mandanten", "Active Tenants")} ({tenants.length})</h3>
                 <div className="space-y-3">
-                  {tenants.map((t) => {
-                    const isSelected = t.id === selectedTenantId;
-                    const isEncrypted = t.wrapped_dek?.v === 1;
+                  {tenants.map((ten) => {
+                    const isSelected = ten.id === selectedTenantId;
+                    const isEncrypted = ten.wrapped_dek?.v === 1;
                     return (
                       <div
-                        key={t.id}
+                        key={ten.id}
                         className={`p-4 rounded-xl border flex items-center justify-between gap-4 ${
                           isSelected
                             ? "bg-sky-500/10 border-sky-500/40"
@@ -1088,25 +1098,25 @@ export default function App() {
                       >
                         <div>
                           <div className="font-semibold flex items-center gap-2">
-                            {t.name}
+                            {ten.name}
                             <code className="text-xs px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-sky-400">
-                              {t.slug}
+                              {ten.slug}
                             </code>
                           </div>
                           <div className="text-xs text-slate-500 mt-1">
-                            {t.contact_email} · DEK-Speicherung:{" "}
+                            {ten.contact_email} · DEK-Speicherung:{" "}
                             <strong>{isEncrypted ? "AES-256-GCM (v=1)" : "Klartext in DB (v=0)"}</strong>
                           </div>
                         </div>
                         <button
-                          onClick={() => handleSelectTenant(t.id)}
+                          onClick={() => handleSelectTenant(ten.id)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
                             isSelected
                               ? "bg-sky-600 text-white"
                               : "bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700"
                           }`}
                         >
-                          {isSelected ? "Aktiv ausgewählt" : "Auswählen"}
+                          {isSelected ? t("Aktiv ausgewählt", "Selected") : t("Auswählen", "Select")}
                         </button>
                       </div>
                     );
@@ -1465,6 +1475,7 @@ export default function App() {
           {activeTab === "targets" && (
             <TargetsAndAgentsView
               tenantId={selectedTenantId}
+              lang={lang}
               certs={certs}
               cas={cas}
               targets={targets}
@@ -1480,6 +1491,7 @@ export default function App() {
           {activeTab === "monitoring" && (
             <MonitoringAndSSOView
               tenantId={selectedTenantId}
+              lang={lang}
               isSuperAdmin={me.global_role === "GlobalSuperAdmin"}
               tenants={tenants}
               certs={certs}
@@ -1493,13 +1505,14 @@ export default function App() {
 
           {/* ==================== TAB 6: NETZWERK & FIREWALL-MATRIX ==================== */}
           {activeTab === "firewall" && (
-            <FirewallMatrixView tenantId={selectedTenantId} pushToast={pushToast} />
+            <FirewallMatrixView tenantId={selectedTenantId} lang={lang} pushToast={pushToast} />
           )}
 
           {/* ==================== TAB 6B: WINDOWS CA & AD AUTO-ENROLLMENT ==================== */}
           {activeTab === "ad_enroll" && (
             <ADAutoEnrollmentView
               tenantId={selectedTenantId}
+              lang={lang}
               isSuperAdmin={me.global_role === "GlobalSuperAdmin"}
               cas={cas}
               onFirewallChange={notifyFirewallChange}
@@ -1512,15 +1525,18 @@ export default function App() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <h3 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-sky-400" /> Eigenes Passwort ändern
+                  <KeyRound className="w-4 h-4 text-sky-400" /> {t("Eigenes Passwort ändern", "Change Password")}
                 </h3>
                 <p className="text-xs text-slate-400 mb-4">
-                  Wird mit Argon2id (64 MB Memory-Hardness) gehasht und sofort in PostgreSQL 17 gespeichert.
+                  {t(
+                    "Wird mit Argon2id (64 MB Memory-Hardness) gehasht und sofort in PostgreSQL 17 gespeichert.",
+                    "Hashed using Argon2id (64 MB memory-hardness) and persisted immediately in PostgreSQL 17."
+                  )}
                 </p>
                 <form onSubmit={handleChangePassword} className="space-y-3">
                   <input
                     type="password"
-                    placeholder="Aktuelles Passwort"
+                    placeholder={t("Aktuelles Passwort", "Current Password")}
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
                     required
@@ -1529,7 +1545,7 @@ export default function App() {
                   <input
                     type="password"
                     minLength={10}
-                    placeholder="Neues Passwort (mindestens 10 Zeichen)"
+                    placeholder={t("Neues Passwort (mindestens 10 Zeichen)", "New Password (min. 10 characters)")}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
@@ -1540,17 +1556,17 @@ export default function App() {
                     disabled={busy}
                     className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
                   >
-                    Passwort speichern
+                    {t("Passwort speichern", "Save Password")}
                   </button>
                 </form>
               </div>
 
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-1">Zwei-Faktor-Authentifizierung (TOTP / Bitwarden / Authenticator)</h3>
+                <h3 className="text-lg font-bold mb-1">{t("Zwei-Faktor-Authentifizierung (TOTP)", "Two-Factor Authentication (TOTP)")}</h3>
                 <p className="text-xs text-slate-400 mb-4">
-                  Aktueller Status:{" "}
+                  {t("Aktueller Status:", "Current Status:")}{" "}
                   <strong className={me.totp_enabled ? "text-emerald-400" : "text-amber-400"}>
-                    {me.totp_enabled ? "Aktiviert (RFC 6238)" : "Noch nicht aktiviert"}
+                    {me.totp_enabled ? t("Aktiviert (RFC 6238)", "Enabled (RFC 6238)") : t("Noch nicht aktiviert", "Not enabled yet")}
                   </strong>
                 </p>
 
@@ -1560,7 +1576,7 @@ export default function App() {
                     disabled={busy}
                     className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
                   >
-                    {me.totp_enabled ? "Neues TOTP-Gerät einrichten" : "TOTP QR-Code jetzt generieren"}
+                    {me.totp_enabled ? t("Neues TOTP-Gerät einrichten", "Configure New TOTP Device") : t("TOTP QR-Code jetzt generieren", "Generate TOTP QR Code")}
                   </button>
                 ) : (
                   <form onSubmit={handleConfirmMFA} className="space-y-4">
@@ -1609,15 +1625,15 @@ export default function App() {
                       <Unlock className="w-5 h-5 text-amber-400" />
                     )}
                     <h3 className="text-lg font-bold">
-                      PostgreSQL-Feldverschlüsselung:{" "}
-                      {sys?.db_encryption_enabled ? "EIN (AES-256-GCM Envelope)" : "AUS (Klartext in DB)"}
+                      {t("PostgreSQL-Feldverschlüsselung:", "PostgreSQL Field Encryption:")}{" "}
+                      {sys?.db_encryption_enabled ? t("EIN (AES-256-GCM Envelope)", "ON (AES-256-GCM Envelope)") : t("AUS (Klartext in DB)", "OFF (Plaintext in DB)")}
                     </h3>
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Steuert, ob Private Keys, Mandanten-DEKs und API-Zugangsdaten in PostgreSQL AES-256-GCM-verschlüsselt
-                    (<code>v=1</code>) oder unverschlüsselt im Klartext (<code>v=0</code>, ideal für Alpha-Tests &amp;
-                    Debugging) gespeichert werden. Beim Umschalten werden alle vorhandenen Datensätze verlustfrei in
-                    PostgreSQL migriert!
+                    {t(
+                      "Steuert, ob Private Keys, Mandanten-DEKs und API-Zugangsdaten in PostgreSQL AES-256-GCM-verschlüsselt (v=1) oder unverschlüsselt im Klartext (v=0) gespeichert werden. Beim Umschalten werden alle Datensätze verlustfrei migriert.",
+                      "Controls whether private keys, tenant DEKs and API credentials are stored AES-256-GCM encrypted (v=1) or plaintext (v=0) in PostgreSQL. Toggling losslessly migrates all existing records."
+                    )}
                   </p>
                 </div>
 
@@ -1627,14 +1643,14 @@ export default function App() {
                     disabled={busy || sys?.db_encryption_enabled === true}
                     className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                   >
-                    Verschlüsselung EINSCHALTEN (AES-256)
+                    {t("Verschlüsselung EINSCHALTEN (AES-256)", "ENABLE Encryption (AES-256)")}
                   </button>
                   <button
                     onClick={() => handleToggleEncryption(false)}
                     disabled={busy || sys?.db_encryption_enabled === false}
                     className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                   >
-                    Verschlüsselung AUSSCHALTEN (Klartext)
+                    {t("Verschlüsselung AUSSCHALTEN (Klartext)", "DISABLE Encryption (Plaintext)")}
                   </button>
                 </div>
               </div>
@@ -1642,11 +1658,10 @@ export default function App() {
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h3 className="text-lg font-bold">Manipulationssicheres SHA-256 Audit-Log</h3>
+                    <h3 className="text-lg font-bold">{t("Manipulationssicheres SHA-256 Audit-Log", "Tamper-Evident SHA-256 Audit Log")}</h3>
                     {auditResult && (
                       <p className="text-xs text-emerald-400 mt-1">
-                        ✅ Kryptografische Prüfung erfolgreich: {auditResult.verified_entries} verkettete Einträge ohne
-                        Manipulation bestätigt.
+                        ✅ {t("Kryptografische Prüfung erfolgreich:", "Cryptographic verification succeeded:")} {auditResult.verified_entries} {t("verkettete Einträge bestätigt.", "chained entries verified.")}
                       </p>
                     )}
                   </div>
@@ -1655,7 +1670,7 @@ export default function App() {
                     disabled={busy}
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
                   >
-                    Hashkette jetzt verifizieren
+                    {t("Hashkette jetzt verifizieren", "Verify Hash Chain")}
                   </button>
                 </div>
 
@@ -1692,7 +1707,7 @@ export default function App() {
           )}
         </main>
       </div>
-      <HelpAndChangelogModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpAndChangelogModal open={helpOpen} lang={lang} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }

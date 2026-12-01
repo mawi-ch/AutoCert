@@ -19,9 +19,11 @@ import {
   type CRLPublisherItem,
   type EABTokenItem,
 } from "./api";
+import { Lang, tr } from "./i18n";
 
 interface Props {
   tenantId: string;
+  lang?: Lang;
   cas: CAItem[];
   certs: CertItem[];
   onChanged: () => void;
@@ -43,7 +45,7 @@ function triggerDownloadFromBase64(filename: string, mime: string, b64: string) 
   URL.revokeObjectURL(url);
 }
 
-export default function VaultAndCRLView({ tenantId, cas, certs, onChanged, pushToast }: Props) {
+export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onChanged, pushToast }: Props) {
   const [subTab, setSubTab] = useState<"vault" | "crl" | "adcs" | "eab">("vault");
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
@@ -300,11 +302,14 @@ export default function VaultAndCRLView({ tenantId, cas, certs, onChanged, pushT
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-            <FileKey2 className="w-6 h-6 text-sky-500" /> Zertifikats-Tresor, Sperrlisten &amp; PKI-Center
+            <FileKey2 className="w-6 h-6 text-sky-500" /> {tr(lang, "Zertifikats-Tresor, Sperrlisten & PKI-Center", "Certificate Vault, CRL & PKI Center")}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Zentrale Verwaltung aller öffentlichen, internen und importierten Zertifikate inkl. auditiertem{" "}
-            <code>.pfx</code>-Export &amp; CRL-Verteilung.
+            {tr(
+              lang,
+              "Zentrale Verwaltung aller öffentlichen, internen und importierten Zertifikate inkl. auditiertem .pfx-Export & CRL-Verteilung.",
+              "Central management of all public, internal and imported certificates including audited .pfx export & CRL distribution."
+            )}
           </p>
         </div>
 
@@ -315,7 +320,7 @@ export default function VaultAndCRLView({ tenantId, cas, certs, onChanged, pushT
               subTab === "vault" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
             }`}
           >
-            Tresor &amp; .pfx-Export ({certs.length})
+            {tr(lang, "Tresor & .pfx-Export", "Vault & .pfx Export")} ({certs.length})
           </button>
           <button
             onClick={() => setSubTab("crl")}
@@ -323,7 +328,7 @@ export default function VaultAndCRLView({ tenantId, cas, certs, onChanged, pushT
               subTab === "crl" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
             }`}
           >
-            CRL-Publisher &amp; AD-CDP ({publishers.length})
+            {tr(lang, "CRL-Publisher & AD-CDP", "CRL Publishers & AD CDP")} ({publishers.length})
           </button>
           <button
             onClick={() => setSubTab("adcs")}

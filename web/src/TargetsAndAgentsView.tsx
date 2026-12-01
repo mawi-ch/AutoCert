@@ -21,9 +21,11 @@ import {
   asArray,
   downloadAuthorizedFile,
 } from "./api";
+import { Lang, tr } from "./i18n";
 
 interface Props {
   tenantId: string;
+  lang?: Lang;
   certs: CertItem[];
   cas: CAItem[];
   targets: TargetItem[];
@@ -34,6 +36,7 @@ interface Props {
 
 export function TargetsAndAgentsView({
   tenantId,
+  lang = "de",
   certs,
   cas,
   targets,
@@ -281,7 +284,7 @@ export function TargetsAndAgentsView({
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
           }`}
         >
-          <Server className="w-3.5 h-3.5" /> Zielsysteme &amp; Rollout ({targets.length})
+          <Server className="w-3.5 h-3.5" /> {tr(lang, "Zielsysteme & Rollout", "Targets & Rollout")} ({targets.length})
         </button>
         <button
           onClick={() => setSubTab("agents")}
@@ -291,7 +294,7 @@ export function TargetsAndAgentsView({
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
           }`}
         >
-          <Bot className="w-3.5 h-3.5" /> Agenten &amp; Site-Relay ({agents.length})
+          <Bot className="w-3.5 h-3.5" /> {tr(lang, "Agenten & Site-Relay", "Agents & Site-Relay")} ({agents.length})
         </button>
         <button
           onClick={() => setSubTab("scanner")}
@@ -301,7 +304,7 @@ export function TargetsAndAgentsView({
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
           }`}
         >
-          <Search className="w-3.5 h-3.5" /> Live-TLS Scanner
+          <Search className="w-3.5 h-3.5" /> {tr(lang, "Live-TLS Scanner", "Live TLS Scanner")}
         </button>
       </div>
 

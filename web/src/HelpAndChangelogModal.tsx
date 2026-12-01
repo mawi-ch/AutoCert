@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { BookOpen, History, Search, X } from "lucide-react";
 import { DocChapter, SystemDocsResponse, apiRequest, asArray } from "./api";
+import { Lang, tr } from "./i18n";
 
 interface Props {
   open: boolean;
+  lang?: Lang;
   onClose: () => void;
 }
 
@@ -210,7 +212,7 @@ function MarkdownView({ text }: { text: string }) {
   return <div className="space-y-3">{blocks}</div>;
 }
 
-export function HelpAndChangelogModal({ open, onClose }: Props) {
+export function HelpAndChangelogModal({ open, lang = "de", onClose }: Props) {
   const [docsData, setDocsData] = useState<SystemDocsResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string>("changelog");
   const [query, setQuery] = useState("");
@@ -247,9 +249,9 @@ export function HelpAndChangelogModal({ open, onClose }: Props) {
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-5 h-5 text-sky-500" />
             <div>
-              <h2 className="text-base font-bold">AutoCert Hilfe, Handbuch &amp; Changelog</h2>
+              <h2 className="text-base font-bold">{tr(lang, "AutoCert Hilfe, Handbuch & Changelog", "AutoCert Help, Manual & Changelog")}</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Dokumentation &amp; Versionshistorie ({docsData?.version || "lädt..."})
+                {tr(lang, "Dokumentation & Versionshistorie", "Documentation & Release History")} ({docsData?.version || "..."})
               </p>
             </div>
           </div>
@@ -270,7 +272,7 @@ export function HelpAndChangelogModal({ open, onClose }: Props) {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Dokumentation durchsuchen..."
+                placeholder={tr(lang, "Dokumentation durchsuchen...", "Search documentation...")}
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-xs"
               />
             </div>
@@ -284,11 +286,11 @@ export function HelpAndChangelogModal({ open, onClose }: Props) {
               }`}
             >
               <History className="w-3.5 h-3.5 shrink-0" />
-              <span>Changelog (Versionen)</span>
+              <span>{tr(lang, "Changelog (Versionen)", "Changelog (Releases)")}</span>
             </button>
 
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 px-2 pt-2">
-              Handbuch-Kapitel
+              {tr(lang, "Handbuch-Kapitel", "Manual Chapters")}
             </div>
             <div className="space-y-1">
               {chapters.map((c) => (

@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Copy, Download, Laptop, Power, ShieldCheck } from "lucide-react";
 import { CAItem, apiRequest, downloadAuthorizedFile } from "./api";
+import { Lang, tr } from "./i18n";
 
 interface Props {
   tenantId: string;
+  lang?: Lang;
   isSuperAdmin: boolean;
   cas: CAItem[];
   onFirewallChange?: (reason: string) => void;
@@ -26,7 +28,7 @@ interface ADConfigState {
   has_provisioner_pass: boolean;
 }
 
-export function ADAutoEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange, pushToast }: Props) {
+export function ADAutoEnrollmentView({ tenantId, lang = "de", isSuperAdmin, cas, onFirewallChange, pushToast }: Props) {
   const [cfg, setCfg] = useState<ADConfigState | null>(null);
   const [provPass, setProvPass] = useState("");
   const [busy, setBusy] = useState(false);
@@ -104,7 +106,7 @@ export function ADAutoEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallCh
           <div className="flex items-center gap-2.5">
             <Laptop className="w-5 h-5 text-sky-500" />
             <h3 className="text-base font-bold">
-              Modulare Windows-CA / AD Auto-Enrollment Engine (Port {cfg?.win_ca_listen_addr || ":8445"})
+              {tr(lang, "Modulare Windows-CA / AD Auto-Enrollment Engine", "Modular Windows CA / AD Auto-Enrollment Engine")} (Port {cfg?.win_ca_listen_addr || ":8445"})
             </h3>
             <span
               className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
@@ -113,13 +115,15 @@ export function ADAutoEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallCh
                   : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
               }`}
             >
-              {cfg?.win_ca_enabled ? "AKTIV" : "DEAKTIVIERT"}
+              {cfg?.win_ca_enabled ? tr(lang, "AKTIV", "ACTIVE") : tr(lang, "DEAKTIVIERT", "DISABLED")}
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            Isoliert auf eigenem 4. HTTPS-Listener ({cfg?.win_ca_listen_addr || ":8445"}). Bietet natives Microsoft
-            MS-XCEP/MS-WSTEP (CEP/CES) sowie GPO-basiertes Computer- &amp; User-Auto-Enrollment inkl. Strong-SID-Mapping
-            (KB5014754) als Ersatz für eine Microsoft Windows CA.
+            {tr(
+              lang,
+              `Isoliert auf eigenem 4. HTTPS-Listener (${cfg?.win_ca_listen_addr || ":8445"}). Bietet natives Microsoft MS-XCEP/MS-WSTEP (CEP/CES) sowie GPO-basiertes Computer- & User-Auto-Enrollment inkl. Strong-SID-Mapping (KB5014754) als Ersatz für eine Microsoft Windows CA.`,
+              `Isolated on a dedicated 4th HTTPS listener (${cfg?.win_ca_listen_addr || ":8445"}). Provides native Microsoft MS-XCEP/MS-WSTEP (CEP/CES) and GPO-based Computer & User auto-enrollment with Strong SID Mapping (KB5014754) replacing Windows AD CS.`
+            )}
           </p>
         </div>
 
@@ -130,14 +134,14 @@ export function ADAutoEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallCh
               disabled={busy || cfg.win_ca_enabled}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
             >
-              <Power className="w-3.5 h-3.5" /> Modul EINSCHALTEN
+              <Power className="w-3.5 h-3.5" /> {tr(lang, "Modul EINSCHALTEN", "ENABLE Module")}
             </button>
             <button
               onClick={() => handleToggleModule(false)}
               disabled={busy || !cfg.win_ca_enabled}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
             >
-              <Power className="w-3.5 h-3.5" /> Modul AUSSCHALTEN
+              <Power className="w-3.5 h-3.5" /> {tr(lang, "Modul AUSSCHALTEN", "DISABLE Module")}
             </button>
           </div>
         )}

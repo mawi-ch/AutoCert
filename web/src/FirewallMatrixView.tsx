@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Download, Network, RefreshCw, ShieldCheck } from "lucide-react";
 import { FirewallMatrix, FirewallRule, apiRequest, asArray } from "./api";
+import { Lang, tr } from "./i18n";
 
 interface Props {
   tenantId: string;
+  lang?: Lang;
   pushToast: (kind: "ok" | "err", msg: string) => void;
 }
 
-export function FirewallMatrixView({ tenantId, pushToast }: Props) {
+export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) {
   const [matrix, setMatrix] = useState<FirewallMatrix | null>(null);
   const [filterDir, setFilterDir] = useState<"all" | "inbound" | "outbound" | "site_relay">("all");
   const [busy, setBusy] = useState(false);
@@ -60,15 +62,15 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid grid-cols-3 gap-3">
           <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500">Eingehend (Core)</div>
+            <div className="text-[11px] text-slate-500">{tr(lang, "Eingehend (Core)", "Inbound (Core)")}</div>
             <div className="text-xl font-bold text-sky-600 dark:text-sky-400">{matrix?.inbound_count ?? 3}</div>
           </div>
           <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500">Ausgehend (Server)</div>
+            <div className="text-[11px] text-slate-500">{tr(lang, "Ausgehend (Server)", "Outbound (Server)")}</div>
             <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{matrix?.outbound_count ?? 0}</div>
           </div>
           <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500">Site-Relay (LAN)</div>
+            <div className="text-[11px] text-slate-500">{tr(lang, "Site-Relay (LAN)", "Site-Relay (LAN)")}</div>
             <div className="text-xl font-bold text-purple-600 dark:text-purple-400">{matrix?.relay_count ?? 0}</div>
           </div>
         </div>
@@ -79,14 +81,14 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
             disabled={busy}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} /> Neu berechnen
+            <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} /> {tr(lang, "Neu berechnen", "Recalculate")}
           </button>
           <button
             onClick={exportCSV}
             disabled={!matrix}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" /> CSV für Firewall-Antrag
+            <Download className="w-3.5 h-3.5" /> {tr(lang, "CSV für Firewall-Antrag", "Export CSV Rules")}
           </button>
         </div>
       </div>
@@ -95,10 +97,10 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <Network className="w-4 h-4 text-sky-500" /> Grafische Netzwerk- &amp; Port-Architektur (Zero-Inbound vom Internet)
+            <Network className="w-4 h-4 text-sky-500" /> {tr(lang, "Grafische Netzwerk- & Port-Architektur (Zero-Inbound vom Internet)", "Graphical Network & Port Architecture (Zero-Inbound from Internet)")}
           </h3>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-            <ShieldCheck className="w-3.5 h-3.5" /> 0 Ports aus dem Internet geöffnet
+            <ShieldCheck className="w-3.5 h-3.5" /> {tr(lang, "0 Ports aus dem Internet geöffnet", "0 Internet-Facing Inbound Ports")}
           </span>
         </div>
 
@@ -190,14 +192,14 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
       {/* Filterbare Firewall-Regeltabelle */}
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-bold">Erforderliche Firewall-Regeln ({rules.length})</h3>
+          <h3 className="text-base font-bold">{tr(lang, "Erforderliche Firewall-Regeln", "Required Firewall Rules")} ({rules.length})</h3>
           <div className="flex gap-1.5">
             {(
               [
-                ["all", "Alle"],
-                ["inbound", "Eingehend (Server)"],
-                ["outbound", "Ausgehend (Server)"],
-                ["site_relay", "Site-Relay (Kunden-LAN)"],
+                ["all", tr(lang, "Alle", "All")],
+                ["inbound", tr(lang, "Eingehend (Server)", "Inbound (Server)")],
+                ["outbound", tr(lang, "Ausgehend (Server)", "Outbound (Server)")],
+                ["site_relay", tr(lang, "Site-Relay (Kunden-LAN)", "Site-Relay (LAN)")],
               ] as const
             ).map(([k, lbl]) => (
               <button
@@ -219,11 +221,11 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                <th className="py-2 pr-3">Richtung</th>
-                <th className="py-2 pr-3">Quelle (Source)</th>
-                <th className="py-2 pr-3">Ziel (Destination)</th>
-                <th className="py-2 pr-3">Port / Protokoll</th>
-                <th className="py-2 pr-3">Kategorie &amp; Zweck</th>
+                <th className="py-2 pr-3">{tr(lang, "Richtung", "Direction")}</th>
+                <th className="py-2 pr-3">{tr(lang, "Quelle (Source)", "Source")}</th>
+                <th className="py-2 pr-3">{tr(lang, "Ziel (Destination)", "Destination")}</th>
+                <th className="py-2 pr-3">{tr(lang, "Port / Protokoll", "Port / Protocol")}</th>
+                <th className="py-2 pr-3">{tr(lang, "Kategorie & Zweck", "Category & Purpose")}</th>
                 <th className="py-2">Status</th>
               </tr>
             </thead>
