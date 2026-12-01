@@ -1,0 +1,63 @@
+# 05 – Zielsystem-Konnektoren, Windows/Linux-Agent & Site-Relay
+
+> **Stand `0.5.0-alpha`:** Alle 14 Zielsystem-Konnektoren sowie das 1-Klick Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) und mTLS-Client-Zertifikatserzeugung sind vollständig über den Reiter **„Zielsysteme & Live-Scan“** in der WebGUI (ohne manuelles JSON) bedienbar.
+
+## 1. Übersicht der Verteilmodelle
+
+1. **`direct` (Agentless Push):** AutoCert installiert das Zertifikat direkt per HTTPS-REST-API oder SSH (ideal für Appliances im selben Netz/VPN).
+2. **`site_relay` (Kundennetz ohne VPN & ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` im Kundennetz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8444` und führt dort lokal im LAN die Push-Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
+3. **`agent_local` (Tier-0/Tier-1 Schutz):** Der `autocert-agent` läuft lokal als Windows-Dienst auf Domain Controllern, Exchange-, NPS- oder RDS-Servern. **AutoCert speichert keinerlei Domain-Admin-Zugangsdaten!**
+
+---
+
+## 2. Konfiguration & Minimalberechtigungen der Konnektoren
+
+### FortiGate (`fortigate`)
+- **Minimal-Berechtigung:** Eigener REST-API-Admin auf der FortiGate mit Admin-Profil: `System -> Configuration (Read/Write)` & `VPN (Read/Write)` sowie Trusted-Hosts-Einschränkung auf AutoCert bzw. den Site-Relay-Agenten.
+- **Konfiguration (`config`):**
+  ```json
+  {
+    "base_url": "https://fw01.kunde.lan:8443",
+    "vdom": "root",
+    "bind_sslvpn": true,
+    "bind_admin_gui": true,
+    "bind_vip_names": ["VIP-Webmail"]
+  }
+  ```
+- **Credentials (`credentials`):** `{"api_token": "<FortiOS-REST-Token>"}`
+
+### FortiMail (`fortimail`)
+- Importiert das Zertifikat über `/api/v1/CertLocal/...` und aktiviert es optional als Standard-SMTP/STARTTLS- und Webmail-Zertifikat.
+- **Konfiguration:** `{"base_url": "https://mailgw.kunde.lan", "set_default_smtp": true}`
+
+### FortiPAM (`fortipam`)
+- Aktualisiert das lokale Zertifikat über `/api/v2/monitor/vpn-certificate/local/import` und bindet Admin-GUI sowie PAM/ZTNA-Webportal um.
+- **Konfiguration:** `{"base_url": "https://pam.kunde.lan", "bind_admin_gui": true, "bind_pam_gateway": true}`
+
+### Citrix NetScaler / ADC (`netscaler`)
+- Nutzt die **NITRO v1 REST-API**: Lädt `.crt` und `.key` nach `/nsconfig/ssl/`, führt `sslcertkey?action=update` unter Beibehaltung aller aktiven Load-Balancing-/Gateway-vServer-Bindings aus und speichert via `nsconfig?action=save`.
+- **Konfiguration:** `{"base_url": "https://adc01.kunde.lan", "certkey_name": "wildcard_kunde_ch", "save_config": true}`
+- **Credentials:** `{"username": "svc_autocert", "password": "..."}`
+
+### NGINX & Apache (`ssh_nginx` / `ssh_apache`)
+- Überträgt Zertifikat & Schlüssel atomar mit Dateirecht `0600`, prüft vorab per `sudo nginx -t` bzw. `sudo apachectl configtest` und rollt bei fehlerhafter Konfiguration automatisch auf das vorherige Zertifikat zurück!
+- **Konfiguration:** `{"host": "10.0.20.15", "port": 22, "user": "autocert", "fullchain_path": "/etc/nginx/ssl/fullchain.pem", "privkey_path": "/etc/nginx/ssl/privkey.pem"}`
+
+---
+
+## 3. Windows Tier-0/Tier-1 Installation über `autocert-agent`
+
+Installation des Windows-Dienstes (PowerShell als Administrator):
+```powershell
+New-Item -ItemType Directory -Path "C:\Program Files\AutoCert" -Force
+Copy-Item .\autocert-agent-windows-amd64.exe "C:\Program Files\AutoCert\autocert-agent.exe"
+sc.exe create AutoCertAgent binPath= "\"C:\Program Files\AutoCert\autocert-agent.exe\" --server https://autocert.firma.ch:8444 --agent-id <UUID> --cert C:\ProgramData\AutoCert\agent.crt --key C:\ProgramData\AutoCert\agent.key --ca C:\ProgramData\AutoCert\ca.crt" start= auto
+Start-Service AutoCertAgent
+```
+
+Unterstützte lokale Windows-Module (Speicher-Import ohne Klartext-Keydateien auf Disk):
+- **`agent_windows_dc`:** Installiert das Zertifikat (Profil `domain_controller` inkl. Kerberos KDC OID) in `LocalMachine\My` (optional `NTDS\MY`) und triggert per RootDSE `renewServerCertificate=1` das **sofortige Neuladen von LDAPS Port 636 ohne Neustart**.
+- **`agent_exchange`:** Aktiviert das neue Zertifikat via `Enable-ExchangeCertificate -Services SMTP,IIS -Force`.
+- **`agent_windows_nps`:** Aktualisiert den Zertifikats-Thumbprint direkt in den Windows NPS 802.1X EAP-TLS/PEAP Richtlinien (`netsh nps`) und startet den `IAS`-Dienst kontrolliert neu.
+- **`agent_windows_rds`:** Unterstützt alle Microsoft Terminalserver-/RDS-Rollen (`RDSessionHost` Port 3389 WMI `Win32_TSGeneralSetting`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
+- **`agent_windows_iis`:** Bindet HTTPS-SNI-Zertifikate unterbrechungsfrei in IIS um.

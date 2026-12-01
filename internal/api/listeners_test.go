@@ -57,3 +57,41 @@ func TestStrictThreePortListenerIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestFirewallRuleGeneration(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	ten, err := repo.CreateTenant(super, "fw-test", "FW Test AG", "fw@test.ch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := store.AccessScope{TenantID: ten.ID, Actor: "test"}
+	_ = repo.SaveTarget(scope, &store.Target{
+		TenantID:      ten.ID,
+		Name:          "FW01",
+		ConnectorType: "fortigate",
+		ExecutionMode: "direct",
+		ConfigJSON:    []byte(`{"base_url":"https://10.50.0.1:8443"}`),
+	})
+
+	_, cidr, _ := net.ParseCIDR("10.0.0.0/8")
+	cfg := &config.ServerConfig{
+		BaseDomain:       "pki.test.ch",
+		AdminListenAddr:  ":8443",
+		EnrollListenAddr: ":8444",
+		CRLListenAddr:    ":8080",
+		AdminIPAllowlist: []*net.IPNet{cidr},
+	}
+
+	mOff := BuildFirewallMatrix(cfg, repo, scope, false)
+	if mOff.InboundCount != 3 || mOff.OutboundCount != 1 {
+		t.Fatalf("unerwartete Regelzahl bei winCA=false: inbound=%d outbound=%d", mOff.InboundCount, mOff.OutboundCount)
+	}
+	mOn := BuildFirewallMatrix(cfg, repo, scope, true)
+	if mOn.InboundCount != 4 {
+		t.Fatalf("erwartet 4 aktive Inbound-Regeln bei winCA=true, erhalten: %d", mOn.InboundCount)
+	}
+}

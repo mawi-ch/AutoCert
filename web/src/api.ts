@@ -185,6 +185,38 @@ export interface SSOProviderConfigItem {
   entra_default_role: string;
 }
 
+export interface DocChapter {
+  id: string;
+  title: string;
+  content: string;
+}
+
+export interface SystemDocsResponse {
+  version: string;
+  changelog: string;
+  chapters: DocChapter[];
+}
+
+export interface FirewallRule {
+  id: string;
+  direction: "inbound" | "outbound" | "site_relay";
+  source: string;
+  destination: string;
+  port_proto: string;
+  category: string;
+  purpose: string;
+  status: "active" | "disabled";
+}
+
+export interface FirewallMatrix {
+  server_host: string;
+  win_ca_enabled: boolean;
+  inbound_count: number;
+  outbound_count: number;
+  relay_count: number;
+  rules: FirewallRule[];
+}
+
 export interface AuditEntry {
   seq: number;
   occurred_at: string;

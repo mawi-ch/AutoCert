@@ -25,11 +25,15 @@ import {
   Sparkles,
   Globe,
   FileKey2,
+  HelpCircle,
+  Network,
 } from "lucide-react";
 import PublicACMEView from "./PublicACMEView";
 import VaultAndCRLView from "./VaultAndCRLView";
 import { TargetsAndAgentsView } from "./TargetsAndAgentsView";
 import { MonitoringAndSSOView } from "./MonitoringAndSSOView";
+import { FirewallMatrixView } from "./FirewallMatrixView";
+import { HelpAndChangelogModal } from "./HelpAndChangelogModal";
 import {
   apiRequest,
   asArray,
@@ -45,7 +49,7 @@ import {
   type MonitoringSummary,
 } from "./api";
 
-type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "vault" | "targets" | "monitoring" | "account" | "system";
+type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "vault" | "targets" | "monitoring" | "firewall" | "account" | "system";
 
 interface ToastMsg {
   id: number;
@@ -60,6 +64,7 @@ export default function App() {
   const [dark, setDark] = useState<boolean>(true);
   const [lang, setLang] = useState<"de" | "en">("de");
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
+  const [helpOpen, setHelpOpen] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
 
@@ -615,58 +620,39 @@ export default function App() {
   const rootCAs = cas.filter((c) => c.ca_type === "root");
   const subCAs = cas.filter((c) => c.ca_type !== "root");
 
-  const navItems: { id: TabKey; label: string; icon: React.ReactNode; badge?: string }[] = [
+  const navGroups: { title: string; items: { id: TabKey; label: string; icon: React.ReactNode; badge?: string }[] }[] = [
     {
-      id: "dashboard",
-      label: lang === "de" ? "Übersicht & Status" : "Overview & Health",
-      icon: <LayoutDashboard className="w-4 h-4" />,
+      title: lang === "de" ? "Übersicht" : "Overview",
+      items: [
+        { id: "dashboard", label: lang === "de" ? "Dashboard & Status" : "Dashboard & Status", icon: <LayoutDashboard className="w-4 h-4" /> },
+      ],
     },
     {
-      id: "tenants",
-      label: lang === "de" ? "Mandanten (Multi-Tenant)" : "Tenants (Multi-Tenant)",
-      icon: <Building2 className="w-4 h-4" />,
-      badge: String(tenants.length),
+      title: lang === "de" ? "Zertifikate & PKI" : "Certificates & PKI",
+      items: [
+        { id: "public_acme", label: lang === "de" ? "Öffentl. ACME & CH-DNS" : "Public ACME & CH DNS", icon: <Globe className="w-4 h-4" />, badge: "CH" },
+        { id: "pki", label: lang === "de" ? "Interne PKI & Ausstellung" : "Internal PKI & Issuance", icon: <Award className="w-4 h-4" />, badge: String(cas.length) },
+        { id: "vault", label: lang === "de" ? "Tresor (.pfx) & CRL-Push" : "Vault (.pfx) & CRL Push", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
+      ],
     },
     {
-      id: "public_acme",
-      label: lang === "de" ? "Öffentl. ACME & CH-DNS" : "Public ACME & CH-DNS",
-      icon: <Globe className="w-4 h-4" />,
-      badge: "CH",
+      title: lang === "de" ? "Infrastruktur & Netz" : "Infrastructure & Net",
+      items: [
+        { id: "targets", label: lang === "de" ? "Zielsysteme & Agenten" : "Targets & Agents", icon: <ServerCog className="w-4 h-4" /> },
+        { id: "monitoring", label: lang === "de" ? "Monitoring, Alerts & SSO" : "Monitoring, Alerts & SSO", icon: <Activity className="w-4 h-4" /> },
+        { id: "firewall", label: lang === "de" ? "Netzwerk & Firewall" : "Network & Firewall", icon: <Network className="w-4 h-4" /> },
+      ],
     },
     {
-      id: "pki",
-      label: lang === "de" ? "Interne PKI & Ausstellung" : "Internal PKI & Issuance",
-      icon: <Award className="w-4 h-4" />,
-      badge: String(cas.length),
-    },
-    {
-      id: "vault",
-      label: lang === "de" ? "Tresor (.pfx) & CRL-Push" : "Vault (.pfx) & CRL Push",
-      icon: <FileKey2 className="w-4 h-4" />,
-      badge: String(certs.length),
-    },
-    {
-      id: "targets",
-      label: lang === "de" ? "Zielsysteme & Agenten" : "Targets & Agents",
-      icon: <ServerCog className="w-4 h-4" />,
-    },
-    {
-      id: "monitoring",
-      label: lang === "de" ? "Monitoring, Alerts & SSO" : "Monitoring, Alerts & SSO",
-      icon: <Activity className="w-4 h-4" />,
-    },
-    {
-      id: "account",
-      label: lang === "de" ? "Mein Konto & TOTP-MFA" : "My Account & TOTP MFA",
-      icon: <UserCheck className="w-4 h-4" />,
-      badge: me.totp_enabled ? "MFA" : undefined,
-    },
-    {
-      id: "system",
-      label: lang === "de" ? "PostgreSQL, Crypto & Audit" : "PostgreSQL, Crypto & Audit",
-      icon: <Database className="w-4 h-4" />,
+      title: "System",
+      items: [
+        { id: "tenants", label: lang === "de" ? "Mandanten" : "Tenants", icon: <Building2 className="w-4 h-4" />, badge: String(tenants.length) },
+        { id: "account", label: lang === "de" ? "Konto & TOTP-MFA" : "Account & TOTP MFA", icon: <UserCheck className="w-4 h-4" />, badge: me.totp_enabled ? "MFA" : undefined },
+        { id: "system", label: lang === "de" ? "PostgreSQL, Crypto & Audit" : "PostgreSQL, Crypto & Audit", icon: <Database className="w-4 h-4" /> },
+      ],
     },
   ];
+  const navItems = navGroups.flatMap((g) => g.items);
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -709,31 +695,40 @@ export default function App() {
             </span>
           </div>
 
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
-                    active
-                      ? "bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    {item.icon}
-                    {item.label}
-                  </span>
-                  {item.badge && (
-                    <span className="px-2 py-0.5 text-[11px] rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          <nav className="space-y-4">
+            {navGroups.map((grp) => (
+              <div key={grp.title}>
+                <div className="px-3 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {grp.title}
+                </div>
+                <div className="space-y-0.5">
+                  {grp.items.map((item) => {
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => setActiveTab(item.id)}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition cursor-pointer ${
+                          active
+                            ? "bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30"
+                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          {item.icon}
+                          {item.label}
+                        </span>
+                        {item.badge && (
+                          <span className="px-2 py-0.5 text-[11px] rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
         </div>
 
@@ -789,6 +784,12 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setHelpOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-semibold hover:bg-sky-500/20 cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5" /> Hilfe &amp; Changelog
+            </button>
             <button
               onClick={() => loadTenantScopedData(selectedTenantId, token)}
               title="Daten aktualisieren"
@@ -1423,6 +1424,11 @@ export default function App() {
             />
           )}
 
+          {/* ==================== TAB 6: NETZWERK & FIREWALL-MATRIX ==================== */}
+          {activeTab === "firewall" && (
+            <FirewallMatrixView tenantId={selectedTenantId} pushToast={pushToast} />
+          )}
+
           {/* ==================== TAB 5: ACCOUNT & MFA ==================== */}
           {activeTab === "account" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1608,6 +1614,7 @@ export default function App() {
           )}
         </main>
       </div>
+      <HelpAndChangelogModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }

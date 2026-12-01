@@ -6,7 +6,21 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Schritte
-- Vorbereitung der ersten Beta-Phase (`0.9.x-beta` / `1.0.0`): Automatisierte E2E-Browser-Tests, Multi-Node-HA-Optionen und erweiterte Entra-ID-Gruppen-Mappings.
+- **`0.8.0-alpha`:** Modulares Windows-CA / Active Directory Computer- & User-Auto-Enrollment auf eigenem 4. Listener-Port (`:8445`, global ein-/ausschaltbar) inkl. nativem CEP/CES (`MS-XCEP` / `MS-WSTEP`), Strong-SID-Mapping (`1.3.6.1.4.1.311.25.2`) und GPO-Skript-Generator (`Deploy-AutoCertGPO.ps1`).
+
+---
+
+## [0.7.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Grafische Firewall- & Netzwerk-Matrix (`FirewallMatrixView.tsx` & `GET /api/v1/network/firewall-rules`):**
+  - Interaktives SVG-Zonen-Diagramm und dynamische Regeltabelle für alle eingehenden Ports (`:8443`, `:8444`, `:8080`, modular `:8445`) sowie alle ausgehenden Verbindungen (Public ACME CAs, CH/DACH DNS-01 APIs, konfigurierte Zielsysteme, Site-Relays, Monitoring-Endpunkte, Alert-Kanäle & SSO).
+  - 1-Klick-Export als `autocert-firewall-rules.csv` für Firewall-Anträge.
+- **In-App Hilfe & Changelog (`HelpAndChangelogModal.tsx`, `internal/docs/embed.go` & `GET /api/v1/system/docs`):**
+  - `CHANGELOG.md` und alle deutschen Handbuch-Kapitel (`00`–`07`) sind per `go:embed` fest ins Server-Binary eingebettet und über den Button **`Hilfe & Changelog`** oben rechts im WebGUI durchsuchbar abrufbar.
+
+### Geändert (Changed)
+- **Aufgeräumte WebGUI-Navigation (`App.tsx`):** Gruppierung der Sidebar in vier klare Bereiche (*Übersicht*, *Zertifikate & PKI*, *Infrastruktur & Netz*, *System*).
 
 ---
 

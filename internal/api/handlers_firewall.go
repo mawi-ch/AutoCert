@@ -1,0 +1,304 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/config"
+	"github.com/mawi-ch/AutoCert/internal/docs"
+	"github.com/mawi-ch/AutoCert/internal/store"
+	"github.com/mawi-ch/AutoCert/internal/version"
+)
+
+func (p *Platform) handleGetSystemDocs(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
+	changelog, chapters := docs.LoadAll()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version":   version.Version,
+		"changelog": changelog,
+		"chapters":  chapters,
+	})
+}
+
+type FirewallRule struct {
+	ID          string `json:"id"`
+	Direction   string `json:"direction"` // inbound, outbound, site_relay
+	Source      string `json:"source"`
+	Destination string `json:"destination"`
+	PortProto   string `json:"port_proto"`
+	Category    string `json:"category"`
+	Purpose     string `json:"purpose"`
+	Status      string `json:"status"` // active, disabled
+}
+
+type FirewallMatrix struct {
+	ServerHost   string         `json:"server_host"`
+	WinCAEnabled bool           `json:"win_ca_enabled"`
+	InboundCount int            `json:"inbound_count"`
+	OutboundCount int           `json:"outbound_count"`
+	RelayCount   int            `json:"relay_count"`
+	Rules        []FirewallRule `json:"rules"`
+}
+
+func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	// win_ca_enabled wird in 0.8.0-alpha dynamisch aus Repo gelesen (aktuell false bis Modul aktiviert wird)
+	matrix := BuildFirewallMatrix(p.Cfg, p.Repo, scope, false)
+	writeJSON(w, http.StatusOK, matrix)
+}
+
+// BuildFirewallMatrix berechnet dynamisch alle erforderlichen Firewall-Freischaltungen
+// aus der Server-Konfiguration und den aktiven Mandanten-Systemen.
+func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope store.AccessScope, winCAEnabled bool) FirewallMatrix {
+	host := "autocert-server"
+	adminPort := ":8443"
+	enrollPort := ":8444"
+	crlPort := ":8080"
+	var allowlist []string
+	if cfg != nil {
+		if cfg.BaseDomain != "" {
+			host = cfg.BaseDomain
+		}
+		if cfg.AdminListenAddr != "" {
+			adminPort = cfg.AdminListenAddr
+		}
+		if cfg.EnrollListenAddr != "" {
+			enrollPort = cfg.EnrollListenAddr
+		}
+		if cfg.CRLListenAddr != "" {
+			crlPort = cfg.CRLListenAddr
+		}
+		for _, n := range cfg.AdminIPAllowlist {
+			allowlist = append(allowlist, n.String())
+		}
+	}
+	adminSrc := "Management-Netz / VPN (IP-Allowlist)"
+	if len(allowlist) > 0 {
+		adminSrc = strings.Join(allowlist, ", ")
+	}
+
+	rules := make([]FirewallRule, 0)
+	add := func(r FirewallRule) {
+		r.ID = fmt.Sprintf("fw-%03d", len(rules)+1)
+		rules = append(rules, r)
+	}
+
+	// 1. Eingehende AutoCert-Ports (Zero-Inbound vom Internet!)
+	add(FirewallRule{
+		Direction:   "inbound",
+		Source:      adminSrc,
+		Destination: host,
+		PortProto:   strings.TrimPrefix(adminPort, ":") + "/TCP (HTTPS)",
+		Category:    "Admin WebGUI & CLI",
+		Purpose:     "Verwaltungsoberfläche & REST-API (durch IP-Allowlist & MFA geschützt)",
+		Status:      "active",
+	})
+	add(FirewallRule{
+		Direction:   "inbound",
+		Source:      "Interne Server / Site-Relays / NAS (LAN/VPN)",
+		Destination: host,
+		PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS/mTLS)",
+		Category:    "Interner ACME & Agenten",
+		Purpose:     "RFC-8555 ACME-Server (Synology/win-acme) & Agent-Polling (keine Internet-Freigabe!)",
+		Status:      "active",
+	})
+	add(FirewallRule{
+		Direction:   "inbound",
+		Source:      "Alle Domänen-Clients / Firewalls / AD",
+		Destination: host,
+		PortProto:   strings.TrimPrefix(crlPort, ":") + "/TCP (HTTP)",
+		Category:    "CRL & OCSP (Read-Only)",
+		Purpose:     "RFC-5280 Sperrlisten (.crl/.pem/.json/.csv) & RFC-6960 OCSP",
+		Status:      "active",
+	})
+
+	winCAStatus := "disabled"
+	if winCAEnabled {
+		winCAStatus = "active"
+	}
+	add(FirewallRule{
+		Direction:   "inbound",
+		Source:      "Windows Domain-Clients & DC (LAN)",
+		Destination: host,
+		PortProto:   "8445/TCP (HTTPS)",
+		Category:    "Windows CA / AD Auto-Enrollment",
+		Purpose:     "Modulares CEP/CES (MS-XCEP/MS-WSTEP) & GPO Auto-Enrollment (nur bei aktivem Modul)",
+		Status:      winCAStatus,
+	})
+
+	if repo != nil {
+		// 2. Öffentliche ACME CAs (Ausgehend)
+		acmeSeen := map[string]bool{}
+		for _, acc := range repo.ListACMEAccounts(scope) {
+			u, err := url.Parse(acc.DirectoryURL)
+			if err != nil || u.Host == "" || acmeSeen[u.Host] {
+				continue
+			}
+			acmeSeen[u.Host] = true
+			add(FirewallRule{
+				Direction:   "outbound",
+				Source:      host,
+				Destination: u.Host,
+				PortProto:   "443/TCP (HTTPS)",
+				Category:    "Public ACME CA",
+				Purpose:     fmt.Sprintf("Zertifikatsbestellung (%s)", acc.Name),
+				Status:      "active",
+			})
+		}
+
+		// 3. DNS-01 Provider APIs (Ausgehend)
+		dnsEndpoints := map[string]string{
+			"infomaniak": "api.infomaniak.com",
+			"exoscale":   "api-ch-dk-2.exoscale.com",
+			"cloudflare": "api.cloudflare.com",
+			"hetzner":    "dns.hetzner.com",
+			"ionos":      "api.hosting.ionos.com",
+			"netcup":     "ccp.netcup.net",
+			"azure_dns":  "management.azure.com",
+		}
+		dnsSeen := map[string]bool{}
+		for _, dp := range repo.ListDNSProviders(scope) {
+			dest := dnsEndpoints[dp.ProviderCode]
+			if dest == "" {
+				dest = "DNS-Provider API (" + dp.ProviderCode + ")"
+			}
+			if dnsSeen[dest] {
+				continue
+			}
+			dnsSeen[dest] = true
+			add(FirewallRule{
+				Direction:   "outbound",
+				Source:      host,
+				Destination: dest,
+				PortProto:   "443/TCP (HTTPS)",
+				Category:    "DNS-01 Challenge",
+				Purpose:     fmt.Sprintf("Automatisches TXT-Record Setzen (%s)", dp.Name),
+				Status:      "active",
+			})
+		}
+
+		// 4. Konfigurierte Zielsysteme (Direct Outbound vs. Site-Relay)
+		for _, tg := range repo.ListTargets(scope) {
+			dest, port := extractTargetHostPort(tg.ConnectorType, tg.ConfigJSON)
+			if tg.ExecutionMode == "site_relay" {
+				add(FirewallRule{
+					Direction:   "site_relay",
+					Source:      "Site-Relay-Agent (Kunden-LAN)",
+					Destination: dest,
+					PortProto:   port,
+					Category:    "Site-Relay Rollout (" + tg.ConnectorType + ")",
+					Purpose:     fmt.Sprintf("Lokales Zertifikats-Deployment auf %s (ohne VPN)", tg.Name),
+					Status:      "active",
+				})
+			} else if tg.ExecutionMode == "direct" {
+				add(FirewallRule{
+					Direction:   "outbound",
+					Source:      host,
+					Destination: dest,
+					PortProto:   port,
+					Category:    "Zielsystem Push (" + tg.ConnectorType + ")",
+					Purpose:     fmt.Sprintf("Direktes Zertifikats-Deployment auf %s", tg.Name),
+					Status:      "active",
+				})
+			}
+		}
+
+		// 5. Überwachte TLS-Endpunkte (Ausgehend)
+		for _, ep := range repo.ListEndpoints(scope) {
+			add(FirewallRule{
+				Direction:   "outbound",
+				Source:      host,
+				Destination: ep.Host,
+				PortProto:   fmt.Sprintf("%d/TCP (%s)", ep.Port, strings.ToUpper(ep.Protocol)),
+				Category:    "Live-TLS Monitoring",
+				Purpose:     fmt.Sprintf("Aktive Zertifikatsprüfung (%s)", ep.Name),
+				Status:      "active",
+			})
+		}
+
+		// 6. Alarmkanäle & SSO (Ausgehend)
+		if scope.TenantID != "" {
+			if ac := repo.GetAlertConfig(scope, scope.TenantID); ac != nil {
+				if ac.TeamsWebhookURL != "" {
+					if u, err := url.Parse(ac.TeamsWebhookURL); err == nil && u.Host != "" {
+						add(FirewallRule{Direction: "outbound", Source: host, Destination: u.Host, PortProto: "443/TCP (HTTPS)", Category: "Alerting (Teams)", Purpose: "Microsoft Teams Adaptive Card Benachrichtigungen", Status: "active"})
+					}
+				}
+				if ac.TicketHookURL != "" {
+					if u, err := url.Parse(ac.TicketHookURL); err == nil && u.Host != "" {
+						add(FirewallRule{Direction: "outbound", Source: host, Destination: u.Host, PortProto: "443/TCP (HTTPS)", Category: "Alerting (PSA)", Purpose: "PSA / Ticketsystem Webhook", Status: "active"})
+					}
+				}
+				if ac.SMTPHostPort != "" {
+					add(FirewallRule{Direction: "outbound", Source: host, Destination: ac.SMTPHostPort, PortProto: "25/587/TCP (SMTP)", Category: "Alerting (E-Mail)", Purpose: "SMTP-Alarmversand", Status: "active"})
+				}
+			}
+		}
+		if sso := repo.GetSSOConfig(); sso != nil {
+			if sso.ADEnabled && sso.ADLDAPSHostPort != "" {
+				add(FirewallRule{Direction: "outbound", Source: host, Destination: sso.ADLDAPSHostPort, PortProto: "636/TCP (LDAPS)", Category: "Identity (AD)", Purpose: "Active Directory LDAPS Authentifizierung", Status: "active"})
+			}
+			if sso.EntraEnabled {
+				add(FirewallRule{Direction: "outbound", Source: host, Destination: "login.microsoftonline.com", PortProto: "443/TCP (HTTPS)", Category: "Identity (Entra ID)", Purpose: "Microsoft Entra ID OIDC / PKCE Login", Status: "active"})
+			}
+		}
+	}
+
+	m := FirewallMatrix{
+		ServerHost:   host,
+		WinCAEnabled: winCAEnabled,
+		Rules:        rules,
+	}
+	for _, r := range rules {
+		switch r.Direction {
+		case "inbound":
+			if r.Status == "active" {
+				m.InboundCount++
+			}
+		case "outbound":
+			m.OutboundCount++
+		case "site_relay":
+			m.RelayCount++
+		}
+	}
+	return m
+}
+
+func extractTargetHostPort(connectorType string, rawCfg json.RawMessage) (dest, portProto string) {
+	var m map[string]any
+	_ = json.Unmarshal(rawCfg, &m)
+	if baseURL, ok := m["base_url"].(string); ok && baseURL != "" {
+		if u, err := url.Parse(baseURL); err == nil && u.Host != "" {
+			p := u.Port()
+			if p == "" {
+				p = "443"
+			}
+			return u.Hostname(), p + "/TCP (HTTPS)"
+		}
+	}
+	if uStr, ok := m["url"].(string); ok && uStr != "" {
+		if u, err := url.Parse(uStr); err == nil && u.Host != "" {
+			p := u.Port()
+			if p == "" {
+				p = "443"
+			}
+			return u.Hostname(), p + "/TCP (HTTPS)"
+		}
+	}
+	if h, ok := m["host"].(string); ok && h != "" {
+		if strings.HasPrefix(connectorType, "ssh_") {
+			p := "22"
+			if pNum, okP := m["port"].(float64); okP && pNum > 0 {
+				p = fmt.Sprintf("%d", int(pNum))
+			}
+			return h, p + "/TCP (SSH)"
+		}
+		if connectorType == "winrm_jea" {
+			return h, "5986/TCP (WinRM HTTPS)"
+		}
+		return h, "443/TCP"
+	}
+	return "konfiguriertes Zielsystem", "443/TCP"
+}

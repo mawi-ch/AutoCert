@@ -1,0 +1,101 @@
+# Changelog
+
+Alle relevanten Änderungen an **AutoCert** werden in dieser Datei dokumentiert.
+Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/) (aktuell im **Alpha-Stadium `< 1.0`**).
+
+---
+
+## [Unreleased] – Geplante nächste Schritte
+- **`0.8.0-alpha`:** Modulares Windows-CA / Active Directory Computer- & User-Auto-Enrollment auf eigenem 4. Listener-Port (`:8445`, global ein-/ausschaltbar) inkl. nativem CEP/CES (`MS-XCEP` / `MS-WSTEP`), Strong-SID-Mapping (`1.3.6.1.4.1.311.25.2`) und GPO-Skript-Generator (`Deploy-AutoCertGPO.ps1`).
+
+---
+
+## [0.7.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Grafische Firewall- & Netzwerk-Matrix (`FirewallMatrixView.tsx` & `GET /api/v1/network/firewall-rules`):**
+  - Interaktives SVG-Zonen-Diagramm und dynamische Regeltabelle für alle eingehenden Ports (`:8443`, `:8444`, `:8080`, modular `:8445`) sowie alle ausgehenden Verbindungen (Public ACME CAs, CH/DACH DNS-01 APIs, konfigurierte Zielsysteme, Site-Relays, Monitoring-Endpunkte, Alert-Kanäle & SSO).
+  - 1-Klick-Export als `autocert-firewall-rules.csv` für Firewall-Anträge.
+- **In-App Hilfe & Changelog (`HelpAndChangelogModal.tsx`, `internal/docs/embed.go` & `GET /api/v1/system/docs`):**
+  - `CHANGELOG.md` und alle deutschen Handbuch-Kapitel (`00`–`07`) sind per `go:embed` fest ins Server-Binary eingebettet und über den Button **`Hilfe & Changelog`** oben rechts im WebGUI durchsuchbar abrufbar.
+
+### Geändert (Changed)
+- **Aufgeräumte WebGUI-Navigation (`App.tsx`):** Gruppierung der Sidebar in vier klare Bereiche (*Übersicht*, *Zertifikate & PKI*, *Infrastruktur & Netz*, *System*).
+
+---
+
+## [0.6.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Dauerhafte Live-TLS-Endpunkt-Überwachung & Incidents (`MonitoringAndSSOView.tsx`, `/api/v1/monitoring/endpoints`):**
+  - Speichern, sofortiges Prüfen und erneutes Validieren beliebiger HTTPS-, LDAPS-, SMTP/STARTTLS-, IMAPS- und RDP-TLS-Endpunkte inkl. Soll-Zertifikat-Thumbprint-Abgleich.
+  - Automatische Incident-Erstellung und Selbstheilungs-Auflösung (`incident.created` / `incident.resolved`) sowie manuelles Schliessen in der WebGUI.
+- **Konfigurations-UI für Alarmkanäle (`/api/v1/monitoring/alerts/config`, `/api/v1/monitoring/alerts/test`):**
+  - Geführte Verwaltung von **Microsoft Teams Adaptive Cards**, **PSA-/Ticketsystem-Webhooks** (inkl. HMAC-SHA256-Signatur) und **SMTP/M365-Alarmen** direkt pro Mandant in PostgreSQL 17 inkl. 1-Klick-Testalarm.
+- **Active Directory (LDAPS) & Microsoft Entra ID (OIDC/PKCE) UI (`/api/v1/auth/sso/config`, `/api/v1/auth/sso/test-ad`):**
+  - Konfigurationsmasken für AD LDAPS (Port 636 inkl. direktem Live-Bind-Test) und Microsoft Entra ID OIDC mit PKCE S256 für `GlobalSuperAdmin`.
+
+---
+
+## [0.5.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Geführter Zielsystem-Assistent (`TargetsAndAgentsView.tsx` & `GET /api/v1/targets/templates`):** Typspezifische Konfigurationsmasken ohne Roh-JSON für alle 14 Zielsystem-Konnektoren in drei Kategorien:
+  - *Firewalls & ADC:* Fortinet FortiGate (REST API v2), FortiMail, FortiPAM, Citrix NetScaler / ADC (NITRO API).
+  - *Web & Cloud:* NGINX (SSH inkl. `nginx -t` & Rollback), Apache HTTPD (SSH), Windows WinRM JEA, Azure Key Vault / Signierter Cloud-Webhook.
+  - *Windows/Linux-Agent (Tier-0/1):* Windows Domain Controller (LDAPS + KDC RootDSE), Microsoft Exchange (SMTP/IIS/IMAP), Windows NPS (RADIUS 802.1X), Microsoft RDS / Terminalserver, Microsoft IIS SNI-Binding sowie lokale Linux-Dienste.
+- **Zertifikatszuweisung & 1-Klick-Rollout (`PUT /api/v1/targets/{id}/assign`, `DELETE /api/v1/targets/{id}`):** Nachträgliche Zuweisung ausgestellter oder importierter Zertifikate pro Zielsystem inkl. direkter Ausrollung (`direct`), Ausführung über Site-Relay (`site_relay`) oder lokalem Agent (`agent_local`).
+- **1-Klick Agent-Onboarding & Binary-Download (`GET /api/v1/agents/releases/{file}`, `POST /api/v1/agents`):** Direkter Download der im Container gebauten `autocert-agent-windows-amd64.exe` und `autocert-agent-linux-amd64` Binaries aus der WebGUI, optionale Sofort-Ausstellung eines mTLS-Client-Zertifikats (`agent.crt`, `agent.key`, `ca.crt`) sowie fertige PowerShell-/Linux-Startbefehle.
+- **Agent-Heartbeat & Online-Status:** Automatische Aktualisierung von `last_seen_at`, `version` und `os_arch` beim Polling auf Port `8444`.
+
+---
+
+## [0.4.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Zertifikats-Tresor (`VaultAndCRLView.tsx` & `/api/v1/certificates/{id}`):** Durchsuchbare Gesamtübersicht aller öffentlichen, internen und importierten Zertifikate inkl. Detail-Modal für Seriennummer, SANs sowie SHA-256- und SHA-1-Thumbprints.
+- **Auditierter PKCS#12 (`.pfx`) & PEM-Export (`internal/pki/pkcs12_bundle.go`):** Export ausgestellter Zertifikate als `.crt`, `fullchain.pem`, `bundle.pem` oder passwortgeschützte **`.pfx`-Datei** (`software.sslmate.com/src/go-pkcs12`). Jeder Private-Key-/PFX-Export ist RBAC-geschützt und erzeugt zwingend einen `cert.private_key_exported`-Eintrag in der SHA-256-Audit-Hashkette.
+- **Zertifikats-Import (`POST /api/v1/certificates/import`):** Datei-Upload bestehender `.pfx`/`.p12`-Archive oder Einfügen von PEM-Zertifikaten inkl. kryptografischer Schlüssel-Paar-Prüfung.
+- **Externe Sub-CA-Aktivierung (`POST /api/v1/pki/cas/{id}/activate`):** Import signierter Sub-CA-Zertifikate aus Microsoft AD CS oder einer bestehenden Offline-Root-CA im WebGUI.
+- **Geführtes CRL-Publisher-Center im WebGUI:** Konfigurationsmasken (ohne Roh-JSON) und Sofort-Übertragung (`Jetzt übertragen`) für alle fünf Sperrlisten-Kanäle (`smb_share`, `ad_ldap_cdp`, `sftp_scp`, `s3_blob`, `webhook_rest`).
+- **EAB-Token-Verwaltung:** Übersicht und sofortige Sperrmöglichkeit (`DELETE /api/v1/acme/eab/{id}`) für interne ACME-Provisioner.
+- **Compliance & Dokumentation:** Einführung von `CHANGELOG.md`, maschinenlesbarer CycloneDX-1.5-SBOM (`SBOM.cdx.json`) sowie `docs/07-sbom-und-komponentenverzeichnis.md`.
+
+### Behoben (Fixed)
+- **Lesbarkeit & Kontrast von Hinweisboxen:** Überarbeitung aller orangen/gelben (`amber`) Hinweis-, Status- und CNAME-Boxen für hohen Kontrast sowohl im Light- als auch im Dark-Mode.
+
+---
+
+## [0.3.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Schweizer (CH) DNS-01 Treiber & Provider-Vorlagen (`internal/acmeclient/provider_catalog.go`):**
+  - Native Go REST-API-Integration für **Infomaniak DNS v2 (CH)** und **Exoscale Cloud DNS v2 (CH – Zürich `ch-dk-2` / Genf `ch-gva-2` mit `EXO2-HMAC-SHA256`)**.
+  - Geführte Schweizer CNAME-Delegations-Vorlagen inkl. Control-Panel-Anleitungen für **Hostpoint**, **cyon (`my.cyon.ch`)**, **Metanet**, **Hoststar** und **Swisscom / SWITCH**.
+  - Erweiterung der DACH-Direkt-APIs um **IONOS DNS v1** und **netcup CCP API** (ergänzend zu Cloudflare, Microsoft Azure DNS, Hetzner, PowerDNS/Infoblox, Windows/BIND RFC 2136 TSIG & Webhook).
+- **Interaktiver CNAME-Delegations-Rechner & Live-DNS-Prüfer (`POST /api/v1/dns-providers/check-cname`):** Berechnet den exakten `_acme-challenge`-CNAME-Record und prüft ihn live im öffentlichen DNS.
+- **Öffentliche ACME-Verwaltung im WebGUI (`PublicACMEView.tsx`):** 1-Klick-Vorlagen für Let's Encrypt Staging/Production, ZeroSSL, Google Trust Services und kommerzielle CAs mit EAB (SwissSign, Sectigo, DigiCert) sowie Wildcard-/FQDN-Bestellmaske.
+
+---
+
+## [0.2.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Komplettes WebGUI-Redesign (`web/`):** Neubau mit **React 19, TypeScript, Vite, Tailwind CSS v4 und Lucide Icons** im Multi-Stage-Docker-Build (statisch via `embed.FS` in `autocert-server` eingebettet, kein Node.js im Laufzeit-Container).
+- **Echte PostgreSQL-17-Persistenz (`internal/store/postgres_persistence.go`):** Transaktionale Speicherung aller Mandanten, CAs, Zertifikate, Benutzer und der kanonischen SHA-256-Audit-Hashkette über `jackc/pgx/v5`.
+- **Ein- und ausschaltbare PostgreSQL-Feldverschlüsselung (`AUTOCERT_DB_ENCRYPTION_ENABLED` & `POST /api/v1/system/encryption`):** Wahlweiser Betrieb mit `AES-256-GCM` Envelope Encryption (`v=1`) oder lesbarem Klartext in PostgreSQL (`v=0`) inklusive verlustfreier Live-Migration im laufenden Betrieb.
+- **Konto- & TOTP-MFA-Assistent:** Passwortwechsel (`Argon2id`) sowie Einrichtung der Zwei-Faktor-Authentifizierung mit direkt im Browser gerendertem QR-Code für Bitwarden / Microsoft Authenticator.
+- **Zentrale Alpha-Versionierung (`internal/version/version.go`):** Einheitliche Versionsausgabe `< 1.0` über Server, CLI, Agent, Healthcheck und UI.
+
+### Behoben (Fixed)
+- **JSON-`null`-Listen behoben:** Alle leeren Listen im Backend geben garantiert `[]` statt `null` zurück.
+- **Session-Guard & Fehler-Toasts:** Automatischer Login-Redirect bei abgelaufenen Sitzungen (`HTTP 401`) und klare Erfolgs-/Fehler-Benachrichtigungen bei jeder Aktion.
+
+---
+
+## [0.1.0-alpha] – 2026-11-30
+
+### Hinzugefügt (Added)
+- Initiale Gesamtarchitektur inkl. Design-Interview (`docs/00-design-interview.md`) und Implementierungsplan (`docs/01-implementierungsplan.md`).
+- Physische **3-Port-Listener-Trennung** (`:8443` Admin HTTPS + IP-Allowlist, `:8444` Interner RFC-8555 ACME & Agent mTLS, `:8080` Read-Only HTTP RFC-5280 CRL & RFC-6960 OCSP).
+- Zweistufige interne PKI (Root-CA mit Offline-Passphrase-Sperre + Issuing Sub-CA + externe CSR-Sub-CA), SHA-256 Audit-Hashkette mit Syslog/CEF-Export, `autocert-cli` und `autocert-agent` (Windows DC LDAPS/RootDSE, Exchange, NPS, RDS, IIS, Linux, Site-Relay & Ed25519 Auto-Updater) sowie Push-Konnektoren für FortiGate, FortiMail, FortiPAM, Citrix NetScaler NITRO, NGINX/Apache, WinRM-JEA und Cloud.

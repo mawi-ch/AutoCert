@@ -66,7 +66,9 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/mfa/enable", p.withSession(p.handleMFAEnable))
 	mux.HandleFunc("POST /api/v1/auth/mfa/disable", p.withSession(p.handleMFADisable))
 	mux.HandleFunc("GET /api/v1/system/info", p.withSession(p.handleSystemInfo))
+	mux.HandleFunc("GET /api/v1/system/docs", p.withSession(p.handleGetSystemDocs))
 	mux.HandleFunc("POST /api/v1/system/encryption", p.withSession(p.handleToggleDBEncryption))
+	mux.HandleFunc("GET /api/v1/network/firewall-rules", p.withAuth(auth.PermReadTenant, p.handleGetFirewallRules))
 
 	// Authentifizierte Multi-Tenant Admin- & CLI-Endpunkte
 	mux.HandleFunc("GET /api/v1/tenants", p.withSession(func(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
