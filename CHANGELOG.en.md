@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.1-alpha] – 2026-12-01
+
+### Added
+- **Modular PKI Toggles & Port Configuration (`handlers_system_auth.go`, `App.tsx`):** Global on/off switches for all 3 PKI modules (*Public SSL & DNS-01*, *Internal CA & ACME*, *Windows AD Auto-Enroll*) plus GUI configuration for all 4 listener ports (`:8443`, `:8444`, `:8080`, `:8445`), base domain, CRL URL, rate limits, brute-force protection, and backup retention.
+- **Microsoft 365 Graph OAuth2 Mail Delivery (`alerting_sensors.go`, `MonitoringAndSSOView.tsx`):** Zero-dependency OAuth2 Client Credentials email alerting via Microsoft Entra ID (`Mail.Send`) without Basic Auth SMTP.
+- **Hypervisor Connectors (`hypervisors.go`, `handlers_targets_agents.go`):** Native REST API templates and deployment connectors for **Proxmox VE**, **Proxmox Backup Server**, **VMware vCenter Server**, and **VMware ESXi**.
+- **3 New Visual SVG Guides & XCA GUI Hint:** Architecture diagrams for *DNS-01 (Direct API vs. CNAME Delegation)*, *2-Tier PKI Hierarchy*, and *Windows AD Auto-Enrollment (`:8445`)*, plus an inline XCA/OpenSSL/Easy-RSA/AD CS guide during Sub-CA CSR activation.
+
+### Changed
+- **Comprehensive DE/EN Localization:** Completed English translations across PKI, Public ACME, Vault, Targets, Monitoring, and AD Auto-Enrollment views.
+
+---
+
 ## [0.9.0-alpha] – 2026-12-01
 
 ### Added

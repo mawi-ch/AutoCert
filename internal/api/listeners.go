@@ -67,6 +67,8 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/mfa/enable", p.withSession(p.handleMFAEnable))
 	mux.HandleFunc("POST /api/v1/auth/mfa/disable", p.withSession(p.handleMFADisable))
 	mux.HandleFunc("GET /api/v1/system/info", p.withSession(p.handleSystemInfo))
+	mux.HandleFunc("GET /api/v1/system/settings", p.withSession(p.handleGetSystemSettings))
+	mux.HandleFunc("PUT /api/v1/system/settings", p.withSession(p.handleUpdateSystemSettings))
 	mux.HandleFunc("GET /api/v1/system/docs", p.withSession(p.handleGetSystemDocs))
 	mux.HandleFunc("GET /api/v1/system/modules", p.withSession(p.handleGetModules))
 	mux.HandleFunc("POST /api/v1/system/modules", p.withSession(p.handleToggleModules))
@@ -276,6 +278,10 @@ func (p *Platform) handleListCAs(w http.ResponseWriter, _ *http.Request, _ *auth
 }
 
 func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	if !p.Repo.IsInternalPKIEnabled() {
+		writeError(w, http.StatusServiceUnavailable, "Internal PKI module is disabled in System Settings")
+		return
+	}
 	var req struct {
 		Slug           string `json:"slug"`
 		CommonName     string `json:"common_name"`
@@ -298,6 +304,10 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 }
 
 func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	if !p.Repo.IsInternalPKIEnabled() {
+		writeError(w, http.StatusServiceUnavailable, "Internal PKI module is disabled in System Settings")
+		return
+	}
 	var req struct {
 		RootCAID         string   `json:"root_ca_id"`
 		RootPassphrase   string   `json:"root_passphrase"`
@@ -334,6 +344,10 @@ func (p *Platform) handleListCerts(w http.ResponseWriter, _ *http.Request, _ *au
 }
 
 func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	if !p.Repo.IsInternalPKIEnabled() {
+		writeError(w, http.StatusServiceUnavailable, "Internal PKI module is disabled in System Settings")
+		return
+	}
 	var req struct {
 		Name         string   `json:"name"`
 		SubCAID      string   `json:"sub_ca_id"`

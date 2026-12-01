@@ -379,12 +379,12 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                    <th className="py-2.5">Bezeichnung</th>
+                    <th className="py-2.5">{tr(lang, "Bezeichnung", "Name")}</th>
                     <th className="py-2.5">Common Name</th>
-                    <th className="py-2.5">Quelle / Profil</th>
-                    <th className="py-2.5">Gültig bis</th>
+                    <th className="py-2.5">{tr(lang, "Quelle / Profil", "Source / Profile")}</th>
+                    <th className="py-2.5">{tr(lang, "Gültig bis", "Valid Until")}</th>
                     <th className="py-2.5">Status</th>
-                    <th className="py-2.5">Details / Export</th>
+                    <th className="py-2.5">{tr(lang, "Details / Export", "Details / Export")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -429,10 +429,14 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <h3 className="text-base font-bold flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-sky-500" /> Neuen Sperrlisten-Publisher anlegen
+              <Share2 className="w-4 h-4 text-sky-500" /> {tr(lang, "Neuen Sperrlisten-Publisher anlegen", "Add New CRL Publisher")}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Pusht bei jedem Zertifikatswiderruf automatisch die frische CRL (DER, PEM, JSON, CSV) an Drittsysteme.
+              {tr(
+                lang,
+                "Pusht bei jedem Zertifikatswiderruf automatisch die frische CRL (DER, PEM, JSON, CSV) an Drittsysteme.",
+                "Automatically pushes updated CRLs (DER, PEM, JSON, CSV) to external systems on every certificate revocation."
+              )}
             </p>
             <form onSubmit={handleCreatePublisher} className="space-y-3">
               <div>
@@ -443,7 +447,7 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
                   required
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 >
-                  <option value="">— Aktive Issuing Sub-CA wählen —</option>
+                  <option value="">{tr(lang, "— Aktive Issuing Sub-CA wählen —", "— Select Active Issuing Sub-CA —")}</option>
                   {issuingCAs.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.common_name} ({c.slug})
@@ -627,10 +631,24 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
         </div>
       )}
 
-      {/* ==================== 3. AD-CS EXTERNE SUB-CA AKTIVIERUNG ==================== */}
+      {/* ==================== 3. AD-CS / OFFLINE-ROOT SUB-CA AKTIVIERUNG ==================== */}
       {subTab === "adcs" && (
         <div className="max-w-3xl p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-          <h3 className="text-lg font-bold">Externe Sub-CA aktivieren (Microsoft AD CS / Offline Root-CA)</h3>
+          <h3 className="text-lg font-bold">
+            {tr(lang, "Externe Sub-CA aktivieren (XCA / OpenSSL / Easy-RSA / AD CS)", "Activate External Sub-CA (XCA / OpenSSL / Easy-RSA / AD CS)")}
+          </h3>
+          <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+            <div className="font-semibold text-sky-800 dark:text-sky-200">
+              {tr(lang, "Hinweis zum Signieren des Sub-CA-CSR:", "Note on Signing the Sub-CA CSR:")}
+            </div>
+            <p>
+              {tr(
+                lang,
+                "• XCA (GUI): CSR importieren → Vorlage „[default] CA“ wählen (Basic Constraints: CA=true, Key Usage: Certificate Sign + CRL Sign) → als PEM exportieren. • OpenSSL / Easy-RSA: „sign-req ca autocert-subca“. • Microsoft AD CS: „certreq -submit -attrib CertificateTemplate:SubCA“.",
+                "• XCA (GUI): Import CSR → choose template “[default] CA” (Basic Constraints: CA=true, Key Usage: Certificate Sign + CRL Sign) → export PEM. • OpenSSL / Easy-RSA: “sign-req ca autocert-subca”. • Microsoft AD CS: “certreq -submit -attrib CertificateTemplate:SubCA”."
+              )}
+            </p>
+          </div>
           {pendingCSRCAs.length === 0 ? (
             <p className="text-sm text-slate-600 dark:text-slate-400">
               Aktuell wartet keine Sub-CA im Status <code>pending_csr</code> auf Aktivierung. Du kannst unter{" "}

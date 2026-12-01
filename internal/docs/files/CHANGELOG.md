@@ -6,8 +6,20 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Schritte
-- `0.9.1-alpha`: Modulare Ein-/Ausschalter für alle 3 PKI-Module, konfigurierbare 4-Port-Listener & Betriebsparameter im GUI, Microsoft 365 Graph OAuth2 Mailversand.
 - `0.9.2-alpha`: Automatisierter Hintergrund-Scheduler (TLS-Probes, Auto-Renewal, CRL-Refresh) & Multi-User/Admin-RBAC-Verwaltung inkl. Ausschluss-Schutz für den letzten SuperAdmin.
+
+---
+
+## [0.9.1-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Modulare PKI-Ein-/Ausschalter & Port-Konfiguration (`handlers_system_auth.go`, `App.tsx`):** Alle 3 PKI-Module (*Öffentl. SSL & DNS-01*, *Interne CA & ACME*, *Windows AD Auto-Enroll*) sind global schaltbar; alle 4 Listener-Ports (`:8443`, `:8444`, `:8080`, `:8445`) sowie Basis-Domain, CRL-URL, Rate-Limit, Bruteforce- und Backup-Parameter sind direkt im GUI konfigurierbar.
+- **Microsoft 365 Graph OAuth2 Mailversand (`alerting_sensors.go`, `MonitoringAndSSOView.tsx`):** Moderner OAuth2 Client-Credentials-Mailversand über Entra ID (`Mail.Send`) ohne Basic-Auth-SMTP und ohne externe Go-Bibliotheken.
+- **Hypervisor-Konnektoren (`hypervisors.go`, `handlers_targets_agents.go`):** Native REST-API-Templates und Deployment-Konnektoren für **Proxmox VE**, **Proxmox Backup Server**, **VMware vCenter Server** und **VMware ESXi**.
+- **3 neue grafische SVG-Erklärungen & XCA-GUI-Hinweis:** Visualisierte Abläufe für *DNS-01 (Direkt-API vs. CNAME-Delegation)*, *2-Tier-PKI-Hierarchie* und *Windows AD Auto-Enrollment (`:8445`)* sowie direkter XCA-/OpenSSL-/Easy-RSA-/AD-CS-Hinweis beim Sub-CA-CSR-Upload.
+
+### Verbessert (Changed)
+- **Durchgängige `DE`/`EN`-Übersetzung:** Vervollständigte englische Übersetzungen in allen PKI-, ACME-, Vault-, Target-, Monitoring- und AD-Auto-Enrollment-Ansichten.
 
 ---
 

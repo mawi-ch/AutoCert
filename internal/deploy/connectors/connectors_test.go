@@ -94,3 +94,50 @@ func TestFortiGateFortiMailFortiPAMAndNetScalerConnectors(t *testing.T) {
 		}
 	}
 }
+
+func TestProxmoxAndVMwareConnectors(t *testing.T) {
+	var hits []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.Method+" "+r.URL.Path)
+		w.WriteHeader(http.StatusOK)
+		if r.URL.Path == "/api/session" {
+			_, _ = w.Write([]byte(`"vsphere-sess-123"`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":"ok"}`))
+	}))
+	defer srv.Close()
+
+	bundle := deploy.CertBundle{
+		CertName:      "hypervisor-cert",
+		CertPEM:       "CERT",
+		ChainPEM:      "CHAIN",
+		FullChainPEM:  "CERT\nCHAIN",
+		PrivateKeyPEM: "KEY",
+	}
+
+	pve := &ProxmoxConnector{Kind: "proxmox_ve"}
+	pveCfg, _ := json.Marshal(map[string]any{"base_url": srv.URL, "node": "pve01", "insecure_skip_tls": true})
+	pveCreds, _ := json.Marshal(map[string]string{"api_token": "root@pam!autocert=uuid"})
+	if _, err := pve.Deploy(context.Background(), bundle, pveCfg, pveCreds); err != nil {
+		t.Fatalf("Proxmox VE Deploy fehlgeschlagen: %v", err)
+	}
+
+	vc := &VMwareConnector{Kind: "vmware_vcenter"}
+	vcCfg, _ := json.Marshal(map[string]any{"base_url": srv.URL, "insecure_skip_tls": true})
+	vcCreds, _ := json.Marshal(map[string]string{"username": "administrator@vsphere.local", "password": "secret"})
+	if _, err := vc.Deploy(context.Background(), bundle, vcCfg, vcCreds); err != nil {
+		t.Fatalf("VMware vCenter Deploy fehlgeschlagen: %v", err)
+	}
+
+	joined := strings.Join(hits, "\n")
+	for _, want := range []string{
+		"POST /api2/json/nodes/pve01/certificates/custom",
+		"POST /api/session",
+		"PUT /api/vcenter/certificate-management/vcenter/tls",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("erwarteter Hypervisor-Aufruf %q fehlte in:\n%s", want, joined)
+		}
+	}
+}

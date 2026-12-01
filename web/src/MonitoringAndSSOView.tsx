@@ -63,6 +63,12 @@ export function MonitoringAndSSOView({
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpFrom, setSmtpFrom] = useState("");
   const [smtpTo, setSmtpTo] = useState("");
+  const [m365Enabled, setM365Enabled] = useState(false);
+  const [m365TenantId, setM365TenantId] = useState("");
+  const [m365ClientId, setM365ClientId] = useState("");
+  const [m365ClientSecret, setM365ClientSecret] = useState("");
+  const [m365SenderUpn, setM365SenderUpn] = useState("");
+  const [m365Recipients, setM365Recipients] = useState("");
 
   // SSO (AD LDAPS & Entra ID)
   const [sso, setSso] = useState<SSOProviderConfigItem>({
@@ -99,6 +105,12 @@ export function MonitoringAndSSOView({
         setSmtpHost(alertCfg.smtp_host_port || "");
         setSmtpFrom(alertCfg.smtp_from || "");
         setSmtpTo(asArray(alertCfg.smtp_to).join(", "));
+        setM365Enabled(Boolean(alertCfg.m365_enabled));
+        setM365TenantId(alertCfg.m365_tenant_id || "");
+        setM365ClientId(alertCfg.m365_client_id || "");
+        setM365ClientSecret(alertCfg.m365_client_secret || "");
+        setM365SenderUpn(alertCfg.m365_sender_upn || "");
+        setM365Recipients(asArray(alertCfg.m365_recipients).join(", "));
       }
       if (isSuperAdmin) {
         const ssoCfg = await apiRequest<SSOProviderConfigItem>("/api/v1/auth/sso/config");
@@ -198,10 +210,19 @@ export function MonitoringAndSSOView({
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean),
+          m365_enabled: m365Enabled,
+          m365_tenant_id: m365TenantId,
+          m365_client_id: m365ClientId,
+          m365_client_secret: m365ClientSecret,
+          m365_sender_upn: m365SenderUpn,
+          m365_recipients: m365Recipients
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
         },
       });
-      pushToast("ok", "Alarmkanäle dauerhaft gespeichert.");
-      onFirewallChange?.("Alarmkanäle (Teams/PSA/SMTP)");
+      pushToast("ok", tr(lang, "Alarmkanäle dauerhaft gespeichert.", "Alert channels saved."));
+      onFirewallChange?.(tr(lang, "Alarmkanäle (Teams/PSA/SMTP/M365)", "Alert Channels (Teams/PSA/SMTP/M365)"));
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -313,13 +334,13 @@ export function MonitoringAndSSOView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
               <h3 className="text-base font-bold flex items-center gap-2">
-                <Plus className="w-4 h-4 text-sky-500" /> TLS-Endpunkt dauerhaft überwachen
+                <Plus className="w-4 h-4 text-sky-500" /> {tr(lang, "TLS-Endpunkt dauerhaft überwachen", "Monitor TLS Endpoint Continuously")}
               </h3>
               <form onSubmit={handleAddEndpoint} className="space-y-3">
                 <input
                   value={epName}
                   onChange={(e) => setEpName(e.target.value)}
-                  placeholder="Bezeichnung (z. B. Exchange OWA Extern)"
+                  placeholder={tr(lang, "Bezeichnung (z. B. Exchange OWA Extern)", "Name (e.g. Exchange OWA External)")}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 />
                 <div className="grid grid-cols-3 gap-2">
@@ -327,7 +348,7 @@ export function MonitoringAndSSOView({
                     value={epHost}
                     onChange={(e) => setEpHost(e.target.value)}
                     required
-                    placeholder="mail.firma.ch"
+                    placeholder="mail.example.com"
                     className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                   />
                   <input
@@ -480,9 +501,13 @@ export function MonitoringAndSSOView({
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-3xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold">Mandanten-Alarmkanäle (Dedupliziert &amp; Auto-Resolve)</h3>
+              <h3 className="text-base font-bold">{tr(lang, "Mandanten-Alarmkanäle (Dedupliziert & Auto-Resolve)", "Tenant Alert Channels (Deduplicated & Auto-Resolve)")}</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                Bei Ablaufwarnungen oder nicht erreichbaren Endpunkten sendet AutoCert genau ein Event und schliesst es bei Selbstheilung automatisch.
+                {tr(
+                  lang,
+                  "Bei Ablaufwarnungen oder nicht erreichbaren Endpunkten sendet AutoCert genau ein Event und schliesst es bei Selbstheilung automatisch.",
+                  "On expiry warnings or unreachable endpoints, AutoCert sends exactly one event and resolves it automatically upon recovery."
+                )}
               </p>
             </div>
             <button
@@ -491,7 +516,7 @@ export function MonitoringAndSSOView({
               disabled={busy}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
             >
-              <Send className="w-3.5 h-3.5" /> Test-Alarm senden
+              <Send className="w-3.5 h-3.5" /> {tr(lang, "Test-Alarm senden", "Send Test Alert")}
             </button>
           </div>
 
@@ -539,21 +564,82 @@ export function MonitoringAndSSOView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Absender (From)</label>
+                <label className="block text-xs font-medium mb-1">{tr(lang, "Absender (From)", "Sender (From)")}</label>
                 <input
                   value={smtpFrom}
                   onChange={(e) => setSmtpFrom(e.target.value)}
-                  placeholder="autocert@firma.ch"
+                  placeholder="autocert@example.com"
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Empfänger (kommagetrennt)</label>
+                <label className="block text-xs font-medium mb-1">{tr(lang, "Empfänger (kommagetrennt)", "Recipients (comma-separated)")}</label>
                 <input
                   value={smtpTo}
                   onChange={(e) => setSmtpTo(e.target.value)}
-                  placeholder="pki@firma.ch, noc@firma.ch"
+                  placeholder="pki@example.com, noc@example.com"
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Microsoft 365 Graph OAuth2 Mail.Send */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-sky-700 dark:text-sky-300">
+                    {tr(lang, "Microsoft 365 Graph API (OAuth2 / Entra ID Mail.Send)", "Microsoft 365 Graph API (OAuth2 / Entra ID Mail.Send)")}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {tr(
+                      lang,
+                      "Moderner OAuth2-Mailversand ohne Basic-Auth SMTP. Benötigt Entra App-Registrierung mit Application-Permission Mail.Send.",
+                      "Modern OAuth2 email delivery without Basic Auth SMTP. Requires an Entra app registration with Mail.Send application permission."
+                    )}
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={m365Enabled}
+                    onChange={(e) => setM365Enabled(e.target.checked)}
+                  />
+                  {tr(lang, "Aktiv", "Enabled")}
+                </label>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input
+                  value={m365TenantId}
+                  onChange={(e) => setM365TenantId(e.target.value)}
+                  placeholder="Entra Tenant ID (GUID)"
+                  className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                />
+                <input
+                  value={m365ClientId}
+                  onChange={(e) => setM365ClientId(e.target.value)}
+                  placeholder="Client ID (App ID)"
+                  className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                />
+                <input
+                  type="password"
+                  value={m365ClientSecret}
+                  onChange={(e) => setM365ClientSecret(e.target.value)}
+                  placeholder="Client Secret"
+                  className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  value={m365SenderUpn}
+                  onChange={(e) => setM365SenderUpn(e.target.value)}
+                  placeholder={tr(lang, "Absender-Postfach (z. B. autocert@example.com)", "Sender Mailbox (e.g. autocert@example.com)")}
+                  className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-xs"
+                />
+                <input
+                  value={m365Recipients}
+                  onChange={(e) => setM365Recipients(e.target.value)}
+                  placeholder={tr(lang, "Empfänger (kommagetrennt, z. B. pki@example.com)", "Recipients (comma-separated, e.g. pki@example.com)")}
+                  className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-xs"
                 />
               </div>
             </div>
@@ -563,7 +649,7 @@ export function MonitoringAndSSOView({
               disabled={busy}
               className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
             >
-              Alarmkanäle speichern
+              {tr(lang, "Alarmkanäle speichern", "Save Alert Channels")}
             </button>
           </form>
         </div>

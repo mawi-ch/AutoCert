@@ -44,6 +44,7 @@ import {
   type Tenant,
   type UserMe,
   type SystemInfo,
+  type SystemSettingsItem,
   type CAItem,
   type CertItem,
   type TargetItem,
@@ -148,8 +149,10 @@ export default function App() {
   const [mfaQRDataUrl, setMfaQRDataUrl] = useState("");
   const [mfaCode, setMfaCode] = useState("");
 
-  // Audit Verification
+  // Audit Verification & System Settings
   const [auditResult, setAuditResult] = useState<{ valid: boolean; verified_entries: number } | null>(null);
+  const [sysSettings, setSysSettings] = useState<SystemSettingsItem | null>(null);
+  const [restartPending, setRestartPending] = useState<boolean>(false);
 
   const pushToast = useCallback((kind: "ok" | "err", text: string) => {
     const id = Date.now() + Math.random();
@@ -211,13 +214,15 @@ export default function App() {
     async (tok: string) => {
       if (!tok) return;
       try {
-        const [meResp, sysResp, tenantList] = await Promise.all([
+        const [meResp, sysResp, tenantList, settingsResp] = await Promise.all([
           apiRequest<UserMe>("/api/v1/auth/me", { token: tok }),
           apiRequest<SystemInfo>("/api/v1/system/info", { token: tok }),
           apiRequest<Tenant[]>("/api/v1/tenants", { token: tok }),
+          apiRequest<SystemSettingsItem>("/api/v1/system/settings", { token: tok }).catch(() => null),
         ]);
         setMe(meResp);
         setSys(sysResp);
+        if (settingsResp) setSysSettings(settingsResp);
         const safeTenants = asArray(tenantList);
         setTenants(safeTenants);
 
@@ -545,6 +550,39 @@ export default function App() {
     }
   }
 
+  async function handleSaveSystemSettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sysSettings) return;
+    setBusy(true);
+    try {
+      const out = await apiRequest<{ settings: SystemSettingsItem; restart_required: boolean }>(
+        "/api/v1/system/settings",
+        {
+          method: "PUT",
+          body: sysSettings,
+        }
+      );
+      setSysSettings(out.settings);
+      setRestartPending(out.restart_required);
+      const sysResp = await apiRequest<SystemInfo>("/api/v1/system/info");
+      setSys(sysResp);
+      notifyFirewallChange(t("Module & Listener-Ports", "Modules & Listener Ports"));
+      pushToast(
+        "ok",
+        out.restart_required
+          ? t(
+              "Einstellungen gespeichert. Hinweis: Geänderte Listener-Ports werden beim nächsten Server-Neustart aktiv.",
+              "Settings saved. Note: Changed listener ports take effect after server restart."
+            )
+          : t("Systemeinstellungen und Module gespeichert.", "System settings and modules saved.")
+      );
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleVerifyAudit() {
     setBusy(true);
     try {
@@ -585,7 +623,7 @@ export default function App() {
                 {lang.toUpperCase()}
               </button>
               <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
-                v0.9.0-alpha
+                v0.9.1-alpha
               </span>
             </div>
           </div>
@@ -664,9 +702,24 @@ export default function App() {
     {
       title: lang === "de" ? "Zertifikate & PKI" : "Certificates & PKI",
       items: [
-        { id: "public_acme", label: lang === "de" ? "Öffentl. SSL & DNS-01" : "Public SSL & DNS-01", icon: <Globe className="w-4 h-4" />, badge: "DNS-01" },
-        { id: "pki", label: lang === "de" ? "Interne CA & Zertifikate" : "Internal CA & Certs", icon: <Award className="w-4 h-4" />, badge: String(cas.length) },
-        { id: "ad_enroll", label: lang === "de" ? "Windows AD Auto-Enroll" : "Windows AD Auto-Enroll", icon: <Laptop className="w-4 h-4" />, badge: ":8445" },
+        {
+          id: "public_acme",
+          label: lang === "de" ? "Öffentl. SSL & DNS-01" : "Public SSL & DNS-01",
+          icon: <Globe className="w-4 h-4" />,
+          badge: sysSettings && !sysSettings.public_acme_enabled ? (lang === "de" ? "AUS" : "OFF") : "DNS-01",
+        },
+        {
+          id: "pki",
+          label: lang === "de" ? "Interne CA & Zertifikate" : "Internal CA & Certs",
+          icon: <Award className="w-4 h-4" />,
+          badge: sysSettings && !sysSettings.internal_pki_enabled ? (lang === "de" ? "AUS" : "OFF") : String(cas.length),
+        },
+        {
+          id: "ad_enroll",
+          label: lang === "de" ? "Windows AD Auto-Enroll" : "Windows AD Auto-Enroll",
+          icon: <Laptop className="w-4 h-4" />,
+          badge: sysSettings && !sysSettings.win_ca_enabled ? (lang === "de" ? "AUS" : "OFF") : (sysSettings?.win_ca_listen_addr || ":8445"),
+        },
         { id: "vault", label: lang === "de" ? "Zertifikatsspeicher (.pfx) & Sperrlisten" : "Cert Vault (.pfx) & CRL", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
       ],
     },
@@ -1157,24 +1210,69 @@ export default function App() {
           {/* ==================== TAB 3: PKI & CERTS ==================== */}
           {activeTab === "pki" && (
             <div className="space-y-6">
+              {/* Grafische 2-Tier PKI-Hierarchie */}
+              <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold flex items-center gap-2">
+                    <Award className="w-4 h-4 text-sky-500" />
+                    {t("2-Tier PKI-Architektur (Offline-Root → Sub-CA → Endgeräte)", "2-Tier PKI Architecture (Offline Root → Sub-CA → Endpoints)")}
+                  </h3>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                    {t("Unterstützt interne Root-CA, XCA, OpenSSL & AD CS", "Supports Internal Root CA, XCA, OpenSSL & AD CS")}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <svg viewBox="0 0 920 135" className="w-full min-w-[660px] h-auto select-none">
+                    <defs>
+                      <marker id="pkiArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                        <path d="M0,0 L7,3.5 L0,7 Z" fill="#0284c7" />
+                      </marker>
+                    </defs>
+                    <rect x="12" y="18" width="250" height="98" rx="12" className="fill-amber-50/70 dark:fill-amber-950/20 stroke-amber-500/70" strokeWidth="1.5" />
+                    <text x="28" y="42" className="fill-amber-900 dark:fill-amber-200 text-[12px] font-bold">{t("1. Root-CA (Offline / Air-Gapped)", "1. Root CA (Offline / Air-Gapped)")}</text>
+                    <text x="28" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("AutoCert Root (Argon2id geschützt)", "AutoCert Root (Argon2id locked)")}</text>
+                    <text x="28" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Oder extern: XCA, OpenSSL, Easy-RSA, AD CS", "Or external: XCA, OpenSSL, Easy-RSA, AD CS")}</text>
+                    <text x="28" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">{t("Signiert nur Sub-CAs (PathLen: 0)", "Signs Sub-CAs only (PathLen: 0)")}</text>
+
+                    <rect x="335" y="18" width="250" height="98" rx="12" className="fill-sky-50 dark:fill-sky-950/30 stroke-sky-500" strokeWidth="1.6" />
+                    <text x="351" y="42" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">{t("2. Issuing Sub-CA (AutoCert)", "2. Issuing Sub-CA (AutoCert)")}</text>
+                    <text x="351" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Stellt TLS, Client, VPN & AD Certs aus", "Issues TLS, Client, VPN & AD certs")}</text>
+                    <text x="351" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Interner ACME-Server (:8444)", "Internal ACME Server (:8444)")}</text>
+                    <text x="351" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">• {t("Publiziert CRL & OCSP (:8080)", "Publishes CRL & OCSP (:8080)")}</text>
+
+                    <rect x="658" y="18" width="248" height="98" rx="12" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70" strokeWidth="1.5" />
+                    <text x="674" y="42" className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold">{t("3. Endgeräte & Dienste", "3. Endpoints & Services")}</text>
+                    <text x="674" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• Firewalls, Proxmox, vCenter, NGINX</text>
+                    <text x="674" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Windows AD Computer & User (:8445)", "Windows AD Computers & Users (:8445)")}</text>
+                    <text x="674" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">• {t("Prüfen Sperrstatus via HTTP :8080", "Check revocation via HTTP :8080")}</text>
+
+                    <line x1="262" y1="67" x2="331" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#pkiArr)" />
+                    <line x1="585" y1="67" x2="654" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#pkiArr)" />
+                  </svg>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Root CA */}
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <h3 className="text-base font-bold mb-1">1. Eigene Root-CA anlegen (Offline-at-Rest)</h3>
+                  <h3 className="text-base font-bold mb-1">{t("1. Eigene Root-CA anlegen (Offline-at-Rest)", "1. Create Own Root CA (Offline-at-Rest)")}</h3>
                   <p className="text-xs text-slate-400 mb-4">
-                    Wird mit deiner Root-Passphrase (Argon2id) gesperrt und nur zum Signieren einer Sub-CA entsperrt.
+                    {t(
+                      "Wird mit deiner Root-Passphrase (Argon2id) gesperrt und nur zum Signieren einer Sub-CA entsperrt.",
+                      "Locked with your root passphrase (Argon2id) and only unlocked when signing a Sub-CA."
+                    )}
                   </p>
                   <form onSubmit={handleCreateRootCA} className="space-y-3">
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder="Common Name (z. B. Corp Root G1)"
+                        placeholder={t("Common Name (z. B. Corp Root G1)", "Common Name (e.g. Corp Root G1)")}
                         value={rcaCN}
                         onChange={(e) => setRcaCN(e.target.value)}
                         required
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                       <input
-                        placeholder="Organisation (z. B. Muster AG)"
+                        placeholder={t("Organisation (z. B. Example Corp)", "Organization (e.g. Example Corp)")}
                         value={rcaOrg}
                         onChange={(e) => setRcaOrg(e.target.value)}
                         required
@@ -1183,7 +1281,7 @@ export default function App() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder="Slug (optional, z. B. corp-root)"
+                        placeholder={t("Slug (optional, z. B. corp-root)", "Slug (optional, e.g. corp-root)")}
                         value={rcaSlug}
                         onChange={(e) => setRcaSlug(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
@@ -1201,7 +1299,7 @@ export default function App() {
                     <input
                       type="password"
                       minLength={12}
-                      placeholder="Root-Offline-Passphrase (min. 12 Zeichen)"
+                      placeholder={t("Root-Offline-Passphrase (min. 12 Zeichen)", "Root Offline Passphrase (min. 12 chars)")}
                       value={rcaPass}
                       onChange={(e) => setRcaPass(e.target.value)}
                       required
@@ -1212,16 +1310,19 @@ export default function App() {
                       disabled={busy}
                       className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
                     >
-                      Root-CA erzeugen
+                      {t("Root-CA erzeugen", "Create Root CA")}
                     </button>
                   </form>
                 </div>
 
                 {/* Issuing Sub-CA */}
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <h3 className="text-base font-bold mb-1">2. Issuing Sub-CA ableiten (oder AD-CS CSR)</h3>
+                  <h3 className="text-base font-bold mb-1">{t("2. Issuing Sub-CA ableiten (oder Offline-Root CSR)", "2. Derive Issuing Sub-CA (or Offline Root CSR)")}</h3>
                   <p className="text-xs text-slate-400 mb-4">
-                    Wähle eine eigene Root-CA aus oder erzeuge einen externen Sub-CA-CSR für Microsoft AD CS.
+                    {t(
+                      "Wähle eine eigene Root-CA aus oder erzeuge einen externen Sub-CA-CSR für XCA, OpenSSL, Easy-RSA oder AD CS.",
+                      "Select an internal Root CA or generate an external Sub-CA CSR for XCA, OpenSSL, Easy-RSA, or AD CS."
+                    )}
                   </p>
                   <form onSubmit={handleCreateSubCA} className="space-y-3">
                     <select
@@ -1229,17 +1330,17 @@ export default function App() {
                       onChange={(e) => setScaParent(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     >
-                      <option value="">— Externer CSR (für bestehende Root-CA / Microsoft AD CS) —</option>
+                      <option value="">{t("— Externer CSR (für XCA / OpenSSL / AD CS Root-CA) —", "— External CSR (for XCA / OpenSSL / AD CS Root CA) —")}</option>
                       {rootCAs.map((r) => (
                         <option key={r.id} value={r.id}>
-                          Eigene Root-CA: {r.common_name} ({r.slug})
+                          {t("Eigene Root-CA:", "Internal Root CA:")} {r.common_name} ({r.slug})
                         </option>
                       ))}
                     </select>
                     {scaParent && (
                       <input
                         type="password"
-                        placeholder="Passphrase der gewählten Root-CA zum Signieren"
+                        placeholder={t("Passphrase der gewählten Root-CA zum Signieren", "Passphrase of selected Root CA for signing")}
                         value={scaPass}
                         onChange={(e) => setScaPass(e.target.value)}
                         required
@@ -1255,7 +1356,7 @@ export default function App() {
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                       <input
-                        placeholder="Sub-CA Slug (z. B. issuing-01)"
+                        placeholder={t("Sub-CA Slug (z. B. issuing-01)", "Sub-CA Slug (e.g. issuing-01)")}
                         value={scaSlug}
                         onChange={(e) => setScaSlug(e.target.value)}
                         required
@@ -1267,7 +1368,7 @@ export default function App() {
                       disabled={busy}
                       className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
                     >
-                      {scaParent ? "Issuing Sub-CA signieren & aktivieren" : "Sub-CA CSR generieren"}
+                      {scaParent ? t("Issuing Sub-CA signieren & aktivieren", "Sign & Activate Issuing Sub-CA") : t("Sub-CA CSR generieren", "Generate Sub-CA CSR")}
                     </button>
                   </form>
                   {generatedCSR && (
@@ -1280,18 +1381,18 @@ export default function App() {
 
               {/* CA List */}
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-base font-bold mb-3">Vorhandene CAs &amp; Sperrlisten-Endpunkte (Port 8080)</h3>
+                <h3 className="text-base font-bold mb-3">{t("Vorhandene CAs & Sperrlisten-Endpunkte (Port 8080)", "Existing CAs & Revocation Endpoints (Port 8080)")}</h3>
                 {cas.length === 0 ? (
-                  <p className="text-sm text-slate-400">Noch keine CA in diesem Mandanten angelegt.</p>
+                  <p className="text-sm text-slate-400">{t("Noch keine CA in diesem Mandanten angelegt.", "No CA created in this tenant yet.")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs text-slate-400 border-b border-slate-800">
                           <th className="py-2">Name / Slug</th>
-                          <th className="py-2">Typ</th>
+                          <th className="py-2">{t("Typ", "Type")}</th>
                           <th className="py-2">Status</th>
-                          <th className="py-2">CRL &amp; OCSP Endpunkte</th>
+                          <th className="py-2">{t("CRL & OCSP Endpunkte", "CRL & OCSP Endpoints")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1320,7 +1421,7 @@ export default function App() {
               {/* Issue Cert & EAB */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <h3 className="text-base font-bold mb-3">Internes Zertifikat ausstellen</h3>
+                  <h3 className="text-base font-bold mb-3">{t("Internes Zertifikat ausstellen", "Issue Internal Certificate")}</h3>
                   <form onSubmit={handleIssueInternalCert} className="space-y-3">
                     <select
                       value={certSubCA}
@@ -1328,7 +1429,7 @@ export default function App() {
                       required
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     >
-                      <option value="">— Aktive Issuing Sub-CA wählen —</option>
+                      <option value="">{t("— Aktive Issuing Sub-CA wählen —", "— Select Active Issuing Sub-CA —")}</option>
                       {subCAs.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.common_name} ({s.slug})
@@ -1337,7 +1438,7 @@ export default function App() {
                     </select>
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder="Anzeigename (z. B. Exchange Mail)"
+                        placeholder={t("Anzeigename (z. B. Exchange Mail)", "Display Name (e.g. Exchange Mail)")}
                         value={certName}
                         onChange={(e) => setCertName(e.target.value)}
                         required
@@ -1356,7 +1457,7 @@ export default function App() {
                       </select>
                     </div>
                     <input
-                      placeholder="Common Name (FQDN, z. B. mail.firma.intern)"
+                      placeholder={t("Common Name (FQDN, z. B. mail.example.com)", "Common Name (FQDN, e.g. mail.example.com)")}
                       value={certCN}
                       onChange={(e) => setCertCN(e.target.value)}
                       required
@@ -1364,7 +1465,7 @@ export default function App() {
                     />
                     <div className="grid grid-cols-3 gap-3">
                       <input
-                        placeholder="Zusätzliche SANs (kommagetrennt)"
+                        placeholder={t("Zusätzliche SANs (kommagetrennt)", "Additional SANs (comma-separated)")}
                         value={certSANs}
                         onChange={(e) => setCertSANs(e.target.value)}
                         className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
@@ -1381,13 +1482,13 @@ export default function App() {
                       disabled={busy || subCAs.length === 0}
                       className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                     >
-                      Zertifikat jetzt ausstellen
+                      {t("Zertifikat jetzt ausstellen", "Issue Certificate Now")}
                     </button>
                   </form>
                 </div>
 
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <h3 className="text-base font-bold mb-3">Interner ACME EAB-Generator (Synology / win-acme)</h3>
+                  <h3 className="text-base font-bold mb-3">{t("Interner ACME EAB-Generator (Synology / win-acme)", "Internal ACME EAB Generator (Synology / win-acme)")}</h3>
                   <form onSubmit={handleCreateEAB} className="space-y-3">
                     <select
                       value={eabSubCA}
@@ -1395,7 +1496,7 @@ export default function App() {
                       required
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     >
-                      <option value="">— Issuing Sub-CA wählen —</option>
+                      <option value="">{t("— Issuing Sub-CA wählen —", "— Select Issuing Sub-CA —")}</option>
                       {subCAs.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.common_name} ({s.slug})
@@ -1403,14 +1504,14 @@ export default function App() {
                       ))}
                     </select>
                     <input
-                      placeholder="Beschreibung (z. B. Synology NAS01)"
+                      placeholder={t("Beschreibung (z. B. Synology NAS01)", "Description (e.g. Synology NAS01)")}
                       value={eabDesc}
                       onChange={(e) => setEabDesc(e.target.value)}
                       required
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     />
                     <input
-                      placeholder="Erlaubte FQDNs / Wildcards (z. B. nas01.intern.lan,*.nas.intern.lan)"
+                      placeholder={t("Erlaubte FQDNs / Wildcards (z. B. nas01.example.com,*.nas.example.com)", "Allowed FQDNs / Wildcards (e.g. nas01.example.com,*.nas.example.com)")}
                       value={eabDomains}
                       onChange={(e) => setEabDomains(e.target.value)}
                       required
@@ -1421,7 +1522,7 @@ export default function App() {
                       disabled={busy || subCAs.length === 0}
                       className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                     >
-                      EAB-Token generieren
+                      {t("EAB-Token generieren", "Generate EAB Token")}
                     </button>
                   </form>
                   {eabSnippet && (
@@ -1429,7 +1530,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           navigator.clipboard.writeText(eabSnippet);
-                          pushToast("ok", "Befehle in Zwischenablage kopiert.");
+                          pushToast("ok", t("Befehle in Zwischenablage kopiert.", "Commands copied to clipboard."));
                         }}
                         className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer"
                       >
@@ -1445,18 +1546,18 @@ export default function App() {
 
               {/* Certificates Table */}
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-base font-bold mb-3">Ausgestellte Zertifikate ({certs.length})</h3>
+                <h3 className="text-base font-bold mb-3">{t("Ausgestellte Zertifikate", "Issued Certificates")} ({certs.length})</h3>
                 {certs.length === 0 ? (
-                  <p className="text-sm text-slate-400">Noch keine Zertifikate vorhanden.</p>
+                  <p className="text-sm text-slate-400">{t("Noch keine Zertifikate vorhanden.", "No certificates issued yet.")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs text-slate-400 border-b border-slate-800">
-                          <th className="py-2">Name</th>
+                          <th className="py-2">{t("Name", "Name")}</th>
                           <th className="py-2">Common Name</th>
-                          <th className="py-2">Profil</th>
-                          <th className="py-2">Gültig bis</th>
+                          <th className="py-2">{t("Profil", "Profile")}</th>
+                          <th className="py-2">{t("Gültig bis", "Valid Until")}</th>
                           <th className="py-2">Status</th>
                           <th className="py-2">Aktion</th>
                         </tr>
@@ -1644,6 +1745,185 @@ export default function App() {
           {/* ==================== TAB 6: SYSTEM, DB ENCRYPTION & AUDIT ==================== */}
           {activeTab === "system" && (
             <div className="space-y-6">
+              {/* Modulare PKI-Schalter, Listener-Ports & Betriebsparameter */}
+              {sysSettings && (
+                <form
+                  onSubmit={handleSaveSystemSettings}
+                  className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold">
+                        {t("Modulare PKI-Funktionen, Listener-Ports & Parameter", "Modular PKI Features, Listener Ports & Parameters")}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {t(
+                          "Schalte nicht benötigte PKI-Module global aus und konfiguriere Ports sowie Sicherheits- und Backup-Parameter.",
+                          "Toggle unused PKI modules globally and configure listener ports, security limits, and backup intervals."
+                        )}
+                      </p>
+                    </div>
+                    {restartPending && (
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200 border border-amber-400/50">
+                        {t("Port-Änderung: Neustart erforderlich", "Port Change: Server Restart Required")}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* 3 Modul-Toggles */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <label className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={sysSettings.public_acme_enabled}
+                        onChange={(e) => setSysSettings({ ...sysSettings, public_acme_enabled: e.target.checked })}
+                      />
+                      <div>
+                        <div className="text-sm font-semibold">{t("Öffentl. SSL & DNS-01", "Public SSL & DNS-01")}</div>
+                        <div className="text-xs text-slate-500">{t("Let's Encrypt / ZeroSSL / DNS-01", "Let's Encrypt / ZeroSSL / DNS-01")}</div>
+                      </div>
+                    </label>
+                    <label className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={sysSettings.internal_pki_enabled}
+                        onChange={(e) => setSysSettings({ ...sysSettings, internal_pki_enabled: e.target.checked })}
+                      />
+                      <div>
+                        <div className="text-sm font-semibold">{t("Interne CA & ACME", "Internal CA & ACME")}</div>
+                        <div className="text-xs text-slate-500">{t("Root-/Sub-CA, EAB & CRL/OCSP", "Root/Sub CA, EAB & CRL/OCSP")}</div>
+                      </div>
+                    </label>
+                    <label className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={sysSettings.win_ca_enabled}
+                        onChange={(e) => setSysSettings({ ...sysSettings, win_ca_enabled: e.target.checked })}
+                      />
+                      <div>
+                        <div className="text-sm font-semibold">{t("Windows AD Auto-Enroll", "Windows AD Auto-Enroll")}</div>
+                        <div className="text-xs text-slate-500">{t("MS-XCEP / WSTEP & GPO (:8445)", "MS-XCEP / WSTEP & GPO (:8445)")}</div>
+                      </div>
+                    </label>
+                  </div>
+
+                  {/* 4 Listener-Ports & Basis-URLs */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("Admin Web-UI Port", "Admin Web-UI Port")}</label>
+                      <input
+                        value={sysSettings.admin_listen_addr}
+                        onChange={(e) => setSysSettings({ ...sysSettings, admin_listen_addr: e.target.value })}
+                        placeholder=":8443"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("ACME & Agent mTLS Port", "ACME & Agent mTLS Port")}</label>
+                      <input
+                        value={sysSettings.enroll_listen_addr}
+                        onChange={(e) => setSysSettings({ ...sysSettings, enroll_listen_addr: e.target.value })}
+                        placeholder=":8444"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("CRL / OCSP HTTP Port", "CRL / OCSP HTTP Port")}</label>
+                      <input
+                        value={sysSettings.crl_listen_addr}
+                        onChange={(e) => setSysSettings({ ...sysSettings, crl_listen_addr: e.target.value })}
+                        placeholder=":8080"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("Windows CA Port", "Windows CA Port")}</label>
+                      <input
+                        value={sysSettings.win_ca_listen_addr}
+                        onChange={(e) => setSysSettings({ ...sysSettings, win_ca_listen_addr: e.target.value })}
+                        placeholder=":8445"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Betriebsparameter */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium mb-1">{t("Basis-Domain (FQDN)", "Base Domain (FQDN)")}</label>
+                      <input
+                        value={sysSettings.base_domain}
+                        onChange={(e) => setSysSettings({ ...sysSettings, base_domain: e.target.value })}
+                        placeholder="pki.example.com"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium mb-1">{t("Öffentliche CRL/OCSP Basis-URL", "Public CRL/OCSP Base URL")}</label>
+                      <input
+                        value={sysSettings.public_crl_base_url}
+                        onChange={(e) => setSysSettings({ ...sysSettings, public_crl_base_url: e.target.value })}
+                        placeholder="http://pki.example.com:8080"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("Rate-Limit (Req/s)", "Rate Limit (Req/s)")}</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={sysSettings.rate_limit_rps}
+                        onChange={(e) => setSysSettings({ ...sysSettings, rate_limit_rps: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("Max. Login-Fehlversuche", "Max Failed Logins")}</label>
+                      <input
+                        type="number"
+                        min={3}
+                        value={sysSettings.bruteforce_max_attempts}
+                        onChange={(e) => setSysSettings({ ...sysSettings, bruteforce_max_attempts: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("Sperrdauer (Minuten)", "Lockout Duration (Min)")}</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={sysSettings.bruteforce_lockout_minutes}
+                        onChange={(e) => setSysSettings({ ...sysSettings, bruteforce_lockout_minutes: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("Backup-Aufbewahrung (Tage)", "Backup Retention (Days)")}</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={sysSettings.backup_retention_days}
+                        onChange={(e) => setSysSettings({ ...sysSettings, backup_retention_days: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={busy || !sys?.is_superadmin}
+                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+                    >
+                      {t("Module & Parameter speichern", "Save Modules & Parameters")}
+                    </button>
+                  </div>
+                </form>
+              )}
+
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-6">
                 <div className="max-w-2xl space-y-1.5">
                   <div className="flex items-center gap-2.5">
@@ -1707,10 +1987,10 @@ export default function App() {
                     <thead>
                       <tr className="text-left text-slate-400 border-b border-slate-800">
                         <th className="py-2">Seq</th>
-                        <th className="py-2">Zeitpunkt (UTC)</th>
-                        <th className="py-2">Akteur</th>
-                        <th className="py-2">Aktion</th>
-                        <th className="py-2">Ressource</th>
+                        <th className="py-2">{t("Zeitpunkt (UTC)", "Timestamp (UTC)")}</th>
+                        <th className="py-2">{t("Akteur", "Actor")}</th>
+                        <th className="py-2">{t("Aktion", "Action")}</th>
+                        <th className="py-2">{t("Ressource", "Resource")}</th>
                         <th className="py-2">SHA-256 Entry-Hash</th>
                       </tr>
                     </thead>

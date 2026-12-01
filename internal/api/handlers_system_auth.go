@@ -166,11 +166,107 @@ func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, clai
 		"db_encryption_enabled": p.Vault.IsEncryptionEnabled(),
 		"postgres_connected":    p.Repo.HasPostgres(),
 		"is_superadmin":         claims.GlobalRole == "GlobalSuperAdmin",
+		"modules": map[string]bool{
+			"public_acme_enabled":  p.Repo.IsPublicACMEEnabled(),
+			"internal_pki_enabled": p.Repo.IsInternalPKIEnabled(),
+			"win_ca_enabled":       p.Repo.IsWinCAEnabled(),
+		},
 		"listeners": map[string]string{
 			"admin_https":      p.Cfg.AdminListenAddr,
 			"enroll_acme_mtls": p.Cfg.EnrollListenAddr,
 			"crl_ocsp_http":    p.Cfg.CRLListenAddr,
+			"win_ca_https":     p.Cfg.WinCAListenAddr,
 		},
+	})
+}
+
+func (p *Platform) defaultSystemSettings() store.SystemRuntimeSettings {
+	return store.SystemRuntimeSettings{
+		PublicACMEEnabled:        true,
+		InternalPKIEnabled:       true,
+		WinCAEnabled:             p.Cfg.WinCAEnabled,
+		AdminListenAddr:          p.Cfg.AdminListenAddr,
+		EnrollListenAddr:         p.Cfg.EnrollListenAddr,
+		CRLListenAddr:            p.Cfg.CRLListenAddr,
+		WinCAListenAddr:          p.Cfg.WinCAListenAddr,
+		BaseDomain:               p.Cfg.BaseDomain,
+		PublicCRLBaseURL:         p.Cfg.PublicCRLBaseURL,
+		RateLimitRPS:             p.Cfg.RateLimitRPS,
+		BruteforceMaxAttempts:    p.Cfg.BruteforceMaxAttempts,
+		BruteforceLockoutMinutes: p.Cfg.BruteforceLockoutMinutes,
+		BackupScheduleHours:      p.Cfg.BackupScheduleHours,
+		BackupRetentionDays:      p.Cfg.BackupRetentionDays,
+	}
+}
+
+func (p *Platform) handleGetSystemSettings(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
+	s := p.Repo.GetSystemSettings(p.defaultSystemSettings())
+	writeJSON(w, http.StatusOK, s)
+}
+
+func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	if claims.GlobalRole != "GlobalSuperAdmin" {
+		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf globale Module und Systemparameter ändern")
+		return
+	}
+	var req store.SystemRuntimeSettings
+	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		return
+	}
+	for _, addr := range []string{req.AdminListenAddr, req.EnrollListenAddr, req.CRLListenAddr, req.WinCAListenAddr} {
+		if strings.TrimSpace(addr) == "" || !strings.Contains(addr, ":") {
+			writeError(w, http.StatusBadRequest, "Listener-Adresse muss das Format :PORT oder HOST:PORT haben (z. B. :8443)")
+			return
+		}
+	}
+	if req.RateLimitRPS < 1 {
+		req.RateLimitRPS = 15
+	}
+	if req.BruteforceMaxAttempts < 3 {
+		req.BruteforceMaxAttempts = 5
+	}
+	if req.BruteforceLockoutMinutes < 1 {
+		req.BruteforceLockoutMinutes = 15
+	}
+	if req.BackupScheduleHours < 1 {
+		req.BackupScheduleHours = 24
+	}
+	if req.BackupRetentionDays < 1 {
+		req.BackupRetentionDays = 30
+	}
+
+	prev := p.Repo.GetSystemSettings(p.defaultSystemSettings())
+	restartRequired := prev.AdminListenAddr != req.AdminListenAddr ||
+		prev.EnrollListenAddr != req.EnrollListenAddr ||
+		prev.CRLListenAddr != req.CRLListenAddr ||
+		prev.WinCAListenAddr != req.WinCAListenAddr
+
+	super := store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
+	if err := p.Repo.UpdateSystemSettings(super, req); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	p.Cfg.WinCAEnabled = req.WinCAEnabled
+	p.Cfg.BaseDomain = strings.TrimSpace(req.BaseDomain)
+	p.Cfg.PublicCRLBaseURL = strings.TrimRight(strings.TrimSpace(req.PublicCRLBaseURL), "/")
+	p.Cfg.RateLimitRPS = req.RateLimitRPS
+	p.Cfg.BruteforceMaxAttempts = req.BruteforceMaxAttempts
+	p.Cfg.BruteforceLockoutMinutes = req.BruteforceLockoutMinutes
+	p.Cfg.BackupScheduleHours = req.BackupScheduleHours
+	p.Cfg.BackupRetentionDays = req.BackupRetentionDays
+
+	p.Audit.Record("", claims.Username, r.RemoteAddr, "system.settings_updated", "system", "runtime_settings", map[string]any{
+		"public_acme_enabled":  req.PublicACMEEnabled,
+		"internal_pki_enabled": req.InternalPKIEnabled,
+		"win_ca_enabled":       req.WinCAEnabled,
+		"restart_required":     restartRequired,
+	})
+	p.Repo.SyncAudit()
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"settings":         p.Repo.GetSystemSettings(p.defaultSystemSettings()),
+		"restart_required": restartRequired,
 	})
 }
 

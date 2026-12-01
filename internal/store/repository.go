@@ -46,9 +46,10 @@ type persistedState struct {
 	Endpoints     map[string]*MonitoredEndpoint    `json:"endpoints"`
 	Incidents     map[string]*Incident             `json:"incidents"`
 	AlertConfigs  map[string]*AlertChannelConfig   `json:"alert_configs"`
-	SSOConfig     *SSOProviderConfig               `json:"sso_config,omitempty"`
-	WinCAEnabled  bool                             `json:"win_ca_enabled"`
-	ADEnrollCfg   *ADEnrollmentConfig              `json:"ad_enroll_cfg,omitempty"`
+	SSOConfig      *SSOProviderConfig               `json:"sso_config,omitempty"`
+	WinCAEnabled   bool                             `json:"win_ca_enabled"`
+	ADEnrollCfg    *ADEnrollmentConfig              `json:"ad_enroll_cfg,omitempty"`
+	SystemSettings *SystemRuntimeSettings           `json:"system_settings,omitempty"`
 }
 
 func newEmptyState() persistedState {
@@ -1137,7 +1138,28 @@ func (r *Repository) SaveSSOConfig(scope AccessScope, cfg *SSOProviderConfig) er
 func (r *Repository) IsWinCAEnabled() bool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	if r.state.SystemSettings != nil {
+		return r.state.SystemSettings.WinCAEnabled
+	}
 	return r.state.WinCAEnabled
+}
+
+func (r *Repository) IsPublicACMEEnabled() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.state.SystemSettings != nil {
+		return r.state.SystemSettings.PublicACMEEnabled
+	}
+	return true
+}
+
+func (r *Repository) IsInternalPKIEnabled() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.state.SystemSettings != nil {
+		return r.state.SystemSettings.InternalPKIEnabled
+	}
+	return true
 }
 
 func (r *Repository) SetWinCAEnabled(scope AccessScope, enabled bool) error {
@@ -1147,6 +1169,52 @@ func (r *Repository) SetWinCAEnabled(scope AccessScope, enabled bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.state.WinCAEnabled = enabled
+	if r.state.SystemSettings != nil {
+		r.state.SystemSettings.WinCAEnabled = enabled
+		r.state.SystemSettings.UpdatedAt = time.Now().UTC()
+	}
+	return r.persistLocked()
+}
+
+func (r *Repository) GetSystemSettings(defaults SystemRuntimeSettings) SystemRuntimeSettings {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.state.SystemSettings == nil {
+		defaults.WinCAEnabled = r.state.WinCAEnabled
+		return defaults
+	}
+	out := *r.state.SystemSettings
+	if out.AdminListenAddr == "" {
+		out.AdminListenAddr = defaults.AdminListenAddr
+	}
+	if out.EnrollListenAddr == "" {
+		out.EnrollListenAddr = defaults.EnrollListenAddr
+	}
+	if out.CRLListenAddr == "" {
+		out.CRLListenAddr = defaults.CRLListenAddr
+	}
+	if out.WinCAListenAddr == "" {
+		out.WinCAListenAddr = defaults.WinCAListenAddr
+	}
+	if out.BaseDomain == "" {
+		out.BaseDomain = defaults.BaseDomain
+	}
+	if out.PublicCRLBaseURL == "" {
+		out.PublicCRLBaseURL = defaults.PublicCRLBaseURL
+	}
+	return out
+}
+
+func (r *Repository) UpdateSystemSettings(scope AccessScope, s SystemRuntimeSettings) error {
+	if !scope.IsSuperAdmin {
+		return ErrTenantAccessDenied
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s.UpdatedAt = time.Now().UTC()
+	cp := s
+	r.state.SystemSettings = &cp
+	r.state.WinCAEnabled = s.WinCAEnabled
 	return r.persistLocked()
 }
 

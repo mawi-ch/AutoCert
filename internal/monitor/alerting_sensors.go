@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/smtp"
+	"net/url"
 	"strings"
 	"time"
 
@@ -67,9 +68,11 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 	smtpHost := a.SMTPHostPort
 	smtpFrom := a.SMTPFrom
 	smtpTo := a.SMTPTo
+	var m365Cfg *store.AlertChannelConfig
 
 	if a.repo != nil && inc.TenantID != "" {
 		if cfg := a.repo.GetAlertConfig(store.AccessScope{IsSuperAdmin: true}, inc.TenantID); cfg != nil {
+			m365Cfg = cfg
 			if cfg.TeamsWebhookURL != "" {
 				teamsURL = cfg.TeamsWebhookURL
 			}
@@ -156,6 +159,79 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 		subject := fmt.Sprintf("Subject: [AutoCert %s] %s (%s)\r\n\r\n%s\r\n", strings.ToUpper(inc.Severity), inc.Title, eventType, inc.Details)
 		_ = smtp.SendMail(smtpHost, nil, smtpFrom, smtpTo, []byte(subject))
 	}
+
+	// 4. Microsoft 365 Graph API OAuth2 Mail.Send (ohne Basic-Auth SMTP)
+	if m365Cfg != nil && m365Cfg.M365Enabled && m365Cfg.M365TenantID != "" && m365Cfg.M365ClientID != "" &&
+		m365Cfg.M365ClientSecret != "" && m365Cfg.M365SenderUPN != "" && len(m365Cfg.M365Recipients) > 0 {
+		subj := fmt.Sprintf("[AutoCert %s] %s (%s)", strings.ToUpper(inc.Severity), inc.Title, eventType)
+		_ = sendM365GraphMail(ctx, m365Cfg.M365TenantID, m365Cfg.M365ClientID, m365Cfg.M365ClientSecret,
+			m365Cfg.M365SenderUPN, m365Cfg.M365Recipients, subj, inc.Details)
+	}
+}
+
+func sendM365GraphMail(ctx context.Context, tenantID, clientID, clientSecret, senderUPN string, recipients []string, subject, body string) error {
+	form := url.Values{}
+	form.Set("client_id", clientID)
+	form.Set("client_secret", clientSecret)
+	form.Set("scope", "https://graph.microsoft.com/.default")
+	form.Set("grant_type", "client_credentials")
+
+	tokenURL := fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/token", url.PathEscape(tenantID))
+	tReq, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	tReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	client := &http.Client{Timeout: 12 * time.Second}
+	tResp, err := client.Do(tReq)
+	if err != nil {
+		return err
+	}
+	defer tResp.Body.Close()
+	if tResp.StatusCode < 200 || tResp.StatusCode >= 300 {
+		return fmt.Errorf("entra token HTTP %d", tResp.StatusCode)
+	}
+	var tok struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.NewDecoder(tResp.Body).Decode(&tok); err != nil || tok.AccessToken == "" {
+		return fmt.Errorf("ungültiges OAuth2 Access-Token")
+	}
+
+	toList := make([]map[string]any, 0, len(recipients))
+	for _, r := range recipients {
+		r = strings.TrimSpace(r)
+		if r != "" {
+			toList = append(toList, map[string]any{"emailAddress": map[string]string{"address": r}})
+		}
+	}
+	if len(toList) == 0 {
+		return nil
+	}
+	mailPayload, _ := json.Marshal(map[string]any{
+		"message": map[string]any{
+			"subject":      subject,
+			"body":         map[string]string{"contentType": "Text", "content": body},
+			"toRecipients": toList,
+		},
+		"saveToSentItems": false,
+	})
+	sendURL := fmt.Sprintf("https://graph.microsoft.com/v1.0/users/%s/sendMail", url.PathEscape(senderUPN))
+	mReq, err := http.NewRequestWithContext(ctx, http.MethodPost, sendURL, bytes.NewReader(mailPayload))
+	if err != nil {
+		return err
+	}
+	mReq.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+	mReq.Header.Set("Content-Type", "application/json")
+	mResp, err := client.Do(mReq)
+	if err != nil {
+		return err
+	}
+	defer mResp.Body.Close()
+	if mResp.StatusCode < 200 || mResp.StatusCode >= 300 {
+		return fmt.Errorf("graph sendMail HTTP %d", mResp.StatusCode)
+	}
+	return nil
 }
 
 // MonitoringSummary liefert strukturierte Kennzahlen für PRTG (REST Custom v2), Checkmk, Zabbix & Prometheus.

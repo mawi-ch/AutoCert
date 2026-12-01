@@ -223,14 +223,20 @@ type Incident struct {
 }
 
 type AlertChannelConfig struct {
-	TenantID        string   `json:"tenant_id"`
-	TeamsWebhookURL string   `json:"teams_webhook_url"`
-	TicketHookURL   string   `json:"ticket_hook_url"`
-	TicketHMACKey   string   `json:"ticket_hmac_key,omitempty"`
-	SMTPHostPort    string   `json:"smtp_host_port"`
-	SMTPFrom        string   `json:"smtp_from"`
-	SMTPTo          []string `json:"smtp_to"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	TenantID           string    `json:"tenant_id"`
+	TeamsWebhookURL    string    `json:"teams_webhook_url"`
+	TicketHookURL      string    `json:"ticket_hook_url"`
+	TicketHMACKey      string    `json:"ticket_hmac_key,omitempty"`
+	SMTPHostPort       string    `json:"smtp_host_port"`
+	SMTPFrom           string    `json:"smtp_from"`
+	SMTPTo             []string  `json:"smtp_to"`
+	M365Enabled        bool      `json:"m365_enabled"`
+	M365TenantID       string    `json:"m365_tenant_id"`
+	M365ClientID       string    `json:"m365_client_id"`
+	M365ClientSecret   string    `json:"m365_client_secret,omitempty"`
+	M365SenderUPN      string    `json:"m365_sender_upn"`
+	M365Recipients     []string  `json:"m365_recipients"`
+	UpdatedAt          time.Time `json:"updated_at"`
 }
 
 type SSOProviderConfig struct {
@@ -261,4 +267,23 @@ type ADEnrollmentConfig struct {
 	ProvisionerUser       string    `json:"provisioner_user"`
 	ProvisionerPassHash   string    `json:"provisioner_pass_hash,omitempty"`
 	UpdatedAt             time.Time `json:"updated_at"`
+}
+
+// SystemRuntimeSettings speichert schaltbare PKI-Module, Listener-Ports und Betriebsparameter in PostgreSQL.
+type SystemRuntimeSettings struct {
+	PublicACMEEnabled        bool      `json:"public_acme_enabled"`
+	InternalPKIEnabled       bool      `json:"internal_pki_enabled"`
+	WinCAEnabled             bool      `json:"win_ca_enabled"`
+	AdminListenAddr          string    `json:"admin_listen_addr"`
+	EnrollListenAddr         string    `json:"enroll_listen_addr"`
+	CRLListenAddr            string    `json:"crl_listen_addr"`
+	WinCAListenAddr          string    `json:"win_ca_listen_addr"`
+	BaseDomain               string    `json:"base_domain"`
+	PublicCRLBaseURL         string    `json:"public_crl_base_url"`
+	RateLimitRPS             int       `json:"rate_limit_rps"`
+	BruteforceMaxAttempts    int       `json:"bruteforce_max_attempts"`
+	BruteforceLockoutMinutes int       `json:"bruteforce_lockout_minutes"`
+	BackupScheduleHours      int       `json:"backup_schedule_hours"`
+	BackupRetentionDays      int       `json:"backup_retention_days"`
+	UpdatedAt                time.Time `json:"updated_at"`
 }

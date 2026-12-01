@@ -260,6 +260,10 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 				if ac.SMTPHostPort != "" {
 					add(FirewallRule{Direction: "outbound", Source: host, Destination: ac.SMTPHostPort, PortProto: "25/587/TCP (SMTP)", Category: "Alerting (E-Mail)", Purpose: "SMTP-Alarmversand", Status: "active"})
 				}
+				if ac.M365Enabled {
+					add(FirewallRule{Direction: "outbound", Source: host, Destination: "login.microsoftonline.com", PortProto: "443/TCP (HTTPS)", Category: "Alerting (M365 OAuth2)", Purpose: "Microsoft Entra ID OAuth2 Token für Graph Mail.Send", Status: "active"})
+					add(FirewallRule{Direction: "outbound", Source: host, Destination: "graph.microsoft.com", PortProto: "443/TCP (HTTPS)", Category: "Alerting (M365 Graph)", Purpose: "Microsoft 365 Mailversand über Graph API (ohne Basic Auth)", Status: "active"})
+				}
 			}
 		}
 		if sso := repo.GetSSOConfig(); sso != nil {

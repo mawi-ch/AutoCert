@@ -90,14 +90,53 @@ func main() {
 		log.Fatalf("TLS-Bootstrap Fehler: %v", err)
 	}
 
+	if cfg.WinCAEnabled && !repo.IsWinCAEnabled() {
+		_ = repo.SetWinCAEnabled(store.AccessScope{IsSuperAdmin: true, Actor: "env"}, true)
+	}
+	persistedSys := repo.GetSystemSettings(store.SystemRuntimeSettings{
+		PublicACMEEnabled:        true,
+		InternalPKIEnabled:       true,
+		WinCAEnabled:             repo.IsWinCAEnabled(),
+		AdminListenAddr:          cfg.AdminListenAddr,
+		EnrollListenAddr:         cfg.EnrollListenAddr,
+		CRLListenAddr:            cfg.CRLListenAddr,
+		WinCAListenAddr:          cfg.WinCAListenAddr,
+		BaseDomain:               cfg.BaseDomain,
+		PublicCRLBaseURL:         cfg.PublicCRLBaseURL,
+		RateLimitRPS:             cfg.RateLimitRPS,
+		BruteforceMaxAttempts:    cfg.BruteforceMaxAttempts,
+		BruteforceLockoutMinutes: cfg.BruteforceLockoutMinutes,
+		BackupScheduleHours:      cfg.BackupScheduleHours,
+		BackupRetentionDays:      cfg.BackupRetentionDays,
+	})
+	cfg.AdminListenAddr = persistedSys.AdminListenAddr
+	cfg.EnrollListenAddr = persistedSys.EnrollListenAddr
+	cfg.CRLListenAddr = persistedSys.CRLListenAddr
+	cfg.WinCAListenAddr = persistedSys.WinCAListenAddr
+	cfg.BaseDomain = persistedSys.BaseDomain
+	cfg.PublicCRLBaseURL = persistedSys.PublicCRLBaseURL
+	cfg.WinCAEnabled = persistedSys.WinCAEnabled
+	if persistedSys.RateLimitRPS > 0 {
+		cfg.RateLimitRPS = persistedSys.RateLimitRPS
+	}
+	if persistedSys.BruteforceMaxAttempts > 0 {
+		cfg.BruteforceMaxAttempts = persistedSys.BruteforceMaxAttempts
+	}
+	if persistedSys.BruteforceLockoutMinutes > 0 {
+		cfg.BruteforceLockoutMinutes = persistedSys.BruteforceLockoutMinutes
+	}
+	if persistedSys.BackupScheduleHours > 0 {
+		cfg.BackupScheduleHours = persistedSys.BackupScheduleHours
+	}
+	if persistedSys.BackupRetentionDays > 0 {
+		cfg.BackupRetentionDays = persistedSys.BackupRetentionDays
+	}
+
 	pkiEngine := pki.NewEngine(repo, vault, cfg.PublicCRLBaseURL)
 	revSvc := revocation.NewService(repo, pkiEngine)
 	pubDisp := revocation.NewPublisherDispatcher(repo, vault)
 	enrollBase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.EnrollListenAddr)
 	winCABase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.WinCAListenAddr)
-	if cfg.WinCAEnabled && !repo.IsWinCAEnabled() {
-		_ = repo.SetWinCAEnabled(store.AccessScope{IsSuperAdmin: true, Actor: "env"}, true)
-	}
 	authMgr := auth.NewManager(masterKEK, repo, vault)
 	intACME := acmeserver.NewServer(enrollBase, repo, vault, pkiEngine, auditLog)
 	cepCES := acmeserver.NewCEPCESHandler(winCABase, repo, pkiEngine, authMgr, auditLog)
@@ -112,6 +151,10 @@ func main() {
 	deployEngine.Register(&connectors.SSHWebserverConnector{ServerKind: "ssh_apache"})
 	deployEngine.Register(&connectors.WinRMJEAConnector{})
 	deployEngine.Register(&connectors.CloudWebhookConnector{})
+	deployEngine.Register(&connectors.ProxmoxConnector{Kind: "proxmox_ve"})
+	deployEngine.Register(&connectors.ProxmoxConnector{Kind: "proxmox_pbs"})
+	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_vcenter"})
+	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_esxi"})
 
 	platform := &api.Platform{
 		Cfg:        cfg,

@@ -253,6 +253,10 @@ func (p *Platform) handleDeleteACMEAccount(w http.ResponseWriter, r *http.Reques
 }
 
 func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	if !p.Repo.IsPublicACMEEnabled() {
+		writeError(w, http.StatusServiceUnavailable, "Public ACME / DNS-01 module is disabled in System Settings")
+		return
+	}
 	var req struct {
 		Name          string   `json:"name"`
 		CommonName    string   `json:"common_name"`

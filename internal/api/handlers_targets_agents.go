@@ -177,6 +177,70 @@ func buildTargetTemplates() []targetTemplate {
 			},
 		},
 		{
+			Type:              "proxmox_ve",
+			Name:              "Proxmox VE (REST API / pveproxy)",
+			Category:          "appliance",
+			DefaultMode:       "direct",
+			SupportsSiteRelay: true,
+			Description:       "Installiert das Zertifikat per Proxmox REST API (/certificates/custom) und startet pveproxy automatisch neu.",
+			ConfigFields: []targetFieldSpec{
+				{Key: "base_url", Label: "Proxmox Management URL", InputType: "text", Required: true, Placeholder: "https://pve01.example.com:8006"},
+				{Key: "node", Label: "Node-Name", InputType: "text", Required: true, DefaultVal: "pve01", Placeholder: "pve01"},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+			},
+			CredentialFields: []targetFieldSpec{
+				{Key: "api_token", Label: "PVE API Token (user@pam!tokenid=uuid)", InputType: "password", Required: true, Placeholder: "root@pam!autocert=xxxxxxxx-xxxx-..."},
+			},
+		},
+		{
+			Type:              "proxmox_pbs",
+			Name:              "Proxmox Backup Server (REST API)",
+			Category:          "appliance",
+			DefaultMode:       "direct",
+			SupportsSiteRelay: true,
+			Description:       "Aktualisiert das TLS-Zertifikat auf Proxmox Backup Server (Port 8007) per API-Token.",
+			ConfigFields: []targetFieldSpec{
+				{Key: "base_url", Label: "PBS Management URL", InputType: "text", Required: true, Placeholder: "https://pbs01.example.com:8007"},
+				{Key: "node", Label: "Node-Name", InputType: "text", Required: false, DefaultVal: "localhost"},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+			},
+			CredentialFields: []targetFieldSpec{
+				{Key: "api_token", Label: "PBS API Token (user@pbs!tokenid:secret)", InputType: "password", Required: true, Placeholder: "admin@pbs!autocert:..."},
+			},
+		},
+		{
+			Type:              "vmware_vcenter",
+			Name:              "VMware vCenter Server (vSphere REST API)",
+			Category:          "appliance",
+			DefaultMode:       "direct",
+			SupportsSiteRelay: true,
+			Description:       "Ersetzt das Machine-SSL-Zertifikat über die vSphere REST API (/api/vcenter/certificate-management/vcenter/tls).",
+			ConfigFields: []targetFieldSpec{
+				{Key: "base_url", Label: "vCenter URL", InputType: "text", Required: true, Placeholder: "https://vcenter.example.com"},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+			},
+			CredentialFields: []targetFieldSpec{
+				{Key: "username", Label: "vSphere Admin Benutzer", InputType: "text", Required: true, Placeholder: "administrator@vsphere.local"},
+				{Key: "password", Label: "Passwort", InputType: "password", Required: true},
+			},
+		},
+		{
+			Type:              "vmware_esxi",
+			Name:              "VMware ESXi Host (HTTPS / rhttpproxy)",
+			Category:          "appliance",
+			DefaultMode:       "direct",
+			SupportsSiteRelay: true,
+			Description:       "Aktualisiert das Host-Zertifikat auf Standalone-ESXi-Hosts (unterstützt auch Site-Relay im Management-VLAN).",
+			ConfigFields: []targetFieldSpec{
+				{Key: "base_url", Label: "ESXi Host URL", InputType: "text", Required: true, Placeholder: "https://esxi01.example.com"},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+			},
+			CredentialFields: []targetFieldSpec{
+				{Key: "username", Label: "ESXi Benutzer", InputType: "text", Required: true, DefaultVal: "root"},
+				{Key: "password", Label: "Passwort", InputType: "password", Required: true},
+			},
+		},
+		{
 			Type:              "agent_windows_dc",
 			Name:              "Windows Domain Controller (LDAPS + KDC)",
 			Category:          "agent_local",

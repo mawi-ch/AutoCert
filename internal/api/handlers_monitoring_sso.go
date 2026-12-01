@@ -154,22 +154,31 @@ func (p *Platform) handleGetAlertConfig(w http.ResponseWriter, _ *http.Request, 
 	if cfg == nil {
 		cfg = &store.AlertChannelConfig{TenantID: scope.TenantID, SMTPTo: []string{}}
 	}
-	// HMAC Key aus Sicherheitsgründen maskieren
+	// Secrets aus Sicherheitsgründen maskieren
 	masked := *cfg
 	if masked.TicketHMACKey != "" {
 		masked.TicketHMACKey = "••••••••"
+	}
+	if masked.M365ClientSecret != "" {
+		masked.M365ClientSecret = "••••••••"
 	}
 	writeJSON(w, http.StatusOK, masked)
 }
 
 func (p *Platform) handleSaveAlertConfig(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
-		TeamsWebhookURL string   `json:"teams_webhook_url"`
-		TicketHookURL   string   `json:"ticket_hook_url"`
-		TicketHMACKey   string   `json:"ticket_hmac_key"`
-		SMTPHostPort    string   `json:"smtp_host_port"`
-		SMTPFrom        string   `json:"smtp_from"`
-		SMTPTo          []string `json:"smtp_to"`
+		TeamsWebhookURL  string   `json:"teams_webhook_url"`
+		TicketHookURL    string   `json:"ticket_hook_url"`
+		TicketHMACKey    string   `json:"ticket_hmac_key"`
+		SMTPHostPort     string   `json:"smtp_host_port"`
+		SMTPFrom         string   `json:"smtp_from"`
+		SMTPTo           []string `json:"smtp_to"`
+		M365Enabled      bool     `json:"m365_enabled"`
+		M365TenantID     string   `json:"m365_tenant_id"`
+		M365ClientID     string   `json:"m365_client_id"`
+		M365ClientSecret string   `json:"m365_client_secret"`
+		M365SenderUPN    string   `json:"m365_sender_upn"`
+		M365Recipients   []string `json:"m365_recipients"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
@@ -180,24 +189,35 @@ func (p *Platform) handleSaveAlertConfig(w http.ResponseWriter, r *http.Request,
 	if hmacKey == "••••••••" && existing != nil {
 		hmacKey = existing.TicketHMACKey
 	}
+	m365Secret := strings.TrimSpace(req.M365ClientSecret)
+	if m365Secret == "••••••••" && existing != nil {
+		m365Secret = existing.M365ClientSecret
+	}
 
 	cfg := &store.AlertChannelConfig{
-		TenantID:        scope.TenantID,
-		TeamsWebhookURL: strings.TrimSpace(req.TeamsWebhookURL),
-		TicketHookURL:   strings.TrimSpace(req.TicketHookURL),
-		TicketHMACKey:   hmacKey,
-		SMTPHostPort:    strings.TrimSpace(req.SMTPHostPort),
-		SMTPFrom:        strings.TrimSpace(req.SMTPFrom),
-		SMTPTo:          req.SMTPTo,
+		TenantID:         scope.TenantID,
+		TeamsWebhookURL:  strings.TrimSpace(req.TeamsWebhookURL),
+		TicketHookURL:    strings.TrimSpace(req.TicketHookURL),
+		TicketHMACKey:    hmacKey,
+		SMTPHostPort:     strings.TrimSpace(req.SMTPHostPort),
+		SMTPFrom:         strings.TrimSpace(req.SMTPFrom),
+		SMTPTo:           req.SMTPTo,
+		M365Enabled:      req.M365Enabled,
+		M365TenantID:     strings.TrimSpace(req.M365TenantID),
+		M365ClientID:     strings.TrimSpace(req.M365ClientID),
+		M365ClientSecret: m365Secret,
+		M365SenderUPN:    strings.TrimSpace(req.M365SenderUPN),
+		M365Recipients:   req.M365Recipients,
 	}
 	if err := p.Repo.SaveAlertConfig(scope, cfg); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "monitor.alerts_configured", "alert_config", scope.TenantID, map[string]bool{
-		"teams":  cfg.TeamsWebhookURL != "",
-		"ticket": cfg.TicketHookURL != "",
-		"smtp":   cfg.SMTPHostPort != "",
+		"teams":      cfg.TeamsWebhookURL != "",
+		"ticket":     cfg.TicketHookURL != "",
+		"smtp":       cfg.SMTPHostPort != "",
+		"m365_graph": cfg.M365Enabled,
 	})
 	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "saved"})

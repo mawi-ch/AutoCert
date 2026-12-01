@@ -272,6 +272,61 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
       {/* ==================== SUB-TAB 1: DNS-01 TEMPLATES & CNAME ==================== */}
       {subTab === "dns" && (
         <div className="space-y-6">
+          {/* Grafische Erklärung: Direkt-API vs. CNAME-Delegation */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <Globe className="w-4 h-4 text-sky-500" />
+                {tr(lang, "Wie funktioniert DNS-01? (Direkt-API vs. CNAME-Delegation)", "How Does DNS-01 Work? (Direct API vs. CNAME Delegation)")}
+              </h3>
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                {tr(lang, "Kein Port 80/443 eingehend nötig", "No Inbound Port 80/443 Needed")}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <svg viewBox="0 0 920 155" className="w-full min-w-[680px] h-auto select-none">
+                <defs>
+                  <marker id="dnsArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                    <path d="M0,0 L7,3.5 L0,7 Z" fill="#0284c7" />
+                  </marker>
+                  <marker id="dnsArrG" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                    <path d="M0,0 L7,3.5 L0,7 Z" fill="#059669" />
+                  </marker>
+                </defs>
+                <rect x="12" y="20" width="205" height="112" rx="12" className="fill-sky-50 dark:fill-sky-950/40 stroke-sky-500" strokeWidth="1.6" />
+                <text x="26" y="45" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">AutoCert Server</text>
+                <text x="26" y="65" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Ausgehend :443 HTTPS", "Outbound :443 HTTPS")}</text>
+                <text x="26" y="84" className="fill-slate-700 dark:fill-slate-300 text-[10px]">1. {tr(lang, "TXT-Challenge via API setzen", "Set TXT challenge via API")}</text>
+                <text x="26" y="101" className="fill-slate-700 dark:fill-slate-300 text-[10px]">2. {tr(lang, "ACME CA prüft TXT-Record", "ACME CA verifies TXT record")}</text>
+                <text x="26" y="118" className="fill-slate-700 dark:fill-slate-300 text-[10px]">3. {tr(lang, "Wildcard-Cert empfangen", "Receive wildcard certificate")}</text>
+
+                <rect x="295" y="12" width="305" height="58" rx="10" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70" />
+                <text x="310" y="33" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-bold">
+                  {tr(lang, "Weg A: Direkt-API (Cloudflare, Route53, Hetzner…)", "Path A: Direct API (Cloudflare, Route53, Hetzner…)")}
+                </text>
+                <text x="310" y="51" className="fill-slate-600 dark:fill-slate-400 text-[10px] font-mono">_acme-challenge.app.example.org → TXT</text>
+
+                <rect x="295" y="82" width="305" height="60" rx="10" className="fill-amber-50/70 dark:fill-amber-950/20 stroke-amber-500/70" />
+                <text x="310" y="102" className="fill-amber-800 dark:fill-amber-300 text-[11px] font-bold">
+                  {tr(lang, "Weg B: CNAME-Delegation (DNS-Provider ohne API)", "Path B: CNAME Delegation (DNS Providers without API)")}
+                </text>
+                <text x="310" y="119" className="fill-slate-700 dark:fill-slate-300 text-[10px] font-mono">_acme-challenge.app.example.org (CNAME)</text>
+                <text x="310" y="133" className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono">↳ acme.example.com (AutoCert API-Zone)</text>
+
+                <rect x="680" y="20" width="225" height="112" rx="12" className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700" />
+                <text x="696" y="45" className="fill-slate-800 dark:fill-slate-100 text-[12px] font-bold">Let&apos;s Encrypt / ZeroSSL</text>
+                <text x="696" y="66" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Fragt öffentliches DNS ab,", "Queries public DNS,")}</text>
+                <text x="696" y="82" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "folgt CNAME automatisch.", "follows CNAME automatically.")}</text>
+                <text x="696" y="106" className="fill-emerald-700 dark:fill-emerald-400 text-[10px] font-semibold">✓ {tr(lang, "Funktioniert auch für Intranet-Server", "Works for internal-only servers")}</text>
+
+                <line x1="217" y1="54" x2="291" y2="41" stroke="#059669" strokeWidth="1.8" markerEnd="url(#dnsArrG)" />
+                <line x1="217" y1="95" x2="291" y2="110" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#dnsArr)" />
+                <line x1="600" y1="41" x2="676" y2="58" stroke="#059669" strokeWidth="1.8" markerEnd="url(#dnsArrG)" />
+                <line x1="600" y1="112" x2="676" y2="90" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#dnsArr)" />
+              </svg>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left: Provider Catalog */}
             <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
@@ -341,7 +396,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                     <div className="flex items-center gap-2">
                       <h3 className="text-lg font-bold">{activeTemplate.name}</h3>
                       <span className="px-2 py-0.5 text-[11px] rounded-full bg-sky-500/15 text-sky-400 font-semibold">
-                        {activeTemplate.mode === "native_api" ? "Native Go DNS-01 API" : "CNAME-Delegations-Assistent"}
+                        {activeTemplate.mode === "native_api" ? "Native Go DNS-01 API" : tr(lang, "CNAME-Delegations-Assistent", "CNAME Delegation Wizard")}
                       </span>
                     </div>
                     <p className="text-xs text-slate-400 mt-1">{activeTemplate.summary}</p>
@@ -350,7 +405,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                   {activeTemplate.panel_steps && activeTemplate.panel_steps.length > 0 && (
                     <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
                       <div className="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5" /> Anleitung für {activeTemplate.name}:
+                        <Sparkles className="w-3.5 h-3.5" /> {tr(lang, "Anleitung für", "Guide for")} {activeTemplate.name}:
                       </div>
                       <ol className="list-decimal list-inside text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
                         {activeTemplate.panel_steps.map((step, idx) => (
@@ -364,23 +419,23 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                     <form onSubmit={handleSaveProvider} className="space-y-3.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-medium mb-1">Anzeigename in AutoCert *</label>
+                          <label className="block text-xs font-medium mb-1">{tr(lang, "Anzeigename in AutoCert *", "Display Name in AutoCert *")}</label>
                           <input
                             value={provName}
                             onChange={(e) => setProvName(e.target.value)}
                             required
-                            placeholder={`z. B. ${activeTemplate.name} Prod`}
+                            placeholder={`${tr(lang, "z. B.", "e.g.")} ${activeTemplate.name} Prod`}
                             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-medium mb-1">
-                            Isolierte CNAME-Challenge-Zone <span className="text-slate-500">(optional)</span>
+                            {tr(lang, "Isolierte CNAME-Challenge-Zone", "Isolated CNAME Challenge Zone")} <span className="text-slate-500">(optional)</span>
                           </label>
                           <input
                             value={aliasDomain}
                             onChange={(e) => setAliasDomain(e.target.value)}
-                            placeholder="z. B. acme-auth.example.com"
+                            placeholder="acme-auth.example.com"
                             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                           />
                         </div>
@@ -407,26 +462,27 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                         disabled={busy}
                         className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
                       >
-                        DNS-01 Provider speichern
+                        {tr(lang, "DNS-01 Provider speichern", "Save DNS-01 Provider")}
                       </button>
                     </form>
                   ) : (
                     <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 space-y-2 leading-relaxed">
                       <strong className="block text-amber-900 dark:text-amber-300 text-sm">
-                        So funktioniert die sichere CNAME-Kopplung für {activeTemplate.name}:
+                        {tr(lang, `So funktioniert die sichere CNAME-Kopplung für ${activeTemplate.name}:`, `How secure CNAME delegation works for ${activeTemplate.name}:`)}
                       </strong>
                       <p>
-                        1. Lege einmalig einen API-fähigen Challenge-Provider an (z. B.{" "}
-                        <strong>Infomaniak DNS (CH)</strong>, <strong>Exoscale (CH)</strong> oder{" "}
-                        <strong>Cloudflare</strong>) und trage dort deine Challenge-Zone (z. B.{" "}
-                        <code className="px-1.5 py-0.5 rounded bg-amber-200/70 dark:bg-slate-950 text-amber-950 dark:text-sky-300">
-                          acme-auth.example.com
-                        </code>
-                        ) ins Feld <em>Isolierte CNAME-Challenge-Zone</em> ein.
+                        {tr(
+                          lang,
+                          "1. Lege einmalig einen API-fähigen Challenge-Provider an (z. B. Infomaniak, Hetzner, Cloudflare) und trage deine Challenge-Zone (z. B. acme-auth.example.com) ins Feld Isolierte CNAME-Challenge-Zone ein.",
+                          "1. Configure an API-capable challenge provider once (e.g. Cloudflare, Hetzner, Infomaniak) and enter your challenge zone (e.g. acme-auth.example.com) in Isolated CNAME Challenge Zone."
+                        )}
                       </p>
                       <p>
-                        2. Berechne und prüfe unten im <strong>Live-CNAME-Rechner</strong> den exakten CNAME-Eintrag für
-                        deine Kundendomain bei {activeTemplate.name}.
+                        {tr(
+                          lang,
+                          `2. Berechne und prüfe unten im Live-CNAME-Rechner den exakten CNAME-Eintrag für deine Domain bei ${activeTemplate.name}.`,
+                          `2. Calculate and verify the exact CNAME record for your domain at ${activeTemplate.name} using the Live CNAME Calculator below.`
+                        )}
                       </p>
                     </div>
                   )}
@@ -440,12 +496,14 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" /> Interaktiver CNAME-Delegations-Rechner &amp;
-                  Live-DNS-Prüfer
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" /> {tr(lang, "Interaktiver CNAME-Delegations-Rechner & Live-DNS-Prüfer", "Interactive CNAME Delegation Calculator & Live DNS Checker")}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Berechnet den exakten DNS-Eintrag für Hostpoint, cyon, Metanet, Hoststar oder Kunden-Hauptzonen und
-                  prüft ihn live im öffentlichen DNS.
+                  {tr(
+                    lang,
+                    "Berechnet den exakten DNS-Eintrag für Hostpoint, cyon, Metanet, Hoststar oder beliebige Hauptzonen und prüft ihn live im öffentlichen DNS.",
+                    "Calculates the exact DNS record for domains without direct API access and verifies it live in public DNS."
+                  )}
                 </p>
               </div>
               <button
@@ -453,13 +511,13 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                 disabled={busy}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
               >
-                <Search className="w-3.5 h-3.5" /> DNS / CNAME jetzt live prüfen
+                <Search className="w-3.5 h-3.5" /> {tr(lang, "DNS / CNAME jetzt live prüfen", "Check DNS / CNAME Live")}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium mb-1">Kundendomain (z. B. bei Hostpoint / cyon)</label>
+                <label className="block text-xs font-medium mb-1">{tr(lang, "Zieldomain (z. B. app.example.org)", "Target Domain (e.g. app.example.org)")}</label>
                 <input
                   value={testDomain}
                   onChange={(e) => setTestDomain(e.target.value)}
@@ -567,14 +625,18 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <div className="lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <h3 className="text-base font-bold mb-1 flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-sky-400" /> Öffentlichen CA-Account anlegen
+              <KeyRound className="w-4 h-4 text-sky-400" /> {tr(lang, "Öffentlichen CA-Account anlegen", "Create Public CA Account")}
             </h3>
             <p className="text-xs text-slate-400 mb-4">
-              AutoCert generiert automatisch ein dediziertes ECDSA P-256 Account-Schlüsselpaar im Mandanten-Vault.
+              {tr(
+                lang,
+                "AutoCert generiert automatisch ein dediziertes ECDSA P-256 Account-Schlüsselpaar im Mandanten-Vault.",
+                "AutoCert automatically generates a dedicated ECDSA P-256 account key pair in the tenant vault."
+              )}
             </p>
             <form onSubmit={handleCreateAccount} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium mb-1">CA-Vorlage wählen</label>
+                <label className="block text-xs font-medium mb-1">{tr(lang, "CA-Vorlage wählen", "Select CA Template")}</label>
                 <select
                   value={accPreset}
                   onChange={(e) => {
@@ -588,15 +650,15 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 >
-                  <option value="letsencrypt_staging">Let&apos;s Encrypt – Staging (Empfohlen zum Testen)</option>
-                  <option value="letsencrypt_prod">Let&apos;s Encrypt – Production (Kostenlos)</option>
-                  <option value="zerossl">ZeroSSL (mit EAB)</option>
-                  <option value="google_trust">Google Trust Services (mit EAB)</option>
-                  <option value="custom">Eigene / Kommerzielle CA (SwissSign, Sectigo, DigiCert)</option>
+                  <option value="letsencrypt_staging">{tr(lang, "Let's Encrypt – Staging (Empfohlen zum Testen)", "Let's Encrypt – Staging (Recommended for Testing)")}</option>
+                  <option value="letsencrypt_prod">{tr(lang, "Let's Encrypt – Production (Kostenlos)", "Let's Encrypt – Production (Free)")}</option>
+                  <option value="zerossl">{tr(lang, "ZeroSSL (mit EAB)", "ZeroSSL (with EAB)")}</option>
+                  <option value="google_trust">{tr(lang, "Google Trust Services (mit EAB)", "Google Trust Services (with EAB)")}</option>
+                  <option value="custom">{tr(lang, "Eigene / Kommerzielle CA (SwissSign, Sectigo, DigiCert)", "Custom / Commercial CA (SwissSign, Sectigo, DigiCert)")}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Bezeichnung *</label>
+                <label className="block text-xs font-medium mb-1">{tr(lang, "Bezeichnung *", "Name *")}</label>
                 <input
                   value={accName}
                   onChange={(e) => setAccName(e.target.value)}

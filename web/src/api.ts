@@ -26,11 +26,34 @@ export interface SystemInfo {
   db_encryption_enabled: boolean;
   postgres_connected: boolean;
   is_superadmin: boolean;
+  modules?: {
+    public_acme_enabled: boolean;
+    internal_pki_enabled: boolean;
+    win_ca_enabled: boolean;
+  };
   listeners: {
     admin_https: string;
     enroll_acme_mtls: string;
     crl_ocsp_http: string;
+    win_ca_https?: string;
   };
+}
+
+export interface SystemSettingsItem {
+  public_acme_enabled: boolean;
+  internal_pki_enabled: boolean;
+  win_ca_enabled: boolean;
+  admin_listen_addr: string;
+  enroll_listen_addr: string;
+  crl_listen_addr: string;
+  win_ca_listen_addr: string;
+  base_domain: string;
+  public_crl_base_url: string;
+  rate_limit_rps: number;
+  bruteforce_max_attempts: number;
+  bruteforce_lockout_minutes: number;
+  backup_schedule_hours: number;
+  backup_retention_days: number;
 }
 
 export interface CAItem {
@@ -167,6 +190,12 @@ export interface AlertChannelConfigItem {
   smtp_host_port: string;
   smtp_from: string;
   smtp_to: string[];
+  m365_enabled?: boolean;
+  m365_tenant_id?: string;
+  m365_client_id?: string;
+  m365_client_secret?: string;
+  m365_sender_upn?: string;
+  m365_recipients?: string[];
 }
 
 export interface SSOProviderConfigItem {
