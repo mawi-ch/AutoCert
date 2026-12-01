@@ -27,6 +27,7 @@ interface Props {
   tenants: Tenant[];
   certs: CertItem[];
   onRefresh: () => Promise<void>;
+  onFirewallChange?: (reason: string) => void;
   pushToast: (kind: "ok" | "err", msg: string) => void;
 }
 
@@ -36,6 +37,7 @@ export function MonitoringAndSSOView({
   tenants,
   certs,
   onRefresh,
+  onFirewallChange,
   pushToast,
 }: Props) {
   const [subTab, setSubTab] = useState<"endpoints" | "alerts" | "sso">("endpoints");
@@ -125,6 +127,7 @@ export function MonitoringAndSSOView({
       setEpName("");
       setEpHost("");
       pushToast("ok", "Überwachungsendpunkt gespeichert und live geprüft.");
+      onFirewallChange?.(`TLS-Endpunkt ${epHost}:${epPort}`);
       await loadAll();
       await onRefresh();
     } catch (err) {
@@ -195,6 +198,7 @@ export function MonitoringAndSSOView({
         },
       });
       pushToast("ok", "Alarmkanäle dauerhaft gespeichert.");
+      onFirewallChange?.("Alarmkanäle (Teams/PSA/SMTP)");
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -224,6 +228,7 @@ export function MonitoringAndSSOView({
         body: sso,
       });
       pushToast("ok", "AD LDAPS & Entra ID Konfiguration gespeichert.");
+      onFirewallChange?.("Identity SSO (AD LDAPS / Entra ID)");
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {

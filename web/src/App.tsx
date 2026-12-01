@@ -67,9 +67,16 @@ export default function App() {
     const saved = localStorage.getItem("autocert_theme");
     return saved ? saved === "dark" : true;
   });
-  const [lang, setLang] = useState<"de" | "en">("de");
+  const [lang, setLang] = useState<"de" | "en">(() =>
+    localStorage.getItem("autocert_lang") === "en" ? "en" : "de"
+  );
+  const t = (de: string, en: string) => (lang === "de" ? de : en);
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
+  const [fwHint, setFwHint] = useState<string | null>(null);
+  const notifyFirewallChange = useCallback((reason: string) => {
+    setFwHint(reason);
+  }, []);
   const [busy, setBusy] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
 
@@ -149,6 +156,10 @@ export default function App() {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("autocert_theme", dark ? "dark" : "light");
   }, [dark]);
+
+  useEffect(() => {
+    localStorage.setItem("autocert_lang", lang);
+  }, [lang]);
 
   useEffect(() => {
     setOnUnauthorized(() => {
@@ -743,12 +754,12 @@ export default function App() {
         <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-xs space-y-1.5">
           <div className="flex items-center gap-1.5 font-semibold text-sky-600 dark:text-sky-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Alpha-Entwicklungsstand</span>
+            <span>{t("Systemstatus", "System Status")}</span>
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-            Aktiv: <strong>0.6.0-alpha</strong> (CH DNS-01, Tresor .pfx, 14 Konnektoren, Agent-Download, Monitoring &amp; SSO).
+            {t("Aktive Version:", "Active Version:")} <strong>{sys?.version || "0.8.2-alpha"}</strong>
             <br />
-            Status: Alle Alpha-Meilensteine im Browser &amp; CLI nutzbar.
+            {t("4-Port-Isolation aktiv · Zero-Inbound", "4-Port Isolation Active · Zero-Inbound")}
           </p>
         </div>
       </aside>
@@ -759,7 +770,7 @@ export default function App() {
         <header className="h-16 border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 backdrop-blur-md px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Mandant:
+              {t("Mandant:", "Tenant:")}
             </span>
             <select
               value={selectedTenantId}
@@ -795,7 +806,7 @@ export default function App() {
               onClick={() => setHelpOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-semibold hover:bg-sky-500/20 cursor-pointer"
             >
-              <HelpCircle className="w-3.5 h-3.5" /> Hilfe &amp; Changelog
+              <HelpCircle className="w-3.5 h-3.5" /> {t("Hilfe & Changelog", "Help & Changelog")}
             </button>
             <button
               onClick={() => loadTenantScopedData(selectedTenantId, token)}
@@ -829,13 +840,49 @@ export default function App() {
           </div>
         </header>
 
+        {/* Firewall-Änderungshinweis */}
+        {fwHint && activeTab !== "firewall" && (
+          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-slate-900 dark:text-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2">
+              <Network className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
+              <span>
+                <strong>{t("Firewall-Hinweis:", "Firewall Notice:")}</strong>{" "}
+                {t(
+                  `Systemänderung (${fwHint}) – möglicherweise sind neue Firewall-Regeln erforderlich.`,
+                  `System change (${fwHint}) – new firewall rules may be required.`
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setActiveTab("firewall");
+                  setFwHint(null);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
+              >
+                {t("Firewall-Matrix prüfen", "Check Firewall Matrix")}
+              </button>
+              <button
+                onClick={() => setFwHint(null)}
+                className="px-2 py-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Page Content */}
         <main className="p-6 max-w-7xl w-full mx-auto space-y-6">
           {/* ==================== TAB 1: DASHBOARD ==================== */}
           {activeTab === "public_acme" && (
             <PublicACMEView
               tenantId={selectedTenantId}
-              onChanged={() => loadTenantScopedData(selectedTenantId, token)}
+              onChanged={() => {
+                notifyFirewallChange(t("Public ACME / DNS-01", "Public ACME / DNS-01"));
+                return loadTenantScopedData(selectedTenantId, token);
+              }}
               pushToast={pushToast}
             />
           )}
@@ -845,7 +892,10 @@ export default function App() {
               tenantId={selectedTenantId}
               cas={cas}
               certs={certs}
-              onChanged={() => loadTenantScopedData(selectedTenantId, token)}
+              onChanged={() => {
+                notifyFirewallChange(t("Tresor / CRL-Publisher", "Vault / CRL Publisher"));
+                return loadTenantScopedData(selectedTenantId, token);
+              }}
               pushToast={pushToast}
             />
           )}
@@ -858,8 +908,8 @@ export default function App() {
                     {activeTenant ? activeTenant.name : "Systemübersicht"}
                   </h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Aktiver Mandant: <code className="text-sky-500">{activeTenant?.slug}</code> · Kontakt:{" "}
-                    {activeTenant?.contact_email}
+                    {t("Aktiver Mandant:", "Active Tenant:")} <code className="text-sky-500">{activeTenant?.slug}</code> ·{" "}
+                    {t("Kontakt:", "Contact:")} {activeTenant?.contact_email}
                   </p>
                 </div>
                 <div className="flex gap-2.5">
@@ -867,38 +917,46 @@ export default function App() {
                     onClick={() => setActiveTab("tenants")}
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-medium cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" /> Neuer Mandant
+                    <Plus className="w-4 h-4" /> {t("Neuer Mandant", "New Tenant")}
                   </button>
                   <button
                     onClick={() => setActiveTab("pki")}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer shadow-lg shadow-sky-900/20"
                   >
-                    <Award className="w-4 h-4" /> CA / Zertifikat anlegen
+                    <Award className="w-4 h-4" /> {t("CA / Zertifikat anlegen", "Create CA / Certificate")}
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Gültige Zertifikate</div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t("Gültige Zertifikate", "Valid Certificates")}
+                  </div>
                   <div className="text-3xl font-extrabold mt-2 text-emerald-500 tabular-nums">
                     {summary?.valid_certificates ?? 0}
                   </div>
                 </div>
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Ablauf-Warnung (&le;21d)</div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t("Ablauf-Warnung (≤21d)", "Expiring Warning (≤21d)")}
+                  </div>
                   <div className="text-3xl font-extrabold mt-2 text-amber-400 tabular-nums">
                     {summary?.expiring_warning ?? 0}
                   </div>
                 </div>
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Kritisch / Mismatch</div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t("Kritisch / Mismatch", "Critical / Mismatch")}
+                  </div>
                   <div className="text-3xl font-extrabold mt-2 text-rose-500 tabular-nums">
                     {(summary?.expiring_critical ?? 0) + (summary?.unhealthy_targets ?? 0)}
                   </div>
                 </div>
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Interne CAs &amp; Sub-CAs</div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t("Interne CAs & Sub-CAs", "Internal CAs & Sub-CAs")}
+                  </div>
                   <div className="text-3xl font-extrabold mt-2 text-sky-400 tabular-nums">{cas.length}</div>
                 </div>
               </div>
@@ -1413,6 +1471,7 @@ export default function App() {
               onRefresh={async () => {
                 await loadTenantScopedData(selectedTenantId, token);
               }}
+              onFirewallChange={notifyFirewallChange}
               pushToast={pushToast}
             />
           )}
@@ -1427,6 +1486,7 @@ export default function App() {
               onRefresh={async () => {
                 await loadTenantScopedData(selectedTenantId, token);
               }}
+              onFirewallChange={notifyFirewallChange}
               pushToast={pushToast}
             />
           )}
@@ -1442,6 +1502,7 @@ export default function App() {
               tenantId={selectedTenantId}
               isSuperAdmin={me.global_role === "GlobalSuperAdmin"}
               cas={cas}
+              onFirewallChange={notifyFirewallChange}
               pushToast={pushToast}
             />
           )}

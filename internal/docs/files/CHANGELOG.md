@@ -10,6 +10,17 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
+## [0.8.2-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Automatischer Firewall-Regel-Hinweis im WebGUI:** Bei Änderungen an Zielsystemen, Agenten, DNS-01-Providern, ACME-Accounts, CRL-Publishern, TLS-Endpunkten, Alarmkanälen, SSO oder dem `:8445` Windows-CA-Modul erscheint ein Hinweis-Banner mit 1-Klick-Sprung in die Firewall-Matrix.
+
+### Behoben (Fixed)
+- **Dynamische Versionsanzeige unten links:** Die Sidebar-Statusbox zeigt nun immer die tatsächliche Server-Version (`sys.version`) statt eines statischen Wertes.
+- **Persistente & zuverlässigere Sprachumschaltung (DE/EN):** Die gewählte Sprache (`autocert_lang` in `localStorage`) bleibt über Refreshes erhalten und übersetzt Topbar, Sidebar, Dashboard und Hinweise durchgängig.
+
+---
+
 ## [0.8.1-alpha] – 2026-12-01
 
 ### Behoben (Fixed)

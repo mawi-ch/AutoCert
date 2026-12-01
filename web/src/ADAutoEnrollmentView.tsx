@@ -6,6 +6,7 @@ interface Props {
   tenantId: string;
   isSuperAdmin: boolean;
   cas: CAItem[];
+  onFirewallChange?: (reason: string) => void;
   pushToast: (kind: "ok" | "err", msg: string) => void;
 }
 
@@ -25,7 +26,7 @@ interface ADConfigState {
   has_provisioner_pass: boolean;
 }
 
-export function ADAutoEnrollmentView({ tenantId, isSuperAdmin, cas, pushToast }: Props) {
+export function ADAutoEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange, pushToast }: Props) {
   const [cfg, setCfg] = useState<ADConfigState | null>(null);
   const [provPass, setProvPass] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,6 +60,7 @@ export function ADAutoEnrollmentView({ tenantId, isSuperAdmin, cas, pushToast }:
           ? "Windows-CA Modul auf Port :8445 aktiviert!"
           : "Windows-CA Modul auf Port :8445 deaktiviert."
       );
+      onFirewallChange?.(`Windows-CA Port :8445 (${out.win_ca_enabled ? "EIN" : "AUS"})`);
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {

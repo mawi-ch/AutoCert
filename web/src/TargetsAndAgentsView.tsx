@@ -28,6 +28,7 @@ interface Props {
   cas: CAItem[];
   targets: TargetItem[];
   onRefresh: () => Promise<void>;
+  onFirewallChange?: (reason: string) => void;
   pushToast: (kind: "ok" | "err", msg: string) => void;
 }
 
@@ -37,6 +38,7 @@ export function TargetsAndAgentsView({
   cas,
   targets,
   onRefresh,
+  onFirewallChange,
   pushToast,
 }: Props) {
   const [subTab, setSubTab] = useState<"targets" | "agents" | "scanner">("targets");
@@ -144,6 +146,7 @@ export function TargetsAndAgentsView({
       setTargetName("");
       setCredValues({});
       pushToast("ok", `Zielsystem "${targetName}" sicher gespeichert.`);
+      onFirewallChange?.(`Zielsystem ${targetName}`);
       await onRefresh();
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -216,6 +219,7 @@ export function TargetsAndAgentsView({
       setAgentName("");
       setAgentHost("");
       pushToast("ok", `Agent "${res.agent.name}" angelegt & Startbefehl generiert.`);
+      onFirewallChange?.(`Agent ${res.agent.name}`);
       await loadViewData();
       await onRefresh();
     } catch (err) {
