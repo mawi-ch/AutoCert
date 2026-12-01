@@ -47,6 +47,8 @@ type persistedState struct {
 	Incidents     map[string]*Incident             `json:"incidents"`
 	AlertConfigs  map[string]*AlertChannelConfig   `json:"alert_configs"`
 	SSOConfig     *SSOProviderConfig               `json:"sso_config,omitempty"`
+	WinCAEnabled  bool                             `json:"win_ca_enabled"`
+	ADEnrollCfg   *ADEnrollmentConfig              `json:"ad_enroll_cfg,omitempty"`
 }
 
 func newEmptyState() persistedState {
@@ -1129,6 +1131,54 @@ func (r *Repository) SaveSSOConfig(scope AccessScope, cfg *SSOProviderConfig) er
 	cfg.UpdatedAt = time.Now().UTC()
 	cp := *cfg
 	r.state.SSOConfig = &cp
+	return r.persistLocked()
+}
+
+func (r *Repository) IsWinCAEnabled() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.state.WinCAEnabled
+}
+
+func (r *Repository) SetWinCAEnabled(scope AccessScope, enabled bool) error {
+	if !scope.IsSuperAdmin {
+		return ErrTenantAccessDenied
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.state.WinCAEnabled = enabled
+	return r.persistLocked()
+}
+
+func (r *Repository) GetADEnrollmentConfig() *ADEnrollmentConfig {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.state.ADEnrollCfg == nil {
+		return &ADEnrollmentConfig{
+			AllowComputerTemplate: true,
+			AllowUserTemplate:     true,
+			AllowDCTemplate:       false,
+			EmbedSIDExtension:     true,
+			ValidityDays:          365,
+			ProvisionerUser:       "autocert-gpo",
+		}
+	}
+	cp := *r.state.ADEnrollCfg
+	return &cp
+}
+
+func (r *Repository) SaveADEnrollmentConfig(scope AccessScope, cfg *ADEnrollmentConfig) error {
+	if !scope.IsSuperAdmin {
+		return ErrTenantAccessDenied
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cfg.ValidityDays <= 0 {
+		cfg.ValidityDays = 365
+	}
+	cfg.UpdatedAt = time.Now().UTC()
+	cp := *cfg
+	r.state.ADEnrollCfg = &cp
 	return r.persistLocked()
 }
 

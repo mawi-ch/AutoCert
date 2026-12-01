@@ -44,8 +44,7 @@ type FirewallMatrix struct {
 }
 
 func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	// win_ca_enabled wird in 0.8.0-alpha dynamisch aus Repo gelesen (aktuell false bis Modul aktiviert wird)
-	matrix := BuildFirewallMatrix(p.Cfg, p.Repo, scope, false)
+	matrix := BuildFirewallMatrix(p.Cfg, p.Repo, scope, p.Repo.IsWinCAEnabled())
 	writeJSON(w, http.StatusOK, matrix)
 }
 

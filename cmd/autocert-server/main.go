@@ -94,7 +94,13 @@ func main() {
 	revSvc := revocation.NewService(repo, pkiEngine)
 	pubDisp := revocation.NewPublisherDispatcher(repo, vault)
 	enrollBase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.EnrollListenAddr)
+	winCABase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.WinCAListenAddr)
+	if cfg.WinCAEnabled && !repo.IsWinCAEnabled() {
+		_ = repo.SetWinCAEnabled(store.AccessScope{IsSuperAdmin: true, Actor: "env"}, true)
+	}
+	authMgr := auth.NewManager(masterKEK, repo, vault)
 	intACME := acmeserver.NewServer(enrollBase, repo, vault, pkiEngine, auditLog)
+	cepCES := acmeserver.NewCEPCESHandler(winCABase, repo, pkiEngine, authMgr, auditLog)
 	pubACME := acmeclient.NewManager(repo, vault)
 
 	deployEngine := deploy.NewEngine(repo, vault, auditLog)
@@ -112,12 +118,13 @@ func main() {
 		Vault:      vault,
 		Repo:       repo,
 		Audit:      auditLog,
-		Auth:       auth.NewManager(masterKEK, repo, vault),
+		Auth:       authMgr,
 		Bruteforce: auth.NewBruteforceGuard(cfg.BruteforceMaxAttempts, cfg.BruteforceLockoutMinutes),
 		PKI:        pkiEngine,
 		Revocation: revSvc,
 		Publishers: pubDisp,
 		ACMEServer: intACME,
+		CEPCES:     cepCES,
 		ACMEClient: pubACME,
 		Deploy:     deployEngine,
 		Alerts:     monitor.NewAlertDispatcher(repo),
@@ -148,6 +155,12 @@ func main() {
 		Handler:           platform.BuildPublicPKIHandler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	winCASrv := &http.Server{
+		Addr:              cfg.WinCAListenAddr,
+		Handler:           platform.BuildWinCAHandler(),
+		TLSConfig:         hardenedTLS,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -172,6 +185,12 @@ func main() {
 			log.Fatalf("CRL-Listener Fehler: %v", sErr)
 		}
 	}()
+	go func() {
+		log.Printf("[Windows CA / AD Auto-Enrollment %s] HTTPS aktiv auf %s (Modul aktiv=%v)", version.Version, cfg.WinCAListenAddr, repo.IsWinCAEnabled())
+		if sErr := winCASrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+			log.Fatalf("Windows-CA-Listener Fehler: %v", sErr)
+		}
+	}()
 
 	<-ctx.Done()
 	log.Println("AutoCert Server fährt kontrolliert herunter...")
@@ -180,6 +199,7 @@ func main() {
 	_ = adminSrv.Shutdown(shutCtx)
 	_ = enrollSrv.Shutdown(shutCtx)
 	_ = crlSrv.Shutdown(shutCtx)
+	_ = winCASrv.Shutdown(shutCtx)
 }
 
 func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Repository, auditLog *audit.Logger) error {

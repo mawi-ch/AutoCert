@@ -18,10 +18,12 @@ type ServerConfig struct {
 	BaseDomain       string
 	PublicCRLBaseURL string
 
-	// Strikte 3-Port-Listener-Trennung
+	// Strikte 4-Port-Listener-Trennung (4. Port :8445 für modulares Windows CA / AD Auto-Enrollment)
 	AdminListenAddr  string // Standard :8443 (HTTPS: Web-UI & Admin/CLI API)
 	EnrollListenAddr string // Standard :8444 (HTTPS/mTLS: Interner ACME & Agent/Site-Relay)
 	CRLListenAddr    string // Standard :8080 (Plain HTTP Read-Only: CRL & OCSP gemäss RFC 5280)
+	WinCAListenAddr  string // Standard :8445 (HTTPS: Modulares Windows CA / CEP-CES & GPO)
+	WinCAEnabled     bool   // Globaler Modul-Schalter (AUTOCERT_WINCA_ENABLED, Default false)
 
 	TLSCertFile string
 	TLSKeyFile  string
@@ -75,6 +77,8 @@ func LoadServerConfig() (*ServerConfig, error) {
 		AdminListenAddr:          getEnv("AUTOCERT_ADMIN_LISTEN_ADDR", ":8443"),
 		EnrollListenAddr:         getEnv("AUTOCERT_ENROLL_LISTEN_ADDR", ":8444"),
 		CRLListenAddr:            getEnv("AUTOCERT_CRL_LISTEN_ADDR", ":8080"),
+		WinCAListenAddr:          getEnv("AUTOCERT_WINCA_LISTEN_ADDR", ":8445"),
+		WinCAEnabled:             getEnvBool("AUTOCERT_WINCA_ENABLED", false),
 		TLSCertFile:              getEnv("AUTOCERT_TLS_CERT_FILE", "./data/tls/server.crt"),
 		TLSKeyFile:               getEnv("AUTOCERT_TLS_KEY_FILE", "./data/tls/server.key"),
 		RateLimitRPS:             getEnvInt("AUTOCERT_RATE_LIMIT_RPS", 15),
@@ -104,8 +108,9 @@ func LoadServerConfig() (*ServerConfig, error) {
 		SyslogFormat:             getEnv("AUTOCERT_SYSLOG_FORMAT", "cef"),
 	}
 
-	if cfg.AdminListenAddr == cfg.EnrollListenAddr || cfg.AdminListenAddr == cfg.CRLListenAddr || cfg.EnrollListenAddr == cfg.CRLListenAddr {
-		return nil, errors.New("sicherheitsverstoss: Admin-, Enrollment- und CRL-Listener müssen auf getrennten Ports laufen")
+	if cfg.AdminListenAddr == cfg.EnrollListenAddr || cfg.AdminListenAddr == cfg.CRLListenAddr || cfg.EnrollListenAddr == cfg.CRLListenAddr ||
+		cfg.WinCAListenAddr == cfg.AdminListenAddr || cfg.WinCAListenAddr == cfg.EnrollListenAddr || cfg.WinCAListenAddr == cfg.CRLListenAddr {
+		return nil, errors.New("sicherheitsverstoss: Admin-, Enrollment-, CRL- und Windows-CA-Listener müssen auf getrennten Ports laufen")
 	}
 
 	rawAllowlist := getEnv("AUTOCERT_ADMIN_IP_ALLOWLIST", "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16")

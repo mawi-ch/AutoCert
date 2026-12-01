@@ -249,3 +249,16 @@ type SSOProviderConfig struct {
 	EntraDefaultRole   string    `json:"entra_default_role"`
 	UpdatedAt          time.Time `json:"updated_at"`
 }
+
+type ADEnrollmentConfig struct {
+	TenantID              string    `json:"tenant_id"`
+	IssuingCAID           string    `json:"issuing_ca_id"`
+	AllowComputerTemplate bool      `json:"allow_computer_template"`
+	AllowUserTemplate     bool      `json:"allow_user_template"`
+	AllowDCTemplate       bool      `json:"allow_dc_template"`
+	EmbedSIDExtension     bool      `json:"embed_sid_extension"`
+	ValidityDays          int       `json:"validity_days"`
+	ProvisionerUser       string    `json:"provisioner_user"`
+	ProvisionerPassHash   string    `json:"provisioner_pass_hash,omitempty"`
+	UpdatedAt             time.Time `json:"updated_at"`
+}

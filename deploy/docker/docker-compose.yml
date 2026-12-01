@@ -47,9 +47,10 @@ services:
     secrets:
       - autocert_master_key
     ports:
-      # Strikte 3-Port-Listener-Trennung (KEIN Port muss aus dem Internet geöffnet werden!)
+      # Strikte 4-Port-Listener-Trennung (KEIN Port muss aus dem Internet geöffnet werden!)
       - "8443:8443" # Admin Web-UI & CLI-API (HTTPS + IP-Allowlist + MFA)
       - "8444:8444" # Interner ACME-Server & Site-Relay/Agent API (HTTPS/mTLS)
+      - "8445:8445" # Optional/Modular: Windows CA / AD Auto-Enrollment (CEP/CES & GPO)
       - "8080:8080" # Read-Only RFC-5280 CRL & OCSP-Responder (Plain HTTP)
     volumes:
       - autocert_data:/data

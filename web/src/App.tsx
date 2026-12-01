@@ -27,12 +27,14 @@ import {
   FileKey2,
   HelpCircle,
   Network,
+  Laptop,
 } from "lucide-react";
 import PublicACMEView from "./PublicACMEView";
 import VaultAndCRLView from "./VaultAndCRLView";
 import { TargetsAndAgentsView } from "./TargetsAndAgentsView";
 import { MonitoringAndSSOView } from "./MonitoringAndSSOView";
 import { FirewallMatrixView } from "./FirewallMatrixView";
+import { ADAutoEnrollmentView } from "./ADAutoEnrollmentView";
 import { HelpAndChangelogModal } from "./HelpAndChangelogModal";
 import {
   apiRequest,
@@ -49,7 +51,7 @@ import {
   type MonitoringSummary,
 } from "./api";
 
-type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "vault" | "targets" | "monitoring" | "firewall" | "account" | "system";
+type TabKey = "dashboard" | "tenants" | "public_acme" | "pki" | "ad_enroll" | "vault" | "targets" | "monitoring" | "firewall" | "account" | "system";
 
 interface ToastMsg {
   id: number;
@@ -632,6 +634,7 @@ export default function App() {
       items: [
         { id: "public_acme", label: lang === "de" ? "Öffentl. ACME & CH-DNS" : "Public ACME & CH DNS", icon: <Globe className="w-4 h-4" />, badge: "CH" },
         { id: "pki", label: lang === "de" ? "Interne PKI & Ausstellung" : "Internal PKI & Issuance", icon: <Award className="w-4 h-4" />, badge: String(cas.length) },
+        { id: "ad_enroll", label: lang === "de" ? "Windows CA & AD-GPO" : "Windows CA & AD GPO", icon: <Laptop className="w-4 h-4" />, badge: ":8445" },
         { id: "vault", label: lang === "de" ? "Tresor (.pfx) & CRL-Push" : "Vault (.pfx) & CRL Push", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
       ],
     },
@@ -1427,6 +1430,16 @@ export default function App() {
           {/* ==================== TAB 6: NETZWERK & FIREWALL-MATRIX ==================== */}
           {activeTab === "firewall" && (
             <FirewallMatrixView tenantId={selectedTenantId} pushToast={pushToast} />
+          )}
+
+          {/* ==================== TAB 6B: WINDOWS CA & AD AUTO-ENROLLMENT ==================== */}
+          {activeTab === "ad_enroll" && (
+            <ADAutoEnrollmentView
+              tenantId={selectedTenantId}
+              isSuperAdmin={me.global_role === "GlobalSuperAdmin"}
+              cas={cas}
+              pushToast={pushToast}
+            />
           )}
 
           {/* ==================== TAB 5: ACCOUNT & MFA ==================== */}

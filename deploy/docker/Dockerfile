@@ -48,6 +48,6 @@ COPY --from=builder /out/autocert-agent-linux-amd64 /opt/autocert/releases/autoc
 COPY --from=builder /out/autocert-agent-windows-amd64.exe /opt/autocert/releases/autocert-agent-windows-amd64.exe
 
 USER 65532:65532
-EXPOSE 8443 8444 8080
+EXPOSE 8443 8444 8445 8080
 
 ENTRYPOINT ["/usr/local/bin/autocert-server"]

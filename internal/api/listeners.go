@@ -39,6 +39,7 @@ type Platform struct {
 	Revocation *revocation.Service
 	Publishers *revocation.PublisherDispatcher
 	ACMEServer *acmeserver.Server
+	CEPCES     *acmeserver.CEPCESHandler
 	ACMEClient *acmeclient.Manager
 	Deploy     *deploy.Engine
 	Alerts     *monitor.AlertDispatcher
@@ -67,8 +68,14 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/mfa/disable", p.withSession(p.handleMFADisable))
 	mux.HandleFunc("GET /api/v1/system/info", p.withSession(p.handleSystemInfo))
 	mux.HandleFunc("GET /api/v1/system/docs", p.withSession(p.handleGetSystemDocs))
+	mux.HandleFunc("GET /api/v1/system/modules", p.withSession(p.handleGetModules))
+	mux.HandleFunc("POST /api/v1/system/modules", p.withSession(p.handleToggleModules))
 	mux.HandleFunc("POST /api/v1/system/encryption", p.withSession(p.handleToggleDBEncryption))
 	mux.HandleFunc("GET /api/v1/network/firewall-rules", p.withAuth(auth.PermReadTenant, p.handleGetFirewallRules))
+
+	mux.HandleFunc("GET /api/v1/ad/enrollment/config", p.withSession(p.handleGetADEnrollmentConfig))
+	mux.HandleFunc("PUT /api/v1/ad/enrollment/config", p.withAuth(auth.PermManagePKI, p.handleSaveADEnrollmentConfig))
+	mux.HandleFunc("GET /api/v1/ad/enrollment/gpo-script", p.withSession(p.handleDownloadGPOScript))
 
 	// Authentifizierte Multi-Tenant Admin- & CLI-Endpunkte
 	mux.HandleFunc("GET /api/v1/tenants", p.withSession(func(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
@@ -175,6 +182,15 @@ func (p *Platform) BuildPublicPKIHandler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "crl-ocsp-8080"})
 	})
 	return mux
+}
+
+// BuildWinCAHandler erstellt den modularen 4. Listener ausschliesslich für Port 8445
+// (Windows CA / AD Auto-Enrollment: MS-XCEP, MS-WSTEP & GPO-Enrollment).
+func (p *Platform) BuildWinCAHandler() http.Handler {
+	if p.CEPCES == nil {
+		return http.NotFoundHandler()
+	}
+	return p.CEPCES.Handler()
 }
 
 // --- Admin Handlers ---

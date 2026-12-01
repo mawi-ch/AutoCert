@@ -6,7 +6,21 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Schritte
-- **`0.8.0-alpha`:** Modulares Windows-CA / Active Directory Computer- & User-Auto-Enrollment auf eigenem 4. Listener-Port (`:8445`, global ein-/ausschaltbar) inkl. nativem CEP/CES (`MS-XCEP` / `MS-WSTEP`), Strong-SID-Mapping (`1.3.6.1.4.1.311.25.2`) und GPO-Skript-Generator (`Deploy-AutoCertGPO.ps1`).
+- Vorbereitung der ersten Beta-Phase (`0.9.x-beta` / `1.0.0`): Automatisierte E2E-Browser-Tests, Multi-Node-HA-Optionen und erweiterte Entra-ID-Gruppen-Mappings.
+
+---
+
+## [0.8.0-alpha] – 2026-12-01
+
+### Hinzugefügt (Added)
+- **Modulares Windows-CA / Active Directory Auto-Enrollment auf eigenem 4. Listener-Port (`:8445` HTTPS):**
+  - Isolierter 4. `http.Server` (`AUTOCERT_WINCA_LISTEN_ADDR`, Standard `:8445`) getrennt von Admin (`:8443`), ACME/Agent (`:8444`) und CRL/OCSP (`:8080`).
+  - **Globaler Modul-Schalter (`AUTOCERT_WINCA_ENABLED`, Standard `false` + Live-Toggle über `POST /api/v1/system/modules`):** Schaltet das Modul jederzeit ohne Container-Neustart ein oder aus (`HTTP 503` bei deaktiviertem Modul) und aktualisiert dynamisch die Firewall-Matrix.
+- **Nativer Microsoft CEP/CES SOAP-Endpunkt (`internal/acmeserver/cep_ces.go`):**
+  - `POST /ADPolicyProvider_CEP_UsernamePassword/service.svc/CEP` (**MS-XCEP `GetPolicies`**) und `POST /ADPolicyProvider_CES_UsernamePassword/service.svc/CES` (**MS-WSTEP `RequestSecurityToken`**) mit WS-Security `UsernameToken`, AD-LDAPS- oder Provisioner-Authentifizierung bzw. mTLS.
+- **Microsoft Strong Certificate Mapping & GPO-Deployment (`internal/pki/ad_templates.go`, `ADAutoEnrollmentView.tsx`):**
+  - Einbettung der Windows `objectSid` Extension (`OID 1.3.6.1.4.1.311.25.2`, KB5014754) sowie Unterstützung der AD-Vorlagen `AutoCert-Computer`, `AutoCert-User` (ClientAuth + S/MIME + EFS) und `AutoCert-DomainController` (LDAPS + KDC).
+  - 1-Klick-Download von `Deploy-AutoCertGPO.ps1` (`GET /api/v1/ad/enrollment/gpo-script`) inkl. Publikation in `NTAuthCertificates` & `RootCA` im Active Directory.
 
 ---
 
