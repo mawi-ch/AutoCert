@@ -39,7 +39,7 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		Disabled   bool   `json:"disabled"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
@@ -49,12 +49,12 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 	req.TenantRole = strings.TrimSpace(req.TenantRole)
 
 	if req.Username == "" || len(req.Password) < 10 {
-		writeError(w, http.StatusBadRequest, "Benutzername und Passwort (min. 10 Zeichen) erforderlich")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.user_credentials_required")
 		return
 	}
 	if !scope.IsSuperAdmin {
 		if req.GlobalRole != "" {
-			writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf globale Rollen vergeben")
+			p.fail(w, r, http.StatusForbidden, "msg.api.global_roles_superadmin_only")
 			return
 		}
 		req.TenantID = scope.TenantID
@@ -68,7 +68,7 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 
 	hash, err := acrypto.HashPassword(req.Password)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	u := &store.User{
@@ -82,7 +82,7 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		Disabled:     req.Disabled,
 	}
 	if err := p.Repo.SaveUser(scope, u); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(req.TenantID, claims.Username, r.RemoteAddr, "user.created", "user", u.ID, map[string]any{
@@ -98,11 +98,11 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 	id := r.PathValue("id")
 	u, err := p.Repo.GetUserByID(id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	if !scope.IsSuperAdmin && u.GlobalRole != "" {
-		writeError(w, http.StatusForbidden, "Globale Admins können nur durch einen GlobalSuperAdmin bearbeitet werden")
+		p.fail(w, r, http.StatusForbidden, "msg.api.global_admin_edit_forbidden")
 		return
 	}
 
@@ -115,7 +115,7 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 		Disabled   *bool   `json:"disabled"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 
@@ -124,19 +124,19 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 	}
 	if req.Password != "" {
 		if len(req.Password) < 10 {
-			writeError(w, http.StatusBadRequest, "Neues Passwort muss mindestens 10 Zeichen haben")
+			p.fail(w, r, http.StatusBadRequest, "msg.api.password_too_short")
 			return
 		}
 		hash, hErr := acrypto.HashPassword(req.Password)
 		if hErr != nil {
-			writeError(w, http.StatusInternalServerError, hErr.Error())
+			p.failErr(w, r, http.StatusInternalServerError, hErr)
 			return
 		}
 		u.PasswordHash = hash
 	}
 	if req.GlobalRole != nil {
 		if !scope.IsSuperAdmin && strings.TrimSpace(*req.GlobalRole) != "" {
-			writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf globale Rollen zuweisen")
+			p.fail(w, r, http.StatusForbidden, "msg.api.global_roles_superadmin_only")
 			return
 		}
 		u.GlobalRole = strings.TrimSpace(*req.GlobalRole)
@@ -156,7 +156,7 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 		if errors.Is(err, store.ErrLastSuperAdmin) {
 			status = http.StatusConflict
 		}
-		writeError(w, status, err.Error())
+		p.failErr(w, r, status, err)
 		return
 	}
 	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.updated", "user", u.ID, map[string]any{
@@ -172,7 +172,7 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 func (p *Platform) handleDeleteUser(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if claims.Subject == id {
-		writeError(w, http.StatusConflict, "Du kannst deinen eigenen aktuell angemeldeten Benutzer nicht löschen")
+		p.fail(w, r, http.StatusConflict, "msg.api.cannot_delete_self")
 		return
 	}
 	if err := p.Repo.DeleteUser(scope, id); err != nil {
@@ -180,7 +180,7 @@ func (p *Platform) handleDeleteUser(w http.ResponseWriter, r *http.Request, clai
 		if errors.Is(err, store.ErrLastSuperAdmin) {
 			status = http.StatusConflict
 		}
-		writeError(w, status, err.Error())
+		p.failErr(w, r, status, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "user.deleted", "user", id, nil)

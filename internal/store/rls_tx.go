@@ -6,6 +6,8 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 //go:embed migrations/001_initial_schema.sql
@@ -18,7 +20,7 @@ type AccessScope struct {
 	Actor        string
 }
 
-var ErrTenantAccessDenied = errors.New("zugriff verweigert: Mandanten-Isolation (RLS) verletzt")
+var ErrTenantAccessDenied = i18n.New("msg.store.tenant_access_denied")
 
 // ApplyPostgresMigrations führt das eingebettete PostgreSQL-17-Schema inkl. Row-Level Security aus.
 func ApplyPostgresMigrations(ctx context.Context, db *sql.DB) error {

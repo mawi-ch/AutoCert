@@ -13,13 +13,14 @@ import (
 	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"math/big"
 	"net"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -209,7 +210,7 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 	}
 	rootCA, err := e.repo.GetCA(scope, rootCAID)
 	if err != nil || rootCA.CAType != "root" {
-		return nil, errors.New("gültige Root-CA nicht gefunden")
+		return nil, i18n.New("msg.pki.root_ca_not_found")
 	}
 
 	rootKeyPEM, err := e.vault.OpenRootCAKey(tenantID, tenant.WrappedDEK, rootCA.ID, rootCA.PrivateKeySealed, rootPassphrase)
@@ -377,7 +378,7 @@ func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, c
 		return nil, fmt.Errorf("ungültiges Sub-CA-Zertifikat: %w", err)
 	}
 	if !cert.IsCA {
-		return nil, errors.New("importiertes Zertifikat besitzt kein BasicConstraints CA=TRUE Flag")
+		return nil, i18n.New("msg.pki.imported_not_ca")
 	}
 	ca.CertPEM = certPEM
 	if chainPEM != "" {
@@ -572,7 +573,7 @@ func (e *Engine) RevokeCertificate(scope store.AccessScope, certID string, reaso
 // OpenSubCASigner entschlüsselt den Signierschlüssel einer aktiven Issuing Sub-CA im Speicher.
 func (e *Engine) OpenSubCASigner(subCA *store.CertificateAuthority) (crypto.Signer, *x509.Certificate, error) {
 	if subCA.CAType == "root" || subCA.Status != "active" {
-		return nil, nil, errors.New("nur aktive Issuing Sub-CAs dürfen direkt im Betrieb signieren")
+		return nil, nil, i18n.New("msg.pki.only_active_subca_signs")
 	}
 	tenant, err := e.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, subCA.TenantID)
 	if err != nil {
@@ -744,7 +745,7 @@ func GenerateKeyPair(alg string) (crypto.Signer, []byte, error) {
 func ParsePrivateKeyPEM(keyPEM []byte) (crypto.Signer, error) {
 	block, _ := pem.Decode(keyPEM)
 	if block == nil {
-		return nil, errors.New("kein gültiger PEM-Schlüsselblock")
+		return nil, i18n.New("msg.pki.key_pem_invalid")
 	}
 	if k, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
 		if s, ok := k.(crypto.Signer); ok {
@@ -757,13 +758,13 @@ func ParsePrivateKeyPEM(keyPEM []byte) (crypto.Signer, error) {
 	if k, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
 		return k, nil
 	}
-	return nil, errors.New("unbekanntes Private-Key-Format")
+	return nil, i18n.New("msg.pki.key_format_unknown")
 }
 
 func ParseCertPEM(certPEM string) (*x509.Certificate, error) {
 	block, _ := pem.Decode([]byte(certPEM))
 	if block == nil {
-		return nil, errors.New("kein gültiger Zertifikats-PEM-Block")
+		return nil, i18n.New("msg.pki.cert_pem_invalid")
 	}
 	return x509.ParseCertificate(block.Bytes)
 }

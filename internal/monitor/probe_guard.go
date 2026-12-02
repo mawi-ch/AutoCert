@@ -1,9 +1,10 @@
 package monitor
 
 import (
-	"fmt"
 	"net"
 	"syscall"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 // guardProbeDial wird als net.Dialer.Control erst NACH der DNS-Auflösung aufgerufen und sieht die tatsächliche
@@ -13,15 +14,15 @@ import (
 func guardProbeDial(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
-		return fmt.Errorf("ungültige Zieladresse")
+		return i18n.New("msg.monitor.probe_target_invalid")
 	}
 	ip := net.ParseIP(host)
 	if ip == nil {
-		return fmt.Errorf("ungültige Ziel-IP")
+		return i18n.New("msg.monitor.probe_ip_invalid")
 	}
 	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() ||
 		ip.IsMulticast() || ip.IsUnspecified() || ip.Equal(net.IPv4bcast) {
-		return fmt.Errorf("Zieladresse %s ist für Zertifikatsprüfungen nicht zulässig (Link-Local/Multicast/Unspecified)", ip)
+		return i18n.New("msg.monitor.probe_target_forbidden", ip)
 	}
 	return nil
 }

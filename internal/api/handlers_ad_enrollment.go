@@ -21,19 +21,19 @@ func (p *Platform) handleGetModules(w http.ResponseWriter, _ *http.Request, _ *a
 
 func (p *Platform) handleToggleModules(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf globale System-Module ein-/ausschalten")
+		p.fail(w, r, http.StatusForbidden, "msg.api.modules_superadmin_only")
 		return
 	}
 	var req struct {
 		WinCAEnabled bool `json:"win_ca_enabled"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	scope := store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
 	if err := p.Repo.SetWinCAEnabled(scope, req.WinCAEnabled); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	p.Audit.Record("", claims.Username, r.RemoteAddr, "system.module_toggled", "module", "win_ca", map[string]bool{
@@ -46,9 +46,9 @@ func (p *Platform) handleToggleModules(w http.ResponseWriter, r *http.Request, c
 	})
 }
 
-func (p *Platform) handleGetADEnrollmentConfig(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+func (p *Platform) handleGetADEnrollmentConfig(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" && claims.TenantRole != "TenantAdmin" {
-		writeError(w, http.StatusForbidden, "Keine Berechtigung für AD Auto-Enrollment")
+		p.fail(w, r, http.StatusForbidden, "msg.api.ad_enroll_forbidden")
 		return
 	}
 	cfg := p.Repo.GetADEnrollmentConfig()
@@ -73,7 +73,7 @@ func (p *Platform) handleGetADEnrollmentConfig(w http.ResponseWriter, _ *http.Re
 
 func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf das globale AD Auto-Enrollment konfigurieren")
+		p.fail(w, r, http.StatusForbidden, "msg.api.ad_enroll_config_superadmin_only")
 		return
 	}
 	var req struct {
@@ -87,7 +87,7 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 		ProvisionerPassword   string `json:"provisioner_password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	existing := p.Repo.GetADEnrollmentConfig()
@@ -95,7 +95,7 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 	if strings.TrimSpace(req.ProvisionerPassword) != "" {
 		h, err := acrypto.HashPassword(req.ProvisionerPassword)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			p.failErr(w, r, http.StatusInternalServerError, err)
 			return
 		}
 		passHash = h
@@ -104,7 +104,7 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 	if req.IssuingCAID != "" {
 		ca, err := p.Repo.GetCA(store.AccessScope{IsSuperAdmin: true}, req.IssuingCAID)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "Issuing Sub-CA nicht gefunden: "+err.Error())
+			p.fail(w, r, http.StatusBadRequest, "msg.api.subca_not_found", err)
 			return
 		}
 		tenantID = ca.TenantID
@@ -122,7 +122,7 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 		ProvisionerPassHash:   passHash,
 	}
 	if err := p.Repo.SaveADEnrollmentConfig(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, cfg); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(tenantID, claims.Username, r.RemoteAddr, "ad.enrollment_configured", "ad_config", req.IssuingCAID, map[string]bool{
@@ -136,17 +136,17 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 
 func (p *Platform) handleDownloadGPOScript(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" && claims.TenantRole != "TenantAdmin" {
-		writeError(w, http.StatusForbidden, "Keine Berechtigung")
+		p.fail(w, r, http.StatusForbidden, "msg.api.forbidden")
 		return
 	}
 	cfg := p.Repo.GetADEnrollmentConfig()
 	if cfg.IssuingCAID == "" {
-		writeError(w, http.StatusBadRequest, "Bitte zuerst eine Issuing Sub-CA für AD Auto-Enrollment speichern")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.ad_subca_required")
 		return
 	}
 	ca, err := p.Repo.GetCA(store.AccessScope{IsSuperAdmin: true}, cfg.IssuingCAID)
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 

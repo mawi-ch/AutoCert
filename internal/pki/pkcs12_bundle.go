@@ -9,10 +9,11 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -23,7 +24,7 @@ import (
 // (kompatibel mit Windows Server, IIS, Exchange, NPS, FortiGate und Citrix NetScaler).
 func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, error) {
 	if len(exportPassword) < 6 {
-		return nil, errors.New("das PFX-Schutzpasswort muss mindestens 6 Zeichen lang sein")
+		return nil, i18n.New("msg.pki.pfx_password_short")
 	}
 	leaf, err := ParseCertPEM(certPEM)
 	if err != nil {
@@ -106,7 +107,7 @@ func (e *Engine) ImportCertificate(
 				return nil, fmt.Errorf("ungültiger Private-Key-PEM: %w", kErr)
 			}
 			if !publicKeysMatch(leaf.PublicKey, signer.Public()) {
-				return nil, errors.New("der hochgeladene Private Key passt kryptografisch NICHT zum Zertifikat")
+				return nil, i18n.New("msg.pki.key_cert_mismatch")
 			}
 			privPEM = []byte(keyPEM)
 		}

@@ -3,7 +3,6 @@ package api
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -23,12 +22,12 @@ func (p *Platform) handleActivateExternalSubCA(w http.ResponseWriter, r *http.Re
 		ChainPEM string `json:"chain_pem"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 128*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	ca, err := p.PKI.ActivateExternalSubCA(scope, caID, req.CertPEM, req.ChainPEM)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.external_subca_activated", "ca", ca.ID, map[string]string{"slug": ca.Slug})
@@ -41,7 +40,7 @@ func (p *Platform) handleActivateExternalSubCA(w http.ResponseWriter, r *http.Re
 func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	cert, err := p.Repo.GetCertificate(scope, r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -70,7 +69,7 @@ func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Req
 func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	cert, err := p.Repo.GetCertificate(scope, r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	var req struct {
@@ -78,7 +77,7 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 		PFXPassword string `json:"pfx_password"` // Pflicht bei format == "pfx"
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 
@@ -110,21 +109,21 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 			// Verweigerte Export-Versuche sind sicherheitsrelevant und werden protokolliert.
 			p.Audit.Record(scope.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "cert.private_key_export_denied", "certificate", cert.ID, map[string]string{"format": req.Format})
 			p.Repo.SyncAudit()
-			writeError(w, http.StatusForbidden, "Export des privaten Schlüssels erfordert die Rolle PKIOperator oder TenantAdmin")
+			p.fail(w, r, http.StatusForbidden, "msg.api.export_key_forbidden")
 			return
 		}
 		if cert.PrivateKeySealed == nil {
-			writeError(w, http.StatusBadRequest, "Für dieses Zertifikat ist kein privater Schlüssel im Tresor hinterlegt (z. B. ACME CSR-Signierung)")
+			p.fail(w, r, http.StatusBadRequest, "msg.api.no_private_key")
 			return
 		}
 		tenant, tErr := p.Repo.GetTenant(scope, cert.TenantID)
 		if tErr != nil {
-			writeError(w, http.StatusBadRequest, tErr.Error())
+			p.failErr(w, r, http.StatusBadRequest, tErr)
 			return
 		}
 		privPEM, kErr := p.Vault.OpenTenantSecret(cert.TenantID, tenant.WrappedDEK, "cert_key", cert.ID, cert.PrivateKeySealed)
 		if kErr != nil {
-			writeError(w, http.StatusInternalServerError, "Entschlüsselung des Private Keys fehlgeschlagen: "+kErr.Error())
+			p.fail(w, r, http.StatusInternalServerError, "msg.api.key_decrypt_failed", kErr)
 			return
 		}
 		defer acrypto.ZeroBytes(privPEM)
@@ -147,7 +146,7 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 
 		pfxBytes, pErr := pki.ExportPKCS12(cert.CertPEM, cert.ChainPEM, string(privPEM), req.PFXPassword)
 		if pErr != nil {
-			writeError(w, http.StatusBadRequest, pErr.Error())
+			p.failErr(w, r, http.StatusBadRequest, pErr)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{
@@ -158,7 +157,7 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 		return
 
 	default:
-		writeError(w, http.StatusBadRequest, "Unbekanntes Exportformat (pem_cert, pem_fullchain, pem_bundle oder pfx)")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.export_format_unknown")
 	}
 }
 
@@ -172,11 +171,11 @@ func (p *Platform) handleImportCertificate(w http.ResponseWriter, r *http.Reques
 		KeyPEM      string `json:"key_pem"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4*1024*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	if strings.TrimSpace(req.Name) == "" {
-		writeError(w, http.StatusBadRequest, "Bitte eine Bezeichnung für das importierte Zertifikat angeben")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.import_name_required")
 		return
 	}
 
@@ -185,14 +184,14 @@ func (p *Platform) handleImportCertificate(w http.ResponseWriter, r *http.Reques
 		var err error
 		pfxBytes, err = base64.StdEncoding.DecodeString(strings.TrimSpace(req.PFXBase64))
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "Ungültige Base64-PFX-Daten")
+			p.fail(w, r, http.StatusBadRequest, "msg.api.pfx_base64_invalid")
 			return
 		}
 	}
 
 	cert, err := p.PKI.ImportCertificate(scope, scope.TenantID, req.Name, pfxBytes, req.PFXPassword, req.CertPEM, req.ChainPEM, req.KeyPEM)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
@@ -228,7 +227,7 @@ func (p *Platform) handleListEABTokens(w http.ResponseWriter, _ *http.Request, _
 func (p *Platform) handleRevokeEABToken(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if err := p.Repo.RevokeEABToken(scope, id); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "acme.eab_revoked", "eab_token", id, nil)
@@ -249,15 +248,15 @@ func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Reque
 		Config        json.RawMessage `json:"config"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	if req.CAID == "" || strings.TrimSpace(req.Name) == "" || req.PublisherType == "" {
-		writeError(w, http.StatusBadRequest, "Issuing Sub-CA, Name und Publisher-Typ sind erforderlich")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.publisher_fields_required")
 		return
 	}
 	if _, err := p.Repo.GetCA(scope, req.CAID); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
@@ -272,7 +271,7 @@ func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Reque
 		Enabled:       true,
 	}
 	if err := p.Repo.SavePublisher(scope, pub); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "crl.publisher_created", "crl_publisher", pub.ID, map[string]string{
@@ -286,28 +285,28 @@ func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Reque
 func (p *Platform) handlePublishCRLNow(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	pub, err := p.Repo.GetPublisher(scope, r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	bundle, err := p.Revocation.RefreshCRL(pub.CAID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "CRL-Generierung fehlgeschlagen: "+err.Error())
+		p.fail(w, r, http.StatusBadRequest, "msg.api.crl_generation_failed", err)
 		return
 	}
 	errs := p.Publishers.PublishAll(r.Context(), scope, pub.CAID, bundle)
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "crl.published_manual", "crl_publisher", pub.ID, map[string]int{"errors": len(errs)})
 	p.Repo.SyncAudit()
 	if len(errs) > 0 {
-		writeError(w, http.StatusBadGateway, fmt.Sprintf("CRL-Übertragung meldete Fehler: %v", errs[0]))
+		p.fail(w, r, http.StatusBadGateway, "msg.api.crl_publish_failed", errs[0])
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "Sperrliste (DER, PEM, JSON, CSV) erfolgreich veröffentlicht"})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": msg(r, "msg.api.crl_published")})
 }
 
 func (p *Platform) handleDeleteCRLPublisher(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if err := p.Repo.DeletePublisher(scope, id); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "crl.publisher_deleted", "crl_publisher", id, nil)

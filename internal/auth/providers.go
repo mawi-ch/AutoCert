@@ -19,6 +19,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/i18n"
+
 	"github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -172,7 +174,7 @@ func (m *Manager) isRevoked(jti string) bool {
 func (m *Manager) ReissueSession(old *SessionClaims) (*SessionClaims, string, error) {
 	u, err := m.repo.GetUserByID(old.Subject)
 	if err != nil || u.Disabled {
-		return nil, "", errors.New("sitzung ungültig")
+		return nil, "", i18n.New("msg.auth.session_invalid")
 	}
 	return m.issueSessionUntil(u, old.SessionExp)
 }
@@ -198,18 +200,18 @@ func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*Sessi
 	if err != nil || u.Disabled || u.AuthSource != "local" {
 		// Gleiche Rechenzeit wie bei einem existierenden Konto: verhindert User-Enumeration per Timing.
 		crypto.VerifyPassword(password, dummyPasswordHash())
-		return nil, "", errors.New("ungültige Anmeldedaten")
+		return nil, "", i18n.New("msg.auth.invalid_credentials")
 	}
 	if !crypto.VerifyPassword(password, u.PasswordHash) {
-		return nil, "", errors.New("ungültige Anmeldedaten")
+		return nil, "", i18n.New("msg.auth.invalid_credentials")
 	}
 	if u.TOTPEnabled && u.TOTPSecretSealed != nil {
 		secret, err := m.openUserTOTPSecret(u)
 		if err != nil {
-			return nil, "", errors.New("MFA-Prüfung fehlgeschlagen")
+			return nil, "", i18n.New("msg.auth.mfa_check_failed")
 		}
 		if !VerifyTOTP(secret, totpCode, time.Now()) {
-			return nil, "", errors.New("ungültiger oder fehlender MFA/TOTP-Code")
+			return nil, "", i18n.New("msg.auth.mfa_code_invalid")
 		}
 	}
 	return m.issueSessionUntil(u, 0)
@@ -219,7 +221,7 @@ func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*Sessi
 // Windows Active Directory Domain Controller (Port 636) durch.
 func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUPN, password string, tlsCfg *tls.Config) error {
 	if userUPN == "" || password == "" {
-		return errors.New("leere AD-Anmeldedaten sind unzulässig (Unauthenticated Bind verboten)")
+		return i18n.New("msg.auth.ad_empty_credentials")
 	}
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	if d, ok := ctx.Deadline(); ok {
@@ -246,7 +248,7 @@ func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUP
 		return err
 	}
 	if !isLDAPBindSuccess(resp[:n]) {
-		return errors.New("Active Directory hat die Anmeldung abgelehnt")
+		return i18n.New("msg.auth.ad_rejected")
 	}
 	return nil
 }
@@ -354,12 +356,12 @@ func (m *Manager) SignToken(claims *SessionClaims) (string, error) {
 func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 2 {
-		return nil, errors.New("ungültiges Token-Format")
+		return nil, i18n.New("msg.auth.token_format_invalid")
 	}
 	expectedSig := crypto.ComputeHMACSHA256(m.signingSecret, []byte(parts[0]))
 	gotSig, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil || !hmac.Equal(expectedSig, gotSig) {
-		return nil, errors.New("ungültige Token-Signatur")
+		return nil, i18n.New("msg.auth.token_signature_invalid")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
@@ -371,17 +373,17 @@ func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
 	}
 	now := time.Now().Unix()
 	if now >= claims.ExpiresAt || (claims.SessionExp > 0 && now >= claims.SessionExp) {
-		return nil, errors.New("sitzung abgelaufen")
+		return nil, i18n.New("msg.auth.session_expired")
 	}
 	if m.isRevoked(claims.JTI) {
-		return nil, errors.New("sitzung abgemeldet")
+		return nil, i18n.New("msg.auth.session_logged_out")
 	}
 	// Serverseitige Gültigkeitsprüfung: Konto muss existieren, aktiv sein und die Token-Version muss passen.
 	// Damit wirken Löschen, Sperren, Rollen-/Mandantenwechsel, Passwort- und MFA-Änderungen sofort.
 	if m.repo != nil {
 		u, uErr := m.repo.GetUserByID(claims.Subject)
 		if uErr != nil || u.Disabled || u.TokenVersion != claims.Ver {
-			return nil, errors.New("sitzung nicht mehr gültig")
+			return nil, i18n.New("msg.auth.session_revoked")
 		}
 	}
 	return &claims, nil
@@ -399,7 +401,7 @@ func (m *Manager) issueSessionUntil(u *store.User, sessionExp int64) (*SessionCl
 		exp = sessionExp
 	}
 	if exp <= now.Unix() {
-		return nil, "", errors.New("sitzung abgelaufen")
+		return nil, "", i18n.New("msg.auth.session_expired")
 	}
 	jti := make([]byte, 16)
 	if _, err := rand.Read(jti); err != nil {

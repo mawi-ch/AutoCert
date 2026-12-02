@@ -12,6 +12,8 @@ import (
 	"net"
 	"strings"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 // ProbeResult enthält das detaillierte Live-Validierungsergebnis eines TLS-/STARTTLS-Endpunkts.
@@ -34,7 +36,7 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 		sni = host
 	}
 	if port < 1 || port > 65535 {
-		return &ProbeResult{HealthState: "unreachable"}, fmt.Errorf("ungültiger Port %d", port)
+		return &ProbeResult{HealthState: "unreachable"}, i18n.New("msg.monitor.probe_port_invalid", port)
 	}
 	addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
 	dialer := &net.Dialer{Timeout: 8 * time.Second, Control: guardProbeDial}

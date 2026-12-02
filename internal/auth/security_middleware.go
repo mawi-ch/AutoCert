@@ -1,11 +1,14 @@
 package auth
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 // BruteforceGuard schützt Login- und Token-Endpunkte vor Credential-Stuffing und Bruteforce-Angriffen.
@@ -166,7 +169,7 @@ func IPAllowlistMiddleware(allowed []*net.IPNet, next http.Handler) http.Handler
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		clientIP := ExtractRemoteIP(r)
 		if !IsIPAllowed(clientIP, allowed) {
-			http.Error(w, `{"error":"zugriff von dieser Quell-IP nicht freigeschaltet"}`, http.StatusForbidden)
+			writeLocalizedError(w, r, http.StatusForbidden, "msg.auth.ip_not_allowed")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -207,4 +210,11 @@ func IsIPAllowed(ip net.IP, allowed []*net.IPNet) bool {
 		}
 	}
 	return false
+}
+
+// writeLocalizedError beantwortet Middleware-Abweisungen als JSON in der Sprache des Aufrufers (Accept-Language).
+func writeLocalizedError(w http.ResponseWriter, r *http.Request, status int, key string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": i18n.T(i18n.FromRequest(r), key), "code": key})
 }

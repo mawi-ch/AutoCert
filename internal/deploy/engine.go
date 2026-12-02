@@ -3,10 +3,11 @@ package deploy
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
@@ -79,7 +80,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		return nil, err
 	}
 	if target.AssignedCertID == "" {
-		return nil, errors.New("dem Zielsystem ist noch kein Zertifikat zugewiesen")
+		return nil, i18n.New("msg.deploy.no_cert_assigned")
 	}
 	cert, err := e.repo.GetCertificate(scope, target.AssignedCertID)
 	if err != nil {
@@ -124,7 +125,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	// Modus 1: Lokaler Agent (Windows DC, Exchange, NPS, RDS, IIS) ODER Site-Relay im Kundennetz ohne VPN!
 	if target.ExecutionMode == "agent_local" || target.ExecutionMode == "site_relay" {
 		if target.AgentID == "" {
-			return nil, errors.New("execution_mode erfordert eine zugewiesene agent_id")
+			return nil, i18n.New("msg.deploy.agent_required")
 		}
 		jobPayload, _ := json.Marshal(map[string]any{
 			"target_id":      target.ID,
@@ -162,7 +163,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	// Modus 2: Direkter Agentless Push (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache, WinRM, Cloud)
 	conn, ok := e.GetConnector(target.ConnectorType)
 	if !ok {
-		return nil, fmt.Errorf("kein Push-Konnektor für Typ %q registriert", target.ConnectorType)
+		return nil, i18n.New("msg.deploy.no_connector", target.ConnectorType)
 	}
 	res, err := conn.Deploy(ctx, bundle, target.ConfigJSON, emptyJSONObjectIfNil(rawCreds))
 	now := time.Now().UTC()

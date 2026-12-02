@@ -431,7 +431,7 @@ func (p *Platform) handleListTargetTemplates(w http.ResponseWriter, _ *http.Requ
 func (p *Platform) handleDeleteTarget(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if err := p.Repo.DeleteTarget(scope, id); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.deleted", "target", id, nil)
@@ -442,25 +442,25 @@ func (p *Platform) handleDeleteTarget(w http.ResponseWriter, r *http.Request, cl
 func (p *Platform) handleAssignTargetCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	tg, err := p.Repo.GetTarget(scope, r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	var req struct {
 		AssignedCertID string `json:"assigned_cert_id"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	if req.AssignedCertID != "" {
 		if _, cErr := p.Repo.GetCertificate(scope, req.AssignedCertID); cErr != nil {
-			writeError(w, http.StatusBadRequest, cErr.Error())
+			p.failErr(w, r, http.StatusBadRequest, cErr)
 			return
 		}
 	}
 	tg.AssignedCertID = req.AssignedCertID
 	if err := p.Repo.SaveTarget(scope, tg); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.cert_assigned", "target", tg.ID, map[string]string{"cert_id": req.AssignedCertID})
@@ -483,11 +483,11 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		IssuingCAID string `json:"issuing_ca_id"` // Optional: stellt sofort ein mTLS-Client-Zertifikat aus
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	if strings.TrimSpace(req.Name) == "" {
-		writeError(w, http.StatusBadRequest, "Bitte einen Agent-Namen angeben")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.agent_name_required")
 		return
 	}
 	if req.OSArch == "" {
@@ -495,7 +495,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 	}
 	// Ohne Client-Zertifikat kann sich ein Agent nicht authentisieren – die Ausstellung ist daher Pflicht.
 	if strings.TrimSpace(req.IssuingCAID) == "" {
-		writeError(w, http.StatusBadRequest, "Bitte eine ausstellende CA wählen: Jeder Agent benötigt ein mTLS-Client-Zertifikat")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.agent_ca_required")
 		return
 	}
 
@@ -515,7 +515,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		}
 		cert, err := p.PKI.IssueCertificate(scope, scope.TenantID, req.IssuingCAID, "Agent mTLS: "+req.Name, "tls_client", cn, []string{cn}, nil, "ECDSA-P256", 365)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "mTLS Client-Zertifikat konnte nicht ausgestellt werden: "+err.Error())
+			p.fail(w, r, http.StatusBadRequest, "msg.api.agent_cert_failed", err)
 			return
 		}
 		tenant, tErr := p.Repo.GetTenant(scope, scope.TenantID)
@@ -541,7 +541,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		Status:             "pending",
 	}
 	if err := p.Repo.SaveAgent(scope, ag); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
@@ -581,7 +581,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 func (p *Platform) handleDeleteAgent(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if err := p.Repo.DeleteAgent(scope, id); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "agent.deleted", "agent", id, nil)
@@ -597,13 +597,13 @@ func (p *Platform) handleDownloadAgentBinary(w http.ResponseWriter, r *http.Requ
 	}
 	contentType, ok := allowed[file]
 	if !ok {
-		writeError(w, http.StatusNotFound, "Unbekanntes Agent-Binary")
+		p.fail(w, r, http.StatusNotFound, "msg.api.agent_binary_unknown")
 		return
 	}
 	fullPath := filepath.Join("/opt/autocert/releases", file)
 	info, err := os.Stat(fullPath)
 	if err != nil || info.IsDir() {
-		writeError(w, http.StatusNotFound, "Agent-Binary im Container nicht gefunden ("+fullPath+")")
+		p.fail(w, r, http.StatusNotFound, "msg.api.agent_binary_missing", fullPath)
 		return
 	}
 	w.Header().Set("Content-Type", contentType)

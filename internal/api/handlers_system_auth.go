@@ -20,12 +20,12 @@ func (p *Platform) withSession(next func(http.ResponseWriter, *http.Request, *au
 	return func(w http.ResponseWriter, r *http.Request) {
 		hdr := strings.TrimSpace(r.Header.Get("Authorization"))
 		if !strings.HasPrefix(hdr, "Bearer ") {
-			writeError(w, http.StatusUnauthorized, "Nicht angemeldet (Bearer-Token fehlt)")
+			p.fail(w, r, http.StatusUnauthorized, "msg.api.not_signed_in")
 			return
 		}
 		claims, err := p.Auth.VerifyToken(strings.TrimPrefix(hdr, "Bearer "))
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, "Sitzung abgelaufen – bitte erneut anmelden")
+			p.fail(w, r, http.StatusUnauthorized, "msg.api.session_expired_relogin")
 			return
 		}
 		next(w, r, claims)
@@ -35,19 +35,19 @@ func (p *Platform) withSession(next func(http.ResponseWriter, *http.Request, *au
 // verifyCurrentPassword prüft das Passwort für sensible Aktionen in einer bestehenden Sitzung und schützt sie vor
 // Durchprobieren (z. B. mit einem gestohlenen Token): nach zu vielen Fehlversuchen wird die Aktion gesperrt
 // (HTTP 429), ohne das normale Login des Kontos zu blockieren. Bei false hat die Funktion bereits geantwortet.
-func (p *Platform) verifyCurrentPassword(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, u *store.User, password, failAction, failMsg string) bool {
+func (p *Platform) verifyCurrentPassword(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, u *store.User, password, failAction, failKey string) bool {
 	ip := auth.ExtractRemoteIP(r).String()
 	keys := auth.PasswordConfirmKeys(ip, u.ID)
 	if p.Bruteforce.IsBlockedKeys(keys...) {
 		p.Audit.Record(u.TenantID, claims.Username, ip, "auth.blocked_bruteforce", "user", u.ID, map[string]string{"scope": "password_confirm"})
-		writeError(w, http.StatusTooManyRequests, "Zu viele Fehlversuche – diese Aktion ist vorübergehend gesperrt")
+		p.fail(w, r, http.StatusTooManyRequests, "msg.api.action_locked")
 		return false
 	}
 	if !acrypto.VerifyPassword(password, u.PasswordHash) {
 		locked := p.Bruteforce.RecordFailureKeys(keys...)
 		p.Audit.Record(u.TenantID, claims.Username, ip, failAction, "user", u.ID, map[string]bool{"locked": locked})
 		p.Repo.SyncAudit()
-		writeError(w, http.StatusUnauthorized, failMsg)
+		p.fail(w, r, http.StatusUnauthorized, failKey)
 		return false
 	}
 	p.Bruteforce.ResetKeys(keys...)
@@ -65,10 +65,10 @@ func (p *Platform) sessionTokenFields(old *auth.SessionClaims) map[string]any {
 }
 
 // handleRefresh verlängert eine aktive Sitzung um die Idle-Zeit, höchstens bis zur absoluten Sitzungsgrenze.
-func (p *Platform) handleRefresh(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+func (p *Platform) handleRefresh(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	newClaims, tok, err := p.Auth.ReissueSession(claims)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "Sitzung abgelaufen – bitte erneut anmelden")
+		p.fail(w, r, http.StatusUnauthorized, "msg.api.session_expired_relogin")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"token": tok, "claims": newClaims})
@@ -82,10 +82,10 @@ func (p *Platform) handleLogout(w http.ResponseWriter, r *http.Request, claims *
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (p *Platform) handleAuthMe(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+func (p *Platform) handleAuthMe(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "Benutzerkonto existiert nicht mehr")
+		p.fail(w, r, http.StatusUnauthorized, "msg.api.account_gone")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -107,44 +107,44 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, 
 		NewPassword     string `json:"new_password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil || u.AuthSource != "local" {
-		writeError(w, http.StatusBadRequest, "Passwortänderung ist nur für lokale Konten möglich")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.password_change_local_only")
 		return
 	}
-	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.password_change_failed", "Aktuelles Passwort ist falsch") {
+	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.password_change_failed", "msg.api.current_password_wrong") {
 		return
 	}
 	newHash, err := acrypto.HashPassword(req.NewPassword)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	u.PasswordHash = newHash
 	if err := p.Repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, u); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.password_changed", "user", u.ID, nil)
 	p.Repo.SyncAudit()
 	out := p.sessionTokenFields(claims)
 	out["status"] = "ok"
-	out["message"] = "Passwort erfolgreich geändert (alle anderen Sitzungen wurden abgemeldet)"
+	out["message"] = msg(r, "msg.api.password_changed")
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (p *Platform) handleMFASetup(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+func (p *Platform) handleMFASetup(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "Benutzer nicht gefunden")
+		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
 		return
 	}
 	secret, otpauthURI, err := auth.GenerateTOTPSecret("AutoCert", u.Username)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{
@@ -159,27 +159,27 @@ func (p *Platform) handleMFAEnable(w http.ResponseWriter, r *http.Request, claim
 		Code   string `json:"code"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültige Anfrage")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_request")
 		return
 	}
 	if !auth.VerifyTOTP(req.Secret, req.Code, time.Now()) {
-		writeError(w, http.StatusBadRequest, "Der eingegebene 6-stellige Authenticator-Code ist ungültig")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.totp_invalid")
 		return
 	}
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "Benutzer nicht gefunden")
+		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
 		return
 	}
 	sealed, err := p.Auth.SealUserTOTPSecret(u, req.Secret)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	u.TOTPSecretSealed = sealed
 	u.TOTPEnabled = true
 	if err := p.Repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, u); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.mfa_enabled", "user", u.ID, nil)
@@ -197,16 +197,16 @@ func (p *Platform) handleMFADisable(w http.ResponseWriter, r *http.Request, clai
 	_ = json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req)
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "Benutzer nicht gefunden")
+		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
 		return
 	}
-	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.mfa_disable_failed", "Aktuelles Passwort zur MFA-Deaktivierung ist falsch") {
+	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.mfa_disable_failed", "msg.api.mfa_disable_password_wrong") {
 		return
 	}
 	u.TOTPEnabled = false
 	u.TOTPSecretSealed = nil
 	if err := p.Repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, u); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.mfa_disabled", "user", u.ID, nil)
@@ -269,10 +269,10 @@ func (p *Platform) defaultSystemSettings() store.SystemRuntimeSettings {
 	}
 }
 
-func (p *Platform) handleGetSystemSettings(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+func (p *Platform) handleGetSystemSettings(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	// Globale Netzwerk-/Sicherheitseinstellungen (Listener, IP-ACLs, Limits) sind nichts für Mandanten-Rollen.
 	if !claims.IsGlobal() {
-		writeError(w, http.StatusForbidden, "Systemeinstellungen sind nur für globale Rollen (GlobalSuperAdmin/GlobalAuditor) einsehbar")
+		p.fail(w, r, http.StatusForbidden, "msg.api.settings_global_only")
 		return
 	}
 	s := p.Repo.GetSystemSettings(p.defaultSystemSettings())
@@ -281,28 +281,28 @@ func (p *Platform) handleGetSystemSettings(w http.ResponseWriter, _ *http.Reques
 
 func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf globale Module und Systemparameter ändern")
+		p.fail(w, r, http.StatusForbidden, "msg.api.settings_superadmin_only")
 		return
 	}
 	var req store.SystemRuntimeSettings
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	for _, addr := range []string{req.AdminListenAddr, req.EnrollListenAddr, req.CRLListenAddr, req.WinCAListenAddr, req.AgentListenAddr} {
 		if strings.TrimSpace(addr) == "" || !strings.Contains(addr, ":") {
-			writeError(w, http.StatusBadRequest, "Listener-Adresse muss das Format :PORT oder HOST:PORT haben (z. B. :8443)")
+			p.fail(w, r, http.StatusBadRequest, "msg.api.listener_addr_invalid")
 			return
 		}
 	}
 	adminNets, err := config.ParseCIDRList(req.AdminIPAllowlistCSV)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültige Admin IP-ACL: "+err.Error())
+		p.fail(w, r, http.StatusBadRequest, "msg.api.admin_acl_invalid", err)
 		return
 	}
 	for _, csv := range []string{req.ACMEIPAllowlistCSV, req.WinCAIPAllowlistCSV, req.AgentIPAllowlistCSV, req.CRLIPAllowlistCSV} {
 		if _, cErr := config.ParseCIDRList(csv); cErr != nil {
-			writeError(w, http.StatusBadRequest, "Ungültige Listener IP-ACL: "+cErr.Error())
+			p.fail(w, r, http.StatusBadRequest, "msg.api.listener_acl_invalid", cErr)
 			return
 		}
 	}
@@ -316,7 +316,7 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 			}
 		}
 		if !allowed {
-			writeError(w, http.StatusConflict, "Ausschluss-Schutz: Deine aktuelle IP ("+callerIP.String()+") wäre durch diese Admin-IP-ACL blockiert")
+			p.fail(w, r, http.StatusConflict, "msg.api.self_lockout", callerIP.String())
 			return
 		}
 		p.Cfg.AdminIPAllowlist = adminNets
@@ -346,7 +346,7 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 
 	super := store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
 	if err := p.Repo.UpdateSystemSettings(super, req); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	p.Cfg.WinCAEnabled = req.WinCAEnabled
@@ -390,11 +390,11 @@ func (p *Platform) handleSchedulerStatus(w http.ResponseWriter, _ *http.Request,
 
 func (p *Platform) handleSchedulerRunNow(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf einen sofortigen Scheduler-Lauf auslösen")
+		p.fail(w, r, http.StatusForbidden, "msg.api.scheduler_run_superadmin_only")
 		return
 	}
 	if p.Scheduler == nil {
-		writeError(w, http.StatusServiceUnavailable, "Scheduler nicht initialisiert")
+		p.fail(w, r, http.StatusServiceUnavailable, "msg.api.scheduler_unavailable")
 		return
 	}
 	st := p.Scheduler.RunOnce(r.Context())
@@ -403,21 +403,21 @@ func (p *Platform) handleSchedulerRunNow(w http.ResponseWriter, r *http.Request,
 
 func (p *Platform) handleToggleDBEncryption(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf die Datenbank-Feldverschlüsselung umschalten")
+		p.fail(w, r, http.StatusForbidden, "msg.api.encryption_toggle_superadmin_only")
 		return
 	}
 	var req struct {
 		Enabled bool `json:"enabled"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 
 	super := store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
 	migratedCount, err := p.Repo.SetDatabaseEncryptionMode(super, req.Enabled)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 

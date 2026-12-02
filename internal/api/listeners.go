@@ -18,6 +18,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/config"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
@@ -112,7 +113,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	}))
 	mux.HandleFunc("POST /api/v1/tenants", p.withSession(func(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 		if claims.GlobalRole != "GlobalSuperAdmin" {
-			writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf neue Mandanten erstellen")
+			p.fail(w, r, http.StatusForbidden, "msg.api.tenant_create_superadmin_only")
 			return
 		}
 		p.handleCreateTenant(w, r, claims, store.AccessScope{IsSuperAdmin: true, Actor: claims.Username})
@@ -284,12 +285,12 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 		TOTPCode string `json:"totp_code"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "ungültige Anfrage")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_request")
 		return
 	}
 	if p.Bruteforce.IsBlocked(ip, req.Username) {
 		p.Audit.Record("", req.Username, ip, "auth.blocked_bruteforce", "user", req.Username, nil)
-		writeError(w, http.StatusTooManyRequests, "Konto oder Quell-IP vorübergehend wegen zu vieler Fehlversuche gesperrt")
+		p.fail(w, r, http.StatusTooManyRequests, "msg.api.login_locked")
 		return
 	}
 
@@ -297,7 +298,7 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		p.Bruteforce.RecordFailure(ip, req.Username)
 		p.Audit.Record("", req.Username, ip, "auth.login_failed", "user", req.Username, map[string]string{"reason": err.Error()})
-		writeError(w, http.StatusUnauthorized, err.Error())
+		p.failErr(w, r, http.StatusUnauthorized, err)
 		return
 	}
 	p.Bruteforce.RecordSuccess(ip, req.Username)
@@ -310,18 +311,18 @@ func (p *Platform) withAuth(requiredPerm auth.Permission, next func(http.Respons
 	return func(w http.ResponseWriter, r *http.Request) {
 		hdr := strings.TrimSpace(r.Header.Get("Authorization"))
 		if !strings.HasPrefix(hdr, "Bearer ") {
-			writeError(w, http.StatusUnauthorized, "Bearer-Token erforderlich")
+			p.fail(w, r, http.StatusUnauthorized, "msg.api.token_required")
 			return
 		}
 		claims, err := p.Auth.VerifyToken(strings.TrimPrefix(hdr, "Bearer "))
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, err.Error())
+			p.failErr(w, r, http.StatusUnauthorized, err)
 			return
 		}
 		reqTenant := strings.TrimSpace(r.Header.Get("X-Tenant-ID"))
 		scope := claims.Scope(reqTenant)
 		if !claims.HasPermission(scope.TenantID, requiredPerm) {
-			writeError(w, http.StatusForbidden, "keine ausreichende RBAC-Berechtigung für diese Aktion")
+			p.fail(w, r, http.StatusForbidden, "msg.api.rbac_forbidden")
 			return
 		}
 		next(w, r, claims, scope)
@@ -339,12 +340,12 @@ func (p *Platform) handleCreateTenant(w http.ResponseWriter, r *http.Request, cl
 		ContactEmail string `json:"contact_email"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	t, err := p.Repo.CreateTenant(scope, req.Slug, req.Name, req.ContactEmail)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(t.ID, claims.Username, r.RemoteAddr, "tenant.created", "tenant", t.ID, map[string]string{"slug": t.Slug})
@@ -358,7 +359,7 @@ func (p *Platform) handleListCAs(w http.ResponseWriter, _ *http.Request, _ *auth
 
 func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	if !p.Repo.IsInternalPKIEnabled() {
-		writeError(w, http.StatusServiceUnavailable, "Internal PKI module is disabled in System Settings")
+		p.fail(w, r, http.StatusServiceUnavailable, "msg.api.pki_module_disabled")
 		return
 	}
 	var req struct {
@@ -373,7 +374,7 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 		ValidityYears  int    `json:"validity_years"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	ca, err := p.PKI.CreateRootCAWithOptions(scope, scope.TenantID, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.RootPassphrase, req.ValidityYears, pki.CASubjectOptions{
@@ -382,7 +383,7 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 		Locality: req.Locality,
 	})
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.root_created", "ca", ca.ID, map[string]string{"cn": ca.CommonName})
@@ -391,7 +392,7 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 
 func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	if !p.Repo.IsInternalPKIEnabled() {
-		writeError(w, http.StatusServiceUnavailable, "Internal PKI module is disabled in System Settings")
+		p.fail(w, r, http.StatusServiceUnavailable, "msg.api.pki_module_disabled")
 		return
 	}
 	var req struct {
@@ -409,7 +410,7 @@ func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, cla
 		CustomCRLURLs    []string `json:"custom_crl_urls"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	opts := pki.CASubjectOptions{
@@ -428,7 +429,7 @@ func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, cla
 		ca, err = p.PKI.CreateIssuingSubCAWithOptions(scope, scope.TenantID, req.RootCAID, req.RootPassphrase, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.ValidityYears, req.PermittedDomains, opts)
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.subca_created", "ca", ca.ID, map[string]string{"slug": ca.Slug, "type": ca.CAType})
@@ -439,14 +440,14 @@ func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request,
 	id := r.PathValue("id")
 	ca, err := p.Repo.GetCA(scope, id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	var req struct {
 		CustomCRLURLs []string `json:"custom_crl_urls"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	var cleaned []string
@@ -458,7 +459,7 @@ func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request,
 	}
 	ca.CustomCRLURLs = cleaned
 	if err := p.Repo.SaveCA(scope, ca); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.ca_crl_urls_updated", "ca", ca.ID, map[string]any{"custom_crl_urls": cleaned})
@@ -472,7 +473,7 @@ func (p *Platform) handleListCerts(w http.ResponseWriter, _ *http.Request, _ *au
 
 func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	if !p.Repo.IsInternalPKIEnabled() {
-		writeError(w, http.StatusServiceUnavailable, "Internal PKI module is disabled in System Settings")
+		p.fail(w, r, http.StatusServiceUnavailable, "msg.api.pki_module_disabled")
 		return
 	}
 	var req struct {
@@ -493,7 +494,7 @@ func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Reques
 		ValidityDays    int      `json:"validity_days"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	cert, err := p.PKI.IssueCertificateWithOptions(scope, scope.TenantID, req.SubCAID, pki.IssueCertOptions{
@@ -513,7 +514,7 @@ func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Reques
 		ValidityDays:    req.ValidityDays,
 	})
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.issued", "certificate", cert.ID, map[string]string{"cn": cert.CommonName, "profile": cert.Profile})
@@ -529,7 +530,7 @@ func (p *Platform) handleRevokeCert(w http.ResponseWriter, r *http.Request, clai
 
 	cert, err := p.PKI.RevokeCertificate(scope, certID, req.Reason)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	// Sofort neue CRL generieren und an alle konfigurierten Drittsysteme (SFTP/S3/SMB/AD-CDP/Webhook) pushen!
@@ -551,17 +552,17 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		AllowPreauthorized bool     `json:"allow_preauthorized"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	ca, err := p.Repo.GetCA(scope, req.SubCAID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	tok, hmacB64, err := p.ACMEServer.CreateEABProvisionerToken(scope, scope.TenantID, ca.ID, req.Description, req.AllowedDomains, req.AllowedCIDRs, req.AllowPreauthorized)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "acme.eab_created", "eab_token", tok.ID, map[string]any{"kid": tok.KID, "domains": tok.AllowedDomains})
@@ -589,12 +590,12 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 		Credentials    json.RawMessage `json:"credentials"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	tgID := store.NewUUID()
@@ -602,7 +603,7 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 	if len(req.Credentials) > 0 && string(req.Credentials) != "{}" {
 		sealedCreds, err = p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "target_cred", tgID, req.Credentials)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			p.failErr(w, r, http.StatusInternalServerError, err)
 			return
 		}
 	}
@@ -619,7 +620,7 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 		Enabled:           true,
 	}
 	if err := p.Repo.SaveTarget(scope, tg); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.created", "target", tg.ID, map[string]string{"type": tg.ConnectorType, "mode": tg.ExecutionMode})
@@ -631,7 +632,7 @@ func (p *Platform) handleDeployTarget(w http.ResponseWriter, r *http.Request, _ 
 	res, err := p.Deploy.DeployToTarget(r.Context(), scope, r.PathValue("id"))
 	p.Repo.SyncAudit()
 	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
+		p.failErr(w, r, http.StatusBadGateway, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -656,7 +657,7 @@ func (p *Platform) handleLiveProbe(w http.ResponseWriter, r *http.Request, _ *au
 		ExpectedThumbprint string `json:"expected_thumbprint"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	res, err := monitor.ProbeEndpoint(r.Context(), req.Host, req.Port, req.Protocol, req.SNI, req.ExpectedThumbprint)
@@ -719,7 +720,7 @@ func (p *Platform) handleAgentAckJob(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req)
 	if err := p.Repo.CompleteAgentJob(agentID, jobID, req.Success, req.Message); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record("", "agent:"+agentID, r.RemoteAddr, "agent.job_ack", "agent_job", jobID, req)
@@ -807,6 +808,21 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func writeError(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, map[string]string{"error": msg})
+// fail beantwortet die Anfrage mit einem lokalisierten Fehler (Sprache aus Accept-Language) und stabilem Code.
+func (p *Platform) fail(w http.ResponseWriter, r *http.Request, status int, key string, args ...any) {
+	writeJSON(w, status, map[string]string{"error": i18n.T(i18n.FromRequest(r), key, args...), "code": key})
+}
+
+// failErr gibt einen Fehler lokalisiert aus: lokalisierbare Fehler (i18n.Error) werden übersetzt, fremde Fehler unverändert.
+func (p *Platform) failErr(w http.ResponseWriter, r *http.Request, status int, err error) {
+	code := i18n.Key(err)
+	if code == "" {
+		code = "error"
+	}
+	writeJSON(w, status, map[string]string{"error": i18n.Message(i18n.FromRequest(r), err), "code": code})
+}
+
+// msg liefert einen lokalisierten Text für Erfolgsmeldungen.
+func msg(r *http.Request, key string, args ...any) string {
+	return i18n.T(i18n.FromRequest(r), key, args...)
 }

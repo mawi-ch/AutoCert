@@ -32,11 +32,11 @@ func (p *Platform) handleCreateEndpoint(w http.ResponseWriter, r *http.Request, 
 		ExpectedCertID string `json:"expected_cert_id"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	if strings.TrimSpace(req.Host) == "" {
-		writeError(w, http.StatusBadRequest, "Bitte Hostname oder IP-Adresse angeben")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.host_required")
 		return
 	}
 	if req.Port <= 0 {
@@ -60,7 +60,7 @@ func (p *Platform) handleCreateEndpoint(w http.ResponseWriter, r *http.Request, 
 		HealthState:    "unknown",
 	}
 	if err := p.Repo.SaveEndpoint(scope, ep); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	ep = p.runEndpointCheck(r.Context(), scope, ep)
@@ -77,7 +77,7 @@ func (p *Platform) handleCreateEndpoint(w http.ResponseWriter, r *http.Request, 
 func (p *Platform) handleCheckEndpoint(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	ep, err := p.Repo.GetEndpoint(scope, r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	ep = p.runEndpointCheck(r.Context(), scope, ep)
@@ -88,7 +88,7 @@ func (p *Platform) handleCheckEndpoint(w http.ResponseWriter, r *http.Request, _
 func (p *Platform) handleDeleteEndpoint(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if err := p.Repo.DeleteEndpoint(scope, id); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "monitor.endpoint_deleted", "endpoint", id, nil)
@@ -139,7 +139,7 @@ func (p *Platform) handleListIncidents(w http.ResponseWriter, _ *http.Request, _
 func (p *Platform) handleResolveIncident(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	inc, err := p.Repo.ResolveIncidentByID(scope, r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "monitor.incident_resolved", "incident", inc.ID, nil)
@@ -181,7 +181,7 @@ func (p *Platform) handleSaveAlertConfig(w http.ResponseWriter, r *http.Request,
 		M365Recipients   []string `json:"m365_recipients"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	existing := p.Repo.GetAlertConfig(scope, scope.TenantID)
@@ -210,7 +210,7 @@ func (p *Platform) handleSaveAlertConfig(w http.ResponseWriter, r *http.Request,
 		M365Recipients:   req.M365Recipients,
 	}
 	if err := p.Repo.SaveAlertConfig(scope, cfg); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "monitor.alerts_configured", "alert_config", scope.TenantID, map[string]bool{
@@ -228,7 +228,7 @@ func (p *Platform) handleSendTestAlert(w http.ResponseWriter, r *http.Request, c
 	inc, err := p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, dedup, "info", "AutoCert Test-Alarm",
 		fmt.Sprintf("Ausgelöst durch %s über die WebGUI (Teams / PSA-Webhook / SMTP).", claims.Username))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Alerts.ReportRecovery(r.Context(), scope, scope.TenantID, dedup)
@@ -247,10 +247,10 @@ func (p *Platform) handlePublicSSOProviders(w http.ResponseWriter, _ *http.Reque
 	})
 }
 
-func (p *Platform) handleEntraLoginURL(w http.ResponseWriter, _ *http.Request) {
+func (p *Platform) handleEntraLoginURL(w http.ResponseWriter, r *http.Request) {
 	cfg := p.Repo.GetSSOConfig()
 	if !cfg.EntraEnabled || cfg.EntraTenantID == "" || cfg.EntraClientID == "" {
-		writeError(w, http.StatusBadRequest, "Microsoft Entra ID OIDC ist noch nicht konfiguriert")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.entra_not_configured")
 		return
 	}
 	url, state, _, err := auth.BuildEntraAuthURL(auth.EntraOIDCConfig{
@@ -259,15 +259,15 @@ func (p *Platform) handleEntraLoginURL(w http.ResponseWriter, _ *http.Request) {
 		RedirectURL:   cfg.EntraRedirectURL,
 	})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"auth_url": url, "state": state})
 }
 
-func (p *Platform) handleGetSSOConfig(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+func (p *Platform) handleGetSSOConfig(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf globale Identity-Provider einsehen")
+		p.fail(w, r, http.StatusForbidden, "msg.api.sso_view_superadmin_only")
 		return
 	}
 	cfg := p.Repo.GetSSOConfig()
@@ -280,12 +280,12 @@ func (p *Platform) handleGetSSOConfig(w http.ResponseWriter, _ *http.Request, cl
 
 func (p *Platform) handleSaveSSOConfig(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin darf Identity-Provider konfigurieren")
+		p.fail(w, r, http.StatusForbidden, "msg.api.sso_configure_superadmin_only")
 		return
 	}
 	var req store.SSOProviderConfig
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	existing := p.Repo.GetSSOConfig()
@@ -294,7 +294,7 @@ func (p *Platform) handleSaveSSOConfig(w http.ResponseWriter, r *http.Request, c
 	}
 	scope := store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
 	if err := p.Repo.SaveSSOConfig(scope, &req); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record("", claims.Username, r.RemoteAddr, "auth.sso_configured", "sso_config", "global", map[string]bool{
@@ -307,7 +307,7 @@ func (p *Platform) handleSaveSSOConfig(w http.ResponseWriter, r *http.Request, c
 
 func (p *Platform) handleTestADLDAPS(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
-		writeError(w, http.StatusForbidden, "Nur GlobalSuperAdmin")
+		p.fail(w, r, http.StatusForbidden, "msg.api.superadmin_only")
 		return
 	}
 	var req struct {
@@ -317,7 +317,7 @@ func (p *Platform) handleTestADLDAPS(w http.ResponseWriter, r *http.Request, cla
 		InsecureSkipTLS bool   `json:"insecure_skip_tls"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	host, _, _ := net.SplitHostPort(req.LDAPSHostPort)
@@ -327,8 +327,8 @@ func (p *Platform) handleTestADLDAPS(w http.ResponseWriter, r *http.Request, cla
 		InsecureSkipVerify: req.InsecureSkipTLS,
 	}
 	if err := p.Auth.AuthenticateADLDAPS(r.Context(), req.LDAPSHostPort, req.Username, req.Password, tlsCfg); err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
+		p.failErr(w, r, http.StatusBadGateway, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "Active Directory LDAPS Bind erfolgreich!"})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": msg(r, "msg.api.ad_bind_ok")})
 }

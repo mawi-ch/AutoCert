@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/i18n"
+
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/crypto"
 )
@@ -372,12 +374,12 @@ func (r *Repository) CreateTenant(scope AccessScope, slug, name, email string) (
 	}
 	cleanSlug := NormalizeSlug(slug)
 	if !validSlugRegex.MatchString(cleanSlug) {
-		return nil, errors.New("ungültiger Mandanten-Slug (mindestens 2 Zeichen, Kleinbuchstaben/Zahlen/Bindestrich)")
+		return nil, i18n.New("msg.store.tenant_slug_invalid")
 	}
 	name = strings.TrimSpace(name)
 	email = strings.TrimSpace(email)
 	if name == "" || email == "" {
-		return nil, errors.New("Mandantenname und Kontakt-E-Mail sind Pflichtfelder")
+		return nil, i18n.New("msg.store.tenant_fields_required")
 	}
 
 	r.mu.Lock()
@@ -385,7 +387,7 @@ func (r *Repository) CreateTenant(scope AccessScope, slug, name, email string) (
 
 	for _, existing := range r.state.Tenants {
 		if existing.Slug == cleanSlug {
-			return nil, fmt.Errorf("Mandanten-Slug %q existiert bereits", cleanSlug)
+			return nil, i18n.New("msg.store.tenant_slug_exists", cleanSlug)
 		}
 	}
 	id := NewUUID()
@@ -416,7 +418,7 @@ func (r *Repository) GetTenant(scope AccessScope, tenantID string) (*Tenant, err
 	defer r.mu.RUnlock()
 	t, ok := r.state.Tenants[tenantID]
 	if !ok {
-		return nil, errors.New("Mandant nicht gefunden")
+		return nil, i18n.New("msg.store.tenant_not_found")
 	}
 	cp := *t
 	return &cp, nil
@@ -431,7 +433,7 @@ func (r *Repository) GetTenantBySlug(slug string) (*Tenant, error) {
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("Mandant nicht gefunden")
+	return nil, i18n.New("msg.store.tenant_not_found")
 }
 
 func (r *Repository) ListTenants(scope AccessScope) []*Tenant {
@@ -449,7 +451,7 @@ func (r *Repository) ListTenants(scope AccessScope) []*Tenant {
 
 // --- Users ---
 
-var ErrLastSuperAdmin = errors.New("der letzte aktive GlobalSuperAdmin kann nicht gelöscht, deaktiviert oder herabgestuft werden")
+var ErrLastSuperAdmin = i18n.New("msg.store.last_super_admin")
 
 func (r *Repository) countActiveSuperAdminsLocked() int {
 	n := 0
@@ -475,7 +477,7 @@ func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 	if u.ID == "" {
 		for _, existing := range r.state.Users {
 			if strings.EqualFold(existing.Username, u.Username) {
-				return errors.New("Benutzername existiert bereits")
+				return i18n.New("msg.store.username_exists")
 			}
 		}
 		u.ID = NewUUID()
@@ -504,7 +506,7 @@ func (r *Repository) DeleteUser(scope AccessScope, userID string) error {
 	defer r.mu.Unlock()
 	u, ok := r.state.Users[userID]
 	if !ok {
-		return errors.New("Benutzer nicht gefunden")
+		return i18n.New("msg.store.user_not_found")
 	}
 	if u.TenantID == "" && !scope.IsSuperAdmin {
 		return ErrTenantAccessDenied
@@ -526,7 +528,7 @@ func (r *Repository) GetUserByID(userID string) (*User, error) {
 	defer r.mu.RUnlock()
 	u, ok := r.state.Users[userID]
 	if !ok {
-		return nil, errors.New("Benutzer nicht gefunden")
+		return nil, i18n.New("msg.store.user_not_found")
 	}
 	cp := *u
 	return &cp, nil
@@ -541,7 +543,7 @@ func (r *Repository) FindUserByUsername(username string) (*User, error) {
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("Benutzer nicht gefunden")
+	return nil, i18n.New("msg.store.user_not_found")
 }
 
 func (r *Repository) ListUsers(scope AccessScope) []*User {
@@ -580,7 +582,7 @@ func (r *Repository) GetCA(scope AccessScope, caID string) (*CertificateAuthorit
 	defer r.mu.RUnlock()
 	ca, ok := r.state.CAs[caID]
 	if !ok {
-		return nil, errors.New("CA nicht gefunden")
+		return nil, i18n.New("msg.store.ca_not_found")
 	}
 	if err := AssertScope(scope, ca.TenantID); err != nil {
 		return nil, err
@@ -598,7 +600,7 @@ func (r *Repository) GetCABySlugUnauthenticated(caSlug string) (*CertificateAuth
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("CA nicht gefunden")
+	return nil, i18n.New("msg.store.ca_not_found")
 }
 
 // NextCRLNumber erhöht die persistierte CRL-Nummer der CA und liefert die neue Nummer
@@ -608,7 +610,7 @@ func (r *Repository) NextCRLNumber(caID string) (int64, error) {
 	defer r.mu.Unlock()
 	ca, ok := r.state.CAs[caID]
 	if !ok {
-		return 0, errors.New("CA nicht gefunden")
+		return 0, i18n.New("msg.store.ca_not_found")
 	}
 	if ca.CRLNumber < 1 {
 		ca.CRLNumber = 1
@@ -664,7 +666,7 @@ func (r *Repository) GetCertificate(scope AccessScope, certID string) (*Certific
 	defer r.mu.RUnlock()
 	c, ok := r.state.Certificates[certID]
 	if !ok {
-		return nil, errors.New("Zertifikat nicht gefunden")
+		return nil, i18n.New("msg.store.cert_not_found")
 	}
 	if err := AssertScope(scope, c.TenantID); err != nil {
 		return nil, err
@@ -708,7 +710,7 @@ func (r *Repository) FindCertBySerial(caID, serialHex string) (*Certificate, err
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("Seriennummer unbekannt")
+	return nil, i18n.New("msg.store.serial_unknown")
 }
 
 // --- DNS Providers, ACME Accounts & EAB Tokens ---
@@ -746,7 +748,7 @@ func (r *Repository) GetDNSProvider(scope AccessScope, id string) (*DNSProvider,
 	defer r.mu.RUnlock()
 	p, ok := r.state.DNSProviders[id]
 	if !ok {
-		return nil, errors.New("DNS-Provider nicht gefunden")
+		return nil, i18n.New("msg.store.dns_provider_not_found")
 	}
 	if err := AssertScope(scope, p.TenantID); err != nil {
 		return nil, err
@@ -760,7 +762,7 @@ func (r *Repository) DeleteDNSProvider(scope AccessScope, id string) error {
 	defer r.mu.Unlock()
 	p, ok := r.state.DNSProviders[id]
 	if !ok {
-		return errors.New("DNS-Provider nicht gefunden")
+		return i18n.New("msg.store.dns_provider_not_found")
 	}
 	if err := AssertScope(scope, p.TenantID); err != nil {
 		return err
@@ -789,7 +791,7 @@ func (r *Repository) GetACMEAccount(scope AccessScope, id string) (*ACMEAccount,
 	defer r.mu.RUnlock()
 	acc, ok := r.state.ACMEAccounts[id]
 	if !ok {
-		return nil, errors.New("ACME-Account nicht gefunden")
+		return nil, i18n.New("msg.store.acme_account_not_found")
 	}
 	if err := AssertScope(scope, acc.TenantID); err != nil {
 		return nil, err
@@ -816,7 +818,7 @@ func (r *Repository) DeleteACMEAccount(scope AccessScope, id string) error {
 	defer r.mu.Unlock()
 	acc, ok := r.state.ACMEAccounts[id]
 	if !ok {
-		return errors.New("ACME-Account nicht gefunden")
+		return i18n.New("msg.store.acme_account_not_found")
 	}
 	if err := AssertScope(scope, acc.TenantID); err != nil {
 		return err
@@ -849,7 +851,7 @@ func (r *Repository) FindEABByKID(kid string) (*EABToken, error) {
 			return &cp, nil
 		}
 	}
-	return nil, errors.New("EAB-Token nicht gefunden oder widerrufen")
+	return nil, i18n.New("msg.store.eab_not_found_or_revoked")
 }
 
 func (r *Repository) ListEABTokens(scope AccessScope) []*EABToken {
@@ -870,7 +872,7 @@ func (r *Repository) RevokeEABToken(scope AccessScope, id string) error {
 	defer r.mu.Unlock()
 	t, ok := r.state.EABTokens[id]
 	if !ok {
-		return errors.New("EAB-Token nicht gefunden")
+		return i18n.New("msg.store.eab_not_found")
 	}
 	if err := AssertScope(scope, t.TenantID); err != nil {
 		return err
@@ -914,7 +916,7 @@ func (r *Repository) GetPublisher(scope AccessScope, id string) (*CRLPublisher, 
 	defer r.mu.RUnlock()
 	p, ok := r.state.Publishers[id]
 	if !ok {
-		return nil, errors.New("CRL-Publisher nicht gefunden")
+		return nil, i18n.New("msg.store.publisher_not_found")
 	}
 	if err := AssertScope(scope, p.TenantID); err != nil {
 		return nil, err
@@ -928,7 +930,7 @@ func (r *Repository) DeletePublisher(scope AccessScope, id string) error {
 	defer r.mu.Unlock()
 	p, ok := r.state.Publishers[id]
 	if !ok {
-		return errors.New("CRL-Publisher nicht gefunden")
+		return i18n.New("msg.store.publisher_not_found")
 	}
 	if err := AssertScope(scope, p.TenantID); err != nil {
 		return err
@@ -957,7 +959,7 @@ func (r *Repository) GetTarget(scope AccessScope, id string) (*Target, error) {
 	defer r.mu.RUnlock()
 	t, ok := r.state.Targets[id]
 	if !ok {
-		return nil, errors.New("Zielsystem nicht gefunden")
+		return nil, i18n.New("msg.store.target_not_found")
 	}
 	if err := AssertScope(scope, t.TenantID); err != nil {
 		return nil, err
@@ -984,7 +986,7 @@ func (r *Repository) DeleteTarget(scope AccessScope, id string) error {
 	defer r.mu.Unlock()
 	t, ok := r.state.Targets[id]
 	if !ok {
-		return errors.New("Zielsystem nicht gefunden")
+		return i18n.New("msg.store.target_not_found")
 	}
 	if err := AssertScope(scope, t.TenantID); err != nil {
 		return err
@@ -1026,7 +1028,7 @@ func (r *Repository) DeleteAgent(scope AccessScope, id string) error {
 	defer r.mu.Unlock()
 	a, ok := r.state.Agents[id]
 	if !ok {
-		return errors.New("Agent nicht gefunden")
+		return i18n.New("msg.store.agent_not_found")
 	}
 	if err := AssertScope(scope, a.TenantID); err != nil {
 		return err
@@ -1095,7 +1097,7 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 	if r.vault != nil && len(cp.PayloadJSON) > 0 {
 		t, ok := r.state.Tenants[cp.TenantID]
 		if !ok {
-			return errors.New("Mandant für Agent-Job nicht gefunden")
+			return i18n.New("msg.store.job_tenant_not_found")
 		}
 		sealed, err := r.vault.SealTenantSecret(cp.TenantID, t.WrappedDEK, "agent_job", cp.ID, cp.PayloadJSON)
 		if err != nil {
@@ -1175,10 +1177,10 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	defer r.mu.Unlock()
 	j, ok := r.state.AgentJobs[jobID]
 	if !ok || j.AgentID != agentID {
-		return errors.New("Agent-Job nicht gefunden")
+		return i18n.New("msg.store.job_not_found")
 	}
 	if j.State != "leased" {
-		return errors.New("Agent-Job ist nicht im Zustand 'leased'")
+		return i18n.New("msg.store.job_not_leased")
 	}
 	now := time.Now().UTC()
 	scrubJobLocked(j) // Private Key & Zugangsdaten sofort nach Abschluss löschen
@@ -1228,7 +1230,7 @@ func (r *Repository) GetEndpoint(scope AccessScope, id string) (*MonitoredEndpoi
 	defer r.mu.RUnlock()
 	ep, ok := r.state.Endpoints[id]
 	if !ok {
-		return nil, errors.New("Überwachungsendpunkt nicht gefunden")
+		return nil, i18n.New("msg.store.endpoint_not_found")
 	}
 	if err := AssertScope(scope, ep.TenantID); err != nil {
 		return nil, err
@@ -1242,7 +1244,7 @@ func (r *Repository) DeleteEndpoint(scope AccessScope, id string) error {
 	defer r.mu.Unlock()
 	ep, ok := r.state.Endpoints[id]
 	if !ok {
-		return errors.New("Überwachungsendpunkt nicht gefunden")
+		return i18n.New("msg.store.endpoint_not_found")
 	}
 	if err := AssertScope(scope, ep.TenantID); err != nil {
 		return err
@@ -1256,7 +1258,7 @@ func (r *Repository) ResolveIncidentByID(scope AccessScope, id string) (*Inciden
 	defer r.mu.Unlock()
 	inc, ok := r.state.Incidents[id]
 	if !ok {
-		return nil, errors.New("Incident nicht gefunden")
+		return nil, i18n.New("msg.store.incident_not_found")
 	}
 	if err := AssertScope(scope, inc.TenantID); err != nil {
 		return nil, err

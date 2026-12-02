@@ -50,31 +50,31 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		Credentials               json.RawMessage `json:"credentials"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" || req.ProviderCode == "" {
-		writeError(w, http.StatusBadRequest, "Bezeichnung und Provider-Typ sind Pflichtfelder")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.provider_fields_required")
 		return
 	}
 
 	// Vorab-Validierung aller Pflichtfelder des gewählten DNS-01-Treibers!
 	if _, err := acmeclient.NewSolver(req.ProviderCode, req.Credentials); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
 	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
 	provID := store.NewUUID()
 	sealedCreds, err := p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "dns_creds", provID, req.Credentials)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	if req.PropagationTimeoutSeconds <= 0 {
@@ -91,7 +91,7 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		PropagationTimeoutSeconds: req.PropagationTimeoutSeconds,
 	}
 	if err := p.Repo.SaveDNSProvider(scope, dp); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
@@ -112,7 +112,7 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 func (p *Platform) handleDeleteDNSProvider(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if err := p.Repo.DeleteDNSProvider(scope, id); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "dns.provider_deleted", "dns_provider", id, nil)
@@ -126,7 +126,7 @@ func (p *Platform) handleCheckCNAMEDelegation(w http.ResponseWriter, r *http.Req
 		ChallengeAliasDomain string `json:"challenge_alias_domain"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil || strings.TrimSpace(req.Domain) == "" {
-		writeError(w, http.StatusBadRequest, "Bitte eine gültige Domain (z. B. firma.ch) angeben")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.domain_invalid")
 		return
 	}
 	diag := acmeclient.CheckCNAMEDelegation(r.Context(), req.Domain, req.ChallengeAliasDomain)
@@ -159,7 +159,7 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 		EABHMACKey   string `json:"eab_hmac_key"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 
@@ -175,19 +175,19 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 		dirURL = acmeclient.GoogleTrustProductionURL
 	}
 	if req.Name == "" || dirURL == "" || req.Email == "" {
-		writeError(w, http.StatusBadRequest, "Name, Kontakt-E-Mail und ACME Directory-URL sind erforderlich")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_account_fields_required")
 		return
 	}
 
 	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
 	_, keyPEM, err := pki.GenerateKeyPair("ECDSA-P256")
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	defer acrypto.ZeroBytes(keyPEM)
@@ -195,7 +195,7 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 	accID := store.NewUUID()
 	sealedKey, err := p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "acme_acc_key", accID, keyPEM)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -208,7 +208,7 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 		sealedEAB, err = p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "acme_eab_hmac", accID, rawHMAC)
 		acrypto.ZeroBytes(rawHMAC)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			p.failErr(w, r, http.StatusInternalServerError, err)
 			return
 		}
 	}
@@ -224,7 +224,7 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 		AccountKeySealed: sealedKey,
 	}
 	if err := p.Repo.SaveACMEAccount(scope, acc); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
@@ -244,7 +244,7 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 func (p *Platform) handleDeleteACMEAccount(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
 	if err := p.Repo.DeleteACMEAccount(scope, id); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "acme.public_account_deleted", "acme_account", id, nil)
@@ -254,7 +254,7 @@ func (p *Platform) handleDeleteACMEAccount(w http.ResponseWriter, r *http.Reques
 
 func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	if !p.Repo.IsPublicACMEEnabled() {
-		writeError(w, http.StatusServiceUnavailable, "Public ACME / DNS-01 module is disabled in System Settings")
+		p.fail(w, r, http.StatusServiceUnavailable, "msg.api.acme_module_disabled")
 		return
 	}
 	var req struct {
@@ -266,21 +266,21 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		DNSProviderID string   `json:"dns_provider_id"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
 	if req.Name == "" || req.CommonName == "" || req.ACMEAccountID == "" || req.DNSProviderID == "" {
-		writeError(w, http.StatusBadRequest, "Bezeichnung, Domain (Common Name), ACME-Account und DNS-01-Provider sind erforderlich")
+		p.fail(w, r, http.StatusBadRequest, "msg.api.order_fields_required")
 		return
 	}
 	acc, err := p.Repo.GetACMEAccount(scope, req.ACMEAccountID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	dp, err := p.Repo.GetDNSProvider(scope, req.DNSProviderID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 
@@ -288,7 +288,7 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 	if err != nil {
 		p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.public_acme_failed", "certificate", req.CommonName, map[string]string{"error": err.Error()})
 		p.Repo.SyncAudit()
-		writeError(w, http.StatusBadGateway, "ACME DNS-01 Ausstellung fehlgeschlagen: "+err.Error())
+		p.fail(w, r, http.StatusBadGateway, "msg.api.acme_issue_failed", err)
 		return
 	}
 

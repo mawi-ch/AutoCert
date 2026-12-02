@@ -9,11 +9,12 @@ import (
 	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"math/big"
 	"strings"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -33,7 +34,7 @@ var (
 func BuildNTSecurityExtension(sidString string) (pkix.Extension, error) {
 	sid := strings.TrimSpace(sidString)
 	if !strings.HasPrefix(sid, "S-1-") {
-		return pkix.Extension{}, errors.New("ungültige Windows SID (erwartet S-1-...)")
+		return pkix.Extension{}, i18n.New("msg.pki.windows_sid_invalid")
 	}
 	sidOctet, err := asn1.Marshal([]byte(sid))
 	if err != nil {
@@ -86,7 +87,7 @@ func (e *Engine) SignADTemplateCSR(
 	if strings.Contains(csrDEROrPEM, "-----BEGIN") {
 		blk, _ := pem.Decode([]byte(csrDEROrPEM))
 		if blk == nil {
-			return nil, nil, errors.New("ungültiger CSR-PEM-Block")
+			return nil, nil, i18n.New("msg.pki.csr_pem_invalid")
 		}
 		csrBytes = blk.Bytes
 	} else {

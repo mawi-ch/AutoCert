@@ -113,9 +113,7 @@ func RateLimitMiddleware(l *RateLimiter, listener string, mult float64, next htt
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !l.Allow(listener+"|"+clientKey(r), mult) {
 			w.Header().Set("Retry-After", "1")
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusTooManyRequests)
-			_, _ = w.Write([]byte(`{"error":"zu viele Anfragen – bitte kurz warten"}`))
+			writeLocalizedError(w, r, http.StatusTooManyRequests, "msg.auth.rate_limited")
 			return
 		}
 		next.ServeHTTP(w, r)

@@ -29,7 +29,7 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 		deny := func(reason string) {
 			p.Audit.Record("", "agent:"+agentID, ip, "agent.auth_failed", "agent", agentID, map[string]string{"reason": reason})
 			// Bewusst generische Antwort: kein Orakel darüber, ob eine Agent-ID existiert.
-			writeError(w, http.StatusForbidden, "Agent-Authentisierung fehlgeschlagen")
+			p.fail(w, r, http.StatusForbidden, "msg.api.agent_auth_failed")
 		}
 
 		if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
