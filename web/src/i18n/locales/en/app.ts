@@ -16,7 +16,6 @@ const app: Messages["app"] = {
   zeroInboundPkiSuite: "Zero-Inbound PKI Suite",
   systemStatus: "System Status",
   activeVersion: "Active Version:",
-  n4PortIsolationActive: "4-Port Isolation Active · Zero-Inbound",
   tenant: "Tenant:",
   dbPlaintextV0: "DB: plaintext (v=0)",
   helpChangelog: "Help & Changelog",
@@ -41,6 +40,13 @@ const app: Messages["app"] = {
   printPdf: "Print / PDF",
   understoodClose: "Understood & Close",
   sessionHasExpiredPlease: "Your session has expired. Please sign in again.",
+  listenersIsolated: "5 isolated listeners · Zero-Inbound",
+  skipToContent: "Skip to content",
+  openMenu: "Open menu",
+  closeMenu: "Close menu",
+  mainNavigation: "Main navigation",
+  switchLanguage: "Switch language",
+  toggleTheme: "Toggle light/dark mode",
 };
 
 export default app;

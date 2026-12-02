@@ -7,6 +7,6 @@ export default {
   ifEnabled: "(falls aktiviert)",
   signingIn: "Prüfe Anmeldung...",
   signSecurely: "Sicher anmelden",
-  isolatedListeners8443: "Isolierte Listener (:8443)",
-  postgresql17RlsReady: "PostgreSQL 17 RLS bereit",
+  isolatedListeners8443: "5 isolierte Listener",
+  postgresql17RlsReady: "Argon2id · MFA · Audit-Kette",
 } as const;

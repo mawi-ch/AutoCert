@@ -92,6 +92,8 @@ const pki: Messages["pki"] = {
   reasonKeyCompromise: "Key compromise (1)",
   reasonSuperseded: "Superseded (4)",
   reasonCessation: "Cessation of operation (5)",
+  noActiveSubCaHint: "There is no active issuing sub-CA yet. To issue certificates, first set up the root CA and a sub-CA.",
+  goToSetup: "Go to step 2: set up the CA",
 };
 
 export default pki;

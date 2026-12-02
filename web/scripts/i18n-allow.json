@@ -1,4 +1,5 @@
 [
+  "AES-256-GCM",
   "(Port",
   "*.firma.ch",
   "-----BEGIN CERTIFICATE-----",

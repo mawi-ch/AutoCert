@@ -1,0 +1,144 @@
+import React, { useState } from "react";
+import { AlertTriangle, Shield } from "lucide-react";
+import { apiRequest } from "../../api";
+import { useApp } from "../../app/AppContext";
+import { useI18n } from "../../i18n";
+
+const inputClass =
+  "w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500";
+
+/** Anmeldeseite (Benutzername, Passwort, optional TOTP). Nach Erfolg übernimmt `useAppState` das Token und lädt die Daten. */
+export function LoginView() {
+  const { t, lang, setLang } = useI18n();
+  const { busy, setBusy, loginError, setLoginError, setToken, pushToast, toasts } = useApp();
+  const [username, setUsername] = useState("admin");
+  const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError("");
+    setBusy(true);
+    try {
+      const res = await apiRequest<{ token: string }>("/api/v1/auth/login", {
+        method: "POST",
+        body: { username, password, totp_code: totp },
+      });
+      sessionStorage.setItem("autocert_token", res.token);
+      setPassword("");
+      setTotp("");
+      setToken(res.token);
+      pushToast("ok", t("login.successfullySignedAutocert"));
+    } catch (err) {
+      setLoginError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-slate-950 text-slate-100 relative overflow-hidden">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-sky-900/25 via-slate-950 to-slate-950 pointer-events-none" />
+      <div className="w-full max-w-md relative z-10 bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+              <Shield className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight text-white">AutoCert</h1>
+              <p className="text-xs text-slate-400">{t("login.enterprisePkiAcmeAutomation")}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLang(lang === "de" ? "en" : "de")}
+              aria-label={t("app.switchLanguage")}
+              className="px-2 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+            >
+              {lang.toUpperCase()}
+            </button>
+            <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
+              v{__APP_VERSION__}
+            </span>
+          </div>
+        </div>
+
+        {loginError && (
+          <div
+            role="alert"
+            className="mb-5 p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-sm flex items-start gap-2.5"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{loginError}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <label htmlFor="login-user" className="block text-xs font-medium text-slate-300 mb-1.5">
+              {t("login.usernameUpn")}
+            </label>
+            <input
+              id="login-user"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              required
+              autoFocus
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="login-pass" className="block text-xs font-medium text-slate-300 mb-1.5">
+              {t("login.password")}
+            </label>
+            <input
+              id="login-pass"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+              placeholder="••••••••••••"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="login-totp" className="block text-xs font-medium text-slate-300 mb-1.5">
+              {t("login.authenticatorTotpCode")} <span className="text-slate-500">{t("login.ifEnabled")}</span>
+            </label>
+            <input
+              id="login-totp"
+              value={totp}
+              onChange={(e) => setTotp(e.target.value)}
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="123456"
+              className={`${inputClass} tracking-widest`}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold text-sm transition cursor-pointer shadow-lg shadow-sky-900/30"
+          >
+            {busy ? t("login.signingIn") : t("login.signSecurely")}
+          </button>
+        </form>
+
+        <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <span>{t("login.isolatedListeners8443")}</span>
+          <span>{t("login.postgresql17RlsReady")}</span>
+        </div>
+      </div>
+      {toasts.length > 0 && (
+        <div className="sr-only" aria-live="polite">
+          {toasts.map((x) => x.text).join(" ")}
+        </div>
+      )}
+    </main>
+  );
+}

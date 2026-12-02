@@ -1,115 +1,174 @@
-import { useI18n } from "../../i18n";
-import { Award, Activity, Plus } from "lucide-react";
+import { Activity, Award, Check, Circle, Plus } from "lucide-react";
 import { useApp } from "../../app/AppContext";
+import type { TabKey } from "../../app/types";
+import { useI18n } from "../../i18n";
+
+const card = "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
+
+function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <div className={card}>
+      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
+      <div className={`text-3xl font-extrabold mt-2 tabular-nums ${tone}`}>{value}</div>
+    </div>
+  );
+}
 
 export function DashboardView() {
   const { t } = useI18n();
-  const { sys, setActiveTab, tenants, selectedTenantId, summary, cas, audits } = useApp();
+  const { me, sys, sysSettings, setActiveTab, tenants, selectedTenantId, summary, cas, certs, targets, audits } = useApp();
   const activeTenant = tenants.find((x) => x.id === selectedTenantId);
+
+  const steps: { done: boolean; label: string; tab: TabKey }[] = [
+    { done: cas.length > 0, label: t("dashboard.stepCa"), tab: "pki" },
+    { done: certs.length > 0, label: t("dashboard.stepCert"), tab: "pki" },
+    { done: targets.length > 0, label: t("dashboard.stepTarget"), tab: "targets" },
+    { done: Boolean(me?.totp_enabled), label: t("dashboard.stepMfa"), tab: "account" },
+  ];
+  const stepsDone = steps.filter((s) => s.done).length;
+  const nextStep = steps.find((s) => !s.done);
+
+  const listeners: { label: string; proto: string; addr?: string; tone: string; enabled: boolean }[] = [
+    { label: t("dashboard.adminWebguiCliRest"), proto: "HTTPS", addr: sys?.listeners.admin_https, tone: "text-sky-500", enabled: true },
+    { label: t("dashboard.acmeServer"), proto: "HTTPS", addr: sys?.listeners.enroll_acme_mtls, tone: "text-sky-500", enabled: true },
+    {
+      label: t("dashboard.windowsCaAdGpo"),
+      proto: "HTTPS",
+      addr: sys?.listeners.win_ca_https || ":8445",
+      tone: "text-purple-500",
+      enabled: Boolean(sysSettings?.win_ca_enabled ?? sys?.modules?.win_ca_enabled),
+    },
+    { label: t("dashboard.agentMtls"), proto: "HTTPS", addr: sys?.listeners.agent_mtls, tone: "text-amber-500", enabled: true },
+    { label: t("dashboard.readOnlyRfc5280"), proto: "HTTP", addr: sys?.listeners.crl_ocsp_http, tone: "text-emerald-500", enabled: true },
+  ];
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">
+        <div className="min-w-0">
+          <h2 className="text-2xl font-bold tracking-tight break-words">
             {activeTenant ? activeTenant.name : t("dashboard.systemOverview")}
           </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400 break-words">
             {t("dashboard.activeTenant")} <code className="text-sky-500">{activeTenant?.slug}</code> ·{" "}
             {t("common.contact")} {activeTenant?.contact_email}
           </p>
         </div>
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           <button
             onClick={() => setActiveTab("tenants")}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-medium cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> {t("dashboard.newTenant")}
+            <Plus className="w-4 h-4" aria-hidden="true" /> {t("dashboard.newTenant")}
           </button>
           <button
             onClick={() => setActiveTab("pki")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer shadow-lg shadow-sky-900/20"
           >
-            <Award className="w-4 h-4" /> {t("dashboard.createCaCertificate")}
+            <Award className="w-4 h-4" aria-hidden="true" /> {t("dashboard.createCaCertificate")}
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {t("dashboard.validCertificates")}
+      {stepsDone < steps.length && (
+        <section aria-labelledby="first-steps" className={`${card} border-sky-500/30 bg-sky-500/5 dark:bg-sky-500/5`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="first-steps" className="font-semibold">
+                {t("dashboard.firstSteps")}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t("dashboard.firstStepsHint")}</p>
+            </div>
+            <span className="text-xs font-semibold text-sky-600 dark:text-sky-300">
+              {t("dashboard.stepsDone", { done: stepsDone, total: steps.length })}
+            </span>
           </div>
-          <div className="text-3xl font-extrabold mt-2 text-emerald-500 tabular-nums">
-            {summary?.valid_certificates ?? 0}
+          <div
+            className="mt-3 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={stepsDone}
+          >
+            <div className="h-full bg-sky-500 transition-all" style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
           </div>
-        </div>
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {t("dashboard.expiringWarning21d")}
-          </div>
-          <div className="text-3xl font-extrabold mt-2 text-amber-400 tabular-nums">
-            {summary?.expiring_warning ?? 0}
-          </div>
-        </div>
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {t("dashboard.criticalMismatch")}
-          </div>
-          <div className="text-3xl font-extrabold mt-2 text-rose-500 tabular-nums">
-            {(summary?.expiring_critical ?? 0) + (summary?.unhealthy_targets ?? 0)}
-          </div>
-        </div>
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {t("dashboard.internalCasSubCas")}
-          </div>
-          <div className="text-3xl font-extrabold mt-2 text-sky-400 tabular-nums">{cas.length}</div>
-        </div>
+          <ul className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-2">
+            {steps.map((s) => (
+              <li
+                key={s.label}
+                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-sm"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  {s.done ? (
+                    <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Circle className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className={s.done ? "line-through text-slate-400" : ""}>{s.label}</span>
+                </span>
+                {!s.done && s === nextStep && (
+                  <button
+                    onClick={() => setActiveTab(s.tab)}
+                    className="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {t("dashboard.stepOpen")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Stat label={t("dashboard.validCertificates")} value={summary?.valid_certificates ?? 0} tone="text-emerald-500" />
+        <Stat label={t("dashboard.expiringWarning21d")} value={summary?.expiring_warning ?? 0} tone="text-amber-400" />
+        <Stat
+          label={t("dashboard.criticalMismatch")}
+          value={(summary?.expiring_critical ?? 0) + (summary?.unhealthy_targets ?? 0)}
+          tone="text-rose-500"
+        />
+        <Stat label={t("dashboard.internalCasSubCas")} value={cas.length} tone="text-sky-400" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <section className={`${card} p-6 space-y-4`}>
           <h3 className="font-semibold text-base flex items-center gap-2">
-            <Activity className="w-4 h-4 text-sky-400" /> {t("dashboard.physical4PortListener")}
+            <Activity className="w-4 h-4 text-sky-400" aria-hidden="true" /> {t("dashboard.listenerIsolation")}
           </h3>
-          <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-            <div className="py-2.5 flex items-center justify-between">
-              <span>{t("dashboard.adminWebguiCliRest")}</span>
-              <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-400">
-                HTTPS {sys?.listeners.admin_https}
-              </code>
-            </div>
-            <div className="py-2.5 flex items-center justify-between">
-              <span>{t("dashboard.internalRfc8555Acme")}</span>
-              <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-400">
-                HTTPS {sys?.listeners.enroll_acme_mtls}
-              </code>
-            </div>
-            <div className="py-2.5 flex items-center justify-between">
-              <span>{t("dashboard.windowsCaAdGpo")}</span>
-              <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-purple-400">HTTPS :8445</code>
-            </div>
-            <div className="py-2.5 flex items-center justify-between">
-              <span>{t("dashboard.readOnlyRfc5280")}</span>
-              <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-400">
-                HTTP {sys?.listeners.crl_ocsp_http}
-              </code>
-            </div>
-          </div>
-        </div>
+          <ul className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+            {listeners.map((l) => (
+              <li key={l.label} className="py-2.5 flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${l.enabled ? "bg-emerald-500" : "bg-slate-400"}`}
+                    role="img"
+                    aria-label={l.enabled ? t("dashboard.listenerActive") : t("dashboard.moduleOff")}
+                  />
+                  <span className={`break-words ${l.enabled ? "" : "text-slate-400"}`}>{l.label}</span>
+                </span>
+                <code
+                  className={`shrink-0 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 ${l.enabled ? l.tone : "text-slate-400 line-through"}`}
+                >
+                  {l.proto} {l.addr}
+                </code>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <section className={`${card} p-6 space-y-3`}>
           <h3 className="font-semibold text-base">{t("dashboard.recentAuditEventsSha")}</h3>
           {audits.length === 0 ? (
             <p className="text-sm text-slate-500">{t("dashboard.entriesSelectedContextYet")}</p>
           ) : (
-            <div className="space-y-2">
+            <ul className="space-y-2">
               {audits.slice(0, 5).map((a) => (
-                <div
+                <li
                   key={a.seq}
-                  className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
                 >
-                  <div>
+                  <div className="min-w-0 break-words">
                     <span className="font-semibold text-sky-400 mr-2">#{a.seq}</span>
                     <code className="font-semibold">{a.action}</code>
                     <span className="text-slate-400 ml-2">
@@ -117,11 +176,11 @@ export function DashboardView() {
                     </span>
                   </div>
                   <code className="text-slate-500">{a.entry_hash.slice(0, 12)}…</code>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       </div>
     </>
   );

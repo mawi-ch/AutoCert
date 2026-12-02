@@ -90,4 +90,6 @@ export default {
   reasonKeyCompromise: "Schlüssel kompromittiert (1)",
   reasonSuperseded: "Ersetzt (4)",
   reasonCessation: "Betrieb eingestellt (5)",
+  noActiveSubCaHint: "Es gibt noch keine aktive Issuing Sub-CA. Zum Ausstellen von Zertifikaten richtest du zuerst die Root-CA und eine Sub-CA ein.",
+  goToSetup: "Zu Schritt 2: CA einrichten",
 } as const;

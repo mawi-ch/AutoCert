@@ -30,7 +30,7 @@ make build            # docker image build; runs ALL tests, tsc and the i18n che
 | `internal/i18n` | Server-side translated messages and localizable errors |
 | `internal/pki`, `acmeserver`, `acmeclient`, `revocation`, `deploy`, `monitor`, `scheduler` | Domain logic |
 | `docs/de`, `docs/en` | Bilingual docs (embedded into the binary by `docs/embed.go`) |
-| `web/src/features/<domain>` | UI per domain; `app/` shared state, `i18n/` texts, `components/`, `lib/`, `api/` |
+| `web/src/features/<domain>` | UI per domain (large views: `tabs/` + `use<X>State` + `<X>Context`); `app/` shared state and routing, `components/layout/` shell, `i18n/` texts, `lib/`, `api/` |
 
 Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8446` agent (mTLS required), `8080` CRL/OCSP (plain HTTP, read-only).
 
@@ -68,3 +68,7 @@ Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8
 ## Operating the test instance
 
 The maintainer runs a local test stack (`docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build`): admin UI on `https://localhost:8443` (self-signed certificate – use `-k`). Rebuild and recreate only the server container with `up -d --no-deps autocert-server`; the PostgreSQL volume holds the instance's data – do not delete volumes without being asked. For destructive or load tests spin up a throw-away container with its own SQLite volume and different ports instead of using the maintainer's instance.
+
+## UI checks
+
+`web/`: after UI changes also verify in a browser (Playwright image `mcr.microsoft.com/playwright`): no horizontal overflow at 390/768/1024/1440 px, no console errors, keyboard focus visible, both languages. Layout rules: new pages must work below 1024 px (sidebar is an off-canvas menu), put long `<option>`/text in containers that can shrink (`min-w-0`, `break-words`), keep interactive controls reachable by keyboard, and give icon-only buttons an `aria-label`.

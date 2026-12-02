@@ -9,4 +9,26 @@
   code, pre {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
+
+  /* Formularelemente dürfen nie breiter als ihr Container werden (z. B. lange <option>-Texte auf schmalen Bildschirmen). */
+  select, input, textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  /* Sichtbarer Tastaturfokus für alle bedienbaren Elemente ohne eigene Fokusdarstellung. */
+  :focus-visible {
+    outline: 2px solid var(--color-sky-500);
+    outline-offset: 2px;
+  }
+
+  /* Bewegung reduzieren, wenn das Betriebssystem es verlangt. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
