@@ -297,5 +297,5 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		"provider": dp.ProviderCode,
 	})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, cert)
+	writeJSON(w, http.StatusCreated, scrubCert(cert))
 }

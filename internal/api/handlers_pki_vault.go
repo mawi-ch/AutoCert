@@ -33,7 +33,7 @@ func (p *Platform) handleActivateExternalSubCA(w http.ResponseWriter, r *http.Re
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.external_subca_activated", "ca", ca.ID, map[string]string{"slug": ca.Slug})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, ca)
+	writeJSON(w, http.StatusOK, scrubCA(ca))
 }
 
 // --- Zertifikats-Tresor: Detailansicht, Auditierter Export (PEM & .pfx) & Fremd-Import ---
@@ -106,8 +106,11 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 
 	case "pem_bundle", "pfx":
 		// Strenge RBAC-Prüfung & verpflichtendes Audit-Log für Private-Key-Export!
-		if !claims.HasPermission(scope.TenantID, auth.PermIssueCert) {
-			writeError(w, http.StatusForbidden, "Export des privaten Schlüssels erfordert mindestens die Rolle PKIOperator oder TenantAdmin")
+		if !claims.HasPermission(scope.TenantID, auth.PermExportKey) {
+			// Verweigerte Export-Versuche sind sicherheitsrelevant und werden protokolliert.
+			p.Audit.Record(scope.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "cert.private_key_export_denied", "certificate", cert.ID, map[string]string{"format": req.Format})
+			p.Repo.SyncAudit()
+			writeError(w, http.StatusForbidden, "Export des privaten Schlüssels erfordert die Rolle PKIOperator oder TenantAdmin")
 			return
 		}
 		if cert.PrivateKeySealed == nil {
@@ -198,7 +201,7 @@ func (p *Platform) handleImportCertificate(w http.ResponseWriter, r *http.Reques
 		"has_key": cert.PrivateKeySealed != nil,
 	})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, cert)
+	writeJSON(w, http.StatusCreated, scrubCert(cert))
 }
 
 // --- EAB-Tokens & CRL-Publisher (SFTP/SCP, S3/Blob, SMB, Active Directory LDAP-CDP, Webhook) ---
@@ -234,7 +237,7 @@ func (p *Platform) handleRevokeEABToken(w http.ResponseWriter, r *http.Request, 
 }
 
 func (p *Platform) handleListCRLPublishers(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, p.Repo.ListPublishersByCA(scope, ""))
+	writeJSON(w, http.StatusOK, scrubPublishers(p.Repo.ListPublishersByCA(scope, "")))
 }
 
 func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -277,7 +280,7 @@ func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Reque
 		"type": pub.PublisherType,
 	})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, pub)
+	writeJSON(w, http.StatusCreated, scrubPublisher(pub))
 }
 
 func (p *Platform) handlePublishCRLNow(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -286,7 +289,7 @@ func (p *Platform) handlePublishCRLNow(w http.ResponseWriter, r *http.Request, c
 		writeError(w, http.StatusNotFound, err.Error())
 		return
 	}
-	bundle, err := p.Revocation.GenerateCRL(pub.CAID)
+	bundle, err := p.Revocation.RefreshCRL(pub.CAID)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "CRL-Generierung fehlgeschlagen: "+err.Error())
 		return

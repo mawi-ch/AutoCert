@@ -1,0 +1,213 @@
+package api
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/audit"
+	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/config"
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/monitor"
+	"github.com/mawi-ch/AutoCert/internal/pki"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+type rbacEnv struct {
+	h       http.Handler
+	tokens  map[string]string // Rolle -> Bearer-Token
+	tenant  *store.Tenant
+	certID  string
+	certKey string // Ciphertext des versiegelten Private Keys
+	caKey   string
+	dek     string
+}
+
+func newRBACEnv(t *testing.T) *rbacEnv {
+	t.Helper()
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	engine := pki.NewEngine(repo, vault, "http://crl.test")
+	plat := &Platform{
+		Cfg:        &config.ServerConfig{BaseDomain: "localhost"},
+		Vault:      vault,
+		Repo:       repo,
+		Audit:      audit.NewLogger("", "cef"),
+		Auth:       auth.NewManager(kek, repo, vault),
+		Bruteforce: auth.NewBruteforceGuard(5, 15),
+		PKI:        engine,
+		Alerts:     monitor.NewAlertDispatcher(repo),
+	}
+
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	tn, err := repo.CreateTenant(super, "kunde-a", "Kunde A", "a@example.ch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := store.AccessScope{TenantID: tn.ID, Actor: "test"}
+	root, err := engine.CreateRootCA(scope, tn.ID, "r", "Root", "Org", "ECDSA-P256", "RootPass#2026!", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := engine.CreateIssuingSubCAFromRoot(scope, tn.ID, root.ID, "RootPass#2026!", "s", "Sub", "Org", "ECDSA-P256", 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := engine.IssueCertificate(scope, tn.ID, sub.ID, "web", "tls_server", "web.test.intern", []string{"web.test.intern"}, nil, "ECDSA-P256", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cert.PrivateKeySealed == nil || sub.PrivateKeySealed == nil || tn.WrappedDEK == nil {
+		t.Fatal("Testaufbau: versiegelte Schlüssel erwartet")
+	}
+
+	hash, _ := acrypto.HashPassword("Passwort-Testbenutzer-1")
+	users := map[string]*store.User{
+		"super":     {Username: "super", PasswordHash: hash, GlobalRole: "GlobalSuperAdmin"},
+		"super2":    {Username: "super2", PasswordHash: hash, GlobalRole: "GlobalSuperAdmin"},
+		"gauditor":  {Username: "gauditor", PasswordHash: hash, GlobalRole: "GlobalAuditor"},
+		"tadmin":    {Username: "tadmin", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAdmin"},
+		"pki":       {Username: "pki", PasswordHash: hash, TenantID: tn.ID, TenantRole: "PKIOperator"},
+		"deploy":    {Username: "deploy", PasswordHash: hash, TenantID: tn.ID, TenantRole: "DeployOperator"},
+		"tauditor":  {Username: "tauditor", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAuditor"},
+	}
+	env := &rbacEnv{h: plat.BuildAdminHandler(), tokens: map[string]string{}, tenant: tn, certID: cert.ID,
+		certKey: cert.PrivateKeySealed.Ciphertext, caKey: sub.PrivateKeySealed.Ciphertext, dek: tn.WrappedDEK.Ciphertext}
+	for name, u := range users {
+		u.AuthSource = "local"
+		if err := repo.SaveUser(super, u); err != nil {
+			t.Fatal(err)
+		}
+		_, tok, err := plat.Auth.AuthenticateLocal(u.Username, "Passwort-Testbenutzer-1", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		env.tokens[name] = tok
+	}
+	return env
+}
+
+func (e *rbacEnv) do(role, method, path string, body any) (int, string) {
+	var rdr *bytes.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rdr = bytes.NewReader(b)
+	} else {
+		rdr = bytes.NewReader(nil)
+	}
+	req := httptest.NewRequest(method, path, rdr)
+	req.RemoteAddr = "10.0.0.7:4444" // innerhalb der Standard-ACL (RFC1918)
+	req.Header.Set("Authorization", "Bearer "+e.tokens[role])
+	req.Header.Set("X-Tenant-ID", e.tenant.ID)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	return rec.Code, rec.Body.String()
+}
+
+func TestRBACPrivateKeyExportIsSeparatePermission(t *testing.T) {
+	e := newRBACEnv(t)
+	path := "/api/v1/certificates/" + e.certID + "/export"
+	cases := []struct {
+		role   string
+		format string
+		want   int
+	}{
+		{"tauditor", "pfx", 403},
+		{"tauditor", "pem_bundle", 403},
+		{"deploy", "pfx", 403}, // darf ausrollen, aber den Schlüssel nicht herunterladen
+		{"deploy", "pem_bundle", 403},
+		{"pki", "pfx", 200},
+		{"tadmin", "pem_bundle", 200},
+		{"super", "pfx", 200},
+		{"gauditor", "pfx", 403},
+		{"tauditor", "pem_cert", 200}, // öffentliches Zertifikat bleibt für Leser abrufbar
+		{"deploy", "pem_fullchain", 200},
+	}
+	for _, c := range cases {
+		code, body := e.do(c.role, "POST", path, map[string]string{"format": c.format, "pfx_password": "Export-Passwort-1"})
+		if code != c.want {
+			t.Errorf("%s/%s: erwartet %d, erhalten %d (%s)", c.role, c.format, c.want, code, body)
+		}
+	}
+}
+
+func TestRBACResponsesNeverContainSealedSecrets(t *testing.T) {
+	e := newRBACEnv(t)
+	for _, role := range []string{"tauditor", "deploy", "pki", "tadmin", "super", "gauditor"} {
+		for _, path := range []string{"/api/v1/certificates", "/api/v1/pki/cas", "/api/v1/tenants", "/api/v1/targets", "/api/v1/crl-publishers", "/api/v1/agents"} {
+			code, body := e.do(role, "GET", path, nil)
+			if code != 200 {
+				t.Errorf("%s %s: erwartet 200, erhalten %d", role, path, code)
+				continue
+			}
+			for label, secret := range map[string]string{"cert-key": e.certKey, "ca-key": e.caKey, "tenant-dek": e.dek} {
+				if secret != "" && strings.Contains(body, secret) {
+					t.Errorf("%s %s: Antwort enthält versiegeltes Geheimnis (%s)", role, path, label)
+				}
+			}
+		}
+	}
+	// Die GUI braucht weiterhin die Information "Mandant verschlüsselt" (wrapped_dek.v)
+	_, body := e.do("tadmin", "GET", "/api/v1/tenants", nil)
+	if !strings.Contains(body, `"wrapped_dek":{"v":1`) {
+		t.Errorf("wrapped_dek.v muss erhalten bleiben: %s", body)
+	}
+}
+
+func TestRBACProbeAndSystemSettings(t *testing.T) {
+	e := newRBACEnv(t)
+	probe := map[string]any{"host": "169.254.169.254", "port": 80, "protocol": "https"}
+
+	if code, _ := e.do("tauditor", "POST", "/api/v1/monitoring/probe", probe); code != 403 {
+		t.Errorf("TenantAuditor darf nicht proben, erhalten %d", code)
+	}
+	if code, _ := e.do("gauditor", "POST", "/api/v1/monitoring/probe", probe); code != 403 {
+		t.Errorf("GlobalAuditor darf nicht proben, erhalten %d", code)
+	}
+	for _, role := range []string{"deploy", "pki", "tadmin", "super"} {
+		code, body := e.do(role, "POST", "/api/v1/monitoring/probe", probe)
+		if code != 200 || !strings.Contains(body, "nicht zulässig") {
+			t.Errorf("%s: Probe erlaubt, aber Metadaten-Adresse muss vom Dial-Guard verweigert werden (HTTP %d: %s)", role, code, body)
+		}
+	}
+
+	for role, want := range map[string]int{"super": 200, "gauditor": 200, "tadmin": 403, "pki": 403, "deploy": 403, "tauditor": 403} {
+		if code, _ := e.do(role, "GET", "/api/v1/system/settings", nil); code != want {
+			t.Errorf("system/settings als %s: erwartet %d, erhalten %d", role, want, code)
+		}
+	}
+}
+
+func TestRBACPermissionMatrix(t *testing.T) {
+	mk := func(grole, trole string) *auth.SessionClaims {
+		return &auth.SessionClaims{GlobalRole: grole, TenantRole: trole, TenantID: "t1", ExpiresAt: 1 << 40}
+	}
+	type row struct {
+		claims *auth.SessionClaims
+		perm   auth.Permission
+		want   bool
+	}
+	for i, r := range []row{
+		{mk("", "TenantAuditor"), auth.PermExportKey, false},
+		{mk("", "TenantAuditor"), auth.PermProbe, false},
+		{mk("", "DeployOperator"), auth.PermExportKey, false},
+		{mk("", "DeployOperator"), auth.PermProbe, true},
+		{mk("", "PKIOperator"), auth.PermExportKey, true},
+		{mk("", "TenantAdmin"), auth.PermExportKey, true},
+		{mk("GlobalAuditor", ""), auth.PermExportKey, false},
+		{mk("GlobalAuditor", ""), auth.PermProbe, false},
+		{mk("GlobalSuperAdmin", ""), auth.PermExportKey, true},
+	} {
+		if got := r.claims.HasPermission("t1", r.perm); got != r.want {
+			t.Errorf("Zeile %d: %s/%s %s: erwartet %v, erhalten %v", i, r.claims.GlobalRole, r.claims.TenantRole, r.perm, r.want, got)
+		}
+	}
+}

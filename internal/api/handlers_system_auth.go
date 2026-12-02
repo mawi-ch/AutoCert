@@ -32,6 +32,56 @@ func (p *Platform) withSession(next func(http.ResponseWriter, *http.Request, *au
 	}
 }
 
+// verifyCurrentPassword prüft das Passwort für sensible Aktionen in einer bestehenden Sitzung und schützt sie vor
+// Durchprobieren (z. B. mit einem gestohlenen Token): nach zu vielen Fehlversuchen wird die Aktion gesperrt
+// (HTTP 429), ohne das normale Login des Kontos zu blockieren. Bei false hat die Funktion bereits geantwortet.
+func (p *Platform) verifyCurrentPassword(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, u *store.User, password, failAction, failMsg string) bool {
+	ip := auth.ExtractRemoteIP(r).String()
+	keys := auth.PasswordConfirmKeys(ip, u.ID)
+	if p.Bruteforce.IsBlockedKeys(keys...) {
+		p.Audit.Record(u.TenantID, claims.Username, ip, "auth.blocked_bruteforce", "user", u.ID, map[string]string{"scope": "password_confirm"})
+		writeError(w, http.StatusTooManyRequests, "Zu viele Fehlversuche – diese Aktion ist vorübergehend gesperrt")
+		return false
+	}
+	if !acrypto.VerifyPassword(password, u.PasswordHash) {
+		locked := p.Bruteforce.RecordFailureKeys(keys...)
+		p.Audit.Record(u.TenantID, claims.Username, ip, failAction, "user", u.ID, map[string]bool{"locked": locked})
+		p.Repo.SyncAudit()
+		writeError(w, http.StatusUnauthorized, failMsg)
+		return false
+	}
+	p.Bruteforce.ResetKeys(keys...)
+	return true
+}
+
+// sessionTokenFields stellt nach sicherheitsrelevanten Kontoänderungen ein frisches Token für die aktuelle Sitzung aus
+// (die Änderung entwertet alle bisherigen Tokens des Benutzers – auch das der aktuellen Sitzung).
+func (p *Platform) sessionTokenFields(old *auth.SessionClaims) map[string]any {
+	_, tok, err := p.Auth.ReissueSession(old)
+	if err != nil {
+		return map[string]any{}
+	}
+	return map[string]any{"token": tok}
+}
+
+// handleRefresh verlängert eine aktive Sitzung um die Idle-Zeit, höchstens bis zur absoluten Sitzungsgrenze.
+func (p *Platform) handleRefresh(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+	newClaims, tok, err := p.Auth.ReissueSession(claims)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "Sitzung abgelaufen – bitte erneut anmelden")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"token": tok, "claims": newClaims})
+}
+
+// handleLogout sperrt das aktuelle Token serverseitig.
+func (p *Platform) handleLogout(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	p.Auth.RevokeSession(claims)
+	p.Audit.Record(claims.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "auth.logout", "user", claims.Subject, nil)
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
 func (p *Platform) handleAuthMe(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
@@ -65,8 +115,7 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, 
 		writeError(w, http.StatusBadRequest, "Passwortänderung ist nur für lokale Konten möglich")
 		return
 	}
-	if !acrypto.VerifyPassword(req.CurrentPassword, u.PasswordHash) {
-		writeError(w, http.StatusUnauthorized, "Aktuelles Passwort ist falsch")
+	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.password_change_failed", "Aktuelles Passwort ist falsch") {
 		return
 	}
 	newHash, err := acrypto.HashPassword(req.NewPassword)
@@ -81,7 +130,10 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, 
 	}
 	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.password_changed", "user", u.ID, nil)
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "message": "Passwort erfolgreich geändert"})
+	out := p.sessionTokenFields(claims)
+	out["status"] = "ok"
+	out["message"] = "Passwort erfolgreich geändert (alle anderen Sitzungen wurden abgemeldet)"
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (p *Platform) handleMFASetup(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
@@ -132,7 +184,10 @@ func (p *Platform) handleMFAEnable(w http.ResponseWriter, r *http.Request, claim
 	}
 	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.mfa_enabled", "user", u.ID, nil)
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "totp_enabled": true})
+	out := p.sessionTokenFields(claims)
+	out["status"] = "ok"
+	out["totp_enabled"] = true
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (p *Platform) handleMFADisable(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
@@ -145,8 +200,7 @@ func (p *Platform) handleMFADisable(w http.ResponseWriter, r *http.Request, clai
 		writeError(w, http.StatusNotFound, "Benutzer nicht gefunden")
 		return
 	}
-	if !acrypto.VerifyPassword(req.CurrentPassword, u.PasswordHash) {
-		writeError(w, http.StatusUnauthorized, "Aktuelles Passwort zur MFA-Deaktivierung ist falsch")
+	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.mfa_disable_failed", "Aktuelles Passwort zur MFA-Deaktivierung ist falsch") {
 		return
 	}
 	u.TOTPEnabled = false
@@ -157,7 +211,10 @@ func (p *Platform) handleMFADisable(w http.ResponseWriter, r *http.Request, clai
 	}
 	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.mfa_disabled", "user", u.ID, nil)
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "totp_enabled": false})
+	out := p.sessionTokenFields(claims)
+	out["status"] = "ok"
+	out["totp_enabled"] = false
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
@@ -212,7 +269,12 @@ func (p *Platform) defaultSystemSettings() store.SystemRuntimeSettings {
 	}
 }
 
-func (p *Platform) handleGetSystemSettings(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
+func (p *Platform) handleGetSystemSettings(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+	// Globale Netzwerk-/Sicherheitseinstellungen (Listener, IP-ACLs, Limits) sind nichts für Mandanten-Rollen.
+	if !claims.IsGlobal() {
+		writeError(w, http.StatusForbidden, "Systemeinstellungen sind nur für globale Rollen (GlobalSuperAdmin/GlobalAuditor) einsehbar")
+		return
+	}
 	s := p.Repo.GetSystemSettings(p.defaultSystemSettings())
 	writeJSON(w, http.StatusOK, s)
 }
@@ -298,6 +360,11 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	p.Cfg.BruteforceLockoutMinutes = req.BruteforceLockoutMinutes
 	p.Cfg.BackupScheduleHours = req.BackupScheduleHours
 	p.Cfg.BackupRetentionDays = req.BackupRetentionDays
+	// Rate-Limit und Bruteforce-Schutz wirken sofort (nicht erst nach einem Neustart).
+	p.rateLimiter().SetRate(req.RateLimitRPS)
+	if p.Bruteforce != nil {
+		p.Bruteforce.SetLimits(req.BruteforceMaxAttempts, req.BruteforceLockoutMinutes)
+	}
 
 	p.Audit.Record("", claims.Username, r.RemoteAddr, "system.settings_updated", "system", "runtime_settings", map[string]any{
 		"public_acme_enabled":  req.PublicACMEEnabled,

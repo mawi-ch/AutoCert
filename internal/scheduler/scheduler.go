@@ -259,7 +259,7 @@ func (s *Service) runCRLRefresh(ctx context.Context, super store.AccessScope) (i
 		if ca.CAType == "root" || ca.Status != "active" {
 			continue
 		}
-		bundle, err := s.rev.GenerateCRL(ca.ID)
+		bundle, err := s.rev.RefreshCRL(ca.ID)
 		if err != nil {
 			continue
 		}

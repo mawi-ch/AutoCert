@@ -14,6 +14,75 @@ type BruteforceGuard struct {
 	maxAttempts int
 	lockoutDur  time.Duration
 	buckets     map[string]*attemptBucket
+	lastSweep   time.Time
+}
+
+// SetLimits übernimmt geänderte Systemeinstellungen ohne Neustart.
+func (g *BruteforceGuard) SetLimits(maxAttempts, lockoutMinutes int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if maxAttempts > 0 {
+		g.maxAttempts = maxAttempts
+	}
+	if lockoutMinutes > 0 {
+		g.lockoutDur = time.Duration(lockoutMinutes) * time.Minute
+	}
+}
+
+// PasswordConfirmKeys liefert die Zähler-Schlüssel für Endpunkte, die in einer bestehenden Sitzung das Passwort
+// erneut abfragen (Passwort ändern, MFA deaktivieren). Sie sind bewusst von den Login-Zählern getrennt:
+// Ein Angreifer mit gestohlenem Token kann so zwar diese Aktionen sperren, aber nicht das Login des Kontos.
+func PasswordConfirmKeys(sourceIP, userID string) []string {
+	return []string{"pwd-ip:" + sourceIP, "pwd-usr:" + userID}
+}
+
+// IsBlockedKeys prüft beliebige Zähler-Schlüssel.
+func (g *BruteforceGuard) IsBlockedKeys(keys ...string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	now := time.Now()
+	for _, k := range keys {
+		if b, ok := g.buckets[k]; ok && now.Before(b.lockedUntil) {
+			return true
+		}
+	}
+	return false
+}
+
+// RecordFailureKeys zählt einen Fehlversuch auf allen Schlüsseln und meldet, ob dadurch gesperrt wurde.
+func (g *BruteforceGuard) RecordFailureKeys(keys ...string) (locked bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	now := time.Now()
+	g.sweepLocked(now)
+	for _, k := range keys {
+		if g.bumpLocked(k, now) {
+			locked = true
+		}
+	}
+	return locked
+}
+
+// ResetKeys setzt die Zähler nach erfolgreicher Prüfung zurück.
+func (g *BruteforceGuard) ResetKeys(keys ...string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, k := range keys {
+		delete(g.buckets, k)
+	}
+}
+
+// sweepLocked entfernt abgelaufene Einträge (sonst wächst die Tabelle mit jedem fremden Benutzernamen).
+func (g *BruteforceGuard) sweepLocked(now time.Time) {
+	if len(g.buckets) < 1000 || now.Sub(g.lastSweep) < time.Minute {
+		return
+	}
+	g.lastSweep = now
+	for k, b := range g.buckets {
+		if now.After(b.lockedUntil) && now.Sub(b.lastSeen) > g.lockoutDur {
+			delete(g.buckets, k)
+		}
+	}
 }
 
 type attemptBucket struct {
@@ -57,6 +126,7 @@ func (g *BruteforceGuard) RecordFailure(sourceIP, username string) (locked bool)
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := time.Now()
+	g.sweepLocked(now)
 
 	ipLocked := g.bumpLocked("ip:"+sourceIP, now)
 	usrLocked := false

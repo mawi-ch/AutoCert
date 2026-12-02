@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/pki"
@@ -44,15 +45,104 @@ type jsonCRLEntry struct {
 type Service struct {
 	repo *store.Repository
 	pki  *pki.Engine
+
+	genMu     sync.Mutex // serialisiert das Signieren (kein "Thundering Herd" bei leerem Cache)
+	cacheMu   sync.Mutex
+	crlCache  map[string]*cachedCRL  // Schlüssel: CA-ID
+	ocspCache map[string]*cachedOCSP // Schlüssel: CA-ID + "|" + SHA-256(Anfrage)
 }
+
+type cachedCRL struct {
+	bundle *CRLBundle
+	at     time.Time
+}
+
+type cachedOCSP struct {
+	der []byte
+	at  time.Time
+}
+
+const (
+	// Die öffentlichen Endpunkte sind unauthentifiziert; ohne Cache würde jede Anfrage eine Signatur mit dem
+	// CA-Schlüssel auslösen (CPU-DoS). Widerrufe invalidieren den Cache sofort (RefreshCRL).
+	crlCacheTTL   = 10 * time.Minute
+	ocspCacheTTL  = 5 * time.Minute
+	ocspCacheSize = 4096
+)
 
 func NewService(repo *store.Repository, pkiEngine *pki.Engine) *Service {
-	return &Service{repo: repo, pki: pkiEngine}
+	return &Service{
+		repo:      repo,
+		pki:       pkiEngine,
+		crlCache:  make(map[string]*cachedCRL),
+		ocspCache: make(map[string]*cachedOCSP),
+	}
 }
 
-// GenerateCRL erstellt für eine Issuing Sub-CA eine X.509 v2 CRL in DER, PEM, JSON und CSV.
+// GenerateCRL liefert die aktuelle CRL der CA (aus dem Cache, höchstens crlCacheTTL alt).
 func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlugOrID)
+	if err != nil {
+		return nil, err
+	}
+	if b := s.cachedCRLFor(ca.ID); b != nil {
+		return b, nil
+	}
+	s.genMu.Lock()
+	defer s.genMu.Unlock()
+	if b := s.cachedCRLFor(ca.ID); b != nil {
+		return b, nil
+	}
+	return s.signAndCacheCRL(ca)
+}
+
+// RefreshCRL erzwingt eine neue CRL (mit erhöhter CRL-Nummer) und verwirft zwischengespeicherte OCSP-Antworten
+// dieser CA. Aufzurufen nach Widerrufen und durch den Scheduler.
+func (s *Service) RefreshCRL(caSlugOrID string) (*CRLBundle, error) {
+	ca, err := s.repo.GetCABySlugUnauthenticated(caSlugOrID)
+	if err != nil {
+		return nil, err
+	}
+	s.genMu.Lock()
+	defer s.genMu.Unlock()
+	b, err := s.signAndCacheCRL(ca)
+	if err != nil {
+		return nil, err
+	}
+	s.cacheMu.Lock()
+	for k := range s.ocspCache {
+		if strings.HasPrefix(k, ca.ID+"|") {
+			delete(s.ocspCache, k)
+		}
+	}
+	s.cacheMu.Unlock()
+	return b, nil
+}
+
+func (s *Service) cachedCRLFor(caID string) *CRLBundle {
+	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
+	if c, ok := s.crlCache[caID]; ok && time.Since(c.at) < crlCacheTTL {
+		return c.bundle
+	}
+	return nil
+}
+
+func (s *Service) signAndCacheCRL(ca *store.CertificateAuthority) (*CRLBundle, error) {
+	b, err := s.buildCRL(ca)
+	if err != nil {
+		return nil, err
+	}
+	s.cacheMu.Lock()
+	s.crlCache[ca.ID] = &cachedCRL{bundle: b, at: time.Now()}
+	s.cacheMu.Unlock()
+	return b, nil
+}
+
+// buildCRL signiert eine neue X.509 v2 CRL in DER, PEM, JSON und CSV.
+func (s *Service) buildCRL(ca *store.CertificateAuthority) (*CRLBundle, error) {
+	// RFC 5280 §5.2.3: Die CRL-Nummer muss pro ausgestellter CRL streng monoton steigen (persistiert).
+	crlNumber, err := s.repo.NextCRLNumber(ca.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +190,7 @@ func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 	next := now.Add(time.Duration(validHours) * time.Hour)
 
 	crlTmpl := &x509.RevocationList{
-		Number:                    big.NewInt(ca.CRLNumber),
+		Number:                    big.NewInt(crlNumber),
 		ThisUpdate:                now,
 		NextUpdate:                next,
 		RevokedCertificateEntries: entries,
@@ -114,7 +204,7 @@ func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 	jsonPayload, err := json.MarshalIndent(map[string]any{
 		"issuer":       caCert.Subject.CommonName,
 		"ca_slug":      ca.Slug,
-		"crl_number":   ca.CRLNumber,
+		"crl_number":   crlNumber,
 		"this_update":  now,
 		"next_update":  next,
 		"revoked_list": jsonEntries,
@@ -125,7 +215,7 @@ func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 
 	return &CRLBundle{
 		CASlug:     ca.Slug,
-		CRLNumber:  ca.CRLNumber,
+		CRLNumber:  crlNumber,
 		ThisUpdate: now,
 		NextUpdate: next,
 		DER:        derCRL,
@@ -186,11 +276,44 @@ type singleResponseASN1 struct {
 }
 
 // HandleOCSPRequest verarbeitet eine eingehende RFC-6960 DER OCSP-Anfrage und signiert die Antwort.
+// Antworten werden kurz zwischengespeichert, damit unauthentifizierte Anfragen nicht jedes Mal eine
+// Signatur mit dem CA-Schlüssel auslösen; Widerrufe verwerfen den Cache (RefreshCRL).
 func (s *Service) HandleOCSPRequest(caSlug string, reqDER []byte) ([]byte, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
 	if err != nil {
 		return nil, err
 	}
+	sum := sha256.Sum256(reqDER)
+	key := ca.ID + "|" + hex.EncodeToString(sum[:])
+	s.cacheMu.Lock()
+	if c, ok := s.ocspCache[key]; ok && time.Since(c.at) < ocspCacheTTL {
+		der := c.der
+		s.cacheMu.Unlock()
+		return der, nil
+	}
+	s.cacheMu.Unlock()
+
+	der, err := s.signOCSP(ca, reqDER)
+	if err != nil {
+		return nil, err
+	}
+	s.cacheMu.Lock()
+	if len(s.ocspCache) >= ocspCacheSize {
+		for k, c := range s.ocspCache {
+			if time.Since(c.at) >= ocspCacheTTL {
+				delete(s.ocspCache, k)
+			}
+		}
+		if len(s.ocspCache) >= ocspCacheSize {
+			s.ocspCache = make(map[string]*cachedOCSP)
+		}
+	}
+	s.ocspCache[key] = &cachedOCSP{der: der, at: time.Now()}
+	s.cacheMu.Unlock()
+	return der, nil
+}
+
+func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byte, error) {
 	signer, caCert, err := s.pki.OpenSubCASigner(ca)
 	if err != nil {
 		return nil, err

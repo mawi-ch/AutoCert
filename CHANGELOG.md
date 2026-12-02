@@ -6,6 +6,21 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Schritte
+### Sicherheit
+- **Agent-Listener (:8446) erzwingt mTLS:** Client-Zertifikat Pflicht; Kettenprüfung gegen Mandanten-CAs (EKU `clientAuth`), Widerrufsprüfung und Fingerabdruck-Bindung an die `agentID`. Agenten ohne mTLS-Zertifikat können sich nicht mehr verbinden; die CA-Auswahl beim Anlegen ist Pflicht. Der generierte Startbefehl zeigt jetzt auf den Agent-Port statt auf :8444.
+- **Agent-Jobs:** Nutzlast (Private Key, Zugangsdaten) liegt nur noch mandantenverschlüsselt im Zustand, wird erst bei der Auslieferung entschlüsselt und nach Quittierung gelöscht; nicht abgeholte Jobs verfallen nach 24 h, verwaiste Leases werden nach 10 min erneut ausgeliefert.
+- **Sitzungen:** Idle-Timeout 30 min mit Sliding-Refresh (`POST /auth/refresh`), absolute Obergrenze 8 h, serverseitiger Logout (`POST /auth/logout`). Jede Anfrage prüft Existenz, Sperrstatus und `token_version` des Kontos – Löschen, Sperren, Rollen-/Mandantenwechsel sowie Passwort- und MFA-Änderungen entwerten bestehende Sitzungen sofort.
+- **Rate-Limiting wird jetzt durchgesetzt:** Token-Bucket pro Quelladresse und Listener (Burst = 3 × RPS, mindestens 20; IPv6 pro /64; CRL/OCSP ×4 wegen NAT/Proxy), Antwort `429` mit `Retry-After`. Die Einstellung wirkt sofort, ohne Neustart (ebenso die Bruteforce-Parameter).
+- **CRL/OCSP-Cache:** Öffentliche Endpunkte signieren nicht mehr bei jeder Anfrage (CPU-DoS). CRL 10 min, OCSP 5 min; Widerruf, Scheduler und manuelles Veröffentlichen erzwingen eine neue CRL und verwerfen die OCSP-Antworten.
+- **CRL-Nummer (RFC 5280 §5.2.3):** war immer `1`, steigt jetzt pro ausgestellter CRL streng monoton und wird persistiert.
+- **Bruteforce-Schutz auch für „Passwort ändern“ und „MFA deaktivieren“** (eigene Zähler, sperren das Login nicht); Zähler-Tabelle wird bereinigt; Login-Timing bei unbekannten Benutzern angeglichen (keine User-Enumeration per Antwortzeit).
+- **RBAC – Geheimnisse in API-Antworten (Sicherheitslücke):** Listen-/Detail-Endpunkte für Zertifikate, CAs, Mandanten, Targets, CRL-Publisher und Agenten gaben die Store-Strukturen roh zurück – inkl. `private_key_sealed`, `credentials_sealed` und dem Tenant-`wrapped_dek`. Jeder Leser (auch `TenantAuditor`) konnte damit die versiegelten Schlüssel abgreifen und so die Berechtigungsprüfung des Exports umgehen; im Klartext-Modus (v=0) wären es die Schlüssel selbst gewesen. Die API liefert diese Felder nicht mehr aus (von `wrapped_dek` bleibt nur `v` für die GUI).
+- **RBAC – neue Berechtigungen:** `certs:export_key` (Export privater Schlüssel: nur `PKIOperator`, `TenantAdmin`, `GlobalSuperAdmin`; `DeployOperator` darf ausrollen, aber nicht herunterladen; verweigerte Versuche werden auditiert) und `monitoring:probe` (aktive TLS-Prüfung beliebiger Hosts: nicht mehr für Auditoren). `GET /system/settings` nur noch für globale Rollen.
+- **Probe-Härtung:** Link-Local-/Multicast-/Unspecified-Ziele (Cloud-Metadaten 169.254.169.254) werden beim Verbindungsaufbau verweigert (auch gegen DNS-Rebinding); Portbereich wird geprüft.
+- **GUI – Bestätigungsdialoge:** Zertifikat widerrufen (Grund wählbar statt fest „Key Compromise“, CN muss eingetippt werden), Benutzer/Agent/ACME-Account löschen (Name eintippen), Target/DNS-Provider/CRL-Publisher/Überwachung löschen, EAB-Token sperren, Private-Key-Export und das Abschalten der DB-Verschlüsselung (`KLARTEXT` eintippen). Zugänglicher Dialog (`alertdialog`, Fokusfalle, Escape, Fokus auf „Abbrechen“).
+- **GUI – rollenabhängige Anzeige:** Widerrufen-, Export-, Lösch- und Scanner-Bedienelemente werden nur noch bei passender Berechtigung angezeigt (reine Darstellung; durchgesetzt wird im Backend).
+- **GUI-Fix:** Ein falsches aktuelles Passwort beim Ändern beendete bisher die Sitzung (jedes 401 wurde als „abgelaufen“ gewertet).
+
 - Vorbereitung der ersten Beta-Phase (`0.9.x-beta` / `1.0.0`): Automatisierte E2E-Browser-Tests, Multi-Node-HA-Optionen und erweiterte Entra-ID-Gruppen-Mappings.
 
 ---

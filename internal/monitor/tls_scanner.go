@@ -33,8 +33,11 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 	if sni == "" {
 		sni = host
 	}
+	if port < 1 || port > 65535 {
+		return &ProbeResult{HealthState: "unreachable"}, fmt.Errorf("ungültiger Port %d", port)
+	}
 	addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
-	dialer := &net.Dialer{Timeout: 8 * time.Second}
+	dialer := &net.Dialer{Timeout: 8 * time.Second, Control: guardProbeDial}
 	if dl, ok := ctx.Deadline(); ok {
 		dialer.Deadline = dl
 	}

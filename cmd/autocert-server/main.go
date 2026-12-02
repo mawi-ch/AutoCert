@@ -277,11 +277,20 @@ func runServer(ctx context.Context) {
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	// Agent-Listener: erzwingt ein Client-Zertifikat im TLS-Handshake. Kette, Widerruf und die Bindung an die
+	// agentID prüft die Middleware withAgentMTLS (die Mandanten-CAs sind zur Laufzeit veränderlich).
+	agentTLS := hardenedTLS.Clone()
+	agentTLS.MinVersion = tls.VersionTLS12
+	agentTLS.ClientAuth = tls.RequireAnyClientCert
 	agentSrv := &http.Server{
 		Addr:              cfg.AgentListenAddr,
 		Handler:           platform.BuildAgentHandler(),
-		TLSConfig:         hardenedTLS,
+		TLSConfig:         agentTLS,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 16,
 	}
 
 	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog)
@@ -294,7 +303,7 @@ func runServer(ctx context.Context) {
 		}
 	}()
 	go func() {
-		log.Printf("[Interner ACME & Site-Relay %s] HTTPS/mTLS aktiv auf %s", version.Version, cfg.EnrollListenAddr)
+		log.Printf("[Interner ACME & Site-Relay %s] HTTPS aktiv auf %s", version.Version, cfg.EnrollListenAddr)
 		if sErr := enrollSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("Enrollment-Listener Fehler: %v", sErr)
 		}

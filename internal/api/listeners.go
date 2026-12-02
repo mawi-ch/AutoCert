@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
@@ -46,6 +47,21 @@ type Platform struct {
 	Deploy     *deploy.Engine
 	Alerts     *monitor.AlertDispatcher
 	Scheduler  *scheduler.Service
+
+	limiterOnce sync.Once
+	limiter     *auth.RateLimiter
+}
+
+// rateLimiter liefert den gemeinsamen Limiter aller Listener (Rate aus der Systemeinstellung, zur Laufzeit änderbar).
+func (p *Platform) rateLimiter() *auth.RateLimiter {
+	p.limiterOnce.Do(func() {
+		rps := 0
+		if p.Cfg != nil {
+			rps = p.Cfg.RateLimitRPS
+		}
+		p.limiter = auth.NewRateLimiter(rps)
+	})
+	return p.limiter
 }
 
 // BuildAdminHandler erstellt den Handler ausschliesslich für Port 8443 (IP-Allowlist + SecurityHeaders).
@@ -65,6 +81,8 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/auth/sso/config", p.withSession(p.handleSaveSSOConfig))
 	mux.HandleFunc("POST /api/v1/auth/sso/test-ad", p.withSession(p.handleTestADLDAPS))
 	mux.HandleFunc("GET /api/v1/auth/me", p.withSession(p.handleAuthMe))
+	mux.HandleFunc("POST /api/v1/auth/refresh", p.withSession(p.handleRefresh))
+	mux.HandleFunc("POST /api/v1/auth/logout", p.withSession(p.handleLogout))
 	mux.HandleFunc("POST /api/v1/auth/change-password", p.withSession(p.handleChangePassword))
 	mux.HandleFunc("POST /api/v1/auth/mfa/setup", p.withSession(p.handleMFASetup))
 	mux.HandleFunc("POST /api/v1/auth/mfa/enable", p.withSession(p.handleMFAEnable))
@@ -150,7 +168,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/monitoring/summary", p.withAuth(auth.PermReadTenant, p.handleMonitoringSummary))
 	mux.HandleFunc("GET /api/v1/metrics", p.withAuth(auth.PermReadTenant, p.handlePrometheusMetrics))
-	mux.HandleFunc("POST /api/v1/monitoring/probe", p.withAuth(auth.PermReadTenant, p.handleLiveProbe))
+	mux.HandleFunc("POST /api/v1/monitoring/probe", p.withAuth(auth.PermProbe, p.handleLiveProbe))
 	mux.HandleFunc("GET /api/v1/monitoring/endpoints", p.withAuth(auth.PermReadTenant, p.handleListEndpoints))
 	mux.HandleFunc("POST /api/v1/monitoring/endpoints", p.withAuth(auth.PermManagePKI, p.handleCreateEndpoint))
 	mux.HandleFunc("POST /api/v1/monitoring/endpoints/{id}/check", p.withAuth(auth.PermReadTenant, p.handleCheckEndpoint))
@@ -172,6 +190,13 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 }
 
 func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Handler) http.Handler {
+	// Rate-Limit pro Quelladresse und Listener. Er greift NACH der IP-ACL (gesperrte Adressen verbrauchen kein Token).
+	// CRL/OCSP wird oft von wenigen Proxy-/NAT-Adressen für viele Clients abgefragt und erhält ein höheres Kontingent.
+	mult := 1.0
+	if listenerKey == "crl" {
+		mult = 4
+	}
+	next = auth.RateLimitMiddleware(p.rateLimiter(), listenerKey, mult, next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var nets []*net.IPNet
 		if p.Repo != nil {
@@ -219,8 +244,9 @@ func (p *Platform) BuildEnrollmentHandler() http.Handler {
 // BuildAgentHandler erstellt den strikt getrennten 5. Listener ausschliesslich für Port 8446 (AutoCert Agent & Site-Relay mTLS).
 func (p *Platform) BuildAgentHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /agent/v1/{agentID}/jobs", p.handleAgentLeaseJobs)
-	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.handleAgentAckJob)
+	// Alle Agent-Routen erfordern ein gültiges mTLS-Client-Zertifikat, das an die agentID gebunden ist.
+	mux.HandleFunc("POST /agent/v1/{agentID}/jobs", p.withAgentMTLS(p.handleAgentLeaseJobs))
+	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.withAgentMTLS(p.handleAgentAckJob))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "agent-8446"})
 	})
@@ -303,7 +329,7 @@ func (p *Platform) withAuth(requiredPerm auth.Permission, next func(http.Respons
 }
 
 func (p *Platform) handleListTenants(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, p.Repo.ListTenants(scope))
+	writeJSON(w, http.StatusOK, scrubTenants(p.Repo.ListTenants(scope)))
 }
 
 func (p *Platform) handleCreateTenant(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -323,11 +349,11 @@ func (p *Platform) handleCreateTenant(w http.ResponseWriter, r *http.Request, cl
 	}
 	p.Audit.Record(t.ID, claims.Username, r.RemoteAddr, "tenant.created", "tenant", t.ID, map[string]string{"slug": t.Slug})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, t)
+	writeJSON(w, http.StatusCreated, scrubTenant(t))
 }
 
 func (p *Platform) handleListCAs(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, p.Repo.ListCAs(scope))
+	writeJSON(w, http.StatusOK, scrubCAs(p.Repo.ListCAs(scope)))
 }
 
 func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -360,7 +386,7 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.root_created", "ca", ca.ID, map[string]string{"cn": ca.CommonName})
-	writeJSON(w, http.StatusCreated, ca)
+	writeJSON(w, http.StatusCreated, scrubCA(ca))
 }
 
 func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -406,7 +432,7 @@ func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, cla
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.subca_created", "ca", ca.ID, map[string]string{"slug": ca.Slug, "type": ca.CAType})
-	writeJSON(w, http.StatusCreated, ca)
+	writeJSON(w, http.StatusCreated, scrubCA(ca))
 }
 
 func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -437,11 +463,11 @@ func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request,
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.ca_crl_urls_updated", "ca", ca.ID, map[string]any{"custom_crl_urls": cleaned})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, ca)
+	writeJSON(w, http.StatusOK, scrubCA(ca))
 }
 
 func (p *Platform) handleListCerts(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, p.Repo.ListCertificates(scope))
+	writeJSON(w, http.StatusOK, scrubCerts(p.Repo.ListCertificates(scope)))
 }
 
 func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -491,7 +517,7 @@ func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.issued", "certificate", cert.ID, map[string]string{"cn": cert.CommonName, "profile": cert.Profile})
-	writeJSON(w, http.StatusCreated, cert)
+	writeJSON(w, http.StatusCreated, scrubCert(cert))
 }
 
 func (p *Platform) handleRevokeCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -508,12 +534,12 @@ func (p *Platform) handleRevokeCert(w http.ResponseWriter, r *http.Request, clai
 	}
 	// Sofort neue CRL generieren und an alle konfigurierten Drittsysteme (SFTP/S3/SMB/AD-CDP/Webhook) pushen!
 	if cert.IssuingCAID != "" {
-		if bundle, gErr := p.Revocation.GenerateCRL(cert.IssuingCAID); gErr == nil {
+		if bundle, gErr := p.Revocation.RefreshCRL(cert.IssuingCAID); gErr == nil {
 			_ = p.Publishers.PublishAll(r.Context(), scope, cert.IssuingCAID, bundle)
 		}
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.revoked", "certificate", cert.ID, map[string]any{"serial": cert.SerialNumber, "reason": req.Reason})
-	writeJSON(w, http.StatusOK, cert)
+	writeJSON(w, http.StatusOK, scrubCert(cert))
 }
 
 func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -549,7 +575,7 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 }
 
 func (p *Platform) handleListTargets(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, p.Repo.ListTargets(scope))
+	writeJSON(w, http.StatusOK, scrubTargets(p.Repo.ListTargets(scope)))
 }
 
 func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -598,7 +624,7 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.created", "target", tg.ID, map[string]string{"type": tg.ConnectorType, "mode": tg.ExecutionMode})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, tg)
+	writeJSON(w, http.StatusCreated, scrubTarget(tg))
 }
 
 func (p *Platform) handleDeployTarget(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
@@ -691,7 +717,7 @@ func (p *Platform) handleAgentAckJob(w http.ResponseWriter, r *http.Request) {
 		Success bool   `json:"success"`
 		Message string `json:"message"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	_ = json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req)
 	if err := p.Repo.CompleteAgentJob(agentID, jobID, req.Success, req.Message); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

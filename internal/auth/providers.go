@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/crypto"
@@ -35,7 +36,17 @@ const (
 	PermDeployTarget  Permission = "targets:deploy"
 	PermReadTenant    Permission = "tenant:read"
 	PermVerifyAudit   Permission = "audit:verify"
+	// PermExportKey erlaubt den Export privater Schlüssel (PEM-Bundle / PFX). Bewusst getrennt von PermIssueCert:
+	// Wer Zertifikate ausstellen oder ausrollen darf, muss die Schlüssel nicht herunterladen können.
+	PermExportKey Permission = "certs:export_key"
+	// PermProbe erlaubt aktive TLS-Prüfungen beliebiger Hosts durch den Server (Netzwerkzugriff aus Serversicht).
+	PermProbe Permission = "monitoring:probe"
 )
+
+// IsGlobal meldet, ob die Sitzung eine mandantenübergreifende (MSP-)Rolle hat.
+func (c *SessionClaims) IsGlobal() bool {
+	return c != nil && (c.GlobalRole == "GlobalSuperAdmin" || c.GlobalRole == "GlobalAuditor")
+}
 
 // SessionClaims enthält die kryptografisch signierten Sitzungs- und Mandanteninformationen.
 type SessionClaims struct {
@@ -46,8 +57,21 @@ type SessionClaims struct {
 	TenantRole string `json:"trole,omitempty"`
 	AuthSource string `json:"src"`
 	IssuedAt   int64  `json:"iat"`
-	ExpiresAt  int64  `json:"exp"`
+	ExpiresAt  int64  `json:"exp"` // Idle-Ablauf: kurz, wird bei Aktivität per Refresh verlängert
+	// JTI identifiziert die Sitzung eindeutig (Logout-Sperrliste).
+	JTI string `json:"jti,omitempty"`
+	// Ver muss der aktuellen User.TokenVersion entsprechen – sonst wurde die Sitzung serverseitig entwertet.
+	Ver int `json:"ver"`
+	// SessionExp ist die absolute Maximaldauer der Sitzung; Refresh verlängert sie nicht.
+	SessionExp int64 `json:"sexp,omitempty"`
 }
+
+const (
+	// SessionIdleTTL: Gültigkeit eines einzelnen Tokens (Inaktivitäts-Timeout).
+	SessionIdleTTL = 30 * time.Minute
+	// SessionMaxTTL: absolute Obergrenze einer Sitzung, auch bei durchgehender Aktivität.
+	SessionMaxTTL = 8 * time.Hour
+)
 
 // HasPermission prüft, ob die Sitzung eine bestimmte Aktion im Zielmandanten ausführen darf.
 func (c *SessionClaims) HasPermission(targetTenantID string, perm Permission) bool {
@@ -67,9 +91,11 @@ func (c *SessionClaims) HasPermission(targetTenantID string, perm Permission) bo
 	case "TenantAdmin":
 		return perm != PermManageTenants && perm != PermReadAll
 	case "PKIOperator":
-		return perm == PermManagePKI || perm == PermIssueCert || perm == PermRevokeCert || perm == PermReadTenant
+		return perm == PermManagePKI || perm == PermIssueCert || perm == PermRevokeCert || perm == PermReadTenant ||
+			perm == PermExportKey || perm == PermProbe
 	case "DeployOperator":
-		return perm == PermIssueCert || perm == PermDeployTarget || perm == PermReadTenant
+		// Darf ausrollen (der Key geht dabei direkt ans Zielsystem), aber den Schlüssel nicht herunterladen.
+		return perm == PermIssueCert || perm == PermDeployTarget || perm == PermReadTenant || perm == PermProbe
 	case "TenantAuditor":
 		return perm == PermReadTenant || perm == PermVerifyAudit
 	default:
@@ -97,6 +123,9 @@ type Manager struct {
 	signingSecret []byte
 	repo          *store.Repository
 	vault         *crypto.EnvelopeVault
+
+	revMu   sync.Mutex
+	revoked map[string]int64 // JTI -> Ablaufzeit des Tokens (Unix); nur bis dahin relevant
 }
 
 func NewManager(masterKey []byte, repo *store.Repository, vault *crypto.EnvelopeVault) *Manager {
@@ -106,13 +135,69 @@ func NewManager(masterKey []byte, repo *store.Repository, vault *crypto.Envelope
 		signingSecret: mac.Sum(nil),
 		repo:          repo,
 		vault:         vault,
+		revoked:       make(map[string]int64),
 	}
+}
+
+// RevokeSession sperrt die Sitzung (JTI) bis zum Ablauf ihres Tokens (Logout).
+// Hinweis: Die Sperrliste liegt im Speicher; nach einem Server-Neustart gelten ungesperrte Tokens
+// höchstens noch SessionIdleTTL. Für "überall abmelden" dient die User.TokenVersion.
+func (m *Manager) RevokeSession(c *SessionClaims) {
+	if c == nil || c.JTI == "" {
+		return
+	}
+	m.revMu.Lock()
+	defer m.revMu.Unlock()
+	now := time.Now().Unix()
+	for jti, exp := range m.revoked {
+		if exp <= now {
+			delete(m.revoked, jti)
+		}
+	}
+	m.revoked[c.JTI] = c.ExpiresAt
+}
+
+func (m *Manager) isRevoked(jti string) bool {
+	if jti == "" {
+		return false
+	}
+	m.revMu.Lock()
+	defer m.revMu.Unlock()
+	exp, ok := m.revoked[jti]
+	return ok && exp > time.Now().Unix()
+}
+
+// ReissueSession stellt für eine bereits geprüfte Sitzung ein frisches Token aus (Refresh bzw. nach
+// Passwort-/MFA-Änderung). Die absolute Sitzungsobergrenze (sexp) bleibt unverändert.
+func (m *Manager) ReissueSession(old *SessionClaims) (*SessionClaims, string, error) {
+	u, err := m.repo.GetUserByID(old.Subject)
+	if err != nil || u.Disabled {
+		return nil, "", errors.New("sitzung ungültig")
+	}
+	return m.issueSessionUntil(u, old.SessionExp)
+}
+
+var (
+	dummyHashOnce sync.Once
+	dummyHash     string
+)
+
+// dummyPasswordHash liefert einen gültigen Argon2id-Hash, gegen den bei unbekannten Benutzern geprüft wird.
+func dummyPasswordHash() string {
+	dummyHashOnce.Do(func() {
+		raw := make([]byte, 16)
+		_, _ = rand.Read(raw)
+		dummyHash, _ = crypto.HashPassword(base64.RawURLEncoding.EncodeToString(raw))
+	})
+	return dummyHash
 }
 
 // AuthenticateLocal prüft Benutzername, Argon2id-Passwort und (falls aktiviert) den TOTP-Zweitfaktor.
 func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*SessionClaims, string, error) {
 	u, err := m.repo.FindUserByUsername(username)
 	if err != nil || u.Disabled || u.AuthSource != "local" {
+		// Gleiche Rechenzeit wie bei einem existierenden Konto: verhindert User-Enumeration per Timing.
+		crypto.VerifyPassword(password, dummyPasswordHash())
 		return nil, "", errors.New("ungültige Anmeldedaten")
 	}
 	if !crypto.VerifyPassword(password, u.PasswordHash) {
@@ -127,7 +212,7 @@ func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*Sessi
 			return nil, "", errors.New("ungültiger oder fehlender MFA/TOTP-Code")
 		}
 	}
-	return m.issueSession(u, 8*time.Hour)
+	return m.issueSessionUntil(u, 0)
 }
 
 // AuthenticateADLDAPS führt einen direkten TLS-1.2/1.3-geschützten LDAP-Simple-Bind gegen einen
@@ -284,14 +369,42 @@ func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
 	if err := json.Unmarshal(raw, &claims); err != nil {
 		return nil, err
 	}
-	if time.Now().Unix() >= claims.ExpiresAt {
+	now := time.Now().Unix()
+	if now >= claims.ExpiresAt || (claims.SessionExp > 0 && now >= claims.SessionExp) {
 		return nil, errors.New("sitzung abgelaufen")
+	}
+	if m.isRevoked(claims.JTI) {
+		return nil, errors.New("sitzung abgemeldet")
+	}
+	// Serverseitige Gültigkeitsprüfung: Konto muss existieren, aktiv sein und die Token-Version muss passen.
+	// Damit wirken Löschen, Sperren, Rollen-/Mandantenwechsel, Passwort- und MFA-Änderungen sofort.
+	if m.repo != nil {
+		u, uErr := m.repo.GetUserByID(claims.Subject)
+		if uErr != nil || u.Disabled || u.TokenVersion != claims.Ver {
+			return nil, errors.New("sitzung nicht mehr gültig")
+		}
 	}
 	return &claims, nil
 }
 
-func (m *Manager) issueSession(u *store.User, ttl time.Duration) (*SessionClaims, string, error) {
+// issueSessionUntil erzeugt ein kurzlebiges Token. sessionExp == 0 startet eine neue Sitzung (max. SessionMaxTTL),
+// sonst bleibt die absolute Obergrenze der bestehenden Sitzung erhalten.
+func (m *Manager) issueSessionUntil(u *store.User, sessionExp int64) (*SessionClaims, string, error) {
 	now := time.Now().UTC()
+	if sessionExp == 0 {
+		sessionExp = now.Add(SessionMaxTTL).Unix()
+	}
+	exp := now.Add(SessionIdleTTL).Unix()
+	if sessionExp < exp {
+		exp = sessionExp
+	}
+	if exp <= now.Unix() {
+		return nil, "", errors.New("sitzung abgelaufen")
+	}
+	jti := make([]byte, 16)
+	if _, err := rand.Read(jti); err != nil {
+		return nil, "", err
+	}
 	claims := &SessionClaims{
 		Subject:    u.ID,
 		Username:   u.Username,
@@ -300,7 +413,10 @@ func (m *Manager) issueSession(u *store.User, ttl time.Duration) (*SessionClaims
 		TenantRole: u.TenantRole,
 		AuthSource: u.AuthSource,
 		IssuedAt:   now.Unix(),
-		ExpiresAt:  now.Add(ttl).Unix(),
+		ExpiresAt:  exp,
+		JTI:        base64.RawURLEncoding.EncodeToString(jti),
+		Ver:        u.TokenVersion,
+		SessionExp: sessionExp,
 	}
 	tok, err := m.SignToken(claims)
 	return claims, tok, err

@@ -5,7 +5,7 @@
 ## 1. Übersicht der Verteilmodelle
 
 1. **`direct` (Agentless Push):** AutoCert installiert das Zertifikat direkt per HTTPS-REST-API oder SSH (ideal für Appliances im selben Netz/VPN).
-2. **`site_relay` (Kundennetz ohne VPN & ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` im Kundennetz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8444` und führt dort lokal im LAN die Push-Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
+2. **`site_relay` (Kundennetz ohne VPN & ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` im Kundennetz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8446` (Agent-Listener, mTLS-Client-Zertifikat Pflicht) und führt dort lokal im LAN die Push-Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
 3. **`agent_local` (Tier-0/Tier-1 Schutz):** Der `autocert-agent` läuft lokal als Windows-Dienst auf Domain Controllern, Exchange-, NPS- oder RDS-Servern. **AutoCert speichert keinerlei Domain-Admin-Zugangsdaten!**
 
 ---
@@ -51,7 +51,7 @@ Installation des Windows-Dienstes (PowerShell als Administrator):
 ```powershell
 New-Item -ItemType Directory -Path "C:\Program Files\AutoCert" -Force
 Copy-Item .\autocert-agent-windows-amd64.exe "C:\Program Files\AutoCert\autocert-agent.exe"
-sc.exe create AutoCertAgent binPath= "\"C:\Program Files\AutoCert\autocert-agent.exe\" --server https://autocert.firma.ch:8444 --agent-id <UUID> --cert C:\ProgramData\AutoCert\agent.crt --key C:\ProgramData\AutoCert\agent.key --ca C:\ProgramData\AutoCert\ca.crt" start= auto
+sc.exe create AutoCertAgent binPath= "\"C:\Program Files\AutoCert\autocert-agent.exe\" --server https://autocert.firma.ch:8446 --agent-id <UUID> --cert C:\ProgramData\AutoCert\agent.crt --key C:\ProgramData\AutoCert\agent.key --ca C:\ProgramData\AutoCert\ca.crt" start= auto
 Start-Service AutoCertAgent
 ```
 

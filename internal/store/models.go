@@ -31,7 +31,10 @@ type User struct {
 	GlobalRole       string             `json:"global_role,omitempty"`
 	TenantRole       string             `json:"tenant_role,omitempty"`
 	Disabled         bool               `json:"disabled"`
-	LastLoginAt      *time.Time         `json:"last_login_at,omitempty"`
+	// TokenVersion wird bei sicherheitsrelevanten Änderungen (Passwort, Rollen, Mandant, MFA, Sperre)
+	// serverseitig erhöht und macht alle zuvor ausgestellten Sitzungs-Tokens sofort ungültig.
+	TokenVersion int        `json:"token_version"`
+	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`
 	CreatedAt        time.Time          `json:"created_at"`
 }
 
@@ -188,8 +191,11 @@ type AgentJob struct {
 	AgentID           string          `json:"agent_id"`
 	JobType           string          `json:"job_type"` // deploy_cert, publish_crl, tls_probe, agent_update
 	ConnectorType     string          `json:"connector_type,omitempty"`
-	PayloadJSON       json.RawMessage `json:"payload_json"`
-	State             string          `json:"state"` // queued, leased, completed, failed
+	PayloadJSON       json.RawMessage `json:"payload_json,omitempty"`
+	// PayloadSealed hält die Nutzlast (inkl. Private Key & Zugangsdaten) mandantenverschlüsselt im Ruhezustand.
+	PayloadSealed *crypto.SealedBlob `json:"payload_sealed,omitempty"`
+	LeasedAt      *time.Time         `json:"leased_at,omitempty"`
+	State         string          `json:"state"` // queued, leased, completed, failed, expired
 	ResultMessage     string          `json:"result_message,omitempty"`
 	CreatedAt         time.Time       `json:"created_at"`
 	CompletedAt       *time.Time      `json:"completed_at,omitempty"`

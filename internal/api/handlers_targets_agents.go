@@ -465,13 +465,13 @@ func (p *Platform) handleAssignTargetCert(w http.ResponseWriter, r *http.Request
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.cert_assigned", "target", tg.ID, map[string]string{"cert_id": req.AssignedCertID})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, tg)
+	writeJSON(w, http.StatusOK, scrubTarget(tg))
 }
 
 // --- Agenten & Site-Relay 1-Klick-Onboarding ---
 
 func (p *Platform) handleListAgents(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, p.Repo.ListAgents(scope))
+	writeJSON(w, http.StatusOK, scrubAgents(p.Repo.ListAgents(scope)))
 }
 
 func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -493,9 +493,19 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 	if req.OSArch == "" {
 		req.OSArch = "windows/amd64"
 	}
+	// Ohne Client-Zertifikat kann sich ein Agent nicht authentisieren – die Ausstellung ist daher Pflicht.
+	if strings.TrimSpace(req.IssuingCAID) == "" {
+		writeError(w, http.StatusBadRequest, "Bitte eine ausstellende CA wählen: Jeder Agent benötigt ein mTLS-Client-Zertifikat")
+		return
+	}
 
 	agentID := store.NewUUID()
-	enrollURL := fmt.Sprintf("https://%s%s", p.Cfg.BaseDomain, p.Cfg.EnrollListenAddr)
+	// Der Agent spricht ausschliesslich den mTLS-Agent-Listener (Standard :8446) an – nicht den ACME-Port.
+	agentAddr := p.Cfg.AgentListenAddr
+	if strings.TrimSpace(agentAddr) == "" {
+		agentAddr = ":8446"
+	}
+	enrollURL := fmt.Sprintf("https://%s%s", p.Cfg.BaseDomain, agentAddr)
 	var mtlsThumb, certPEM, keyPEM, caChainPEM string
 
 	if strings.TrimSpace(req.IssuingCAID) != "" {
