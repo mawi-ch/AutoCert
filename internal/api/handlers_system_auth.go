@@ -165,6 +165,7 @@ func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, clai
 		"stage":                 version.Stage,
 		"db_encryption_enabled": p.Vault.IsEncryptionEnabled(),
 		"postgres_connected":    p.Repo.HasPostgres(),
+		"storage_backend":       p.Repo.StorageBackend(),
 		"is_superadmin":         claims.GlobalRole == "GlobalSuperAdmin",
 		"modules": map[string]bool{
 			"public_acme_enabled":  p.Repo.IsPublicACMEEnabled(),

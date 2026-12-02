@@ -40,6 +40,24 @@ import (
 )
 
 func main() {
+	if len(os.Args) >= 3 && os.Args[1] == "--service" {
+		if err := handleServiceCommand(os.Args[2]); err != nil {
+			log.Fatalf("Service-Befehl fehlgeschlagen: %v", err)
+		}
+		return
+	}
+	if isWindowsService() {
+		if err := runAsWindowsService(runServer); err != nil {
+			log.Fatalf("Windows-Dienst Fehler: %v", err)
+		}
+		return
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	runServer(ctx)
+}
+
+func runServer(ctx context.Context) {
 	log.Printf("Starte AutoCert Server %s ...", version.Version)
 
 	cfg, err := config.LoadServerConfig()
@@ -63,11 +81,11 @@ func main() {
 
 	auditLog := audit.NewLogger(cfg.SyslogAddr, cfg.SyslogFormat)
 
-	// Produktive PostgreSQL-17-Anbindung aktivieren (falls AUTOCERT_DATABASE_URL gesetzt ist)
-	var pgBackend *store.PostgresBackend
+	// Produktive PostgreSQL-17-Anbindung aktivieren (falls AUTOCERT_DATABASE_URL gesetzt ist),
+	// sonst eingebettetes Pure-Go SQLite (WAL) für nativen Einzelserver-Betrieb auf Windows & Linux.
 	if cfg.DatabaseURL != "" {
 		pgCtx, pgCancel := context.WithTimeout(context.Background(), 20*time.Second)
-		pgBackend, err = store.NewPostgresBackend(pgCtx, cfg.DatabaseURL)
+		pgBackend, err := store.NewPostgresBackend(pgCtx, cfg.DatabaseURL)
 		pgCancel()
 		if err != nil {
 			log.Fatalf("PostgreSQL-17 Verbindungsfehler: %v", err)
@@ -81,6 +99,26 @@ func main() {
 		}
 		attachCancel()
 		log.Printf("[PostgreSQL 17] Verbunden (DB-Feldverschlüsselung aktiv=%v)", vault.IsEncryptionEnabled())
+	} else {
+		sqlitePath := os.Getenv("AUTOCERT_SQLITE_PATH")
+		if sqlitePath == "" {
+			sqlitePath = filepath.Join(cfg.DataDir, "autocert.db")
+		}
+		sqCtx, sqCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		sqBackend, err := store.NewSQLiteBackend(sqCtx, sqlitePath)
+		sqCancel()
+		if err != nil {
+			log.Fatalf("SQLite Verbindungsfehler (%s): %v", sqlitePath, err)
+		}
+		defer sqBackend.Close()
+
+		attachCtx, attachCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if err := repo.AttachSQLite(attachCtx, sqBackend, auditLog); err != nil {
+			attachCancel()
+			log.Fatalf("SQLite-Zustandsinitialisierung fehlgeschlagen: %v", err)
+		}
+		attachCancel()
+		log.Printf("[SQLite WAL] Verbunden auf %s (DB-Feldverschlüsselung aktiv=%v)", sqlitePath, vault.IsEncryptionEnabled())
 	}
 
 	if err := bootstrapInitialAdminAndTenant(cfg, repo, auditLog); err != nil {
@@ -209,9 +247,6 @@ func main() {
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog)
 	sched.Start(ctx)

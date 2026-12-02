@@ -633,26 +633,52 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
 
       {/* ==================== 3. AD-CS / OFFLINE-ROOT SUB-CA AKTIVIERUNG ==================== */}
       {subTab === "adcs" && (
-        <div className="max-w-3xl p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-          <h3 className="text-lg font-bold">
-            {tr(lang, "Externe Sub-CA aktivieren (XCA / OpenSSL / Easy-RSA / AD CS)", "Activate External Sub-CA (XCA / OpenSSL / Easy-RSA / AD CS)")}
-          </h3>
-          <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-xs text-slate-700 dark:text-slate-300 space-y-1">
-            <div className="font-semibold text-sky-800 dark:text-sky-200">
-              {tr(lang, "Hinweis zum Signieren des Sub-CA-CSR:", "Note on Signing the Sub-CA CSR:")}
-            </div>
-            <p>
-              {tr(
-                lang,
-                "• XCA (GUI): CSR importieren → Vorlage „[default] CA“ wählen (Basic Constraints: CA=true, Key Usage: Certificate Sign + CRL Sign) → als PEM exportieren. • OpenSSL / Easy-RSA: „sign-req ca autocert-subca“. • Microsoft AD CS: „certreq -submit -attrib CertificateTemplate:SubCA“.",
-                "• XCA (GUI): Import CSR → choose template “[default] CA” (Basic Constraints: CA=true, Key Usage: Certificate Sign + CRL Sign) → export PEM. • OpenSSL / Easy-RSA: “sign-req ca autocert-subca”. • Microsoft AD CS: “certreq -submit -attrib CertificateTemplate:SubCA”."
-              )}
+        <div className="max-w-5xl p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
+          <div>
+            <h3 className="text-lg font-bold">
+              {tr(lang, "Externe Sub-CA aktivieren (XCA / OpenSSL / Easy-RSA / AD CS)", "Activate External Sub-CA (XCA / OpenSSL / Easy-RSA / AD CS)")}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {tr(lang, "So signierst du den in AutoCert erzeugten Sub-CA-CSR mit deiner bestehenden Root-CA:", "How to sign the AutoCert Sub-CA CSR with your existing Root CA:")}
             </p>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="p-4 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2">
+              <div className="font-bold text-sky-800 dark:text-sky-200">1. XCA (Desktop GUI)</div>
+              <ol className="list-decimal list-inside space-y-1 text-slate-700 dark:text-slate-300">
+                <li>{tr(lang, "CSR unter „Certificate Signing Requests“ importieren", "Import CSR under Certificate Signing Requests")}</li>
+                <li>{tr(lang, "Rechtsklick → Sign → Vorlage „[default] CA“ wählen", "Right-click → Sign → Template “[default] CA”")}</li>
+                <li>{tr(lang, "Als PEM (.crt) exportieren", "Export certificate as PEM (.crt)")}</li>
+              </ol>
+            </div>
+            <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 space-y-2">
+              <div className="font-bold text-emerald-800 dark:text-emerald-200">2. OpenSSL / Easy-RSA</div>
+              <p className="text-slate-600 dark:text-slate-300">
+                {tr(lang, "CSR als CA-Zertifikat signieren:", "Sign CSR as CA certificate:")}
+              </p>
+              <code className="block p-2 rounded-lg bg-slate-950 text-emerald-300 font-mono text-[11px] break-all">
+                easyrsa sign-req ca autocert-subca
+              </code>
+            </div>
+            <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 space-y-2">
+              <div className="font-bold text-amber-900 dark:text-amber-200">3. Microsoft AD CS</div>
+              <p className="text-slate-600 dark:text-slate-300">
+                {tr(lang, "Per certreq einreichen:", "Submit via certreq:")}
+              </p>
+              <code className="block p-2 rounded-lg bg-slate-950 text-amber-200 font-mono text-[11px] break-all">
+                certreq -submit -attrib &quot;CertificateTemplate:SubCA&quot; subca.csr subca.cer
+              </code>
+            </div>
+          </div>
+
           {pendingCSRCAs.length === 0 ? (
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Aktuell wartet keine Sub-CA im Status <code>pending_csr</code> auf Aktivierung. Du kannst unter{" "}
-              <em>Interne PKI</em> jederzeit einen neuen Sub-CA-CSR für deine bestehende Unternehmens-Root-CA erzeugen.
+              {tr(
+                lang,
+                "Aktuell wartet keine Sub-CA im Status pending_csr auf Aktivierung. Du kannst unter Interne CA → Root- & Sub-CA einrichten jederzeit einen neuen Sub-CA-CSR erzeugen.",
+                "No Sub-CA is currently awaiting activation (pending_csr). You can generate a new Sub-CA CSR anytime under Internal CA → Root & Sub-CA Setup."
+              )}
             </p>
           ) : (
             <form onSubmit={handleActivateSubCA} className="space-y-4">

@@ -272,62 +272,61 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
       {/* ==================== SUB-TAB 1: DNS-01 TEMPLATES & CNAME ==================== */}
       {subTab === "dns" && (
         <div className="space-y-6">
-          {/* Grafische Erklärung: Direkt-API vs. CNAME-Delegation */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <Globe className="w-4 h-4 text-sky-500" />
-                {tr(lang, "Wie funktioniert DNS-01? (Direkt-API vs. CNAME-Delegation)", "How Does DNS-01 Work? (Direct API vs. CNAME Delegation)")}
+          {/* 1. Ganz oben sofort sichtbar: Eingerichtete DNS-01 Provider */}
+          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <h3 className="text-base font-bold">
+                {tr(lang, "Eingerichtete DNS-01 Provider", "Configured DNS-01 Providers")} ({providers.length})
               </h3>
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                {tr(lang, "Kein Port 80/443 eingehend nötig", "No Inbound Port 80/443 Needed")}
-              </span>
+              <a
+                href="#dns-provider-setup"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+              >
+                + {tr(lang, "Neuen DNS-Provider einrichten", "Add New DNS Provider")}
+              </a>
             </div>
-            <div className="overflow-x-auto">
-              <svg viewBox="0 0 920 155" className="w-full min-w-[680px] h-auto select-none">
-                <defs>
-                  <marker id="dnsArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-                    <path d="M0,0 L7,3.5 L0,7 Z" fill="#0284c7" />
-                  </marker>
-                  <marker id="dnsArrG" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-                    <path d="M0,0 L7,3.5 L0,7 Z" fill="#059669" />
-                  </marker>
-                </defs>
-                <rect x="12" y="20" width="205" height="112" rx="12" className="fill-sky-50 dark:fill-sky-950/40 stroke-sky-500" strokeWidth="1.6" />
-                <text x="26" y="45" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">AutoCert Server</text>
-                <text x="26" y="65" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Ausgehend :443 HTTPS", "Outbound :443 HTTPS")}</text>
-                <text x="26" y="84" className="fill-slate-700 dark:fill-slate-300 text-[10px]">1. {tr(lang, "TXT-Challenge via API setzen", "Set TXT challenge via API")}</text>
-                <text x="26" y="101" className="fill-slate-700 dark:fill-slate-300 text-[10px]">2. {tr(lang, "ACME CA prüft TXT-Record", "ACME CA verifies TXT record")}</text>
-                <text x="26" y="118" className="fill-slate-700 dark:fill-slate-300 text-[10px]">3. {tr(lang, "Wildcard-Cert empfangen", "Receive wildcard certificate")}</text>
-
-                <rect x="295" y="12" width="305" height="58" rx="10" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70" />
-                <text x="310" y="33" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-bold">
-                  {tr(lang, "Weg A: Direkt-API (Cloudflare, Route53, Hetzner…)", "Path A: Direct API (Cloudflare, Route53, Hetzner…)")}
-                </text>
-                <text x="310" y="51" className="fill-slate-600 dark:fill-slate-400 text-[10px] font-mono">_acme-challenge.app.example.org → TXT</text>
-
-                <rect x="295" y="82" width="305" height="60" rx="10" className="fill-amber-50/70 dark:fill-amber-950/20 stroke-amber-500/70" />
-                <text x="310" y="102" className="fill-amber-800 dark:fill-amber-300 text-[11px] font-bold">
-                  {tr(lang, "Weg B: CNAME-Delegation (DNS-Provider ohne API)", "Path B: CNAME Delegation (DNS Providers without API)")}
-                </text>
-                <text x="310" y="119" className="fill-slate-700 dark:fill-slate-300 text-[10px] font-mono">_acme-challenge.app.example.org (CNAME)</text>
-                <text x="310" y="133" className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono">↳ acme.example.com (AutoCert API-Zone)</text>
-
-                <rect x="680" y="20" width="225" height="112" rx="12" className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700" />
-                <text x="696" y="45" className="fill-slate-800 dark:fill-slate-100 text-[12px] font-bold">Let&apos;s Encrypt / ZeroSSL</text>
-                <text x="696" y="66" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Fragt öffentliches DNS ab,", "Queries public DNS,")}</text>
-                <text x="696" y="82" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "folgt CNAME automatisch.", "follows CNAME automatically.")}</text>
-                <text x="696" y="106" className="fill-emerald-700 dark:fill-emerald-400 text-[10px] font-semibold">✓ {tr(lang, "Funktioniert auch für Intranet-Server", "Works for internal-only servers")}</text>
-
-                <line x1="217" y1="54" x2="291" y2="41" stroke="#059669" strokeWidth="1.8" markerEnd="url(#dnsArrG)" />
-                <line x1="217" y1="95" x2="291" y2="110" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#dnsArr)" />
-                <line x1="600" y1="41" x2="676" y2="58" stroke="#059669" strokeWidth="1.8" markerEnd="url(#dnsArrG)" />
-                <line x1="600" y1="112" x2="676" y2="90" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#dnsArr)" />
-              </svg>
-            </div>
+            {providers.length === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {tr(lang, "Noch kein DNS-01 Provider in diesem Mandanten hinterlegt. Wähle unten einen Provider aus.", "No DNS-01 provider configured in this tenant yet. Select a provider below.")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                      <th className="py-2">{tr(lang, "Name", "Name")}</th>
+                      <th className="py-2">{tr(lang, "Treiber", "Driver")}</th>
+                      <th className="py-2">{tr(lang, "CNAME-Alias-Zone", "CNAME Alias Zone")}</th>
+                      <th className="py-2">{tr(lang, "DB-Schutz", "DB Protection")}</th>
+                      <th className="py-2">{tr(lang, "Aktion", "Action")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {providers.map((p) => (
+                      <tr key={p.id}>
+                        <td className="py-3 font-semibold">{p.name}</td>
+                        <td className="py-3 font-mono text-xs text-sky-500 dark:text-sky-400">{p.provider_code}</td>
+                        <td className="py-3 font-mono text-xs">
+                          {p.challenge_alias_domain || <span className="text-slate-500">{tr(lang, "Direktmodus", "Direct Mode")}</span>}
+                        </td>
+                        <td className="py-3 text-xs">{p.storage_mode}</td>
+                        <td className="py-3">
+                          <button
+                            onClick={() => handleDeleteProvider(p.id)}
+                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div id="dns-provider-setup" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left: Provider Catalog */}
             <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
               <div>
@@ -576,46 +575,59 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
             )}
           </div>
 
-          {/* Configured DNS Providers List */}
-          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <h3 className="text-base font-bold mb-3">Gespeicherte DNS-01 API-Provider ({providers.length})</h3>
-            {providers.length === 0 ? (
-              <p className="text-sm text-slate-400">Noch kein DNS-01 Provider in diesem Mandanten hinterlegt.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-xs text-slate-400 border-b border-slate-800">
-                      <th className="py-2">Name</th>
-                      <th className="py-2">Treiber</th>
-                      <th className="py-2">CNAME-Alias-Zone</th>
-                      <th className="py-2">DB-Schutz</th>
-                      <th className="py-2">Aktion</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {providers.map((p) => (
-                      <tr key={p.id}>
-                        <td className="py-3 font-semibold">{p.name}</td>
-                        <td className="py-3 font-mono text-xs text-sky-400">{p.provider_code}</td>
-                        <td className="py-3 font-mono text-xs">
-                          {p.challenge_alias_domain || <span className="text-slate-500">Direktmodus</span>}
-                        </td>
-                        <td className="py-3 text-xs">{p.storage_mode}</td>
-                        <td className="py-3">
-                          <button
-                            onClick={() => handleDeleteProvider(p.id)}
-                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          {/* Grafische Erklärung: Direkt-API vs. CNAME-Delegation */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <Globe className="w-4 h-4 text-sky-500" />
+                {tr(lang, "Wie funktioniert DNS-01? (Direkt-API vs. CNAME-Delegation)", "How Does DNS-01 Work? (Direct API vs. CNAME Delegation)")}
+              </h3>
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                {tr(lang, "Kein Port 80/443 eingehend nötig", "No Inbound Port 80/443 Needed")}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <svg viewBox="0 0 920 155" className="w-full min-w-[680px] h-auto select-none">
+                <defs>
+                  <marker id="dnsArr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                    <path d="M0,0 L7,3.5 L0,7 Z" fill="#0284c7" />
+                  </marker>
+                  <marker id="dnsArrG" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                    <path d="M0,0 L7,3.5 L0,7 Z" fill="#059669" />
+                  </marker>
+                </defs>
+                <rect x="12" y="20" width="205" height="112" rx="12" className="fill-sky-50 dark:fill-sky-950/40 stroke-sky-500" strokeWidth="1.6" />
+                <text x="26" y="45" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">AutoCert Server</text>
+                <text x="26" y="65" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Ausgehend :443 HTTPS", "Outbound :443 HTTPS")}</text>
+                <text x="26" y="84" className="fill-slate-700 dark:fill-slate-300 text-[10px]">1. {tr(lang, "TXT-Challenge via API setzen", "Set TXT challenge via API")}</text>
+                <text x="26" y="101" className="fill-slate-700 dark:fill-slate-300 text-[10px]">2. {tr(lang, "ACME CA prüft TXT-Record", "ACME CA verifies TXT record")}</text>
+                <text x="26" y="118" className="fill-slate-700 dark:fill-slate-300 text-[10px]">3. {tr(lang, "Wildcard-Cert empfangen", "Receive wildcard certificate")}</text>
+
+                <rect x="295" y="12" width="305" height="58" rx="10" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70" />
+                <text x="310" y="33" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-bold">
+                  {tr(lang, "Weg A: Direkt-API (Cloudflare, Route53, Hetzner…)", "Path A: Direct API (Cloudflare, Route53, Hetzner…)")}
+                </text>
+                <text x="310" y="51" className="fill-slate-600 dark:fill-slate-400 text-[10px] font-mono">_acme-challenge.app.example.org → TXT</text>
+
+                <rect x="295" y="82" width="305" height="60" rx="10" className="fill-amber-50/70 dark:fill-amber-950/20 stroke-amber-500/70" />
+                <text x="310" y="102" className="fill-amber-800 dark:fill-amber-300 text-[11px] font-bold">
+                  {tr(lang, "Weg B: CNAME-Delegation (DNS-Provider ohne API)", "Path B: CNAME Delegation (DNS Providers without API)")}
+                </text>
+                <text x="310" y="119" className="fill-slate-700 dark:fill-slate-300 text-[10px] font-mono">_acme-challenge.app.example.org (CNAME)</text>
+                <text x="310" y="133" className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono">↳ acme.example.com (AutoCert API-Zone)</text>
+
+                <rect x="680" y="20" width="225" height="112" rx="12" className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700" />
+                <text x="696" y="45" className="fill-slate-800 dark:fill-slate-100 text-[12px] font-bold">Let&apos;s Encrypt / ZeroSSL</text>
+                <text x="696" y="66" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Fragt öffentliches DNS ab,", "Queries public DNS,")}</text>
+                <text x="696" y="82" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "folgt CNAME automatisch.", "follows CNAME automatically.")}</text>
+                <text x="696" y="106" className="fill-emerald-700 dark:fill-emerald-400 text-[10px] font-semibold">✓ {tr(lang, "Funktioniert auch für Intranet-Server", "Works for internal-only servers")}</text>
+
+                <line x1="217" y1="54" x2="291" y2="41" stroke="#059669" strokeWidth="1.8" markerEnd="url(#dnsArrG)" />
+                <line x1="217" y1="95" x2="291" y2="110" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#dnsArr)" />
+                <line x1="600" y1="41" x2="676" y2="58" stroke="#059669" strokeWidth="1.8" markerEnd="url(#dnsArrG)" />
+                <line x1="600" y1="112" x2="676" y2="90" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#dnsArr)" />
+              </svg>
+            </div>
           </div>
         </div>
       )}

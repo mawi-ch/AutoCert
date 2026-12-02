@@ -38,3 +38,26 @@ AutoCert speichert sämtliche Daten transaktional in **PostgreSQL 17** und unter
 1. **OS-Sicherheitsupdates:** `deploy/linux-vm/host-hardening.sh` aktiviert `unattended-upgrades` und `ufw`.
 2. **Container-Updates mit Rollback-Garantie:** `deploy/linux-vm/autocert-update.sh` zieht vor jedem Update automatisch ein AES-256-verschlüsseltes PostgreSQL-Backup und führt bei fehlgeschlagenem `/healthz`-Check sofort ein Rollback auf das vorherige Container-Image durch.
 3. **Agent-Auto-Updates:** Alle `autocert-agent`-Instanzen verifizieren vor einem Update verpflichtend den **SHA-256-Digest** sowie die **Ed25519-Signatur** und testen das neue Binary per `--self-test`.
+
+
+---
+
+## 5. Nativer Betrieb ohne Docker (Pure-Go SQLite auf Linux & Windows)
+
+AutoCert benötigt im Einzelserver-Betrieb **kein Docker und keinen externen Datenbankserver**. Wenn `AUTOCERT_DATABASE_URL` leer bleibt, nutzt AutoCert automatisch eine eingebettete **Pure-Go SQLite-Datenbank (WAL-Modus)** unter `data/autocert.db` (konfigurierbar über `AUTOCERT_SQLITE_PATH`) und lädt eine `.env`-Datei automatisch aus dem Arbeits- oder Binary-Verzeichnis.
+
+### Linux (systemd-Dienst)
+1. Binary (`autocert-server`) sowie `deploy/systemd/autocert.service` nach `/opt/autocert/` kopieren.
+2. Service-Benutzer anlegen und Verzeichnisrechte härten:
+   `sudo useradd -r -s /usr/sbin/nologin autocert && sudo chown -R autocert:autocert /opt/autocert`
+3. `.env` in `/opt/autocert/.env` anlegen (`AUTOCERT_DATABASE_URL` leer lassen für SQLite).
+4. Dienst aktivieren:
+   `sudo cp deploy/systemd/autocert.service /etc/systemd/system/ && sudo systemctl enable --now autocert`
+
+### Windows Server (Nativer Windows-Dienst)
+1. `autocert-server.exe` und `.env` in einen geschützten Ordner (z. B. `C:\Program Files\AutoCert\`) legen (`AUTOCERT_DATABASE_URL` leer lassen für SQLite).
+2. Als Administrator installieren & starten:
+   - `autocert-server.exe --service install`
+   - `sc start AutoCert`
+   *(Deinstallation: `sc stop AutoCert` und `autocert-server.exe --service uninstall`)*
+3. Windows-Firewall für die benötigten Ports öffnen (z. B. `:8443` Admin, `:8444` ACME/Agent, `:8080` CRL/OCSP, optional `:8445` Win-CA).

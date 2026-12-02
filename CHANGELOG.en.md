@@ -5,6 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.3-alpha] – 2026-12-02
+
+### Added
+- **Native Windows & Linux Support with Pure-Go SQLite (`internal/store/sqlite.go`, `envfile.go`, `service_windows.go`, `deploy/systemd/autocert.service`):** AutoCert runs without Docker or an external database server using embedded SQLite (WAL mode, `data/autocert.db`), automatic `.env` loading, native Windows Service support (`autocert-server.exe --service install`), a `systemd` unit, and updated Chapter 1 installation docs.
+- **Step-by-Step Quickstart Wizard (`QuickstartModal.tsx`):** Guided 4-step onboarding wizard shown on first login (and accessible anytime from the topbar *Quickstart* button), tailored to the user's selected goals.
+
+### Changed
+- **Cleaner PKI & DNS Views:**
+  - *Public SSL / DNS (Tab 1):* Configured DNS-01 providers are now prominently displayed at the top.
+  - *Internal CA:* Split into 3 clear sub-tabs (*1. CAs & Issue Cert*, *2. Root & Sub-CA Setup*, *3. Internal ACME (EAB)*).
+  - *Sub-CA CSR Signing Guide (`VaultAndCRLView.tsx`):* Redesigned as 3 side-by-side cards for **XCA (GUI)**, **OpenSSL / Easy-RSA**, and **Microsoft AD CS**.
+
+---
+
 ## [0.9.2-alpha] – 2026-12-01
 
 ### Added

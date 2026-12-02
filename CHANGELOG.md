@@ -10,6 +10,20 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
+## [0.9.3-alpha] – 2026-12-02
+
+### Hinzugefügt (Added)
+- **Nativer Windows- & Linux-Betrieb mit Pure-Go SQLite (`internal/store/sqlite.go`, `envfile.go`, `service_windows.go`, `deploy/systemd/autocert.service`):** AutoCert läuft ohne Docker und ohne externen Datenbank-Server mit eingebetteter SQLite-WAL-Datenbank (`data/autocert.db`), automatischem `.env`-Loader, nativem Windows-Dienst (`autocert-server.exe --service install`) und `systemd`-Unit sowie aktualisierter Installationsanleitung (Kapitel 1).
+- **Step-by-Step Quickstart-Assistent (`QuickstartModal.tsx`):** Geführter 4-Schritte-Einrichtungsassistent beim ersten Login (und jederzeit über den Topbar-Button *Quickstart*), angepasst an die gewählten Ziele (*Öffentl. SSL*, *Interne PKI*, *Windows AD*, *Rollout & Monitoring*).
+
+### Verbessert (Changed)
+- **Aufgeräumte UI-Ansichten:**
+  - *Öffentl. SSL / DNS (Seite 1):* Eingerichtete DNS-01 Provider stehen nun prominent ganz oben.
+  - *Interne CA:* Klare Aufteilung in 3 Sub-Tabs (*1. CAs & Zertifikat ausstellen*, *2. Root- & Sub-CA einrichten*, *3. Interner ACME (EAB)*).
+  - *Sub-CA CSR-Signaturhilfe (`VaultAndCRLView.tsx`):* 3 übersichtliche Karten für **XCA (GUI)**, **OpenSSL / Easy-RSA** und **Microsoft AD CS**.
+
+---
+
 ## [0.9.2-alpha] – 2026-12-01
 
 ### Hinzugefügt (Added)

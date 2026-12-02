@@ -23,12 +23,13 @@ var validSlugRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 // Repository bietet mandantenisolierten Zugriff auf alle Domänenobjekte mit produktiver
 // PostgreSQL-17-Persistenz (sowie optionalem Datei-Fallback für isolierte Unit-Tests).
 type Repository struct {
-	mu       sync.RWMutex
-	vault    *crypto.EnvelopeVault
-	dataPath string
-	pg       *PostgresBackend
-	auditLog *audit.Logger
-	state    persistedState
+	mu          sync.RWMutex
+	vault       *crypto.EnvelopeVault
+	dataPath    string
+	backend     StateBackend
+	backendType string
+	auditLog    *audit.Logger
+	state       persistedState
 }
 
 type persistedState struct {
@@ -135,19 +136,29 @@ func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, er
 
 // AttachPostgres aktiviert die dauerhafte PostgreSQL-17-Speicherung und lädt vorhandene Daten + Audit-Kette.
 func (r *Repository) AttachPostgres(ctx context.Context, pg *PostgresBackend, auditLog *audit.Logger) error {
+	return r.attachBackend(ctx, pg, "postgres", auditLog)
+}
+
+// AttachSQLite aktiviert die eingebettete Pure-Go-SQLite-Speicherung (ideal für nativen Windows-/Linux-Betrieb).
+func (r *Repository) AttachSQLite(ctx context.Context, sq *SQLiteBackend, auditLog *audit.Logger) error {
+	return r.attachBackend(ctx, sq, "sqlite", auditLog)
+}
+
+func (r *Repository) attachBackend(ctx context.Context, b StateBackend, kind string, auditLog *audit.Logger) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.pg = pg
+	r.backend = b
+	r.backendType = kind
 	r.auditLog = auditLog
 
-	rawState, rawAudit, encEnabled, found, err := pg.LoadState(ctx)
+	rawState, rawAudit, encEnabled, found, err := b.LoadState(ctx)
 	if err != nil {
 		return err
 	}
 	if found && len(rawState) > 0 {
 		loaded := newEmptyState()
 		if err := json.Unmarshal(rawState, &loaded); err != nil {
-			return fmt.Errorf("fehler beim Dekodieren des PostgreSQL-Zustands: %w", err)
+			return fmt.Errorf("fehler beim Dekodieren des %s-Zustands: %w", kind, err)
 		}
 		loaded.ensureMaps()
 		r.state = loaded
@@ -167,7 +178,19 @@ func (r *Repository) AttachPostgres(ctx context.Context, pg *PostgresBackend, au
 func (r *Repository) HasPostgres() bool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return r.pg != nil
+	return r.backendType == "postgres"
+}
+
+func (r *Repository) StorageBackend() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.backendType != "" {
+		return r.backendType
+	}
+	if r.dataPath != "" {
+		return "json_file"
+	}
+	return "memory"
 }
 
 // SyncAudit speichert neu hinzugekommene Audit-Einträge dauerhaft in PostgreSQL.
@@ -1359,14 +1382,14 @@ func (r *Repository) ExportSnapshot() ([]byte, error) {
 }
 
 func (r *Repository) persistLocked() error {
-	if r.pg != nil {
+	if r.backend != nil {
 		var auditEntries []audit.Entry
 		if r.auditLog != nil {
 			auditEntries = r.auditLog.All()
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := r.pg.SaveState(ctx, r.vault.IsEncryptionEnabled(), &r.state, auditEntries); err != nil {
+		if err := r.backend.SaveState(ctx, r.vault.IsEncryptionEnabled(), &r.state, auditEntries); err != nil {
 			return err
 		}
 	}

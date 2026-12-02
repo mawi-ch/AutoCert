@@ -1,0 +1,24 @@
+[Unit]
+Description=AutoCert Enterprise PKI & ACME Automation Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=autocert
+Group=autocert
+WorkingDirectory=/opt/autocert
+EnvironmentFile=/opt/autocert/.env
+ExecStart=/opt/autocert/autocert-server
+Restart=on-failure
+RestartSec=5s
+
+# Härtung
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/autocert/data /opt/autocert/backups /opt/autocert/secrets
+
+[Install]
+WantedBy=multi-user.target

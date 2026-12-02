@@ -68,8 +68,9 @@ type ServerConfig struct {
 	SyslogFormat        string
 }
 
-// LoadServerConfig lädt und validiert die Server-Konfiguration aus Umgebungsvariablen.
+// LoadServerConfig lädt und validiert die Server-Konfiguration aus Umgebungsvariablen (inkl. optionaler .env-Datei).
 func LoadServerConfig() (*ServerConfig, error) {
+	LoadDotEnv()
 	cfg := &ServerConfig{
 		Env:                      getEnv("AUTOCERT_ENV", "production"),
 		BaseDomain:               getEnv("AUTOCERT_BASE_DOMAIN", "localhost"),

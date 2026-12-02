@@ -51,6 +51,7 @@ export interface SystemInfo {
   stage: string;
   db_encryption_enabled: boolean;
   postgres_connected: boolean;
+  storage_backend?: string;
   is_superadmin: boolean;
   modules?: {
     public_acme_enabled: boolean;

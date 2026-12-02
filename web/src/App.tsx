@@ -30,6 +30,7 @@ import {
   Laptop,
   Users,
   Clock,
+  Compass,
 } from "lucide-react";
 import PublicACMEView from "./PublicACMEView";
 import VaultAndCRLView from "./VaultAndCRLView";
@@ -39,6 +40,7 @@ import { FirewallMatrixView } from "./FirewallMatrixView";
 import { ADAutoEnrollmentView } from "./ADAutoEnrollmentView";
 import { UsersAndRBACView } from "./UsersAndRBACView";
 import { HelpAndChangelogModal } from "./HelpAndChangelogModal";
+import { QuickstartModal } from "./QuickstartModal";
 import {
   apiRequest,
   asArray,
@@ -77,7 +79,9 @@ export default function App() {
   );
   const t = (de: string, en: string) => (lang === "de" ? de : en);
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
+  const [pkiSubTab, setPkiSubTab] = useState<"overview" | "setup" | "eab">("overview");
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
+  const [quickstartOpen, setQuickstartOpen] = useState<boolean>(false);
   const [fwHint, setFwHint] = useState<string | null>(
     () => localStorage.getItem("autocert_fw_ack_reason")
   );
@@ -199,9 +203,15 @@ export default function App() {
         setSummary(sum);
         const safeCAs = asArray(caList);
         setCas(safeCAs);
-        setCerts(asArray(certList));
-        setTargets(asArray(tgList));
+        const safeCerts = asArray(certList);
+        const safeTargets = asArray(tgList);
+        setCerts(safeCerts);
+        setTargets(safeTargets);
         setAudits(asArray(auList));
+
+        if (!localStorage.getItem("autocert_quickstart_done") && safeCAs.length === 0 && safeCerts.length === 0 && safeTargets.length === 0) {
+          setQuickstartOpen(true);
+        }
 
         const activeSub = safeCAs.find((c) => c.ca_type !== "root" && c.status === "active");
         if (activeSub) {
@@ -650,7 +660,7 @@ export default function App() {
                 {lang.toUpperCase()}
               </button>
               <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
-                v0.9.2-alpha
+                v0.9.3-alpha
               </span>
             </div>
           </div>
@@ -894,11 +904,15 @@ export default function App() {
               ))}
             </select>
 
-            {sys?.postgres_connected && (
+            {sys?.postgres_connected ? (
               <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">
                 <Database className="w-3.5 h-3.5" /> PostgreSQL 17
               </span>
-            )}
+            ) : sys?.storage_backend === "sqlite" ? (
+              <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">
+                <Database className="w-3.5 h-3.5" /> SQLite (WAL)
+              </span>
+            ) : null}
 
             {sys?.db_encryption_enabled ? (
               <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30">
@@ -912,6 +926,12 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setQuickstartOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 cursor-pointer"
+            >
+              <Compass className="w-3.5 h-3.5" /> Quickstart
+            </button>
             <button
               onClick={() => setHelpOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-semibold hover:bg-sky-500/20 cursor-pointer"
@@ -1238,7 +1258,49 @@ export default function App() {
           {/* ==================== TAB 3: PKI & CERTS ==================== */}
           {activeTab === "pki" && (
             <div className="space-y-6">
-              {/* Grafische 2-Tier PKI-Hierarchie */}
+              {/* Sub-Navigation für Interne CA */}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
+                    <Award className="w-6 h-6 text-sky-500" /> {t("Interne CA & Zertifikate", "Internal CA & Certificates")}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {t(
+                      "2-Tier-PKI-Verwaltung, Zertifikatsausstellung und interner ACME-Server (:8444) inkl. EAB-Tokens.",
+                      "2-tier PKI management, certificate issuance, and internal ACME server (:8444) with EAB tokens."
+                    )}
+                  </p>
+                </div>
+                <div className="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
+                  <button
+                    onClick={() => setPkiSubTab("overview")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      pkiSubTab === "overview" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    1. {t("CAs & Zertifikat ausstellen", "CAs & Issue Cert")} ({cas.length})
+                  </button>
+                  <button
+                    onClick={() => setPkiSubTab("setup")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      pkiSubTab === "setup" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    2. {t("Root- & Sub-CA einrichten", "Root & Sub-CA Setup")}
+                  </button>
+                  <button
+                    onClick={() => setPkiSubTab("eab")}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      pkiSubTab === "eab" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    3. {t("Interner ACME (EAB)", "Internal ACME (EAB)")}
+                  </button>
+                </div>
+              </div>
+
+              {/* Grafische 2-Tier PKI-Hierarchie (nur im Setup-Tab) */}
+              {pkiSubTab === "setup" && (
               <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold flex items-center gap-2">
@@ -1279,7 +1341,9 @@ export default function App() {
                   </svg>
                 </div>
               </div>
+              )}
 
+              {pkiSubTab === "setup" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Root CA */}
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -1406,8 +1470,10 @@ export default function App() {
                   )}
                 </div>
               </div>
+              )}
 
-              {/* CA List */}
+              {/* CA List (Sub-Tab overview) */}
+              {pkiSubTab === "overview" && (
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <h3 className="text-base font-bold mb-3">{t("Vorhandene CAs & Sperrlisten-Endpunkte (Port 8080)", "Existing CAs & Revocation Endpoints (Port 8080)")}</h3>
                 {cas.length === 0 ? (
@@ -1445,10 +1511,11 @@ export default function App() {
                   </div>
                 )}
               </div>
+              )}
 
-              {/* Issue Cert & EAB */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              {/* Issue Cert (overview) & EAB (eab) */}
+              {pkiSubTab === "overview" && (
+              <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
                   <h3 className="text-base font-bold mb-3">{t("Internes Zertifikat ausstellen", "Issue Internal Certificate")}</h3>
                   <form onSubmit={handleIssueInternalCert} className="space-y-3">
                     <select
@@ -1514,8 +1581,10 @@ export default function App() {
                     </button>
                   </form>
                 </div>
+              )}
 
-                <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              {pkiSubTab === "eab" && (
+                <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
                   <h3 className="text-base font-bold mb-3">{t("Interner ACME EAB-Generator (Synology / win-acme)", "Internal ACME EAB Generator (Synology / win-acme)")}</h3>
                   <form onSubmit={handleCreateEAB} className="space-y-3">
                     <select
@@ -1570,9 +1639,10 @@ export default function App() {
                     </div>
                   )}
                 </div>
-              </div>
+              )}
 
-              {/* Certificates Table */}
+              {/* Certificates Table (overview) */}
+              {pkiSubTab === "overview" && (
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <h3 className="text-base font-bold mb-3">{t("Ausgestellte Zertifikate", "Issued Certificates")} ({certs.length})</h3>
                 {certs.length === 0 ? (
@@ -1614,7 +1684,7 @@ export default function App() {
                                   onClick={() => handleRevokeCert(c.id)}
                                   className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold cursor-pointer"
                                 >
-                                  Widerrufen
+                                  {t("Widerrufen", "Revoke")}
                                 </button>
                               )}
                             </td>
@@ -1625,6 +1695,7 @@ export default function App() {
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 
@@ -2086,6 +2157,19 @@ export default function App() {
         </main>
       </div>
       <HelpAndChangelogModal open={helpOpen} lang={lang} onClose={() => setHelpOpen(false)} />
+      <QuickstartModal
+        open={quickstartOpen}
+        lang={lang}
+        mfaEnabled={me.totp_enabled}
+        casCount={cas.length}
+        certsCount={certs.length}
+        targetsCount={targets.length}
+        onNavigate={(tab) => setActiveTab(tab)}
+        onClose={(markDone) => {
+          if (markDone) localStorage.setItem("autocert_quickstart_done", "1");
+          setQuickstartOpen(false);
+        }}
+      />
     </div>
   );
 }
