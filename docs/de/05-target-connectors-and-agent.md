@@ -10,6 +10,10 @@
 
 ---
 
+**Agent-Authentisierung:** Beim Anlegen eines Agenten ist die Wahl einer ausstellenden CA Pflicht – AutoCert stellt ein eigenes mTLS-Client-Zertifikat aus. Auf Port `8446` wird jeder Aufruf geprüft: Zertifikatskette gegen die Mandanten-CAs (EKU `clientAuth`), Widerrufsstatus und Bindung des Zertifikats-Fingerabdrucks an die Agent-ID im URL-Pfad. Job-Nutzlasten (Private Key, Zugangsdaten) liegen verschlüsselt im Ruhezustand, werden erst bei der Auslieferung entschlüsselt und nach der Quittierung gelöscht; nie abgeholte Jobs verfallen nach 24 h.
+
+---
+
 ## 2. Konfiguration & Minimalberechtigungen der Konnektoren
 
 ### FortiGate (`fortigate`)
@@ -42,6 +46,12 @@
 ### NGINX & Apache (`ssh_nginx` / `ssh_apache`)
 - Überträgt Zertifikat & Schlüssel atomar mit Dateirecht `0600`, prüft vorab per `sudo nginx -t` bzw. `sudo apachectl configtest` und rollt bei fehlerhafter Konfiguration automatisch auf das vorherige Zertifikat zurück!
 - **Konfiguration:** `{"host": "10.0.20.15", "port": 22, "user": "autocert", "fullchain_path": "/etc/nginx/ssl/fullchain.pem", "privkey_path": "/etc/nginx/ssl/privkey.pem"}`
+
+---
+
+
+### Weitere Konnektoren
+Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMaster, Sophos SFOS, Synology DSM, F5 BIG-IP, WinRM-JEA sowie eine signierte Cloud-/Webhook-Schnittstelle stehen als geführte Vorlagen bereit; die benötigten Felder zeigt das WebGUI an.
 
 ---
 

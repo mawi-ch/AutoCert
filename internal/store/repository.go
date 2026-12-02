@@ -33,20 +33,20 @@ type Repository struct {
 }
 
 type persistedState struct {
-	Tenants      map[string]*Tenant               `json:"tenants"`
-	Users        map[string]*User                 `json:"users"`
-	CAs          map[string]*CertificateAuthority `json:"cas"`
-	DNSProviders map[string]*DNSProvider          `json:"dns_providers"`
-	ACMEAccounts map[string]*ACMEAccount          `json:"acme_accounts"`
-	Certificates map[string]*Certificate          `json:"certificates"`
-	EABTokens    map[string]*EABToken             `json:"eab_tokens"`
-	Publishers   map[string]*CRLPublisher         `json:"publishers"`
-	Agents       map[string]*Agent                `json:"agents"`
-	Targets      map[string]*Target               `json:"targets"`
-	AgentJobs    map[string]*AgentJob             `json:"agent_jobs"`
-	Endpoints     map[string]*MonitoredEndpoint    `json:"endpoints"`
-	Incidents     map[string]*Incident             `json:"incidents"`
-	AlertConfigs  map[string]*AlertChannelConfig   `json:"alert_configs"`
+	Tenants        map[string]*Tenant               `json:"tenants"`
+	Users          map[string]*User                 `json:"users"`
+	CAs            map[string]*CertificateAuthority `json:"cas"`
+	DNSProviders   map[string]*DNSProvider          `json:"dns_providers"`
+	ACMEAccounts   map[string]*ACMEAccount          `json:"acme_accounts"`
+	Certificates   map[string]*Certificate          `json:"certificates"`
+	EABTokens      map[string]*EABToken             `json:"eab_tokens"`
+	Publishers     map[string]*CRLPublisher         `json:"publishers"`
+	Agents         map[string]*Agent                `json:"agents"`
+	Targets        map[string]*Target               `json:"targets"`
+	AgentJobs      map[string]*AgentJob             `json:"agent_jobs"`
+	Endpoints      map[string]*MonitoredEndpoint    `json:"endpoints"`
+	Incidents      map[string]*Incident             `json:"incidents"`
+	AlertConfigs   map[string]*AlertChannelConfig   `json:"alert_configs"`
 	SSOConfig      *SSOProviderConfig               `json:"sso_config,omitempty"`
 	WinCAEnabled   bool                             `json:"win_ca_enabled"`
 	ADEnrollCfg    *ADEnrollmentConfig              `json:"ad_enroll_cfg,omitempty"`

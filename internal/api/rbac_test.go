@@ -70,13 +70,13 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 
 	hash, _ := acrypto.HashPassword("Passwort-Testbenutzer-1")
 	users := map[string]*store.User{
-		"super":     {Username: "super", PasswordHash: hash, GlobalRole: "GlobalSuperAdmin"},
-		"super2":    {Username: "super2", PasswordHash: hash, GlobalRole: "GlobalSuperAdmin"},
-		"gauditor":  {Username: "gauditor", PasswordHash: hash, GlobalRole: "GlobalAuditor"},
-		"tadmin":    {Username: "tadmin", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAdmin"},
-		"pki":       {Username: "pki", PasswordHash: hash, TenantID: tn.ID, TenantRole: "PKIOperator"},
-		"deploy":    {Username: "deploy", PasswordHash: hash, TenantID: tn.ID, TenantRole: "DeployOperator"},
-		"tauditor":  {Username: "tauditor", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAuditor"},
+		"super":    {Username: "super", PasswordHash: hash, GlobalRole: "GlobalSuperAdmin"},
+		"super2":   {Username: "super2", PasswordHash: hash, GlobalRole: "GlobalSuperAdmin"},
+		"gauditor": {Username: "gauditor", PasswordHash: hash, GlobalRole: "GlobalAuditor"},
+		"tadmin":   {Username: "tadmin", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAdmin"},
+		"pki":      {Username: "pki", PasswordHash: hash, TenantID: tn.ID, TenantRole: "PKIOperator"},
+		"deploy":   {Username: "deploy", PasswordHash: hash, TenantID: tn.ID, TenantRole: "DeployOperator"},
+		"tauditor": {Username: "tauditor", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAuditor"},
 	}
 	env := &rbacEnv{h: plat.BuildAdminHandler(), tokens: map[string]string{}, tenant: tn, certID: cert.ID,
 		certKey: cert.PrivateKeySealed.Ciphertext, caKey: sub.PrivateKeySealed.Ciphertext, dek: tn.WrappedDEK.Ciphertext}

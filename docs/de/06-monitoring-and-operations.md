@@ -13,6 +13,8 @@ AutoCert verlässt sich nicht allein darauf, dass ein API-Upload `HTTP 200` geme
 
 Dabei gleicht AutoCert den **live ausgelieferten SHA-256-Thumbprint** mit dem erwarteten Soll-Zertifikat ab. Hat z. B. ein Webserver sein Reload übersprungen oder liefert eine Firewall noch das alte Zertifikat aus, wird der Status sofort auf `critical` gesetzt.
 
+Ad-hoc-Prüfungen beliebiger Hosts erfordern die Berechtigung `monitoring:probe` (für Auditoren nicht verfügbar) und verweigern Link-Local-, Multicast- und unspezifizierte Ziele (z. B. die Cloud-Metadaten-Adresse `169.254.169.254`).
+
 ---
 
 ## 2. Einbindung in PRTG, Checkmk, Zabbix & Prometheus

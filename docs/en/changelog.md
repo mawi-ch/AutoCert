@@ -5,6 +5,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased] – Planned Next Steps
+
+### Security
+- **Agent listener (`:8446`) enforces mTLS:** A client certificate is mandatory; chain verification against the tenant CAs (EKU `clientAuth`), revocation check and fingerprint binding to the `agentID`. Agents without an mTLS certificate can no longer connect; choosing an issuing CA when creating an agent is mandatory. The generated start command now points to the agent port instead of `:8444`.
+- **Agent jobs:** The payload (private key, credentials) is only stored sealed per tenant, decrypted only on delivery and deleted after acknowledgement; jobs that are never fetched expire after 24 h, orphaned leases are redelivered after 10 min.
+- **Sessions:** 30 min idle timeout with sliding refresh (`POST /auth/refresh`), 8 h absolute limit, server-side logout (`POST /auth/logout`). Every request checks existence, lock status and `token_version` of the account – deleting, locking, role/tenant changes as well as password and MFA changes invalidate existing sessions immediately.
+- **Rate limiting is now enforced:** Token bucket per source address and listener (burst = 3 × RPS, at least 20; IPv6 per /64; CRL/OCSP ×4 because of NAT/proxies), answered with `429` and `Retry-After`. The setting takes effect immediately without a restart (as do the brute-force parameters).
+- **CRL/OCSP cache:** Public endpoints no longer sign on every request (CPU DoS). CRL 10 min, OCSP 5 min; revocation, the scheduler and manual publishing force a new CRL and discard the OCSP responses.
+- **CRL number (RFC 5280 §5.2.3):** was always `1`; it now increases strictly monotonically per issued CRL and is persisted.
+- **Brute-force protection also for "change password" and "disable MFA"** (separate counters that do not lock the login); the counter table is pruned; login timing for unknown users is equalised (no user enumeration through response time).
+- **RBAC – secrets in API responses (vulnerability):** List/detail endpoints for certificates, CAs, tenants, targets, CRL publishers and agents returned the store structures raw – including `private_key_sealed`, `credentials_sealed` and the tenant `wrapped_dek`. Any reader (even `TenantAuditor`) could thereby obtain the sealed keys and bypass the export permission check; in plaintext mode (v=0) these would have been the keys themselves. The API no longer returns these fields (of `wrapped_dek` only `v` remains for the GUI).
+- **RBAC – new permissions:** `certs:export_key` (private key export: only `PKIOperator`, `TenantAdmin`, `GlobalSuperAdmin`; `DeployOperator` may deploy but not download; denied attempts are audited) and `monitoring:probe` (active TLS probing of arbitrary hosts: no longer for auditors). `GET /system/settings` is restricted to global roles.
+- **Probe hardening:** Link-local/multicast/unspecified targets (cloud metadata 169.254.169.254) are refused at connection time (also against DNS rebinding); the port range is validated.
+
+### Changed
+- **GUI – confirmation dialogs:** Revoking a certificate (selectable reason instead of a hard-coded "key compromise", the CN must be typed), deleting users/agents/ACME accounts (type the name), deleting targets/DNS providers/CRL publishers/monitoring entries, revoking EAB tokens, private key export and switching off DB encryption (type `KLARTEXT`). Accessible dialog (`alertdialog`, focus trap, Escape, focus on "Cancel").
+- **GUI – role-aware controls:** Revoke, export, delete and scanner controls are only shown with the matching permission (display only; enforcement is in the backend).
+
+### Fixed
+- **GUI:** A wrong current password when changing it used to end the session (every 401 was treated as "expired").
+
+---
+
 ## [0.9.4-alpha] – 2026-12-02
 
 ### Added

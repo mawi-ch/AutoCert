@@ -1,0 +1,78 @@
+# AutoCert (`v0.9.4-alpha`)
+
+[Deutsch](./README.md) · [English](./README.en.md)
+
+**Multi-tenant enterprise platform for public & internal certificate lifecycle management (ACME DNS-01 including Swiss DNS templates, own two-tier PKI / sub-CA, CRL/OCSP, `.pfx` vault, agentless push & site-relay agent) – without inbound firewall ports.**
+
+> **Project status:** Active alpha development. All changes are documented in the [**changelog**](./docs/en/changelog.md); the bill of materials is available as a CycloneDX 1.5 SBOM at [**SBOM.cdx.json**](./SBOM.cdx.json).
+
+---
+
+## Highlights & Core Features
+
+- **Zero inbound firewall ports from the Internet:** Public single-FQDN and wildcard certificates (`*.company.ch`) from **Let's Encrypt** (staging & prod), **ZeroSSL**, **Google Trust Services** or commercial CAs (**SwissSign, Sectigo, DigiCert via ACME + EAB**) are obtained purely outbound using **DNS-01**.
+- **Swiss (CH) & DACH DNS-01 templates:** Native REST integration for Infomaniak, Exoscale, Cloudflare, Azure DNS, Hetzner, IONOS, netcup, PowerDNS/Infoblox, Windows/BIND RFC 2136 (TSIG) and webhooks. Guided **CNAME delegation templates** with a live DNS checker for Hostpoint, cyon, Metanet, Hoststar and Swisscom/SWITCH – AutoCert needs no write access to production main DNS zones.
+- **Integrated two-tier enterprise PKI, vault & revocation lists:** Own root CA (locked *offline at rest* by an Argon2id passphrase) + issuing sub-CAs – or a sub-CA under Microsoft AD CS / an offline root via CSR. Certificate vault with audited PKCS#12/PEM export, import, an **RFC 8555 internal ACME server** with EAB policies, **CRL & OCSP** including five push publishers (AD LDAP CDP, SMB, SFTP/SCP, S3/Blob, REST webhook).
+- **All on-prem targets & customer site relay:** Agentless push (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache, Proxmox, VMware, Palo Alto, HAProxy, Kemp, Sophos, Synology, F5, WinRM-JEA, webhook) and the **mTLS-secured `autocert-agent`** (Windows & Linux) for DCs, Exchange, NPS, RDS, IIS plus a site relay for remote customer networks without VPN.
+- **Security:** Argon2id + TOTP MFA, Active Directory (LDAPS) & Entra ID (OIDC), revocable sessions (idle timeout, `token_version`), granular RBAC (including a separate permission for private key export), rate limiting and brute-force protection, per-listener IP allow-list, **SHA-256 hash-chained audit log**, sealed secrets (AES-256-GCM envelope encryption, toggleable).
+- **Operations:** React 19/Tailwind web UI (German/English, dark/light) embedded into the Go binary via `embed.FS`, PostgreSQL 17 (RLS) **or** embedded SQLite for single-server operation without Docker, monitoring for PRTG / Checkmk / Prometheus and PSA tickets.
+
+### Listeners
+
+| Port | Purpose |
+| :--- | :--- |
+| `8443` | Admin web UI & REST API (HTTPS) |
+| `8444` | Internal ACME server (HTTPS) |
+| `8445` | Optional: Windows CA / AD auto-enrollment (HTTPS) |
+| `8446` | Agent & site relay (HTTPS, **mTLS mandatory**) |
+| `8080` | CRL & OCSP, read-only (HTTP) |
+
+---
+
+## Quick Start (Docker Compose)
+
+```bash
+git clone git@github.com:mawi-ch/AutoCert.git
+cd AutoCert
+
+mkdir -p secrets data backups
+openssl rand -hex 32 > secrets/autocert_master_key
+chmod 600 secrets/autocert_master_key
+cp .env.example .env            # adjust POSTGRES_PASSWORD etc.
+
+docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
+```
+
+A super admin is created on first start. If `AUTOCERT_BOOTSTRAP_ADMIN_PASSWORD` is empty, a one-time password is printed to the server log – change it immediately and enable MFA. The web UI is then available at `https://localhost:8443`.
+
+Without Docker (SQLite, Linux systemd or Windows service): see [chapter 2](./docs/en/02-installation-and-hardening.md).
+
+---
+
+## Development
+
+```bash
+make help        # list all targets
+make check       # gofmt, go vet, staticcheck, tests, TypeScript check, i18n check
+make build       # build the image (runs the tests during the build)
+```
+
+Requirements: Go 1.24, Node 22. Internationalization: see [CONTRIBUTING.md](./CONTRIBUTING.md#internationalization-i18n).
+
+---
+
+## Documentation
+
+The documentation is bilingual under [`docs/de`](./docs/de) and [`docs/en`](./docs/en) (identical file names) and is embedded into the web UI.
+
+| Chapter | Deutsch | English |
+| :--- | :--- | :--- |
+| 00 Design interview & decisions | [de](./docs/de/00-design-interview.md) | [en](./docs/en/00-design-interview.md) |
+| 01 Architecture & implementation plan | [de](./docs/de/01-implementation-plan.md) | [en](./docs/en/01-implementation-plan.md) |
+| 02 Installation, hardening & updates | [de](./docs/de/02-installation-and-hardening.md) | [en](./docs/en/02-installation-and-hardening.md) |
+| 03 Public certificates & DNS | [de](./docs/de/03-public-certificates-and-dns.md) | [en](./docs/en/03-public-certificates-and-dns.md) |
+| 04 Internal PKI, ACME & CRL | [de](./docs/de/04-internal-pki-acme-and-crl.md) | [en](./docs/en/04-internal-pki-acme-and-crl.md) |
+| 05 Connectors, agent & site relay | [de](./docs/de/05-target-connectors-and-agent.md) | [en](./docs/en/05-target-connectors-and-agent.md) |
+| 06 Monitoring & operations | [de](./docs/de/06-monitoring-and-operations.md) | [en](./docs/en/06-monitoring-and-operations.md) |
+| 07 SBOM & components | [de](./docs/de/07-sbom-and-components.md) | [en](./docs/en/07-sbom-and-components.md) |
+| Changelog | [de](./docs/de/changelog.md) | [en](./docs/en/changelog.md) |

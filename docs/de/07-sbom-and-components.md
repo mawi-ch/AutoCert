@@ -4,7 +4,7 @@ AutoCert ist bewusst nach dem Prinzip **minimaler externer Abhängigkeiten (Supp
 - Nahezu sämtliche Sicherheits-, X.509-, TLS-, CRL-, OCSP-, ACME-JWS-, TOTP- und Netzwerk-Funktionen basieren direkt auf der geprüften **Go Standard Library (`crypto/*`, `net/http`, `encoding/asn1`)**.
 - Im produktiven Distroless-Container (`gcr.io/distroless/static-debian12:nonroot`) befinden sich **weder Node.js noch npm, Shell oder Paketmanager** – das React-Frontend liegt ausschliesslich als statisch kompiliertes Asset-Bundle (`HTML/CSS/JS`) innerhalb des Go-Binaries vor.
 
-Die maschinenlesbare **CycloneDX 1.5 SBOM** für Vulnerability-Scanner (z. B. Dependency-Track, Trivy, Grype, GitHub Dependency Graph) liegt im Projektstamm unter [`../SBOM.cdx.json`](../SBOM.cdx.json).
+Die maschinenlesbare **CycloneDX 1.5 SBOM** für Vulnerability-Scanner (z. B. Dependency-Track, Trivy, Grype, GitHub Dependency Graph) liegt im Projektstamm unter [`../../SBOM.cdx.json`](../../SBOM.cdx.json).
 
 ---
 
@@ -14,6 +14,7 @@ Die maschinenlesbare **CycloneDX 1.5 SBOM** für Vulnerability-Scanner (z. B. De
 | :--- | :--- | :--- | :--- |
 | **Go Standard Library** | `1.24.x` | `BSD-3-Clause` | AES-256-GCM, ECDSA/RSA/Ed25519, X.509 PKI, RFC-5280 CRL, RFC-6960 OCSP, TLS 1.2/1.3, HTTP/HTTPS |
 | `github.com/jackc/pgx/v5` | `v5.7.2` | `MIT` | Offizieller Pure-Go PostgreSQL-17-Treiber & Transaktions-Pool (inkl. Row-Level Security) |
+| `modernc.org/sqlite` | `v1.36.0` | `BSD-3-Clause` | Eingebettetes Pure-Go SQLite für den Einzelserver-Betrieb |
 | `golang.org/x/crypto` | `v0.33.0` | `BSD-3-Clause` | `Argon2id` Memory-Hard Passwort- und Root-CA-Passphrase-Ableitung |
 | `software.sslmate.com/src/go-pkcs12` | `v0.5.0` | `BSD-2-Clause` | Passwortgeschützter PKCS#12 (`.pfx` / `.p12`) Export & Zertifikats-Import |
 

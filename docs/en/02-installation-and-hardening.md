@@ -1,0 +1,78 @@
+# 02 – Installation, Linux VM Hardening, Toggleable DB Encryption & Updates
+
+## 1. Recommended Base Platform
+
+For minimal maintenance at maximum security, **AutoCert** runs on a lean **Debian 12 (Bookworm)** or **Ubuntu 24.04 LTS Server Minimal VM** (2 vCPU, 4 GB RAM, 30 GB SSD) with Docker Compose.
+
+- **No Node.js in production:** The **React 19 + TypeScript + Tailwind CSS v4** web UI is compiled statically during the multi-stage image build and embedded into `autocert-server` through Go `embed.FS`.
+- **Distroless non-root container:** The server runs as an unprivileged user (`UID 65532`) with a `read_only: true` file system, `cap_drop: [ALL]` and `no-new-privileges: true`.
+
+---
+
+## 2. Network & Firewall Concept (Zero Inbound Internet Ports)
+
+| Port | Protocol | Service | Protection / Recommended exposure |
+| :--- | :--- | :--- | :--- |
+| **Outbound `443` / `53`** | HTTPS / DNS | ACME CA & DNS-01 API | Allow outbound to the Internet (**no inbound!**) |
+| **Inbound `8443`** | HTTPS (TLS 1.2/1.3) | Admin web UI & admin CLI | **Only** from the admin/jump-host subnet; IP allow-list, Argon2id, TOTP MFA, rate limit |
+| **Inbound `8444`** | HTTPS | Internal ACME server (incl. public ACME proxy) | Internal server network; EAB HMAC-SHA256 |
+| **Inbound `8445`** | HTTPS | Optional: Windows CA / AD auto-enrollment (CEP/CES & GPO) | Module switch (`HTTP 503` when disabled) |
+| **Inbound `8446`** | HTTPS + **mandatory mTLS** | `autocert-agent` & site relay (`/agent/v1/...`) | Client certificate of a tenant CA, bound to the agent ID; outbound from the customer relay |
+| **Inbound `8080`** | Plain HTTP (read-only) | RFC 5280 CRL (`.crl`, `.pem`, `.json`, `.csv`) & OCSP | All internal clients for revocation checking |
+
+Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + loopback). In addition, a rate limiter (setting *Rate limit RPS*) throttles requests per source address and listener (`HTTP 429`).
+
+---
+
+## 3. Quick Start with Docker Compose
+
+1. Create `.env` from `.env.example` (`POSTGRES_PASSWORD`, `AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`).
+2. Generate the 32-byte master KEK: `openssl rand -hex 32 > secrets/autocert_master_key && chmod 600 secrets/autocert_master_key`.
+3. Start the hardened stack (`distroless/static-debian12:nonroot`, read-only root file system, `cap_drop: ALL`):
+   ```bash
+   docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
+   ```
+4. On first start a super admin is created (`AUTOCERT_BOOTSTRAP_ADMIN_*`). If no password is set, a one-time password is written to the server log – **change it immediately and enable TOTP MFA**.
+
+---
+
+## 4. Toggleable Field Encryption
+
+AutoCert stores all data transactionally (PostgreSQL 17 or embedded SQLite) and supports two selectable storage modes for secrets (private keys, tenant DEKs, DNS/appliance API tokens):
+
+1. **Enabled (`AUTOCERT_DB_ENCRYPTION_ENABLED=true`, default `v=1`):**
+   - Two-tier **AES-256-GCM envelope encryption** (a dedicated `DEK` per tenant, protected by the master `KEK` in `/run/secrets/autocert_master_key`, bound via GCM `AAD`).
+2. **Disabled (`AUTOCERT_DB_ENCRYPTION_ENABLED=false`, mode `v=0`):**
+   - Secrets are stored readable in plaintext in the database (e.g. for debugging, alpha tests or environments that already use full storage/VM encryption). *Note: local user passwords are always hashed with `Argon2id` in every mode.*
+3. **Lossless live migration in the web UI:**
+   - A `GlobalSuperAdmin` can switch between `ON (AES-256-GCM)` and `OFF (plaintext)` at any time under **System → Database & Encryption**. Switching off requires explicit confirmation (type `KLARTEXT`). AutoCert converts all existing records atomically and logs the operation in the SHA-256 audit log.
+
+---
+
+## 5. Low-Maintenance Auto-Updates & Encrypted Backups
+
+1. **OS security updates:** `deploy/linux-vm/host-hardening.sh` enables `unattended-upgrades` and `ufw`.
+2. **Container updates with rollback guarantee:** `deploy/linux-vm/autocert-update.sh` automatically takes an AES-256-encrypted backup before each update and rolls back to the previous container image immediately if the `/healthz` check fails.
+3. **Agent auto-updates:** Every `autocert-agent` must verify the **SHA-256 digest** and the **Ed25519 signature** before updating and tests the new binary with `--self-test`.
+
+---
+
+## 6. Native Operation without Docker (Pure-Go SQLite on Linux & Windows)
+
+For single-server deployments AutoCert needs **no Docker and no external database server**. When `AUTOCERT_DATABASE_URL` is empty, AutoCert automatically uses an embedded **pure-Go SQLite database (WAL mode)** at `data/autocert.db` (override via `AUTOCERT_SQLITE_PATH`) and loads a `.env` file from the working or binary directory.
+
+### Linux (systemd service)
+1. Copy the binary (`autocert-server`) and `deploy/systemd/autocert.service` to `/opt/autocert/`.
+2. Create a service user and harden directory permissions:
+   `sudo useradd -r -s /usr/sbin/nologin autocert && sudo chown -R autocert:autocert /opt/autocert`
+3. Place `.env` in `/opt/autocert/.env` (leave `AUTOCERT_DATABASE_URL` empty for SQLite).
+4. Enable the service:
+   `sudo cp deploy/systemd/autocert.service /etc/systemd/system/ && sudo systemctl enable --now autocert`
+
+### Windows Server (native Windows service)
+1. Put `autocert-server.exe` and `.env` into a protected folder (e.g. `C:\Program Files\AutoCert\`; leave `AUTOCERT_DATABASE_URL` empty for SQLite).
+2. Install and start as administrator:
+   - `autocert-server.exe --service install`
+   - `sc start AutoCert`
+   *(Uninstall: `sc stop AutoCert` and `autocert-server.exe --service uninstall`)*
+3. Open the Windows firewall for the required ports (`:8443` admin, `:8444` ACME, `:8446` agent, `:8080` CRL/OCSP, optional `:8445` Win-CA).

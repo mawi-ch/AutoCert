@@ -11,13 +11,13 @@ type ProviderField struct {
 
 // ProviderTemplate liefert Metadaten, Eingabefelder und Schweizer Control-Panel-Schritte für DNS-01.
 type ProviderTemplate struct {
-	Code        string          `json:"code"`
-	Name        string          `json:"name"`
-	Region      string          `json:"region"` // "CH", "DACH", "GLOBAL"
-	Mode        string          `json:"mode"`   // "native_api" oder "cname_guide"
-	Summary     string          `json:"summary"`
-	PanelSteps  []string        `json:"panel_steps,omitempty"`
-	Fields      []ProviderField `json:"fields"`
+	Code       string          `json:"code"`
+	Name       string          `json:"name"`
+	Region     string          `json:"region"` // "CH", "DACH", "GLOBAL"
+	Mode       string          `json:"mode"`   // "native_api" oder "cname_guide"
+	Summary    string          `json:"summary"`
+	PanelSteps []string        `json:"panel_steps,omitempty"`
+	Fields     []ProviderField `json:"fields"`
 }
 
 // GetProviderTemplates gibt alle Schweizer (CH), DACH- und globalen DNS-01-Vorlagen zurück.

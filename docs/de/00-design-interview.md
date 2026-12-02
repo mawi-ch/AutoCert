@@ -2,6 +2,8 @@
 
 Dieses Dokument protokolliert sämtliche Architektur-, Sicherheits- und Designentscheidungen aus der Planungsphase (`/grill-me` & `/plan`) für **AutoCert**.
 
+> **Hinweis:** Das Protokoll gibt die damaligen Entscheidungen wieder. Das Listener-Modell ist inzwischen von drei auf fünf Listener gewachsen (eigener Agent-Listener `:8446`, optionaler Windows-CA-Listener `:8445`); die aktuelle Architektur steht in [Kapitel 1](./01-implementation-plan.md).
+
 ---
 
 ## Ausgangslage & Zielbild
@@ -72,4 +74,4 @@ Ziel ist eine sauber strukturierte, sichere, modulare, mandantenfähige und umfa
 
 ### 12. Auto-Updates (Server & Agenten), Web-UI & Dokumentation
 - **Frage:** Wie sollen Auto-Updates (Server & Agenten), UI-Einbettung und Dokumentationssprache gestaltet werden?
-- **Entscheidung:** **Eingebettetes Web-UI via `embed.FS` (Deutsch/Englisch, kein Node.js im Produktivbetrieb), Server-Update mit Auto-Backup/Healthcheck-Rollback, Ed25519-signiertes Agent-Auto-Update & vollständige deutsche Dokumentation.**
+- **Entscheidung:** **Eingebettetes Web-UI via `embed.FS` (Deutsch/Englisch, kein Node.js im Produktivbetrieb), Server-Update mit Auto-Backup/Healthcheck-Rollback, Ed25519-signiertes Agent-Auto-Update & vollständige Dokumentation auf Deutsch und Englisch.**

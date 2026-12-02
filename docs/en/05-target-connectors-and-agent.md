@@ -1,0 +1,68 @@
+# 05 – Target Connectors, Windows/Linux Agent & Site Relay
+
+> **As of `0.5.0-alpha`:** All target connectors as well as the one-click agent onboarding including binary download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) and mTLS client certificate generation can be operated completely through the **"Targets & Live Scan"** tab of the web UI (no manual JSON).
+
+## 1. Overview of the Distribution Models
+
+1. **`direct` (agentless push):** AutoCert installs the certificate directly via HTTPS REST API or SSH (ideal for appliances in the same network/VPN).
+2. **`site_relay` (customer network without VPN & without inbound firewall ports):** A single `autocert-agent` in the customer network connects **outbound only** via HTTPS/mTLS to port `8446` (agent listener, client certificate mandatory) and executes the push connectors (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) and AD CRL updates locally in the LAN.
+3. **`agent_local` (tier-0/tier-1 protection):** The `autocert-agent` runs locally as a Windows service on domain controllers, Exchange, NPS or RDS servers. **AutoCert stores no domain admin credentials whatsoever!**
+
+**Agent authentication:** When creating an agent you must pick an issuing CA – AutoCert issues a dedicated mTLS client certificate. On port `8446` every call is checked: certificate chain against the tenant CAs (EKU `clientAuth`), revocation status and binding of the certificate fingerprint to the agent ID in the URL. Job payloads (private key, credentials) are sealed at rest, decrypted only on delivery and deleted after acknowledgement; jobs that are never fetched expire after 24 h.
+
+---
+
+## 2. Configuration & Minimal Permissions of the Connectors
+
+### FortiGate (`fortigate`)
+- **Minimal permission:** A dedicated REST API admin on the FortiGate with admin profile: `System -> Configuration (Read/Write)` & `VPN (Read/Write)` and a trusted-hosts restriction to AutoCert or the site-relay agent.
+- **Configuration (`config`):**
+  ```json
+  {
+    "base_url": "https://fw01.customer.lan:8443",
+    "vdom": "root",
+    "bind_sslvpn": true,
+    "bind_admin_gui": true,
+    "bind_vip_names": ["VIP-Webmail"]
+  }
+  ```
+- **Credentials (`credentials`):** `{"api_token": "<FortiOS-REST-token>"}`
+
+### FortiMail (`fortimail`)
+- Imports the certificate via `/api/v1/CertLocal/...` and optionally activates it as the default SMTP/STARTTLS and webmail certificate.
+- **Configuration:** `{"base_url": "https://mailgw.customer.lan", "set_default_smtp": true}`
+
+### FortiPAM (`fortipam`)
+- Updates the local certificate via `/api/v2/monitor/vpn-certificate/local/import` and rebinds the admin GUI and the PAM/ZTNA web portal.
+- **Configuration:** `{"base_url": "https://pam.customer.lan", "bind_admin_gui": true, "bind_pam_gateway": true}`
+
+### Citrix NetScaler / ADC (`netscaler`)
+- Uses the **NITRO v1 REST API**: uploads `.crt` and `.key` to `/nsconfig/ssl/`, runs `sslcertkey?action=update` while keeping all active load-balancing/gateway vServer bindings, and saves via `nsconfig?action=save`.
+- **Configuration:** `{"base_url": "https://adc01.customer.lan", "certkey_name": "wildcard_customer_ch", "save_config": true}`
+- **Credentials:** `{"username": "svc_autocert", "password": "..."}`
+
+### NGINX & Apache (`ssh_nginx` / `ssh_apache`)
+- Transfers certificate & key atomically with file mode `0600`, checks beforehand with `sudo nginx -t` or `sudo apachectl configtest` and automatically rolls back to the previous certificate if the configuration is faulty!
+- **Configuration:** `{"host": "10.0.20.15", "port": 22, "user": "autocert", "fullchain_path": "/etc/nginx/ssl/fullchain.pem", "privkey_path": "/etc/nginx/ssl/privkey.pem"}`
+
+### Further Connectors
+Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMaster, Sophos SFOS, Synology DSM, F5 BIG-IP, WinRM-JEA and a signed cloud/webhook interface are available as guided templates; the required fields are listed in the web UI.
+
+---
+
+## 3. Windows Tier-0/Tier-1 Installation via `autocert-agent`
+
+Installing the Windows service (PowerShell as administrator):
+```powershell
+New-Item -ItemType Directory -Path "C:\Program Files\AutoCert" -Force
+Copy-Item .\autocert-agent-windows-amd64.exe "C:\Program Files\AutoCert\autocert-agent.exe"
+sc.exe create AutoCertAgent binPath= "\"C:\Program Files\AutoCert\autocert-agent.exe\" --server https://autocert.company.ch:8446 --agent-id <UUID> --cert C:\ProgramData\AutoCert\agent.crt --key C:\ProgramData\AutoCert\agent.key --ca C:\ProgramData\AutoCert\ca.crt" start= auto
+Start-Service AutoCertAgent
+```
+
+Supported local Windows modules (store import without plaintext key files on disk):
+- **`agent_windows_dc`:** Installs the certificate (profile `domain_controller` including the Kerberos KDC OID) into `LocalMachine\My` (optionally `NTDS\MY`) and triggers `renewServerCertificate=1` via RootDSE for an **immediate reload of LDAPS port 636 without restart**.
+- **`agent_exchange`:** Activates the new certificate via `Enable-ExchangeCertificate -Services SMTP,IIS -Force`.
+- **`agent_windows_nps`:** Updates the certificate thumbprint directly in the Windows NPS 802.1X EAP-TLS/PEAP policies (`netsh nps`) and restarts the `IAS` service in a controlled way.
+- **`agent_windows_rds`:** Supports all Microsoft terminal server/RDS roles (`RDSessionHost` port 3389 WMI `Win32_TSGeneralSetting`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
+- **`agent_windows_iis`:** Rebinds HTTPS SNI certificates in IIS without interruption.

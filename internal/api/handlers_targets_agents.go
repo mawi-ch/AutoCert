@@ -27,7 +27,7 @@ type targetFieldSpec struct {
 type targetTemplate struct {
 	Type              string            `json:"type"`
 	Name              string            `json:"name"`
-	Category          string            `json:"category"` // appliance, webserver_cloud, agent_local
+	Category          string            `json:"category"`     // appliance, webserver_cloud, agent_local
 	DefaultMode       string            `json:"default_mode"` // direct, site_relay, agent_local
 	SupportsSiteRelay bool              `json:"supports_site_relay"`
 	Description       string            `json:"description"`
@@ -568,13 +568,13 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 	p.Repo.SyncAudit()
 
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"agent":            ag,
-		"enroll_url":       enrollURL,
-		"windows_command":  winCmd,
-		"linux_command":    linuxCmd,
-		"mtls_cert_pem":    certPEM,
-		"mtls_key_pem":     keyPEM,
-		"mtls_chain_pem":   caChainPEM,
+		"agent":           ag,
+		"enroll_url":      enrollURL,
+		"windows_command": winCmd,
+		"linux_command":   linuxCmd,
+		"mtls_cert_pem":   certPEM,
+		"mtls_key_pem":    keyPEM,
+		"mtls_chain_pem":  caChainPEM,
 	})
 }
 

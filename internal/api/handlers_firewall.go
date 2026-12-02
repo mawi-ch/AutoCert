@@ -7,15 +7,15 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/mawi-ch/AutoCert/docs"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
-	"github.com/mawi-ch/AutoCert/internal/docs"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
 func (p *Platform) handleGetSystemDocs(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
-	lang := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("lang")))
+	lang := docs.NormalizeLang(r.URL.Query().Get("lang"))
 	changelog, chapters := docs.LoadAllForLang(lang)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":   version.Version,
@@ -320,8 +320,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PublicACMEEnabled:  publicACMEEnabled,
 		InternalPKIEnabled: internalPKIEnabled,
 		WinCAEnabled:       winCAEnabled,
-		AgentsCount:  0,
-		Rules:        rules,
+		AgentsCount:        0,
+		Rules:              rules,
 	}
 	if repo != nil {
 		m.AgentsCount = len(repo.ListAgents(scope))

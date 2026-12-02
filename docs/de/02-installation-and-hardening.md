@@ -11,38 +11,53 @@ Für minimalen Wartungsaufwand bei maximaler Sicherheit wird **AutoCert** auf ei
 
 ## 2. Netzwerk- & Firewall-Konzept (Null eingehende Internet-Ports)
 
-| Port | Protokoll | Dienst | Empfohlene Freigabe (Intern / WAN) |
+| Port | Protokoll | Dienst | Schutz / Empfohlene Freigabe |
 | :--- | :--- | :--- | :--- |
 | **Ausgehend `443` / `53`** | HTTPS / DNS | ACME CA & DNS-01 API | Ausgehend ins Internet erlauben (**kein Inbound!**) |
-| **Eingehend `8443`** | HTTPS (TLS 1.2/1.3) | Admin WebGUI & Admin-CLI | **Nur** aus Admin-/Jump-Host-Subnetz + IP-Allowlist |
-| **Eingehend `8444`** | HTTPS / mTLS | Interner ACME-Server & `autocert-agent` / Site-Relay | Internes Servernetz (bzw. ausgehend vom Kunden-Relay) |
+| **Eingehend `8443`** | HTTPS (TLS 1.2/1.3) | Admin WebGUI & Admin-CLI | **Nur** aus Admin-/Jump-Host-Subnetz; IP-Allowlist, Argon2id, TOTP-MFA, Rate-Limit |
+| **Eingehend `8444`** | HTTPS | Interner ACME-Server (inkl. Public-ACME-Proxy) | Internes Servernetz; EAB HMAC-SHA256 |
+| **Eingehend `8445`** | HTTPS | Optional: Windows CA / AD Auto-Enrollment (CEP/CES & GPO) | Modul-Schalter (`HTTP 503` wenn deaktiviert) |
+| **Eingehend `8446`** | HTTPS + **mTLS Pflicht** | `autocert-agent` & Site-Relay (`/agent/v1/...`) | Client-Zertifikat einer Mandanten-CA, an die Agent-ID gebunden; ausgehend vom Kunden-Relay |
 | **Eingehend `8080`** | Plain HTTP (Read-Only) | RFC-5280 CRL (`.crl`, `.pem`, `.json`, `.csv`) & OCSP | Alle internen Clients zur Sperrlistenprüfung |
+
+Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hinterlegen (Standard: RFC 1918 + Loopback). Zusätzlich begrenzt ein Rate-Limiter (Einstellung *Rate-Limit RPS*) die Anfragen pro Quelladresse und Listener (`HTTP 429`).
 
 ---
 
-## 3. Ein- und ausschaltbare PostgreSQL-Feldverschlüsselung
+## 3. Schnellstart mit Docker Compose
 
-AutoCert speichert sämtliche Daten transaktional in **PostgreSQL 17** und unterstützt zwei wählbare Speichermodi für Geheimnisse (Private Keys, Mandanten-DEKs, DNS-/Appliance-API-Tokens):
+1. `.env` aus `.env.example` anlegen (`POSTGRES_PASSWORD`, `AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`).
+2. 32-Byte-Master-KEK erzeugen: `openssl rand -hex 32 > secrets/autocert_master_key && chmod 600 secrets/autocert_master_key`.
+3. Den gehärteten Stack starten (`distroless/static-debian12:nonroot`, read-only Root-Dateisystem, `cap_drop: ALL`):
+   ```bash
+   docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
+   ```
+4. Beim ersten Start wird ein Super-Admin angelegt (`AUTOCERT_BOOTSTRAP_ADMIN_*`). Ist kein Passwort gesetzt, wird ein Einmal-Passwort in das Server-Log geschrieben – **sofort ändern und TOTP-MFA aktivieren**.
+
+---
+
+## 4. Ein- und ausschaltbare Feldverschlüsselung
+
+AutoCert speichert sämtliche Daten transaktional (PostgreSQL 17 oder eingebettetes SQLite) und unterstützt zwei wählbare Speichermodi für Geheimnisse (Private Keys, Mandanten-DEKs, DNS-/Appliance-API-Tokens):
 
 1. **Aktiviert (`AUTOCERT_DB_ENCRYPTION_ENABLED=true`, Standard `v=1`):**
    - Zweistufige **AES-256-GCM Envelope Encryption** (eigener `DEK` pro Mandant, geschützt durch den Master-`KEK` in `/run/secrets/autocert_master_key`, gebunden per GCM-`AAD`).
 2. **Deaktiviert (`AUTOCERT_DB_ENCRYPTION_ENABLED=false`, Modus `v=0`):**
-   - Geheimnisse liegen lesbar im Klartext in PostgreSQL (z. B. für Debugging, Alpha-Tests oder Umgebungen mit bereits bestehender Storage-/VM-Vollverschlüsselung ohne Master-Keyfile-Abhängigkeit). *Hinweis: Lokale Benutzerpasswörter bleiben in jedem Modus immer mit `Argon2id` gehasht.*
+   - Geheimnisse liegen lesbar im Klartext in der Datenbank (z. B. für Debugging, Alpha-Tests oder Umgebungen mit bereits bestehender Storage-/VM-Vollverschlüsselung). *Hinweis: Lokale Benutzerpasswörter bleiben in jedem Modus immer mit `Argon2id` gehasht.*
 3. **Verlustfreie Live-Migration im WebGUI:**
-   - Ein `GlobalSuperAdmin` kann unter **PostgreSQL, Crypto & Audit** jederzeit zwischen `EIN (AES-256-GCM)` und `AUS (Klartext)` wechseln. AutoCert konvertiert dabei alle vorhandenen Datensätze atomar in PostgreSQL um und protokolliert den Vorgang im SHA-256-Audit-Log.
+   - Ein `GlobalSuperAdmin` kann unter **System → Datenbank & Verschlüsselung** jederzeit zwischen `EIN (AES-256-GCM)` und `AUS (Klartext)` wechseln. Das Abschalten verlangt eine ausdrückliche Bestätigung (`KLARTEXT` eintippen). AutoCert konvertiert alle vorhandenen Datensätze atomar und protokolliert den Vorgang im SHA-256-Audit-Log.
 
 ---
 
-## 4. Wartungsarme Auto-Updates & Verschlüsselte Backups
+## 5. Wartungsarme Auto-Updates & Verschlüsselte Backups
 
 1. **OS-Sicherheitsupdates:** `deploy/linux-vm/host-hardening.sh` aktiviert `unattended-upgrades` und `ufw`.
-2. **Container-Updates mit Rollback-Garantie:** `deploy/linux-vm/autocert-update.sh` zieht vor jedem Update automatisch ein AES-256-verschlüsseltes PostgreSQL-Backup und führt bei fehlgeschlagenem `/healthz`-Check sofort ein Rollback auf das vorherige Container-Image durch.
+2. **Container-Updates mit Rollback-Garantie:** `deploy/linux-vm/autocert-update.sh` zieht vor jedem Update automatisch ein AES-256-verschlüsseltes Backup und führt bei fehlgeschlagenem `/healthz`-Check sofort ein Rollback auf das vorherige Container-Image durch.
 3. **Agent-Auto-Updates:** Alle `autocert-agent`-Instanzen verifizieren vor einem Update verpflichtend den **SHA-256-Digest** sowie die **Ed25519-Signatur** und testen das neue Binary per `--self-test`.
-
 
 ---
 
-## 5. Nativer Betrieb ohne Docker (Pure-Go SQLite auf Linux & Windows)
+## 6. Nativer Betrieb ohne Docker (Pure-Go SQLite auf Linux & Windows)
 
 AutoCert benötigt im Einzelserver-Betrieb **kein Docker und keinen externen Datenbankserver**. Wenn `AUTOCERT_DATABASE_URL` leer bleibt, nutzt AutoCert automatisch eine eingebettete **Pure-Go SQLite-Datenbank (WAL-Modus)** unter `data/autocert.db` (konfigurierbar über `AUTOCERT_SQLITE_PATH`) und lädt eine `.env`-Datei automatisch aus dem Arbeits- oder Binary-Verzeichnis.
 
@@ -60,4 +75,4 @@ AutoCert benötigt im Einzelserver-Betrieb **kein Docker und keinen externen Dat
    - `autocert-server.exe --service install`
    - `sc start AutoCert`
    *(Deinstallation: `sc stop AutoCert` und `autocert-server.exe --service uninstall`)*
-3. Windows-Firewall für die benötigten Ports öffnen (z. B. `:8443` Admin, `:8444` ACME/Agent, `:8080` CRL/OCSP, optional `:8445` Win-CA).
+3. Windows-Firewall für die benötigten Ports öffnen (`:8443` Admin, `:8444` ACME, `:8446` Agent, `:8080` CRL/OCSP, optional `:8445` Win-CA).

@@ -474,8 +474,8 @@ func (f *F5Connector) Deploy(ctx context.Context, bundle deploy.CertBundle, rawC
 
 	upload := func(kind, pemData string) error {
 		payload, _ := json.Marshal(map[string]any{
-			"command":       "install",
-			"name":          certName,
+			"command":         "install",
+			"name":            certName,
 			"from-local-file": pemData,
 		})
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/mgmt/tm/sys/crypto/%s", base, kind), bytes.NewReader(payload))

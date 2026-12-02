@@ -67,11 +67,11 @@ func (f *FortiGateConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 
 	// Schritt 1: Lokales Zertifikat + Private Key per FortiOS Monitor API importieren
 	importBody, _ := json.Marshal(map[string]any{
-		"type":              "regular",
-		"certname":          certObjName,
-		"scope":             "vdom",
-		"file_content":      base64.StdEncoding.EncodeToString([]byte(bundle.FullChainPEM)),
-		"key_file_content":  base64.StdEncoding.EncodeToString([]byte(bundle.PrivateKeyPEM)),
+		"type":             "regular",
+		"certname":         certObjName,
+		"scope":            "vdom",
+		"file_content":     base64.StdEncoding.EncodeToString([]byte(bundle.FullChainPEM)),
+		"key_file_content": base64.StdEncoding.EncodeToString([]byte(bundle.PrivateKeyPEM)),
 	})
 	importURL := fmt.Sprintf("%s/api/v2/monitor/vpn-certificate/local/import?vdom=%s", base, url.QueryEscape(cfg.VDOM))
 	if err := doFortiRequest(ctx, client, http.MethodPost, importURL, creds.APIToken, importBody); err != nil {

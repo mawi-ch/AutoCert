@@ -21,8 +21,9 @@ AutoCert unterstützt zwei Betriebsmodelle für Ihre interne PKI:
 
 Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifikate folgende Funktionen bereit:
 - **Öffentlicher PEM-Download:** Einzelzertifikat (`.crt`) und vollständige Kette (`fullchain.pem`).
-- **Passwortgeschützter PKCS#12 (`.pfx`) & PEM-Key-Export:** Erfordert ein Schutzpasswort (mindestens 6 Zeichen) sowie mindestens die Rolle `PKIOperator` oder `TenantAdmin`. Jeder Schlüssel-Export wird unveränderlich als `cert.private_key_exported` in der SHA-256-Audit-Hashkette protokolliert.
+- **Passwortgeschützter PKCS#12 (`.pfx`) & PEM-Key-Export:** Erfordert ein Schutzpasswort (mindestens 6 Zeichen) und die eigene Berechtigung `certs:export_key` (Rollen `PKIOperator`, `TenantAdmin`, `GlobalSuperAdmin`; ein `DeployOperator` darf ausrollen, aber keine Schlüssel herunterladen). Die GUI fragt vorher nach. Jeder Schlüssel-Export – und jeder abgelehnte Versuch – wird unveränderlich als `cert.private_key_exported` bzw. `cert.private_key_export_denied` in der SHA-256-Audit-Hashkette protokolliert.
 - **Import bestehender Zertifikate:** Vorhandene `.pfx`/`.p12`-Dateien oder PEM-Paare können per Datei-Upload in den Tresor geladen werden (inkl. kryptografischer Prüfung, ob Private Key und Public Key zusammenpassen).
+- **API-Antworten enthalten nie versiegelte Geheimnisse:** Private Keys, Zugangsdaten und Mandanten-Schlüssel werden von keinem Listen- oder Detail-Endpunkt ausgeliefert.
 
 ---
 
@@ -32,6 +33,7 @@ Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifika
 - **Lokale Bereitstellung auf Port `8080` (Plain HTTP gemäss RFC 5280):**
   - `/crl/<subca-slug>.crl` (DER binär für Windows/AD/FortiGate/NetScaler)
   - `/crl/<subca-slug>.crl.pem`, `.crl.json`, `.crl.csv` sowie `/ocsp/<subca-slug>`
+  - CRLs und OCSP-Antworten werden kurz zwischengespeichert; ein Widerruf erzwingt sofort eine neue CRL. Die CRL-Nummer steigt streng monoton (RFC 5280 §5.2.3).
 - **Geführte CRL-Publisher im WebGUI:**
   - `smb_share` (Windows SMB/UNC oder lokales Webverzeichnis)
   - `ad_ldap_cdp` (Direktes LDAPS-Update des Active Directory `cRLDistributionPoint`)

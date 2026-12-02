@@ -21,7 +21,7 @@ WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download || true
 COPY . .
-RUN rm -rf ./internal/ui/dist/* && mkdir -p ./internal/docs/files/en && cp -f CHANGELOG.md CHANGELOG.en.md docs/*.md ./internal/docs/files/ && cp -f docs/en/*.md ./internal/docs/files/en/
+RUN rm -rf ./internal/ui/dist/*
 COPY --from=ui-builder /internal/ui/dist ./internal/ui/dist
 RUN go mod tidy
 

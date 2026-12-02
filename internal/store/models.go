@@ -35,7 +35,7 @@ type User struct {
 	// serverseitig erhöht und macht alle zuvor ausgestellten Sitzungs-Tokens sofort ungültig.
 	TokenVersion int        `json:"token_version"`
 	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`
-	CreatedAt        time.Time          `json:"created_at"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 type CertificateAuthority struct {
@@ -186,19 +186,19 @@ type Target struct {
 }
 
 type AgentJob struct {
-	ID                string          `json:"id"`
-	TenantID          string          `json:"tenant_id"`
-	AgentID           string          `json:"agent_id"`
-	JobType           string          `json:"job_type"` // deploy_cert, publish_crl, tls_probe, agent_update
-	ConnectorType     string          `json:"connector_type,omitempty"`
-	PayloadJSON       json.RawMessage `json:"payload_json,omitempty"`
+	ID            string          `json:"id"`
+	TenantID      string          `json:"tenant_id"`
+	AgentID       string          `json:"agent_id"`
+	JobType       string          `json:"job_type"` // deploy_cert, publish_crl, tls_probe, agent_update
+	ConnectorType string          `json:"connector_type,omitempty"`
+	PayloadJSON   json.RawMessage `json:"payload_json,omitempty"`
 	// PayloadSealed hält die Nutzlast (inkl. Private Key & Zugangsdaten) mandantenverschlüsselt im Ruhezustand.
 	PayloadSealed *crypto.SealedBlob `json:"payload_sealed,omitempty"`
 	LeasedAt      *time.Time         `json:"leased_at,omitempty"`
-	State         string          `json:"state"` // queued, leased, completed, failed, expired
-	ResultMessage     string          `json:"result_message,omitempty"`
-	CreatedAt         time.Time       `json:"created_at"`
-	CompletedAt       *time.Time      `json:"completed_at,omitempty"`
+	State         string             `json:"state"` // queued, leased, completed, failed, expired
+	ResultMessage string             `json:"result_message,omitempty"`
+	CreatedAt     time.Time          `json:"created_at"`
+	CompletedAt   *time.Time         `json:"completed_at,omitempty"`
 }
 
 type MonitoredEndpoint struct {
@@ -237,20 +237,20 @@ type Incident struct {
 }
 
 type AlertChannelConfig struct {
-	TenantID           string    `json:"tenant_id"`
-	TeamsWebhookURL    string    `json:"teams_webhook_url"`
-	TicketHookURL      string    `json:"ticket_hook_url"`
-	TicketHMACKey      string    `json:"ticket_hmac_key,omitempty"`
-	SMTPHostPort       string    `json:"smtp_host_port"`
-	SMTPFrom           string    `json:"smtp_from"`
-	SMTPTo             []string  `json:"smtp_to"`
-	M365Enabled        bool      `json:"m365_enabled"`
-	M365TenantID       string    `json:"m365_tenant_id"`
-	M365ClientID       string    `json:"m365_client_id"`
-	M365ClientSecret   string    `json:"m365_client_secret,omitempty"`
-	M365SenderUPN      string    `json:"m365_sender_upn"`
-	M365Recipients     []string  `json:"m365_recipients"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	TenantID         string    `json:"tenant_id"`
+	TeamsWebhookURL  string    `json:"teams_webhook_url"`
+	TicketHookURL    string    `json:"ticket_hook_url"`
+	TicketHMACKey    string    `json:"ticket_hmac_key,omitempty"`
+	SMTPHostPort     string    `json:"smtp_host_port"`
+	SMTPFrom         string    `json:"smtp_from"`
+	SMTPTo           []string  `json:"smtp_to"`
+	M365Enabled      bool      `json:"m365_enabled"`
+	M365TenantID     string    `json:"m365_tenant_id"`
+	M365ClientID     string    `json:"m365_client_id"`
+	M365ClientSecret string    `json:"m365_client_secret,omitempty"`
+	M365SenderUPN    string    `json:"m365_sender_upn"`
+	M365Recipients   []string  `json:"m365_recipients"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type SSOProviderConfig struct {

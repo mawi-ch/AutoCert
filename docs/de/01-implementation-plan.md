@@ -8,7 +8,7 @@ Die Lösung vereint fünf Kernbereiche in einer wartungsarmen Architektur:
 1. **Öffentlicher ACME-Manager (Outbound-Only):** Bezieht FQDN- und Wildcard-Zertifikate von Let's Encrypt, ZeroSSL, Google Trust Services oder kommerziellen Enterprise-CAs (via ACME + EAB) ausschliesslich über ausgehende Verbindungen mittels **DNS-01 Challenge** (inkl. sicherer **CNAME-Delegation** auf isolierte Challenge-Zonen).
 2. **Interne Enterprise-PKI & Interner ACME-Server:** Integrierte 2-stufige PKI (eigene Root-CA mit Offline-/Passphrase-Sperre + Issuing Sub-CAs) sowie Unterstützung als Sub-CA unter einer bestehenden Unternehmens-Root-CA (z. B. Microsoft AD CS via CSR). Bietet einen **RFC-8555-konformen internen ACME-Server** mit FQDN-/IP-gebundenen **EAB-Policies** (auch ohne Port 80 nutzbar) sowie einen **CRL- & OCSP-Dienst** (DER, PEM, JSON/CSV) inkl. automatischem Push via SFTP/SCP, S3/Blob, Webhook/REST, SMB und **Active Directory LDAP-CDP**.
 3. **Hybride Deployment-Engine & Site-Relay für Kundennetze:** Verteilt Zertifikate wahlweise **agentless** (REST-API / SSH / WinRM-JEA) oder über den schlanken **`autocert-agent`** (Windows & Linux). Der Agent schützt Tier-0-Systeme (Windows DCs, Exchange, NPS, RDS) vor zentral gespeicherten Admin-Zugangsdaten und fungiert in entfernten Mandantennetzen ohne VPN gleichzeitig als **Site-Relay** für lokale Appliances (FortiGate, FortiMail, FortiPAM, Citrix NetScaler, NGINX/Apache), lokale CRL-Verteilung und lokale TLS-Checks.
-4. **Sichere Multi-Tenant-Administration (Web-UI & CLI):** Strikte **3-Port-Listener-Trennung**, PostgreSQL **Row-Level Security (RLS)** pro Mandant, Authentifizierung lokal (Argon2id + TOTP/WebAuthn MFA), via **Active Directory (LDAPS)** und **Microsoft Entra ID (OIDC)**, geschützt durch IP-Allowlists und Rate-Limiting/Bruteforce-Abwehr.
+4. **Sichere Multi-Tenant-Administration (Web-UI & CLI):** Strikte **Listener-Trennung**, PostgreSQL **Row-Level Security (RLS)** pro Mandant, Authentifizierung lokal (Argon2id + TOTP/WebAuthn MFA), via **Active Directory (LDAPS)** und **Microsoft Entra ID (OIDC)**, geschützt durch IP-Allowlists und Rate-Limiting/Bruteforce-Abwehr.
 5. **Live-Validierung, Audit & Monitoring:** Aktiver Port-Scanner (HTTPS, LDAPS, SMTP/STARTTLS, IMAPS, RDP) mit Soll/Ist-Thumbprint-Abgleich, manipulationssicheres Hash-verkettetes Audit-Log, Alarmierung (SMTP/M365, Teams/Webhook, Syslog/CEF, zustandsbasierte PSA-/Ticket-Webhooks) sowie Monitoring-Endpunkte für **PRTG, Checkmk, Zabbix und Prometheus**.
 
 ---
@@ -16,10 +16,12 @@ Die Lösung vereint fünf Kernbereiche in einer wartungsarmen Architektur:
 ## Sicherheits- & Architektur-Kernentscheidungen
 
 > [!IMPORTANT]
-> **Strikte 3-Port-Listener-Trennung im Server-Design:**
-> AutoCert trennt die Netzwerkschnittstellen physisch auf drei separate HTTP/HTTPS-Server-Instanzen im Prozess:
-> - **Port `8443` (HTTPS):** Ausschliesslich Admin Web-UI & Admin/CLI REST-API (geschützt durch IP-Allowlist, MFA, AD/Entra Auth & Bruteforce-Limiter).
-> - **Port `8444` (HTTPS / mTLS):** Ausschliesslich interner ACME-Server (`/acme/{tenant}/{subca}/directory`) und Agent-/Site-Relay-API (`/agent/v1/...`). Kein Admin-Endpunkt ist hier registriert.
+> **Strikte Listener-Trennung im Server-Design:**
+> AutoCert trennt die Netzwerkschnittstellen physisch auf eigenständige HTTP/HTTPS-Server-Instanzen im Prozess:
+> - **Port `8443` (HTTPS):** Ausschliesslich Admin Web-UI & Admin/CLI REST-API (geschützt durch IP-Allowlist, MFA, AD/Entra Auth, Rate-Limiter & Bruteforce-Limiter).
+> - **Port `8444` (HTTPS):** Ausschliesslich interner ACME-Server (`/acme/{tenant}/{subca}/directory`, inkl. Public-ACME-Proxy). Kein Admin-Endpunkt ist hier registriert.
+> - **Port `8445` (HTTPS, optionales Modul):** Windows CA / AD Auto-Enrollment (MS-XCEP, MS-WSTEP & GPO-Enrollment).
+> - **Port `8446` (HTTPS, mTLS Pflicht):** Agent- und Site-Relay-API (`/agent/v1/...`). Jeder Aufruf benötigt ein Client-Zertifikat, das zu einer Mandanten-CA führt, nicht widerrufen und an die Agent-ID im URL-Pfad gebunden ist.
 > - **Port `8080` (Plain HTTP, Read-Only):** Ausschliesslich RFC-5280-konforme CRL-Auslieferung (`/crl/{subca}.crl`, `.pem`, `.json`, `.csv`) und OCSP-Responder (`/ocsp/{subca}`), damit Clients beim TLS-Handshake in kein TLS-Henne-Ei-Problem laufen.
 
 Ergänzend gilt für die Schlüsselhaltung:
@@ -44,7 +46,8 @@ flowchart TB
     subgraph CoreVM["Gehärtete Linux-VM (Rootless Docker Compose)"]
         subgraph AutoCertServer["autocert-server (Go Single Binary + Embedded Web-UI)"]
             P8443["Port 8443: Admin Web-UI & CLI-API (IP-Allowlist + Auth/MFA)"]
-            P8444["Port 8444: Interner ACME-Server & Agent mTLS-API"]
+            P8444["Port 8444: Interner ACME-Server"]
+            P8446["Port 8446: Agent- & Site-Relay-API (mTLS)"]
             P8080["Port 8080: Read-Only HTTP CRL & OCSP Responder"]
             Engine["Core Engine: Scheduler, PKI/CA, Crypto-Vault, Scanner, Alerting"]
         end
@@ -78,9 +81,9 @@ flowchart TB
     Engine -->|"Direct Push (SSH)"| LNX_A
     Engine -->|"LDAPS / SMB CRL Push"| AD_A
     SYN_A -->|"ACME + EAB"| P8444
-    WIN_A -->|"Outbound mTLS Pull"| P8444
+    WIN_A -->|"Outbound mTLS Pull"| P8446
 
-    RELAY_B -->|"Outbound HTTPS/mTLS (Port 8444)"| P8444
+    RELAY_B -->|"Outbound HTTPS/mTLS (Port 8446)"| P8446
     RELAY_B -->|"Lokaler REST/SSH Push"| FG_B
     RELAY_B -->|"Lokale Cert-Installation"| WIN_B
     RELAY_B -->|"Lokaler CRL-Push & Port-Scan"| AD_B
@@ -103,7 +106,7 @@ sequenceDiagram
     CA-->>S: 4. Stellt X.509 Zertifikat + Chain aus
     S->>S: 5. Verschlüsselt Cert + Key mit Mandanten-DEK (AES-256-GCM)
     S->>S: 6. Erstellt signierten Deployment-Job für Mandant B
-    R->>S: 7. Holt Job über ausgehende mTLS-Verbindung (Port 8444)
+    R->>S: 7. Holt Job über ausgehende mTLS-Verbindung (Port 8446)
     R->>FG: 8. Installiert Zertifikat lokal via FortiOS REST-API & bindet SSL-VPN/GUI
     R->>FG: 9. Live-TLS-Probe auf Port 443/10443 (Thumbprint-Abgleich)
     R-->>S: 10. Meldet Status OK + Live-Thumbprint ins Hash-Audit-Log
@@ -116,7 +119,7 @@ sequenceDiagram
 ```text
 AutoCert/
 ├── cmd/
-│   ├── autocert-server/        # Hauptserver (3 Listener, Core Engine, eingebettetes Web-UI)
+│   ├── autocert-server/        # Hauptserver (Listener, Core Engine, eingebettetes Web-UI)
 │   ├── autocert-cli/           # Administratives CLI (lokal & remote per API-Token/OIDC)
 │   └── autocert-agent/         # Windows-Service & Linux-Daemon (Pull-Installer + Site-Relay + Auto-Updater)
 ├── internal/
@@ -135,18 +138,19 @@ AutoCert/
 │   ├── monitor/                # Live-TLS/STARTTLS/LDAPS/RDP Scanner, Discovery, Alerting, Ticket-Hooks, PRTG/Prometheus
 │   ├── updater/                # Server Backup/Rollback-Helper & Agent Ed25519 Release-Distributor
 │   ├── ui/                     # Go embed.FS Wrapper für das kompilierte React/Tailwind Web-UI
-│   └── api/                    # 3 getrennte HTTP-Router (Admin 8443, ACME/Agent 8444, CRL/OCSP 8080)
+│   └── api/                    # Getrennte HTTP-Router je Listener (Admin, ACME, Agent, CRL/OCSP, Windows CA)
 ├── web/                        # React + TypeScript + Vite + Tailwind UI (DE/EN)
 ├── deploy/
 │   ├── docker/                 # Gehärtete Multi-Stage Distroless/Rootless Dockerfiles & docker-compose.yml
 │   └── linux-vm/               # Host-Hardening-Skript (UFW/nftables, unattended-upgrades, AutoCert Update-Timer)
-└── docs/                       # Vollständige deutsche Architektur-, Sicherheits-, Betriebs- & Konnektor-Doku
+└── docs/                       # Dokumentation (docs/de und docs/en, ins Binary eingebettet)
 ```
 
-Weiterführende Detaildokumentationen befinden sich im Ordner [`docs/`](./):
+Weiterführende Detaildokumentationen befinden sich im Ordner [`docs/de/`](./):
 - [`00-design-interview.md`](./00-design-interview.md) – Protokoll aller Architekturentscheidungen
-- [`02-installation-und-haertung.md`](./02-installation-und-haertung.md) – Linux-VM Setup, Docker Compose, Unseal, Auto-Updates & Backups
-- [`03-oeffentliche-zertifikate-und-dns.md`](./03-oeffentliche-zertifikate-und-dns.md) – Public ACME, EAB, DNS-Provider & CNAME-Delegation
-- [`04-interne-pki-acme-und-crl.md`](./04-interne-pki-acme-und-crl.md) – Root/Sub-CA, AD CS Integration, Synology/`win-acme` EAB, CRL/OCSP & AD-CDP
-- [`05-zielsystem-konnektoren-und-agent.md`](./05-zielsystem-konnektoren-und-agent.md) – Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, Exchange, DC, NPS, RDS, NGINX/Apache) & Site-Relay
-- [`06-monitoring-prtg-und-betrieb.md`](./06-monitoring-prtg-und-betrieb.md) – Live-TLS-Checks, PRTG/Checkmk/Prometheus, PSA-Tickets & Runbooks
+- [`02-installation-and-hardening.md`](./02-installation-and-hardening.md) – Linux-VM Setup, Docker Compose, Unseal, Auto-Updates & Backups
+- [`03-public-certificates-and-dns.md`](./03-public-certificates-and-dns.md) – Public ACME, EAB, DNS-Provider & CNAME-Delegation
+- [`04-internal-pki-acme-and-crl.md`](./04-internal-pki-acme-and-crl.md) – Root/Sub-CA, AD CS Integration, Synology/`win-acme` EAB, CRL/OCSP & AD-CDP
+- [`05-target-connectors-and-agent.md`](./05-target-connectors-and-agent.md) – Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, Exchange, DC, NPS, RDS, NGINX/Apache) & Site-Relay
+- [`06-monitoring-and-operations.md`](./06-monitoring-and-operations.md) – Live-TLS-Checks, PRTG/Checkmk/Prometheus, PSA-Tickets & Runbooks
+- [`07-sbom-and-components.md`](./07-sbom-and-components.md) – SBOM, Komponenten & Lizenzen
