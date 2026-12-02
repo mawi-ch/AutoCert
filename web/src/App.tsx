@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import QRCode from "qrcode";
+import { useI18n } from "./i18n";
 import {
   Shield,
   LayoutDashboard,
@@ -32,19 +33,19 @@ import {
   Clock,
   Compass,
 } from "lucide-react";
-import PublicACMEView from "./PublicACMEView";
-import VaultAndCRLView from "./VaultAndCRLView";
-import { TargetsAndAgentsView } from "./TargetsAndAgentsView";
-import { MonitoringAndSSOView } from "./MonitoringAndSSOView";
-import { FirewallMatrixView } from "./FirewallMatrixView";
-import { ADAutoEnrollmentView } from "./ADAutoEnrollmentView";
-import { UsersAndRBACView } from "./UsersAndRBACView";
-import { HelpAndChangelogModal } from "./HelpAndChangelogModal";
-import { QuickstartModal } from "./QuickstartModal";
-import { SubTabBar } from "./SubTabBar";
-import { useConfirm } from "./ConfirmDialog";
-import { setSessionRoles, useCan } from "./permissions";
-import { revokeReasonOptions } from "./revocation";
+import PublicAcmeView from "./features/public-acme/PublicAcmeView";
+import VaultAndCrlView from "./features/vault/VaultAndCrlView";
+import { TargetsAndAgentsView } from "./features/targets/TargetsAndAgentsView";
+import { MonitoringAndSsoView } from "./features/monitoring/MonitoringAndSsoView";
+import { FirewallMatrixView } from "./features/firewall/FirewallMatrixView";
+import { AdEnrollmentView } from "./features/ad-enrollment/AdEnrollmentView";
+import { UsersAndRbacView } from "./features/users/UsersAndRbacView";
+import { HelpAndChangelogModal } from "./features/help/HelpAndChangelogModal";
+import { QuickstartModal } from "./features/quickstart/QuickstartModal";
+import { SubTabBar } from "./components/SubTabBar";
+import { useConfirm } from "./components/ConfirmDialog";
+import { setSessionRoles, useCan } from "./lib/permissions";
+import { revokeReasonOptions } from "./features/pki/revocationReasons";
 import {
   apiRequest,
   asArray,
@@ -72,6 +73,7 @@ interface ToastMsg {
 }
 
 export default function App() {
+  const { t, lang, setLang } = useI18n();
   const [token, setToken] = useState<string>(() => sessionStorage.getItem("autocert_token") || "");
   const [me, setMe] = useState<UserMe | null>(null);
   const [sys, setSys] = useState<SystemInfo | null>(null);
@@ -79,10 +81,6 @@ export default function App() {
     const saved = localStorage.getItem("autocert_theme");
     return saved ? saved === "dark" : true;
   });
-  const [lang, setLang] = useState<"de" | "en">(() =>
-    localStorage.getItem("autocert_lang") === "en" ? "en" : "de"
-  );
-  const t = (de: string, en: string) => (lang === "de" ? de : en);
   const confirm = useConfirm();
   const can = useCan();
 
@@ -220,17 +218,13 @@ export default function App() {
   }, [dark]);
 
   useEffect(() => {
-    localStorage.setItem("autocert_lang", lang);
-  }, [lang]);
-
-  useEffect(() => {
     setOnUnauthorized(() => {
       sessionStorage.removeItem("autocert_token");
       setToken("");
       setMe(null);
-      setLoginError("Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.");
+      setLoginError(t("app.sessionHasExpiredPlease"));
     });
-  }, []);
+  }, [t]);
 
   const loadTenantScopedData = useCallback(
     async (tid: string, tok: string) => {
@@ -326,7 +320,7 @@ export default function App() {
       setLoginPass("");
       setLoginTotp("");
       setToken(res.token);
-      pushToast("ok", "Erfolgreich an AutoCert angemeldet.");
+      pushToast("ok", t("login.successfullySignedAutocert"));
     } catch (err) {
       setLoginError((err as Error).message);
     } finally {
@@ -349,7 +343,7 @@ export default function App() {
     setSelectedTenantId(newTid);
     sessionStorage.setItem("autocert_tenant", newTid);
     await loadTenantScopedData(newTid, token);
-    pushToast("ok", "Mandanten-Kontext gewechselt.");
+    pushToast("ok", t("app.tenantContextSwitched"));
   }
 
   async function handleCreateTenant(e: React.FormEvent) {
@@ -365,7 +359,7 @@ export default function App() {
       setTSlug("");
       setTSlugTouched(false);
       setTEmail("");
-      pushToast("ok", `Mandant "${created.name}" (${created.slug}) erfolgreich in PostgreSQL angelegt!`);
+      pushToast("ok", t("tenants.tenantCreatedSuccessfully", { name: created.name, slug: created.slug }));
       const updated = asArray(await apiRequest<Tenant[]>("/api/v1/tenants"));
       setTenants(updated);
       setSelectedTenantId(created.id);
@@ -419,7 +413,7 @@ export default function App() {
       setRcaSlug("");
       setRcaCN("");
       setRcaPass("");
-      pushToast("ok", "Root-CA erstellt & Offline-at-Rest versiegelt.");
+      pushToast("ok", t("pki.rootCaCreatedSealed"));
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -458,9 +452,9 @@ export default function App() {
       setScaCN("");
       if (out.csr_pem) {
         setGeneratedCSR(out.csr_pem);
-        pushToast("ok", "Externer Sub-CA CSR generiert (bereit für AD CS / Root-CA).");
+        pushToast("ok", t("pki.externalSubCaCsr"));
       } else {
-        pushToast("ok", `Issuing Sub-CA "${out.common_name}" aktiv in Betrieb genommen.`);
+        pushToast("ok", t("pki.issuingSubCaActivated", { common_name: out.common_name }));
       }
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
@@ -508,7 +502,7 @@ export default function App() {
       setCertSubjCountry("");
       setCertOwner("");
       setCertNotes("");
-      pushToast("ok", "Zertifikat erfolgreich signiert und gespeichert.");
+      pushToast("ok", t("pki.certificateSignedStoredSuccessfully"));
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -521,14 +515,11 @@ export default function App() {
     const target = certs.find((c) => c.id === certId);
     const cn = target?.common_name ?? certId;
     const decision = await confirm({
-      title: t("Zertifikat widerrufen?", "Revoke certificate?"),
-      message: t(
-        `„${cn}“ wird unwiderruflich gesperrt. Die CRL wird sofort neu erzeugt und an alle Publisher gepusht; Clients lehnen das Zertifikat danach ab.`,
-        `"${cn}" will be revoked irreversibly. The CRL is regenerated immediately and pushed to all publishers; clients will reject the certificate afterwards.`
-      ),
-      confirmLabel: t("Widerrufen", "Revoke"),
+      title: t("common.revokeCertificate"),
+      message: t("pki.revokedIrreversiblyCrlRegenerated", { cn }),
+      confirmLabel: t("common.revoke"),
       requireText: cn,
-      select: { label: t("Widerrufsgrund", "Revocation reason"), options: revokeReasonOptions(lang), defaultValue: "0" },
+      select: { label: t("pki.revocationReason"), options: revokeReasonOptions(t), defaultValue: "0" },
     });
     if (!decision.ok) return;
     setBusy(true);
@@ -537,7 +528,7 @@ export default function App() {
         method: "POST",
         body: { reason: Number(decision.value ?? 0) },
       });
-      pushToast("ok", "Zertifikat widerrufen & CRL/OCSP sofort aktualisiert.");
+      pushToast("ok", t("pki.certificateRevokedCrlOcsp"));
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -574,7 +565,7 @@ export default function App() {
           `# Synology / Linux (certbot):\ncertbot certonly --standalone --server "${out.directory_url}" \\\n  --eab-kid "${out.kid}" --eab-hmac-key "${out.hmac_key}" -d ${out.allowed_domains[0]}\n\n` +
           `# Windows (win-acme):\nwacs.exe --baseuri "${out.directory_url}" --eab-key-identifier "${out.kid}" --eab-key "${out.hmac_key}" --target manual --host ${out.allowed_domains[0]}`
       );
-      pushToast("ok", "ACME EAB-Provisioner-Token erstellt.");
+      pushToast("ok", t("pki.acmeEabProvisionerToken"));
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -592,7 +583,7 @@ export default function App() {
         body: { host: probeHost, port: Number(probePort), protocol: probeProto },
       });
       setProbeOut(out);
-      pushToast("ok", `Live-TLS-Prüfung für ${probeHost}:${probePort} abgeschlossen.`);
+      pushToast("ok", t("common.liveTlsCheckCompleted", { probeHost, probePort }));
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -611,7 +602,7 @@ export default function App() {
       adoptSessionToken(out.token);
       setOldPassword("");
       setNewPassword("");
-      pushToast("ok", "Passwort erfolgreich mit Argon2id aktualisiert.");
+      pushToast("ok", t("account.passwordUpdatedSuccessfullyArgon2id"));
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -647,7 +638,7 @@ export default function App() {
       setMfaSecret("");
       setMfaQRDataUrl("");
       setMfaCode("");
-      pushToast("ok", "TOTP-Zwei-Faktor-Authentifizierung ist jetzt aktiv!");
+      pushToast("ok", t("account.totpTwoFactorAuthentication"));
       await bootstrapSession(token);
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -659,12 +650,9 @@ export default function App() {
   async function handleToggleEncryption(nextEnabled: boolean) {
     if (!nextEnabled) {
       const decision = await confirm({
-        title: t("Feldverschlüsselung ausschalten?", "Disable field encryption?"),
-        message: t(
-          "Alle Private Keys, Mandanten-Schlüssel und Zugangsdaten werden im Klartext in der Datenbank gespeichert. Jeder mit Datenbank- oder Backup-Zugriff kann sie lesen. Nur für Tests oder Migrationen sinnvoll.",
-          "All private keys, tenant keys and credentials will be stored in plaintext in the database. Anyone with database or backup access can read them. Only sensible for tests or migrations."
-        ),
-        confirmLabel: t("Auf Klartext umstellen", "Switch to plaintext"),
+        title: t("system.disableFieldEncryption"),
+        message: t("system.privateKeysTenantKeys"),
+        confirmLabel: t("system.switchPlaintext"),
         requireText: "KLARTEXT",
       });
       if (!decision.ok) return;
@@ -681,8 +669,8 @@ export default function App() {
       pushToast(
         "ok",
         out.db_encryption_enabled
-          ? `PostgreSQL-Feldverschlüsselung EINGESCHALTET (${out.migrated_secrets} Objekte nach AES-256-GCM migriert).`
-          : `PostgreSQL-Feldverschlüsselung AUSGESCHALTET (${out.migrated_secrets} Objekte in lesbaren Klartext migriert).`
+          ? t("system.encryptionEnabledToast", { count: out.migrated_secrets })
+          : t("system.encryptionDisabledToast", { count: out.migrated_secrets })
       );
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
@@ -709,15 +697,12 @@ export default function App() {
       setRestartPending(out.restart_required);
       const sysResp = await apiRequest<SystemInfo>("/api/v1/system/info");
       setSys(sysResp);
-      notifyFirewallChange(t("Module & Listener-Ports", "Modules & Listener Ports"));
+      notifyFirewallChange(t("system.modulesListenerPorts"));
       pushToast(
         "ok",
         out.restart_required
-          ? t(
-              "Einstellungen gespeichert. Hinweis: Geänderte Listener-Ports werden beim nächsten Server-Neustart aktiv.",
-              "Settings saved. Note: Changed listener ports take effect after server restart."
-            )
-          : t("Systemeinstellungen und Module gespeichert.", "System settings and modules saved.")
+          ? t("system.settingsSavedNoteChanged")
+          : t("system.systemSettingsModulesSaved")
       );
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -733,10 +718,7 @@ export default function App() {
       setSchedStatus(out);
       pushToast(
         "ok",
-        t(
-          `Scheduler-Lauf abgeschlossen (Probes: ${out.last_probes_count}, Renewals: ${out.last_renewed_count}, CRLs: ${out.last_crls_count}).`,
-          `Scheduler run completed (Probes: ${out.last_probes_count}, Renewals: ${out.last_renewed_count}, CRLs: ${out.last_crls_count}).`
-        )
+        t("system.schedulerRunCompletedProbes", { last_probes_count: out.last_probes_count, last_renewed_count: out.last_renewed_count, last_crls_count: out.last_crls_count })
       );
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
@@ -751,7 +733,7 @@ export default function App() {
     try {
       const out = await apiRequest<{ valid: boolean; verified_entries: number }>("/api/v1/audit/verify");
       setAuditResult(out);
-      pushToast("ok", `SHA-256 Hashkette geprüft (${out.verified_entries} Einträge gültig).`);
+      pushToast("ok", t("system.sha256HashChain", { verified_entries: out.verified_entries }));
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -774,7 +756,7 @@ export default function App() {
               </div>
               <div>
                 <h1 className="text-xl font-bold tracking-tight text-white">AutoCert</h1>
-                <p className="text-xs text-slate-400">{t("Enterprise PKI & ACME-Automatisierung", "Enterprise PKI & ACME Automation")}</p>
+                <p className="text-xs text-slate-400">{t("login.enterprisePkiAcmeAutomation")}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -800,7 +782,7 @@ export default function App() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">{t("Benutzername / UPN", "Username / UPN")}</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">{t("login.usernameUpn")}</label>
               <input
                 value={loginUser}
                 onChange={(e) => setLoginUser(e.target.value)}
@@ -810,7 +792,7 @@ export default function App() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">{t("Passwort", "Password")}</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">{t("login.password")}</label>
               <input
                 type="password"
                 value={loginPass}
@@ -822,8 +804,8 @@ export default function App() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                {t("Authenticator / TOTP-Code", "Authenticator / TOTP Code")}{" "}
-                <span className="text-slate-500">{t("(falls aktiviert)", "(if enabled)")}</span>
+                {t("login.authenticatorTotpCode")}{" "}
+                <span className="text-slate-500">{t("login.ifEnabled")}</span>
               </label>
               <input
                 value={loginTotp}
@@ -838,13 +820,13 @@ export default function App() {
               disabled={busy}
               className="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold text-sm transition cursor-pointer shadow-lg shadow-sky-900/30"
             >
-              {busy ? t("Prüfe Anmeldung...", "Signing in...") : t("Sicher anmelden", "Sign In Securely")}
+              {busy ? t("login.signingIn") : t("login.signSecurely")}
             </button>
           </form>
 
           <div className="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-            <span>4-Port Isolated Listener (:8443)</span>
-            <span>PostgreSQL 17 RLS Ready</span>
+            <span>{t("login.isolatedListeners8443")}</span>
+            <span>{t("login.postgresql17RlsReady")}</span>
           </div>
         </div>
       </div>
@@ -857,45 +839,45 @@ export default function App() {
 
   const navGroups: { title: string; items: { id: TabKey; label: string; icon: React.ReactNode; badge?: string; alert?: boolean }[] }[] = [
     {
-      title: lang === "de" ? "Übersicht" : "Overview",
+      title: t("app.overview"),
       items: [
-        { id: "dashboard", label: lang === "de" ? "Dashboard & Status" : "Dashboard & Status", icon: <LayoutDashboard className="w-4 h-4" /> },
+        { id: "dashboard", label: t("app.dashboardStatus"), icon: <LayoutDashboard className="w-4 h-4" /> },
       ],
     },
     {
-      title: lang === "de" ? "Zertifikate & PKI" : "Certificates & PKI",
+      title: t("app.certificatesPki"),
       items: [
         {
           id: "public_acme",
-          label: lang === "de" ? "Öffentl. SSL / DNS" : "Public SSL / DNS",
+          label: t("common.publicSslDns"),
           icon: <Globe className="w-4 h-4" />,
-          badge: sysSettings && !sysSettings.public_acme_enabled ? (lang === "de" ? "AUS" : "OFF") : "DNS-01",
+          badge: sysSettings && !sysSettings.public_acme_enabled ? (t("app.off")) : "DNS-01",
         },
         {
           id: "pki",
-          label: lang === "de" ? "Interne CA" : "Internal CA",
+          label: t("common.internalCa"),
           icon: <Award className="w-4 h-4" />,
-          badge: sysSettings && !sysSettings.internal_pki_enabled ? (lang === "de" ? "AUS" : "OFF") : String(cas.length),
+          badge: sysSettings && !sysSettings.internal_pki_enabled ? (t("app.off")) : String(cas.length),
         },
         {
           id: "ad_enroll",
-          label: lang === "de" ? "Windows AD / GPO" : "Windows AD / GPO",
+          label: t("common.windowsAdGpo"),
           icon: <Laptop className="w-4 h-4" />,
-          badge: sysSettings && !sysSettings.win_ca_enabled ? (lang === "de" ? "AUS" : "OFF") : (sysSettings?.win_ca_listen_addr || ":8445"),
+          badge: sysSettings && !sysSettings.win_ca_enabled ? (t("app.off")) : (sysSettings?.win_ca_listen_addr || ":8445"),
         },
-        { id: "vault", label: lang === "de" ? "Tresor (.pfx) & CRL" : "Vault (.pfx) & CRL", icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
+        { id: "vault", label: t("app.vaultPfxCrl"), icon: <FileKey2 className="w-4 h-4" />, badge: String(certs.length) },
       ],
     },
     {
-      title: lang === "de" ? "Infrastruktur & Netz" : "Infrastructure & Net",
+      title: t("app.infrastructureNet"),
       items: [
-        { id: "targets", label: lang === "de" ? "Rollout & Agenten" : "Rollout & Agents", icon: <ServerCog className="w-4 h-4" /> },
-        { id: "monitoring", label: lang === "de" ? "Monitoring & SSO" : "Monitoring & SSO", icon: <Activity className="w-4 h-4" /> },
+        { id: "targets", label: t("common.rolloutAgents"), icon: <ServerCog className="w-4 h-4" /> },
+        { id: "monitoring", label: t("common.monitoringSso"), icon: <Activity className="w-4 h-4" /> },
         {
           id: "firewall",
-          label: lang === "de" ? "Firewall-Matrix" : "Firewall Matrix",
+          label: t("common.firewallMatrix"),
           icon: <Network className="w-4 h-4" />,
-          badge: fwHint ? (lang === "de" ? "! Prüfen" : "! Review") : undefined,
+          badge: fwHint ? (t("app.review")) : undefined,
           alert: Boolean(fwHint),
         },
       ],
@@ -903,10 +885,10 @@ export default function App() {
     {
       title: "System",
       items: [
-        { id: "tenants", label: lang === "de" ? "Mandanten" : "Tenants", icon: <Building2 className="w-4 h-4" />, badge: String(tenants.length) },
-        { id: "users", label: lang === "de" ? "Benutzer & RBAC" : "Users & RBAC", icon: <Users className="w-4 h-4" /> },
-        { id: "account", label: lang === "de" ? "Konto & MFA" : "Account & MFA", icon: <UserCheck className="w-4 h-4" />, badge: me.totp_enabled ? "MFA" : undefined },
-        { id: "system", label: lang === "de" ? "System & Audit" : "System & Audit", icon: <Database className="w-4 h-4" /> },
+        { id: "tenants", label: t("app.tenants"), icon: <Building2 className="w-4 h-4" />, badge: String(tenants.length) },
+        { id: "users", label: t("app.usersRbac"), icon: <Users className="w-4 h-4" /> },
+        { id: "account", label: t("app.accountMfa"), icon: <UserCheck className="w-4 h-4" />, badge: me.totp_enabled ? "MFA" : undefined },
+        { id: "system", label: t("app.systemAudit"), icon: <Database className="w-4 h-4" /> },
       ],
     },
   ];
@@ -945,7 +927,7 @@ export default function App() {
               </div>
               <div>
                 <div className="font-bold tracking-tight text-base">AutoCert</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">Zero-Inbound PKI Suite</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">{t("app.zeroInboundPkiSuite")}</div>
               </div>
             </div>
             <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50">
@@ -1000,12 +982,12 @@ export default function App() {
         <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-xs space-y-1.5">
           <div className="flex items-center gap-1.5 font-semibold text-sky-600 dark:text-sky-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{t("Systemstatus", "System Status")}</span>
+            <span>{t("app.systemStatus")}</span>
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-            {t("Aktive Version:", "Active Version:")} <strong>{sys?.version || "0.9.0-alpha"}</strong>
+            {t("app.activeVersion")} <strong>{sys?.version || "0.9.0-alpha"}</strong>
             <br />
-            {t("4-Port-Isolation aktiv · Zero-Inbound", "4-Port Isolation Active · Zero-Inbound")}
+            {t("app.n4PortIsolationActive")}
           </p>
         </div>
       </aside>
@@ -1016,7 +998,7 @@ export default function App() {
         <header className="h-16 border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 backdrop-blur-md px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {t("Mandant:", "Tenant:")}
+              {t("app.tenant")}
             </span>
             <select
               value={selectedTenantId}
@@ -1046,7 +1028,7 @@ export default function App() {
               </span>
             ) : (
               <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50">
-                <Unlock className="w-3.5 h-3.5" /> DB: Klartext (v=0)
+                <Unlock className="w-3.5 h-3.5" /> {t("app.dbPlaintextV0")}
               </span>
             )}
           </div>
@@ -1062,11 +1044,11 @@ export default function App() {
               onClick={() => setHelpOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-semibold hover:bg-sky-500/20 cursor-pointer"
             >
-              <HelpCircle className="w-3.5 h-3.5" /> {t("Hilfe & Changelog", "Help & Changelog")}
+              <HelpCircle className="w-3.5 h-3.5" /> {t("app.helpChangelog")}
             </button>
             <button
               onClick={() => loadTenantScopedData(selectedTenantId, token)}
-              title="Daten aktualisieren"
+              title={t("app.refreshData")}
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
@@ -1091,7 +1073,7 @@ export default function App() {
               onClick={handleLogout}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-xs font-semibold transition cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" /> Logout
+              <LogOut className="w-3.5 h-3.5" /> {t("app.signOut")}
             </button>
           </div>
         </header>
@@ -1102,11 +1084,8 @@ export default function App() {
             <div className="flex items-center gap-2.5">
               <Network className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0" />
               <span>
-                <strong>{t("Firewall-Matrix prüfen:", "Firewall Matrix Review Required:")}</strong>{" "}
-                {t(
-                  `Systemänderung (${fwHint}) – bitte neue oder geänderte Firewall-Regeln prüfen und bestätigen.`,
-                  `System change (${fwHint}) – please review and acknowledge new or updated firewall rules.`
-                )}
+                <strong>{t("app.firewallMatrixReviewRequired")}</strong>{" "}
+                {t("app.systemChangePleaseReview", { fwHint })}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -1115,14 +1094,14 @@ export default function App() {
                   onClick={() => setActiveTab("firewall")}
                   className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold cursor-pointer"
                 >
-                  {t("Zur Firewall-Matrix", "Open Firewall Matrix")}
+                  {t("app.openFirewallMatrix")}
                 </button>
               )}
               <button
                 onClick={acknowledgeFirewallHint}
                 className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
               >
-                {t("Verstanden & Bestätigen", "Acknowledge")}
+                {t("app.acknowledge")}
               </button>
             </div>
           </div>
@@ -1132,11 +1111,11 @@ export default function App() {
         <main className="p-6 max-w-7xl w-full mx-auto space-y-6">
           {/* ==================== TAB 1: DASHBOARD ==================== */}
           {activeTab === "public_acme" && (
-            <PublicACMEView
+            <PublicAcmeView
               tenantId={selectedTenantId}
-              lang={lang}
+             
               onChanged={() => {
-                notifyFirewallChange(t("Public ACME / DNS-01", "Public ACME / DNS-01"));
+                notifyFirewallChange(t("app.publicAcmeDns01"));
                 return loadTenantScopedData(selectedTenantId, token);
               }}
               pushToast={pushToast}
@@ -1144,13 +1123,13 @@ export default function App() {
           )}
 
           {activeTab === "vault" && (
-            <VaultAndCRLView
+            <VaultAndCrlView
               tenantId={selectedTenantId}
-              lang={lang}
+             
               cas={cas}
               certs={certs}
               onChanged={() => {
-                notifyFirewallChange(t("Tresor / CRL-Publisher", "Vault / CRL Publisher"));
+                notifyFirewallChange(t("app.vaultCrlPublisher"));
                 return loadTenantScopedData(selectedTenantId, token);
               }}
               pushToast={pushToast}
@@ -1162,11 +1141,11 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-2xl font-bold tracking-tight">
-                    {activeTenant ? activeTenant.name : "Systemübersicht"}
+                    {activeTenant ? activeTenant.name : t("dashboard.systemOverview")}
                   </h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {t("Aktiver Mandant:", "Active Tenant:")} <code className="text-sky-500">{activeTenant?.slug}</code> ·{" "}
-                    {t("Kontakt:", "Contact:")} {activeTenant?.contact_email}
+                    {t("dashboard.activeTenant")} <code className="text-sky-500">{activeTenant?.slug}</code> ·{" "}
+                    {t("common.contact")} {activeTenant?.contact_email}
                   </p>
                 </div>
                 <div className="flex gap-2.5">
@@ -1174,13 +1153,13 @@ export default function App() {
                     onClick={() => setActiveTab("tenants")}
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-medium cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" /> {t("Neuer Mandant", "New Tenant")}
+                    <Plus className="w-4 h-4" /> {t("dashboard.newTenant")}
                   </button>
                   <button
                     onClick={() => setActiveTab("pki")}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer shadow-lg shadow-sky-900/20"
                   >
-                    <Award className="w-4 h-4" /> {t("CA / Zertifikat anlegen", "Create CA / Certificate")}
+                    <Award className="w-4 h-4" /> {t("dashboard.createCaCertificate")}
                   </button>
                 </div>
               </div>
@@ -1188,7 +1167,7 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {t("Gültige Zertifikate", "Valid Certificates")}
+                    {t("dashboard.validCertificates")}
                   </div>
                   <div className="text-3xl font-extrabold mt-2 text-emerald-500 tabular-nums">
                     {summary?.valid_certificates ?? 0}
@@ -1196,7 +1175,7 @@ export default function App() {
                 </div>
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {t("Ablauf-Warnung (≤21d)", "Expiring Warning (≤21d)")}
+                    {t("dashboard.expiringWarning21d")}
                   </div>
                   <div className="text-3xl font-extrabold mt-2 text-amber-400 tabular-nums">
                     {summary?.expiring_warning ?? 0}
@@ -1204,7 +1183,7 @@ export default function App() {
                 </div>
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {t("Kritisch / Mismatch", "Critical / Mismatch")}
+                    {t("dashboard.criticalMismatch")}
                   </div>
                   <div className="text-3xl font-extrabold mt-2 text-rose-500 tabular-nums">
                     {(summary?.expiring_critical ?? 0) + (summary?.unhealthy_targets ?? 0)}
@@ -1212,7 +1191,7 @@ export default function App() {
                 </div>
                 <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {t("Interne CAs & Sub-CAs", "Internal CAs & Sub-CAs")}
+                    {t("dashboard.internalCasSubCas")}
                   </div>
                   <div className="text-3xl font-extrabold mt-2 text-sky-400 tabular-nums">{cas.length}</div>
                 </div>
@@ -1221,29 +1200,29 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
                   <h3 className="font-semibold text-base flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-sky-400" /> {t("Physische 4-Port-Listener-Trennung", "Physical 4-Port Listener Isolation")}
+                    <Activity className="w-4 h-4 text-sky-400" /> {t("dashboard.physical4PortListener")}
                   </h3>
                   <div className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                     <div className="py-2.5 flex items-center justify-between">
-                      <span>{t("Admin WebGUI & CLI REST-API", "Admin WebGUI & CLI REST API")}</span>
+                      <span>{t("dashboard.adminWebguiCliRest")}</span>
                       <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-400">
                         HTTPS {sys?.listeners.admin_https}
                       </code>
                     </div>
                     <div className="py-2.5 flex items-center justify-between">
-                      <span>{t("Interner RFC-8555 ACME & Agent mTLS", "Internal RFC-8555 ACME & Agent mTLS")}</span>
+                      <span>{t("dashboard.internalRfc8555Acme")}</span>
                       <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-sky-400">
                         HTTPS {sys?.listeners.enroll_acme_mtls}
                       </code>
                     </div>
                     <div className="py-2.5 flex items-center justify-between">
-                      <span>{t("Windows CA / AD-GPO (Modular)", "Windows CA / AD GPO (Modular)")}</span>
+                      <span>{t("dashboard.windowsCaAdGpo")}</span>
                       <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-purple-400">
                         HTTPS :8445
                       </code>
                     </div>
                     <div className="py-2.5 flex items-center justify-between">
-                      <span>{t("Read-Only RFC-5280 CRL & OCSP", "Read-Only RFC-5280 CRL & OCSP")}</span>
+                      <span>{t("dashboard.readOnlyRfc5280")}</span>
                       <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-400">
                         HTTP {sys?.listeners.crl_ocsp_http}
                       </code>
@@ -1252,9 +1231,9 @@ export default function App() {
                 </div>
 
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-                  <h3 className="font-semibold text-base">{t("Letzte Audit-Ereignisse (SHA-256 verkettet)", "Recent Audit Events (SHA-256 Chained)")}</h3>
+                  <h3 className="font-semibold text-base">{t("dashboard.recentAuditEventsSha")}</h3>
                   {audits.length === 0 ? (
-                    <p className="text-sm text-slate-500">{t("Noch keine Einträge im ausgewählten Kontext.", "No entries in the selected context yet.")}</p>
+                    <p className="text-sm text-slate-500">{t("dashboard.entriesSelectedContextYet")}</p>
                   ) : (
                     <div className="space-y-2">
                       {audits.slice(0, 5).map((a) => (
@@ -1265,7 +1244,7 @@ export default function App() {
                           <div>
                             <span className="font-semibold text-sky-400 mr-2">#{a.seq}</span>
                             <code className="font-semibold">{a.action}</code>
-                            <span className="text-slate-400 ml-2">{t("von", "by")} {a.actor}</span>
+                            <span className="text-slate-400 ml-2">{t("dashboard.by")} {a.actor}</span>
                           </div>
                           <code className="text-slate-500">{a.entry_hash.slice(0, 12)}…</code>
                         </div>
@@ -1281,16 +1260,13 @@ export default function App() {
           {activeTab === "tenants" && (
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
               <div className="lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-1">{t("Neuen Mandanten erstellen", "Create New Tenant")}</h3>
+                <h3 className="text-lg font-bold mb-1">{t("tenants.createNewTenant")}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
-                  {t(
-                    "Jeder Mandant erhält automatisch einen eigenen 256-Bit Data Encryption Key (DEK) und ist per PostgreSQL Row-Level Security isoliert.",
-                    "Each tenant receives a dedicated 256-bit Data Encryption Key (DEK) and is isolated via PostgreSQL Row-Level Security."
-                  )}
+                  {t("tenants.eachTenantReceivesDedicated")}
                 </p>
                 <form onSubmit={handleCreateTenant} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-medium mb-1">{t("Firmen- / Mandantenname *", "Company / Tenant Name *")}</label>
+                    <label className="block text-xs font-medium mb-1">{t("tenants.companyTenantName")}</label>
                     <input
                       value={tName}
                       onChange={(e) => {
@@ -1298,12 +1274,12 @@ export default function App() {
                         if (!tSlugTouched) setTSlug(previewSlug(e.target.value));
                       }}
                       required
-                      placeholder="z. B. Muster Technik AG"
+                      placeholder={t("tenants.eGExampleTech")}
                       className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Technischer Slug (URL-Kennung) *</label>
+                    <label className="block text-xs font-medium mb-1">{t("tenants.technicalSlugUrlIdentifier")}</label>
                     <input
                       value={tSlug}
                       onChange={(e) => {
@@ -1316,7 +1292,7 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Kontakt-E-Mail *</label>
+                    <label className="block text-xs font-medium mb-1">{t("tenants.contactEMail")}</label>
                     <input
                       type="email"
                       value={tEmail}
@@ -1331,13 +1307,13 @@ export default function App() {
                     disabled={busy}
                     className="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold text-sm cursor-pointer"
                   >
-                    {t("Mandant jetzt in PostgreSQL anlegen", "Create Tenant in PostgreSQL")}
+                    {t("tenants.createTenantPostgresql")}
                   </button>
                 </form>
               </div>
 
               <div className="lg:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-4">{t("Aktive Mandanten", "Active Tenants")} ({tenants.length})</h3>
+                <h3 className="text-lg font-bold mb-4">{t("tenants.activeTenants")} ({tenants.length})</h3>
                 <div className="space-y-3">
                   {tenants.map((ten) => {
                     const isSelected = ten.id === selectedTenantId;
@@ -1359,7 +1335,7 @@ export default function App() {
                             </code>
                           </div>
                           <div className="text-xs text-slate-500 mt-1">
-                            {ten.contact_email} · DEK-Speicherung:{" "}
+                            {ten.contact_email} {t("tenants.dekStorage")}{" "}
                             <strong>{isEncrypted ? "AES-256-GCM (v=1)" : "Klartext in DB (v=0)"}</strong>
                           </div>
                         </div>
@@ -1371,7 +1347,7 @@ export default function App() {
                               : "bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700"
                           }`}
                         >
-                          {isSelected ? t("Aktiv ausgewählt", "Selected") : t("Auswählen", "Select")}
+                          {isSelected ? t("tenants.selected") : t("tenants.select")}
                         </button>
                       </div>
                     );
@@ -1388,13 +1364,10 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-                    <Award className="w-6 h-6 text-sky-500" /> {t("Interne CA & Zertifikate", "Internal CA & Certificates")}
+                    <Award className="w-6 h-6 text-sky-500" /> {t("pki.internalCaCertificates")}
                   </h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {t(
-                      "2-Tier-PKI-Verwaltung, Zertifikatsausstellung und interner ACME-Server (:8444) inkl. EAB-Tokens.",
-                      "2-tier PKI management, certificate issuance, and internal ACME server (:8444) with EAB tokens."
-                    )}
+                    {t("pki.n2TierPkiManagement")}
                   </p>
                 </div>
                 <SubTabBar
@@ -1403,18 +1376,18 @@ export default function App() {
                   tabs={[
                     {
                       id: "overview",
-                      label: `1. ${t("CAs & Zertifikat ausstellen", "CAs & Issue Cert")}`,
+                      label: `1. ${t("pki.casIssueCert")}`,
                       count: cas.length,
                       icon: <Award className="w-3.5 h-3.5" />,
                     },
                     {
                       id: "setup",
-                      label: `2. ${t("Root- & Sub-CA einrichten", "Root & Sub-CA Setup")}`,
+                      label: `2. ${t("pki.rootSubCaSetup")}`,
                       icon: <Shield className="w-3.5 h-3.5" />,
                     },
                     {
                       id: "eab",
-                      label: `3. ${t("Interner ACME (EAB)", "Internal ACME (EAB)")}`,
+                      label: `3. ${t("pki.internalAcmeEab")}`,
                       icon: <KeyRound className="w-3.5 h-3.5" />,
                     },
                   ]}
@@ -1427,10 +1400,10 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold flex items-center gap-2">
                     <Award className="w-4 h-4 text-sky-500" />
-                    {t("2-Tier PKI-Architektur (Offline-Root → Sub-CA → Endgeräte)", "2-Tier PKI Architecture (Offline Root → Sub-CA → Endpoints)")}
+                    {t("pki.n2TierPkiArchitecture")}
                   </h3>
                   <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
-                    {t("Unterstützt interne Root-CA, XCA, OpenSSL & AD CS", "Supports Internal Root CA, XCA, OpenSSL & AD CS")}
+                    {t("pki.supportsInternalRootCa")}
                   </span>
                 </div>
                 <div className="overflow-x-auto">
@@ -1441,22 +1414,22 @@ export default function App() {
                       </marker>
                     </defs>
                     <rect x="12" y="18" width="250" height="98" rx="12" className="fill-amber-50/70 dark:fill-amber-950/20 stroke-amber-500/70" strokeWidth="1.5" />
-                    <text x="28" y="42" className="fill-amber-900 dark:fill-amber-200 text-[12px] font-bold">{t("1. Root-CA (Offline / Air-Gapped)", "1. Root CA (Offline / Air-Gapped)")}</text>
-                    <text x="28" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("AutoCert Root (Argon2id geschützt)", "AutoCert Root (Argon2id locked)")}</text>
-                    <text x="28" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Oder extern: XCA, OpenSSL, Easy-RSA, AD CS", "Or external: XCA, OpenSSL, Easy-RSA, AD CS")}</text>
-                    <text x="28" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">{t("Signiert nur Sub-CAs (PathLen: 0)", "Signs Sub-CAs only (PathLen: 0)")}</text>
+                    <text x="28" y="42" className="fill-amber-900 dark:fill-amber-200 text-[12px] font-bold">{t("pki.n1RootCaOffline")}</text>
+                    <text x="28" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("pki.autocertRootArgon2idLocked")}</text>
+                    <text x="28" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("pki.externalXcaOpensslEasy")}</text>
+                    <text x="28" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">{t("pki.signsSubCasOnly")}</text>
 
                     <rect x="335" y="18" width="250" height="98" rx="12" className="fill-sky-50 dark:fill-sky-950/30 stroke-sky-500" strokeWidth="1.6" />
-                    <text x="351" y="42" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">{t("2. Issuing Sub-CA (AutoCert)", "2. Issuing Sub-CA (AutoCert)")}</text>
-                    <text x="351" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Stellt TLS, Client, VPN & AD Certs aus", "Issues TLS, Client, VPN & AD certs")}</text>
-                    <text x="351" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Interner ACME-Server (:8444)", "Internal ACME Server (:8444)")}</text>
-                    <text x="351" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">• {t("Publiziert CRL & OCSP (:8080)", "Publishes CRL & OCSP (:8080)")}</text>
+                    <text x="351" y="42" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">{t("pki.n2IssuingSubCa")}</text>
+                    <text x="351" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("pki.issuesTlsClientVpn")}</text>
+                    <text x="351" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("pki.internalAcmeServer8444")}</text>
+                    <text x="351" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">• {t("pki.publishesCrlOcsp8080")}</text>
 
                     <rect x="658" y="18" width="248" height="98" rx="12" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70" strokeWidth="1.5" />
-                    <text x="674" y="42" className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold">{t("3. Endgeräte & Dienste", "3. Endpoints & Services")}</text>
+                    <text x="674" y="42" className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold">{t("pki.n3EndpointsServices")}</text>
                     <text x="674" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• Firewalls, Proxmox, vCenter, NGINX</text>
-                    <text x="674" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("Windows AD Computer & User (:8445)", "Windows AD Computers & Users (:8445)")}</text>
-                    <text x="674" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">• {t("Prüfen Sperrstatus via HTTP :8080", "Check revocation via HTTP :8080")}</text>
+                    <text x="674" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("pki.windowsAdComputersUsers")}</text>
+                    <text x="674" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">• {t("pki.checkRevocationViaHttp")}</text>
 
                     <line x1="262" y1="67" x2="331" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#pkiArr)" />
                     <line x1="585" y1="67" x2="654" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#pkiArr)" />
@@ -1469,24 +1442,21 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Root CA */}
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <h3 className="text-base font-bold mb-1">{t("1. Eigene Root-CA anlegen (Offline-at-Rest)", "1. Create Own Root CA (Offline-at-Rest)")}</h3>
+                  <h3 className="text-base font-bold mb-1">{t("pki.n1CreateOwnRoot")}</h3>
                   <p className="text-xs text-slate-400 mb-4">
-                    {t(
-                      "Wird mit deiner Root-Passphrase (Argon2id) gesperrt und nur zum Signieren einer Sub-CA entsperrt.",
-                      "Locked with your root passphrase (Argon2id) and only unlocked when signing a Sub-CA."
-                    )}
+                    {t("pki.lockedRootPassphraseArgon2id")}
                   </p>
                   <form onSubmit={handleCreateRootCA} className="space-y-3">
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder={t("Common Name (z. B. Corp Root G1)", "Common Name (e.g. Corp Root G1)")}
+                        placeholder={t("pki.commonNameEG")}
                         value={rcaCN}
                         onChange={(e) => setRcaCN(e.target.value)}
                         required
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                       <input
-                        placeholder={t("Organisation (z. B. Example Corp)", "Organization (e.g. Example Corp)")}
+                        placeholder={t("pki.organizationEGExample")}
                         value={rcaOrg}
                         onChange={(e) => setRcaOrg(e.target.value)}
                         required
@@ -1495,7 +1465,7 @@ export default function App() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder={t("Slug (optional, z. B. corp-root)", "Slug (optional, e.g. corp-root)")}
+                        placeholder={t("pki.slugOptionalEG")}
                         value={rcaSlug}
                         onChange={(e) => setRcaSlug(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
@@ -1512,14 +1482,14 @@ export default function App() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder={t("Abteilung / OU (optional)", "Org Unit / OU (optional)")}
+                        placeholder={t("pki.orgUnitOuOptional")}
                         value={rcaOrgUnit}
                         onChange={(e) => setRcaOrgUnit(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <input
-                          placeholder={t("Land (CH)", "Country (CH)")}
+                          placeholder={t("pki.countryCh")}
                           maxLength={2}
                           value={rcaCountry}
                           onChange={(e) => setRcaCountry(e.target.value.toUpperCase())}
@@ -1531,13 +1501,13 @@ export default function App() {
                           max={30}
                           value={rcaYears}
                           onChange={(e) => setRcaYears(Number(e.target.value))}
-                          title={t("Laufzeit in Jahren", "Validity in years")}
+                          title={t("pki.validityYears")}
                           className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                         />
                       </div>
                     </div>
                     <input
-                      placeholder={t("Ort / Locality (optional, z. B. Zürich)", "Locality (optional, e.g. Zurich)")}
+                      placeholder={t("pki.localityOptionalEG")}
                       value={rcaLocality}
                       onChange={(e) => setRcaLocality(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
@@ -1545,7 +1515,7 @@ export default function App() {
                     <input
                       type="password"
                       minLength={12}
-                      placeholder={t("Root-Offline-Passphrase (min. 12 Zeichen)", "Root Offline Passphrase (min. 12 chars)")}
+                      placeholder={t("pki.rootOfflinePassphraseMin")}
                       value={rcaPass}
                       onChange={(e) => setRcaPass(e.target.value)}
                       required
@@ -1556,19 +1526,16 @@ export default function App() {
                       disabled={busy}
                       className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
                     >
-                      {t("Root-CA erzeugen", "Create Root CA")}
+                      {t("pki.createRootCa")}
                     </button>
                   </form>
                 </div>
 
                 {/* Issuing Sub-CA */}
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <h3 className="text-base font-bold mb-1">{t("2. Issuing Sub-CA ableiten (oder Offline-Root CSR)", "2. Derive Issuing Sub-CA (or Offline Root CSR)")}</h3>
+                  <h3 className="text-base font-bold mb-1">{t("pki.n2DeriveIssuingSub")}</h3>
                   <p className="text-xs text-slate-400 mb-4">
-                    {t(
-                      "Wähle eine eigene Root-CA aus oder erzeuge einen externen Sub-CA-CSR für XCA, OpenSSL, Easy-RSA oder AD CS.",
-                      "Select an internal Root CA or generate an external Sub-CA CSR for XCA, OpenSSL, Easy-RSA, or AD CS."
-                    )}
+                    {t("pki.selectInternalRootCa")}
                   </p>
                   <form onSubmit={handleCreateSubCA} className="space-y-3">
                     <select
@@ -1576,17 +1543,17 @@ export default function App() {
                       onChange={(e) => setScaParent(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     >
-                      <option value="">{t("— Externer CSR (für XCA / OpenSSL / AD CS Root-CA) —", "— External CSR (for XCA / OpenSSL / AD CS Root CA) —")}</option>
+                      <option value="">{t("pki.externalCsrXcaOpenssl")}</option>
                       {rootCAs.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {t("Eigene Root-CA:", "Internal Root CA:")} {r.common_name} ({r.slug})
+                          {t("pki.internalRootCa")} {r.common_name} ({r.slug})
                         </option>
                       ))}
                     </select>
                     {scaParent && (
                       <input
                         type="password"
-                        placeholder={t("Passphrase der gewählten Root-CA zum Signieren", "Passphrase of selected Root CA for signing")}
+                        placeholder={t("pki.passphraseSelectedRootCa")}
                         value={scaPass}
                         onChange={(e) => setScaPass(e.target.value)}
                         required
@@ -1595,14 +1562,14 @@ export default function App() {
                     )}
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder="Sub-CA Common Name"
+                        placeholder={t("pki.subCaCommonName")}
                         value={scaCN}
                         onChange={(e) => setScaCN(e.target.value)}
                         required
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                       <input
-                        placeholder={t("Sub-CA Slug (z. B. issuing-01)", "Sub-CA Slug (e.g. issuing-01)")}
+                        placeholder={t("pki.subCaSlugE")}
                         value={scaSlug}
                         onChange={(e) => setScaSlug(e.target.value)}
                         required
@@ -1611,19 +1578,19 @@ export default function App() {
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <input
-                        placeholder={t("Organisation (O)", "Organization (O)")}
+                        placeholder={t("pki.organizationO")}
                         value={scaOrg}
                         onChange={(e) => setScaOrg(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                       <input
-                        placeholder={t("Abteilung (OU)", "Org Unit (OU)")}
+                        placeholder={t("pki.orgUnitOu")}
                         value={scaOrgUnit}
                         onChange={(e) => setScaOrgUnit(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                       <input
-                        placeholder={t("Land (CH)", "Country (CH)")}
+                        placeholder={t("pki.countryCh")}
                         maxLength={2}
                         value={scaCountry}
                         onChange={(e) => setScaCountry(e.target.value.toUpperCase())}
@@ -1647,19 +1614,19 @@ export default function App() {
                         max={20}
                         value={scaYears}
                         onChange={(e) => setScaYears(Number(e.target.value))}
-                        title={t("Laufzeit in Jahren", "Validity in years")}
+                        title={t("pki.validityYears")}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
-                        placeholder={t("Erlaubte DNS-Domains (optional, z. B. intern.ch)", "Permitted DNS Domains (optional)")}
+                        placeholder={t("pki.permittedDnsDomainsOptional")}
                         value={scaDomains}
                         onChange={(e) => setScaDomains(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
                       />
                       <input
-                        placeholder={t("Eigene CRL-URLs (optional, kommagetrennt)", "Custom CRL URLs (optional, CSV)")}
+                        placeholder={t("pki.customCrlUrlsOptional")}
                         value={scaCustomCRLs}
                         onChange={(e) => setScaCustomCRLs(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
@@ -1670,7 +1637,7 @@ export default function App() {
                       disabled={busy}
                       className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
                     >
-                      {scaParent ? t("Issuing Sub-CA signieren & aktivieren", "Sign & Activate Issuing Sub-CA") : t("Sub-CA CSR generieren", "Generate Sub-CA CSR")}
+                      {scaParent ? t("pki.signActivateIssuingSub") : t("pki.generateSubCaCsr")}
                     </button>
                   </form>
                   {generatedCSR && (
@@ -1685,19 +1652,19 @@ export default function App() {
               {/* CA List (Sub-Tab overview) */}
               {pkiSubTab === "overview" && (
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-base font-bold mb-3">{t("Vorhandene CAs & Sperrlisten-Endpunkte (Port 8080)", "Existing CAs & Revocation Endpoints (Port 8080)")}</h3>
+                <h3 className="text-base font-bold mb-3">{t("pki.existingCasRevocationEndpoints")}</h3>
                 {cas.length === 0 ? (
-                  <p className="text-sm text-slate-400">{t("Noch keine CA in diesem Mandanten angelegt.", "No CA created in this tenant yet.")}</p>
+                  <p className="text-sm text-slate-400">{t("pki.caCreatedTenantYet")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs text-slate-400 border-b border-slate-800">
-                          <th className="py-2">Name / Slug</th>
-                          <th className="py-2">{t("Typ", "Type")}</th>
-                          <th className="py-2">Status</th>
-                          <th className="py-2">{t("CRL & OCSP Endpunkte", "CRL & OCSP Endpoints")}</th>
-                          <th className="py-2">{t("Public-Download (GPO / Intune)", "Public Download (GPO / Intune)")}</th>
+                          <th className="py-2">{t("pki.nameSlug")}</th>
+                          <th className="py-2">{t("pki.type")}</th>
+                          <th className="py-2">{t("common.status")}</th>
+                          <th className="py-2">{t("pki.crlOcspEndpoints")}</th>
+                          <th className="py-2">{t("pki.publicDownloadGpoIntune")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1723,7 +1690,7 @@ export default function App() {
                                     onClick={() => downloadPEMFile(`${ca.slug}.crt`, ca.cert_pem || "")}
                                     className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
                                   >
-                                    Public .crt
+                                    {t("pki.publicCrt")}
                                   </button>
                                 )}
                                 {ca.chain_pem && ca.ca_type !== "root" && (
@@ -1732,7 +1699,7 @@ export default function App() {
                                     onClick={() => downloadPEMFile(`${ca.slug}-chain.pem`, ca.chain_pem || "")}
                                     className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
                                   >
-                                    Chain .pem
+                                    {t("pki.chainPem")}
                                   </button>
                                 )}
                               </div>
@@ -1745,20 +1712,20 @@ export default function App() {
                 )}
                 <details className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 text-xs">
                   <summary className="font-semibold text-sky-700 dark:text-sky-300 cursor-pointer select-none">
-                    {t("Verteilung der öffentlichen CA-Zertifikate per Windows GPO, Microsoft Intune & Linux/macOS", "Distributing Public CA Certificates via Windows GPO, Microsoft Intune & Linux/macOS")}
+                    {t("pki.distributingPublicCaCertificates")}
                   </summary>
                   <div className="mt-2.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-700 dark:text-slate-300">
                     <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                       <div className="font-bold mb-1">Windows AD (GPO)</div>
-                      <p>{t("Computerkonfiguration → Richtlinien → Windows-Einstellungen → Sicherheitseinstellungen → Richtlinien für öffentliche Schlüssel: Root-CA (.crt) unter «Vertrauenswürdige Stammzertifizierungsstellen», Issuing Sub-CA (.crt) unter «Zwischenzertifizierungsstellen» importieren.", "Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies: Import Root CA (.crt) into Trusted Root CAs and Issuing Sub-CA (.crt) into Intermediate CAs.")}</p>
+                      <p>{t("pki.computerConfigurationPoliciesWindows")}</p>
                     </div>
                     <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                       <div className="font-bold mb-1">Microsoft Intune</div>
-                      <p>{t("Geräte → Konfiguration → Profil erstellen → Plattform (Windows/macOS/iOS) → «Vertrauenswürdiges Zertifikat»: Je ein Profil für Root-CA (.crt) und Sub-CA (.crt) hochladen und den Gerätegruppen zuweisen.", "Devices → Configuration → Create profile → «Trusted certificate»: Upload one profile per Root CA (.crt) and Sub-CA (.crt) and assign to device groups.")}</p>
+                      <p>{t("pki.devicesConfigurationCreateProfile")}</p>
                     </div>
                     <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                       <div className="font-bold mb-1">Linux / macOS / Appliances</div>
-                      <p>{t("Linux: .crt nach /usr/local/share/ca-certificates/ kopieren und «update-ca-certificates» ausführen. macOS: In Schlüsselbundverwaltung → System importieren und «Immer vertrauen» setzen.", "Linux: Copy .crt to /usr/local/share/ca-certificates/ and run «update-ca-certificates». macOS: Import into System Keychain and set Always Trust.")}</p>
+                      <p>{t("pki.linuxCopyCrtUsr")}</p>
                     </div>
                   </div>
                 </details>
@@ -1768,7 +1735,7 @@ export default function App() {
               {/* Issue Cert (overview) & EAB (eab) */}
               {pkiSubTab === "overview" && (
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
-                  <h3 className="text-base font-bold mb-3">{t("Internes Zertifikat ausstellen", "Issue Internal Certificate")}</h3>
+                  <h3 className="text-base font-bold mb-3">{t("pki.issueInternalCertificate")}</h3>
                   <form onSubmit={handleIssueInternalCert} className="space-y-3">
                     <select
                       value={certSubCA}
@@ -1776,7 +1743,7 @@ export default function App() {
                       required
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     >
-                      <option value="">{t("— Aktive Issuing Sub-CA wählen —", "— Select Active Issuing Sub-CA —")}</option>
+                      <option value="">{t("common.selectActiveIssuingSub")}</option>
                       {subCAs.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.common_name} ({s.slug})
@@ -1785,7 +1752,7 @@ export default function App() {
                     </select>
                     <div className="grid grid-cols-2 gap-3">
                       <input
-                        placeholder={t("Anzeigename (z. B. Exchange Mail)", "Display Name (e.g. Exchange Mail)")}
+                        placeholder={t("pki.displayNameEG")}
                         value={certName}
                         onChange={(e) => setCertName(e.target.value)}
                         required
@@ -1806,7 +1773,7 @@ export default function App() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <input
-                        placeholder={t("Common Name (FQDN, z. B. mail.example.com)", "Common Name (FQDN, e.g. mail.example.com)")}
+                        placeholder={t("pki.commonNameFqdnE")}
                         value={certCN}
                         onChange={(e) => setCertCN(e.target.value)}
                         required
@@ -1825,7 +1792,7 @@ export default function App() {
                     </div>
                     <div className="grid grid-cols-3 gap-3">
                       <input
-                        placeholder={t("DNS-SANs (kommagetrennt, z. B. fw.lan)", "DNS SANs (comma-separated, e.g. fw.lan)")}
+                        placeholder={t("pki.dnsSansCommaSeparated")}
                         value={certSANs}
                         onChange={(e) => setCertSANs(e.target.value)}
                         className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
@@ -1834,19 +1801,19 @@ export default function App() {
                         type="number"
                         value={certDays}
                         onChange={(e) => setCertDays(Number(e.target.value))}
-                        placeholder={t("Tage", "Days")}
+                        placeholder={t("pki.days")}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <input
-                        placeholder={t("IP-SANs (z. B. 10.0.10.1, 192.168.1.1)", "IP SANs (e.g. 10.0.10.1, 192.168.1.1)")}
+                        placeholder={t("pki.ipSansEG")}
                         value={certSANIPs}
                         onChange={(e) => setCertSANIPs(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                       />
                       <input
-                        placeholder={t("E-Mail-SANs (z. B. admin@example.com)", "Email SANs (e.g. admin@example.com)")}
+                        placeholder={t("pki.emailSansEG")}
                         value={certSANEmails}
                         onChange={(e) => setCertSANEmails(e.target.value)}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
@@ -1854,23 +1821,23 @@ export default function App() {
                     </div>
                     <details className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50/70 dark:bg-slate-950/60">
                       <summary className="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                        {t("Optionale Subject- & CMDB-Felder (O, OU, C, Owner, Notiz)", "Optional Subject & CMDB Fields (O, OU, C, Owner, Notes)")}
+                        {t("pki.optionalSubjectCmdbFields")}
                       </summary>
                       <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input
-                          placeholder={t("Organisation (O)", "Organization (O)")}
+                          placeholder={t("pki.organizationO")}
                           value={certSubjOrg}
                           onChange={(e) => setCertSubjOrg(e.target.value)}
                           className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
                         />
                         <input
-                          placeholder={t("Abteilung (OU)", "Org Unit (OU)")}
+                          placeholder={t("pki.orgUnitOu")}
                           value={certSubjOU}
                           onChange={(e) => setCertSubjOU(e.target.value)}
                           className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
                         />
                         <input
-                          placeholder={t("Land (C, z. B. CH)", "Country (C, e.g. CH)")}
+                          placeholder={t("pki.countryCEG")}
                           value={certSubjCountry}
                           onChange={(e) => setCertSubjCountry(e.target.value)}
                           className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
@@ -1878,13 +1845,13 @@ export default function App() {
                       </div>
                       <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
-                          placeholder={t("Verantwortlich / Owner", "Responsible / Owner")}
+                          placeholder={t("pki.responsibleOwner")}
                           value={certOwner}
                           onChange={(e) => setCertOwner(e.target.value)}
                           className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
                         />
                         <input
-                          placeholder={t("Notiz / Ticket-Ref", "Notes / Ticket Ref")}
+                          placeholder={t("pki.notesTicketRef")}
                           value={certNotes}
                           onChange={(e) => setCertNotes(e.target.value)}
                           className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
@@ -1896,7 +1863,7 @@ export default function App() {
                       disabled={busy || subCAs.length === 0}
                       className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                     >
-                      {t("Zertifikat jetzt ausstellen", "Issue Certificate Now")}
+                      {t("pki.issueCertificateNow")}
                     </button>
                   </form>
                 </div>
@@ -1906,21 +1873,18 @@ export default function App() {
                 <div className="space-y-4 max-w-3xl">
                   <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-xs space-y-1.5">
                     <div className="font-bold text-sky-800 dark:text-sky-200">
-                      {t("Interner ACME vs. Public-ACME-Proxy: Welches Zertifikat erhält der Client?", "Internal ACME vs. Public ACME Proxy: Which Certificate Does the Client Receive?")}
+                      {t("pki.internalAcmeVsPublic")}
                     </div>
                     <p className="text-slate-700 dark:text-slate-300">
-                      {t(
-                        "Die Auswahl erfolgt nicht automatisch über den Domainnamen, sondern explizit über die konfigurierte ACME Directory-URL auf Port :8444:",
-                        "Selection is not guessed from the domain name; it is determined explicitly by the ACME Directory URL configured on port :8444:"
-                      )}
+                      {t("pki.selectionGuessedDomainName")}
                     </p>
                     <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
-                      <li>{t("Internes Zertifikat (eigene Issuing Sub-CA): https://<server>:8444/acme/<sub-ca-slug>/directory + EAB dieser Sub-CA", "Internal Cert (own Issuing Sub-CA): https://<server>:8444/acme/<sub-ca-slug>/directory + EAB of that Sub-CA")}</li>
-                      <li>{t("Öffentliches Zertifikat (Let's Encrypt via DNS-01): https://<server>:8444/acme/public/<dns-provider-id>/directory + EAB", "Public Cert (Let's Encrypt via DNS-01): https://<server>:8444/acme/public/<dns-provider-id>/directory + EAB")}</li>
+                      <li>{t("pki.internalCertOwnIssuing")}</li>
+                      <li>{t("pki.publicCertLetS")}</li>
                     </ul>
                   </div>
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
-                  <h3 className="text-base font-bold mb-3">{t("Interner ACME EAB-Generator (Synology / win-acme)", "Internal ACME EAB Generator (Synology / win-acme)")}</h3>
+                  <h3 className="text-base font-bold mb-3">{t("pki.internalAcmeEabGenerator")}</h3>
                   <form onSubmit={handleCreateEAB} className="space-y-3">
                     <select
                       value={eabSubCA}
@@ -1928,7 +1892,7 @@ export default function App() {
                       required
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     >
-                      <option value="">{t("— Issuing Sub-CA wählen —", "— Select Issuing Sub-CA —")}</option>
+                      <option value="">{t("pki.selectIssuingSubCa")}</option>
                       {subCAs.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.common_name} ({s.slug})
@@ -1936,14 +1900,14 @@ export default function App() {
                       ))}
                     </select>
                     <input
-                      placeholder={t("Beschreibung (z. B. Synology NAS01)", "Description (e.g. Synology NAS01)")}
+                      placeholder={t("pki.descriptionEGSynology")}
                       value={eabDesc}
                       onChange={(e) => setEabDesc(e.target.value)}
                       required
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                     />
                     <input
-                      placeholder={t("Erlaubte FQDNs / Wildcards (z. B. nas01.example.com,*.nas.example.com)", "Allowed FQDNs / Wildcards (e.g. nas01.example.com,*.nas.example.com)")}
+                      placeholder={t("pki.allowedFqdnsWildcardsE")}
                       value={eabDomains}
                       onChange={(e) => setEabDomains(e.target.value)}
                       required
@@ -1954,7 +1918,7 @@ export default function App() {
                       disabled={busy || subCAs.length === 0}
                       className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                     >
-                      {t("EAB-Token generieren", "Generate EAB Token")}
+                      {t("pki.generateEabToken")}
                     </button>
                   </form>
                   {eabSnippet && (
@@ -1962,7 +1926,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           navigator.clipboard.writeText(eabSnippet);
-                          pushToast("ok", t("Befehle in Zwischenablage kopiert.", "Commands copied to clipboard."));
+                          pushToast("ok", t("pki.commandsCopiedClipboard"));
                         }}
                         className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer"
                       >
@@ -1980,20 +1944,20 @@ export default function App() {
               {/* Certificates Table (overview) */}
               {pkiSubTab === "overview" && (
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-base font-bold mb-3">{t("Ausgestellte Zertifikate", "Issued Certificates")} ({certs.length})</h3>
+                <h3 className="text-base font-bold mb-3">{t("pki.issuedCertificates")} ({certs.length})</h3>
                 {certs.length === 0 ? (
-                  <p className="text-sm text-slate-400">{t("Noch keine Zertifikate vorhanden.", "No certificates issued yet.")}</p>
+                  <p className="text-sm text-slate-400">{t("pki.certificatesIssuedYet")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs text-slate-400 border-b border-slate-800">
-                          <th className="py-2">{t("Name", "Name")}</th>
-                          <th className="py-2">Common Name</th>
-                          <th className="py-2">{t("Profil", "Profile")}</th>
-                          <th className="py-2">{t("Gültig bis", "Valid Until")}</th>
-                          <th className="py-2">Status</th>
-                          <th className="py-2">Aktion</th>
+                          <th className="py-2">{t("common.name")}</th>
+                          <th className="py-2">{t("common.commonName")}</th>
+                          <th className="py-2">{t("pki.profile")}</th>
+                          <th className="py-2">{t("common.validUntil")}</th>
+                          <th className="py-2">{t("common.status")}</th>
+                          <th className="py-2">{t("common.action")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -2020,7 +1984,7 @@ export default function App() {
                                   onClick={() => handleRevokeCert(c.id)}
                                   className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold cursor-pointer"
                                 >
-                                  {t("Widerrufen", "Revoke")}
+                                  {t("common.revoke")}
                                 </button>
                               )}
                             </td>
@@ -2039,7 +2003,7 @@ export default function App() {
           {activeTab === "targets" && (
             <TargetsAndAgentsView
               tenantId={selectedTenantId}
-              lang={lang}
+             
               certs={certs}
               cas={cas}
               targets={targets}
@@ -2053,9 +2017,9 @@ export default function App() {
 
           {/* ==================== TAB 5: MONITORING, ALERTS & SSO ==================== */}
           {activeTab === "monitoring" && (
-            <MonitoringAndSSOView
+            <MonitoringAndSsoView
               tenantId={selectedTenantId}
-              lang={lang}
+             
               isSuperAdmin={me.global_role === "GlobalSuperAdmin"}
               tenants={tenants}
               certs={certs}
@@ -2069,14 +2033,14 @@ export default function App() {
 
           {/* ==================== TAB 6: NETZWERK & FIREWALL-MATRIX ==================== */}
           {activeTab === "firewall" && (
-            <FirewallMatrixView tenantId={selectedTenantId} lang={lang} pushToast={pushToast} />
+            <FirewallMatrixView tenantId={selectedTenantId} pushToast={pushToast} />
           )}
 
           {/* ==================== TAB 6B: WINDOWS CA & AD AUTO-ENROLLMENT ==================== */}
           {activeTab === "ad_enroll" && (
-            <ADAutoEnrollmentView
+            <AdEnrollmentView
               tenantId={selectedTenantId}
-              lang={lang}
+             
               isSuperAdmin={me.global_role === "GlobalSuperAdmin"}
               cas={cas}
               onFirewallChange={notifyFirewallChange}
@@ -2089,18 +2053,15 @@ export default function App() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <h3 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-sky-400" /> {t("Eigenes Passwort ändern", "Change Password")}
+                  <KeyRound className="w-4 h-4 text-sky-400" /> {t("account.changePassword")}
                 </h3>
                 <p className="text-xs text-slate-400 mb-4">
-                  {t(
-                    "Wird mit Argon2id (64 MB Memory-Hardness) gehasht und sofort in PostgreSQL 17 gespeichert.",
-                    "Hashed using Argon2id (64 MB memory-hardness) and persisted immediately in PostgreSQL 17."
-                  )}
+                  {t("account.hashedUsingArgon2id64")}
                 </p>
                 <form onSubmit={handleChangePassword} className="space-y-3">
                   <input
                     type="password"
-                    placeholder={t("Aktuelles Passwort", "Current Password")}
+                    placeholder={t("account.currentPassword")}
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
                     required
@@ -2109,7 +2070,7 @@ export default function App() {
                   <input
                     type="password"
                     minLength={10}
-                    placeholder={t("Neues Passwort (mindestens 10 Zeichen)", "New Password (min. 10 characters)")}
+                    placeholder={t("account.newPasswordMin10")}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
@@ -2120,17 +2081,17 @@ export default function App() {
                     disabled={busy}
                     className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
                   >
-                    {t("Passwort speichern", "Save Password")}
+                    {t("account.savePassword")}
                   </button>
                 </form>
               </div>
 
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-bold mb-1">{t("Zwei-Faktor-Authentifizierung (TOTP)", "Two-Factor Authentication (TOTP)")}</h3>
+                <h3 className="text-lg font-bold mb-1">{t("account.twoFactorAuthenticationTotp")}</h3>
                 <p className="text-xs text-slate-400 mb-4">
-                  {t("Aktueller Status:", "Current Status:")}{" "}
+                  {t("account.currentStatus")}{" "}
                   <strong className={me.totp_enabled ? "text-emerald-400" : "text-amber-400"}>
-                    {me.totp_enabled ? t("Aktiviert (RFC 6238)", "Enabled (RFC 6238)") : t("Noch nicht aktiviert", "Not enabled yet")}
+                    {me.totp_enabled ? t("account.enabledRfc6238") : t("account.enabledYet")}
                   </strong>
                 </p>
 
@@ -2140,16 +2101,15 @@ export default function App() {
                     disabled={busy}
                     className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
                   >
-                    {me.totp_enabled ? t("Neues TOTP-Gerät einrichten", "Configure New TOTP Device") : t("TOTP QR-Code jetzt generieren", "Generate TOTP QR Code")}
+                    {me.totp_enabled ? t("account.configureNewTotpDevice") : t("account.generateTotpQrCode")}
                   </button>
                 ) : (
                   <form onSubmit={handleConfirmMFA} className="space-y-4">
                     <div className="flex items-center gap-4">
-                      <img src={mfaQRDataUrl} alt="TOTP QR Code" className="w-36 h-36 rounded-xl bg-white p-2" />
+                      <img src={mfaQRDataUrl} alt={t("account.totpQrCode")} className="w-36 h-36 rounded-xl bg-white p-2" />
                       <div className="text-xs space-y-2">
                         <p className="text-slate-300">
-                          Scanne den QR-Code mit Bitwarden oder Microsoft Authenticator und gib den 6-stelligen Code zur
-                          Bestätigung ein:
+                          {t("account.scanQrCodeBitwarden")}
                         </p>
                         <code className="block p-2 rounded bg-slate-950 text-sky-300 break-all">{mfaSecret}</code>
                       </div>
@@ -2159,7 +2119,7 @@ export default function App() {
                         value={mfaCode}
                         onChange={(e) => setMfaCode(e.target.value)}
                         maxLength={6}
-                        placeholder="6-stelliger Code"
+                        placeholder={t("account.n6DigitCode")}
                         required
                         className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm tracking-widest"
                       />
@@ -2168,7 +2128,7 @@ export default function App() {
                         disabled={busy}
                         className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
                       >
-                        MFA aktivieren
+                        {t("account.enableMfa")}
                       </button>
                     </div>
                   </form>
@@ -2179,8 +2139,8 @@ export default function App() {
 
           {/* ==================== TAB 6: SYSTEM, DB ENCRYPTION & AUDIT ==================== */}
           {activeTab === "users" && (
-            <UsersAndRBACView
-              lang={lang}
+            <UsersAndRbacView
+             
               isSuperAdmin={Boolean(sys?.is_superadmin)}
               currentUserId={me.id}
               tenants={tenants}
@@ -2192,12 +2152,9 @@ export default function App() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-bold">{t("System, Zugangspunkte & Audit", "System, Endpoints & Audit")}</h2>
+                  <h2 className="text-lg font-bold">{t("system.systemEndpointsAudit")}</h2>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {t(
-                      "Zentrale Verwaltung der 5 Listener-Ports inkl. IP-ACLs, Datenbank-Verschlüsselung, Scheduler und Audit-Log.",
-                      "Central management of all 5 listener ports with IP ACLs, DB encryption, background scheduler, and audit log."
-                    )}
+                    {t("system.centralManagement5Listener")}
                   </p>
                 </div>
                 <SubTabBar
@@ -2206,17 +2163,17 @@ export default function App() {
                   tabs={[
                     {
                       id: "endpoints",
-                      label: `1. ${t("Zugangspunkte & Parameter", "Endpoints & Parameters")}`,
+                      label: `1. ${t("system.endpointsParameters")}`,
                       icon: <Network className="w-3.5 h-3.5" />,
                     },
                     {
                       id: "security",
-                      label: `2. ${t("Sicherheit & Scheduler", "Security & Scheduler")}`,
+                      label: `2. ${t("system.securityScheduler")}`,
                       icon: <Lock className="w-3.5 h-3.5" />,
                     },
                     {
                       id: "audit",
-                      label: `3. ${t("Audit-Log", "Audit Log")}`,
+                      label: `3. ${t("system.auditLog")}`,
                       count: audits.length,
                       icon: <Database className="w-3.5 h-3.5" />,
                     },
@@ -2230,20 +2187,17 @@ export default function App() {
                   <div className="space-y-1">
                     <h3 className="text-base font-bold flex items-center gap-2">
                       <Clock className="w-4 h-4 text-sky-500" />
-                      {t("Automatisierter Hintergrund-Scheduler", "Automated Background Scheduler")}
+                      {t("system.automatedBackgroundScheduler")}
                       <span className="px-2 py-0.5 rounded-full text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                        {t(`Alle ${schedStatus.interval_minutes} Min.`, `Every ${schedStatus.interval_minutes} min`)}
+                        {t("system.everyMin", { interval_minutes: schedStatus.interval_minutes })}
                       </span>
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {t(
-                        "Führt automatisch Live-TLS-Prüfungen (inkl. Alerting), Zertifikats-Auto-Renewals (inkl. Target-Redeploy) und CRL-Refreshes aus.",
-                        "Automatically runs live TLS probes (with alerting), certificate auto-renewals (with target re-deploy), and CRL refreshes."
-                      )}
+                      {t("system.automaticallyRunsLiveTls")}
                     </p>
                     <div className="text-xs font-mono text-slate-600 dark:text-slate-300 pt-1">
-                      {t("Läufe:", "Runs:")} {schedStatus.run_count} · Probes: {schedStatus.last_probes_count} · Renewals: {schedStatus.last_renewed_count} · CRLs: {schedStatus.last_crls_count}
-                      {schedStatus.last_run_at ? ` · ${t("Letzter Lauf:", "Last run:")} ${schedStatus.last_run_at.slice(0, 19).replace("T", " ")} UTC` : ""}
+                      {t("system.runs")} {schedStatus.run_count} {t("system.probes")} {schedStatus.last_probes_count} {t("system.renewals")} {schedStatus.last_renewed_count} · CRLs: {schedStatus.last_crls_count}
+                      {schedStatus.last_run_at ? ` · ${t("system.lastRun")} ${schedStatus.last_run_at.slice(0, 19).replace("T", " ")} UTC` : ""}
                     </div>
                   </div>
                   <button
@@ -2252,7 +2206,7 @@ export default function App() {
                     disabled={busy || !sys?.is_superadmin}
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
                   >
-                    {t("Scheduler jetzt ausführen", "Run Scheduler Now")}
+                    {t("system.runSchedulerNow")}
                   </button>
                 </div>
               )}
@@ -2266,18 +2220,15 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-lg font-bold">
-                        {t("Modulare PKI-Funktionen, Zugangspunkte & Parameter", "Modular PKI Features, Endpoints & Parameters")}
+                        {t("system.modularPkiFeaturesEndpoints")}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t(
-                          "Schalte PKI-Module global ein/aus und konfiguriere jeden Zugangspunkt direkt zusammen mit seiner IP-ACL.",
-                          "Toggle PKI modules globally and configure each listener endpoint together with its IP ACL."
-                        )}
+                        {t("system.togglePkiModulesGlobally")}
                       </p>
                     </div>
                     {restartPending && (
                       <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200 border border-amber-400/50">
-                        {t("Port-Änderung: Neustart erforderlich", "Port Change: Server Restart Required")}
+                        {t("system.portChangeServerRestart")}
                       </span>
                     )}
                   </div>
@@ -2287,13 +2238,10 @@ export default function App() {
                     <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {t("Module, Zugangspunkte & IP-Zugriffskontrolle (CIDR Allowlists)", "Modules, Endpoints & IP Access Control (CIDR Allowlists)")}
+                          {t("system.modulesEndpointsIpAccess")}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {t(
-                            "Module zentral ein-/ausschalten (wirkt auch direkt in der Firewall-Matrix) und pro Zugangspunkt Port & IP-ACL festlegen.",
-                            "Toggle modules centrally (reflected directly in the Firewall Matrix) and configure port & IP ACL per endpoint."
-                          )}
+                          {t("system.toggleModulesCentrallyReflected")}
                         </div>
                       </div>
                       <button
@@ -2311,25 +2259,25 @@ export default function App() {
                         }}
                         className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
                       >
-                        {t("Alle auf RFC 1918 + Loopback", "Reset All to RFC 1918 + Loopback")}
+                        {t("system.resetRfc1918Loopback")}
                       </button>
                     </div>
                     <div className="divide-y divide-slate-200 dark:divide-slate-800">
                       {/* 1. Admin Web-UI */}
                       <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                         <div className="lg:col-span-3">
-                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("Admin Web-UI", "Admin Web-UI")}</div>
-                          <div className="text-[11px] text-slate-500">{t("Verwaltung, REST-API & MFA", "Admin UI, REST API & MFA")}</div>
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("system.adminWebUi")}</div>
+                          <div className="text-[11px] text-slate-500">{t("system.adminUiRestApi")}</div>
                         </div>
                         <div className="lg:col-span-2">
-                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Core (Aktiv)</span>
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">{t("system.coreActive")}</span>
                         </div>
                         <div className="lg:col-span-2">
                           <input
                             value={sysSettings.admin_listen_addr}
                             onChange={(e) => setSysSettings({ ...sysSettings, admin_listen_addr: e.target.value })}
                             placeholder=":8443"
-                            aria-label="Admin Web-UI Port"
+                            aria-label={t("system.adminWebUiPort")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2338,7 +2286,7 @@ export default function App() {
                             value={sysSettings.admin_ip_allowlist_csv || ""}
                             onChange={(e) => setSysSettings({ ...sysSettings, admin_ip_allowlist_csv: e.target.value })}
                             placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
-                            aria-label="Admin Web-UI IP ACL"
+                            aria-label={t("system.adminWebUiIp")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2347,8 +2295,8 @@ export default function App() {
                       {/* 2. ACME Enrollment (Public & Intern) */}
                       <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                         <div className="lg:col-span-3">
-                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("ACME Enrollment", "ACME Enrollment")}</div>
-                          <div className="text-[11px] text-slate-500">{t("Intern & Public-Proxy (Exchange / Synology)", "Internal & Public Proxy (Exchange / Synology)")}</div>
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("system.acmeEnrollment")}</div>
+                          <div className="text-[11px] text-slate-500">{t("system.internalPublicProxyExchange")}</div>
                         </div>
                         <div className="lg:col-span-2 flex flex-col gap-1 text-[11px]">
                           <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -2357,7 +2305,7 @@ export default function App() {
                               checked={sysSettings.public_acme_enabled}
                               onChange={(e) => setSysSettings({ ...sysSettings, public_acme_enabled: e.target.checked })}
                             />
-                            <span>{t("Öffentl. ACME", "Public ACME")}</span>
+                            <span>{t("system.publicAcme")}</span>
                           </label>
                           <label className="inline-flex items-center gap-1.5 cursor-pointer">
                             <input
@@ -2365,7 +2313,7 @@ export default function App() {
                               checked={sysSettings.internal_pki_enabled}
                               onChange={(e) => setSysSettings({ ...sysSettings, internal_pki_enabled: e.target.checked })}
                             />
-                            <span>{t("Interne PKI", "Internal PKI")}</span>
+                            <span>{t("system.internalPki")}</span>
                           </label>
                         </div>
                         <div className="lg:col-span-2">
@@ -2373,7 +2321,7 @@ export default function App() {
                             value={sysSettings.enroll_listen_addr}
                             onChange={(e) => setSysSettings({ ...sysSettings, enroll_listen_addr: e.target.value })}
                             placeholder=":8444"
-                            aria-label="ACME Enrollment Port"
+                            aria-label={t("system.acmeEnrollmentPort")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2382,7 +2330,7 @@ export default function App() {
                             value={sysSettings.acme_ip_allowlist_csv || ""}
                             onChange={(e) => setSysSettings({ ...sysSettings, acme_ip_allowlist_csv: e.target.value })}
                             placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
-                            aria-label="ACME Enrollment IP ACL"
+                            aria-label={t("system.acmeEnrollmentIpAcl")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2391,8 +2339,8 @@ export default function App() {
                       {/* 3. Windows CA (XCEP/WSTEP) */}
                       <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                         <div className="lg:col-span-3">
-                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("Windows CA (XCEP/WSTEP)", "Windows CA (XCEP/WSTEP)")}</div>
-                          <div className="text-[11px] text-slate-500">{t("AD Auto-Enrollment & GPO", "AD Auto-Enrollment & GPO")}</div>
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("system.windowsCaXcepWstep")}</div>
+                          <div className="text-[11px] text-slate-500">{t("system.adAutoEnrollmentGpo")}</div>
                         </div>
                         <div className="lg:col-span-2 text-[11px]">
                           <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -2401,7 +2349,7 @@ export default function App() {
                               checked={sysSettings.win_ca_enabled}
                               onChange={(e) => setSysSettings({ ...sysSettings, win_ca_enabled: e.target.checked })}
                             />
-                            <span>{sysSettings.win_ca_enabled ? t("Aktiv", "Enabled") : t("Aus", "Disabled")}</span>
+                            <span>{sysSettings.win_ca_enabled ? t("common.enabled") : t("system.disabled")}</span>
                           </label>
                         </div>
                         <div className="lg:col-span-2">
@@ -2409,7 +2357,7 @@ export default function App() {
                             value={sysSettings.win_ca_listen_addr}
                             onChange={(e) => setSysSettings({ ...sysSettings, win_ca_listen_addr: e.target.value })}
                             placeholder=":8445"
-                            aria-label="Windows CA Port"
+                            aria-label={t("system.windowsCaPort")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2418,7 +2366,7 @@ export default function App() {
                             value={sysSettings.win_ca_ip_allowlist_csv || ""}
                             onChange={(e) => setSysSettings({ ...sysSettings, win_ca_ip_allowlist_csv: e.target.value })}
                             placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
-                            aria-label="Windows CA IP ACL"
+                            aria-label={t("system.windowsCaIpAcl")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2427,18 +2375,18 @@ export default function App() {
                       {/* 4. Agent & Site-Relay */}
                       <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                         <div className="lg:col-span-3">
-                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("Agent & Site-Relay", "Agent & Site-Relay")}</div>
-                          <div className="text-[11px] text-slate-500">{t("Ausgehendes mTLS-Polling", "Outbound mTLS Polling")}</div>
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("system.agentSiteRelay")}</div>
+                          <div className="text-[11px] text-slate-500">{t("system.outboundMtlsPolling")}</div>
                         </div>
                         <div className="lg:col-span-2">
-                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Core (Aktiv)</span>
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">{t("system.coreActive")}</span>
                         </div>
                         <div className="lg:col-span-2">
                           <input
                             value={sysSettings.agent_listen_addr || ":8446"}
                             onChange={(e) => setSysSettings({ ...sysSettings, agent_listen_addr: e.target.value })}
                             placeholder=":8446"
-                            aria-label="Agent & Site-Relay Port"
+                            aria-label={t("system.agentSiteRelayPort")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2447,7 +2395,7 @@ export default function App() {
                             value={sysSettings.agent_ip_allowlist_csv || ""}
                             onChange={(e) => setSysSettings({ ...sysSettings, agent_ip_allowlist_csv: e.target.value })}
                             placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
-                            aria-label="Agent & Site-Relay IP ACL"
+                            aria-label={t("system.agentSiteRelayIp")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2456,12 +2404,12 @@ export default function App() {
                       {/* 5. CRL / OCSP HTTP */}
                       <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                         <div className="lg:col-span-3">
-                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("CRL / OCSP HTTP", "CRL / OCSP HTTP")}</div>
-                          <div className="text-[11px] text-slate-500">{t("Öffentliche Sperrlisten & OCSP", "Public Revocation & OCSP")}</div>
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("system.crlOcspHttp")}</div>
+                          <div className="text-[11px] text-slate-500">{t("system.publicRevocationOcsp")}</div>
                         </div>
                         <div className="lg:col-span-2">
                           <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${sysSettings.internal_pki_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500"}`}>
-                            {sysSettings.internal_pki_enabled ? t("Via Interne PKI", "Via Internal PKI") : t("Aus (PKI aus)", "Off (PKI off)")}
+                            {sysSettings.internal_pki_enabled ? t("system.viaInternalPki") : t("system.offPkiOff")}
                           </span>
                         </div>
                         <div className="lg:col-span-2">
@@ -2469,7 +2417,7 @@ export default function App() {
                             value={sysSettings.crl_listen_addr}
                             onChange={(e) => setSysSettings({ ...sysSettings, crl_listen_addr: e.target.value })}
                             placeholder=":8080"
-                            aria-label="CRL / OCSP HTTP Port"
+                            aria-label={t("system.crlOcspHttpPort")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2478,7 +2426,7 @@ export default function App() {
                             value={sysSettings.crl_ip_allowlist_csv || ""}
                             onChange={(e) => setSysSettings({ ...sysSettings, crl_ip_allowlist_csv: e.target.value })}
                             placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
-                            aria-label="CRL / OCSP HTTP IP ACL"
+                            aria-label={t("system.crlOcspHttpIp")}
                             className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
                           />
                         </div>
@@ -2489,7 +2437,7 @@ export default function App() {
                   {/* Betriebsparameter */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium mb-1">{t("Basis-Domain (FQDN)", "Base Domain (FQDN)")}</label>
+                      <label className="block text-xs font-medium mb-1">{t("system.baseDomainFqdn")}</label>
                       <input
                         value={sysSettings.base_domain}
                         onChange={(e) => setSysSettings({ ...sysSettings, base_domain: e.target.value })}
@@ -2499,7 +2447,7 @@ export default function App() {
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-medium mb-1">
-                        {t("Öffentliche CRL/OCSP Basis-URLs (kommagetrennt)", "Public CRL/OCSP Base URLs (comma-separated)")}
+                        {t("system.publicCrlOcspBase")}
                       </label>
                       <input
                         value={sysSettings.public_crl_base_url}
@@ -2509,15 +2457,12 @@ export default function App() {
                       />
                       {sysSettings.public_crl_base_url !== initialCRLBaseURL && (
                         <div className="mt-2 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-800 dark:text-amber-200">
-                          {t(
-                            "Achtung: Bereits ausgestellte Zertifikate behalten ihren alten CRL Distribution Point (CDP) bis zur nächsten Erneuerung. Neue Zertifikate übernehmen die geänderten URIs sofort.",
-                            "Warning: Already-issued certificates retain their previous CRL Distribution Point (CDP) URI until renewal. Newly issued certificates will embed the updated URIs immediately."
-                          )}
+                          {t("system.warningAlreadyIssuedCertificates")}
                         </div>
                       )}
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">{t("Rate-Limit (Req/s)", "Rate Limit (Req/s)")}</label>
+                      <label className="block text-xs font-medium mb-1">{t("system.rateLimitReqS")}</label>
                       <input
                         type="number"
                         min={1}
@@ -2527,7 +2472,7 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">{t("Max. Login-Fehlversuche", "Max Failed Logins")}</label>
+                      <label className="block text-xs font-medium mb-1">{t("system.maxFailedLogins")}</label>
                       <input
                         type="number"
                         min={3}
@@ -2537,7 +2482,7 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">{t("Sperrdauer (Minuten)", "Lockout Duration (Min)")}</label>
+                      <label className="block text-xs font-medium mb-1">{t("system.lockoutDurationMin")}</label>
                       <input
                         type="number"
                         min={1}
@@ -2547,7 +2492,7 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">{t("Backup-Aufbewahrung (Tage)", "Backup Retention (Days)")}</label>
+                      <label className="block text-xs font-medium mb-1">{t("system.backupRetentionDays")}</label>
                       <input
                         type="number"
                         min={1}
@@ -2564,7 +2509,7 @@ export default function App() {
                       disabled={busy || !sys?.is_superadmin}
                       className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                     >
-                      {t("Module & Parameter speichern", "Save Modules & Parameters")}
+                      {t("system.saveModulesParameters")}
                     </button>
                   </div>
                 </form>
@@ -2580,15 +2525,12 @@ export default function App() {
                       <Unlock className="w-5 h-5 text-amber-400" />
                     )}
                     <h3 className="text-lg font-bold">
-                      {t("PostgreSQL-Feldverschlüsselung:", "PostgreSQL Field Encryption:")}{" "}
-                      {sys?.db_encryption_enabled ? t("EIN (AES-256-GCM Envelope)", "ON (AES-256-GCM Envelope)") : t("AUS (Klartext in DB)", "OFF (Plaintext in DB)")}
+                      {t("system.postgresqlFieldEncryption")}{" "}
+                      {sys?.db_encryption_enabled ? t("system.aes256GcmEnvelope") : t("system.offPlaintextDb")}
                     </h3>
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    {t(
-                      "Steuert, ob Private Keys, Mandanten-DEKs und API-Zugangsdaten in PostgreSQL AES-256-GCM-verschlüsselt (v=1) oder unverschlüsselt im Klartext (v=0) gespeichert werden. Beim Umschalten werden alle Datensätze verlustfrei migriert.",
-                      "Controls whether private keys, tenant DEKs and API credentials are stored AES-256-GCM encrypted (v=1) or plaintext (v=0) in PostgreSQL. Toggling losslessly migrates all existing records."
-                    )}
+                    {t("system.controlsWhetherPrivateKeys")}
                   </p>
                 </div>
 
@@ -2598,14 +2540,14 @@ export default function App() {
                     disabled={busy || sys?.db_encryption_enabled === true}
                     className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                   >
-                    {t("Verschlüsselung EINSCHALTEN (AES-256)", "ENABLE Encryption (AES-256)")}
+                    {t("system.enableEncryptionAes256")}
                   </button>
                   <button
                     onClick={() => handleToggleEncryption(false)}
                     disabled={busy || sys?.db_encryption_enabled === false}
                     className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
                   >
-                    {t("Verschlüsselung AUSSCHALTEN (Klartext)", "DISABLE Encryption (Plaintext)")}
+                    {t("system.disableEncryptionPlaintext")}
                   </button>
                 </div>
               </div>
@@ -2615,10 +2557,10 @@ export default function App() {
               <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h3 className="text-lg font-bold">{t("Manipulationssicheres SHA-256 Audit-Log", "Tamper-Evident SHA-256 Audit Log")}</h3>
+                    <h3 className="text-lg font-bold">{t("system.tamperEvidentSha256")}</h3>
                     {auditResult && (
                       <p className="text-xs text-emerald-400 mt-1">
-                        ✅ {t("Kryptografische Prüfung erfolgreich:", "Cryptographic verification succeeded:")} {auditResult.verified_entries} {t("verkettete Einträge bestätigt.", "chained entries verified.")}
+                        ✅ {t("system.cryptographicVerificationSucceeded")} {auditResult.verified_entries} {t("system.chainedEntriesVerified")}
                       </p>
                     )}
                   </div>
@@ -2627,7 +2569,7 @@ export default function App() {
                     disabled={busy}
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
                   >
-                    {t("Hashkette jetzt verifizieren", "Verify Hash Chain")}
+                    {t("system.verifyHashChain")}
                   </button>
                 </div>
 
@@ -2636,10 +2578,10 @@ export default function App() {
                     <thead>
                       <tr className="text-left text-slate-400 border-b border-slate-800">
                         <th className="py-2">Seq</th>
-                        <th className="py-2">{t("Zeitpunkt (UTC)", "Timestamp (UTC)")}</th>
-                        <th className="py-2">{t("Akteur", "Actor")}</th>
-                        <th className="py-2">{t("Aktion", "Action")}</th>
-                        <th className="py-2">{t("Ressource", "Resource")}</th>
+                        <th className="py-2">{t("system.timestampUtc")}</th>
+                        <th className="py-2">{t("system.actor")}</th>
+                        <th className="py-2">{t("common.action")}</th>
+                        <th className="py-2">{t("system.resource")}</th>
                         <th className="py-2">SHA-256 Entry-Hash</th>
                       </tr>
                     </thead>
@@ -2665,10 +2607,10 @@ export default function App() {
           )}
         </main>
       </div>
-      <HelpAndChangelogModal open={helpOpen} lang={lang} onClose={() => setHelpOpen(false)} />
+      <HelpAndChangelogModal open={helpOpen} onClose={() => setHelpOpen(false)} />
       <QuickstartModal
         open={quickstartOpen}
-        lang={lang}
+       
         mfaEnabled={me.totp_enabled}
         casCount={cas.length}
         certsCount={certs.length}
@@ -2685,13 +2627,10 @@ export default function App() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-amber-600 dark:text-amber-400">
-                  {t("Root-CA Notfall-Backup (Bitte sicher ablegen!)", "Root CA Emergency Backup (Store Securely!)")}
+                  {t("app.rootCaEmergencyBackup")}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                  {t(
-                    "Bewahren Sie diese Root-CA-Daten inkl. Passphrase offline an einem sicheren Ort (Tresor / Passwort-Manager) auf. Die Passphrase wird nach dem Schliessen nicht erneut angezeigt.",
-                    "Store these Root CA details including the passphrase offline in a secure location (safe / password manager). The passphrase will not be shown again after closing."
-                  )}
+                  {t("app.storeTheseRootCa")}
                 </p>
               </div>
               <button
@@ -2705,11 +2644,11 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <div><span className="text-slate-500">ID:</span> <code className="font-mono">{rootBackupCard.id}</code></div>
               <div><span className="text-slate-500">Slug:</span> <code className="font-mono">{rootBackupCard.slug}</code></div>
-              <div><span className="text-slate-500">Common Name:</span> <strong>{rootBackupCard.commonName}</strong></div>
-              <div><span className="text-slate-500">{t("Algorithmus:", "Algorithm:")}</span> <code className="font-mono">{rootBackupCard.keyAlg}</code></div>
+              <div><span className="text-slate-500">{t("app.commonName")}</span> <strong>{rootBackupCard.commonName}</strong></div>
+              <div><span className="text-slate-500">{t("app.algorithm")}</span> <code className="font-mono">{rootBackupCard.keyAlg}</code></div>
               <div className="sm:col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
                 <span>
-                  <span className="text-slate-500">Root Passphrase: </span>
+                  <span className="text-slate-500">{t("app.rootPassphrase")} </span>
                   <code className="font-mono font-semibold">{showRootPass ? rootBackupCard.passphrase : "••••••••••••••••"}</code>
                 </span>
                 <button
@@ -2717,13 +2656,13 @@ export default function App() {
                   onClick={() => setShowRootPass((v) => !v)}
                   className="px-2 py-1 rounded-md bg-slate-200 dark:bg-slate-800 text-[11px] font-semibold cursor-pointer"
                 >
-                  {showRootPass ? t("Verbergen", "Hide") : t("Anzeigen", "Show")}
+                  {showRootPass ? t("app.hide") : t("app.show")}
                 </button>
               </div>
             </div>
             {rootBackupCard.certPem && (
               <div>
-                <div className="text-xs font-semibold mb-1">{t("Root-Zertifikat (PEM)", "Root Certificate (PEM)")}</div>
+                <div className="text-xs font-semibold mb-1">{t("app.rootCertificatePem")}</div>
                 <pre className="p-3 rounded-xl bg-slate-950 text-[11px] text-emerald-300 overflow-x-auto max-h-40">
                   {rootBackupCard.certPem}
                 </pre>
@@ -2735,25 +2674,25 @@ export default function App() {
                 onClick={() => {
                   const text = `AutoCert Root-CA Backup\nID: ${rootBackupCard.id}\nSlug: ${rootBackupCard.slug}\nCN: ${rootBackupCard.commonName}\nOrg: ${rootBackupCard.org}\nAlgorithm: ${rootBackupCard.keyAlg}\nPassphrase: ${rootBackupCard.passphrase}\n\n${rootBackupCard.certPem}`;
                   navigator.clipboard.writeText(text);
-                  pushToast("ok", t("Root-CA Backup-Daten kopiert.", "Root CA backup data copied."));
+                  pushToast("ok", t("app.rootCaBackupData"));
                 }}
                 className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
               >
-                {t("In Zwischenablage kopieren", "Copy to Clipboard")}
+                {t("app.copyClipboard")}
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
                 className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer"
               >
-                {t("Drucken / PDF", "Print / PDF")}
+                {t("app.printPdf")}
               </button>
               <button
                 type="button"
                 onClick={() => setRootBackupCard(null)}
                 className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold cursor-pointer"
               >
-                {t("Verstanden & Schliessen", "Understood & Close")}
+                {t("app.understoodClose")}
               </button>
             </div>
           </div>

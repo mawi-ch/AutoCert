@@ -2,12 +2,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
-import { ConfirmProvider } from "./ConfirmDialog";
+import { ConfirmProvider } from "./components/ConfirmDialog";
+import { I18nProvider } from "./i18n";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ConfirmProvider>
-      <App />
-    </ConfirmProvider>
+    <I18nProvider>
+      <ConfirmProvider>
+        <App />
+      </ConfirmProvider>
+    </I18nProvider>
   </StrictMode>
 );

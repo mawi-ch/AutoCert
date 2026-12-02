@@ -1,0 +1,18 @@
+export default {
+  activeTenant: "Aktiver Mandant:",
+  newTenant: "Neuer Mandant",
+  createCaCertificate: "CA / Zertifikat anlegen",
+  validCertificates: "Gültige Zertifikate",
+  expiringWarning21d: "Ablauf-Warnung (≤21d)",
+  criticalMismatch: "Kritisch / Mismatch",
+  internalCasSubCas: "Interne CAs & Sub-CAs",
+  physical4PortListener: "Physische 4-Port-Listener-Trennung",
+  adminWebguiCliRest: "Admin WebGUI & CLI REST-API",
+  internalRfc8555Acme: "Interner RFC-8555 ACME & Agent mTLS",
+  windowsCaAdGpo: "Windows CA / AD-GPO (Modular)",
+  readOnlyRfc5280: "Read-Only RFC-5280 CRL & OCSP",
+  recentAuditEventsSha: "Letzte Audit-Ereignisse (SHA-256 verkettet)",
+  entriesSelectedContextYet: "Noch keine Einträge im ausgewählten Kontext.",
+  by: "von",
+  systemOverview: "Systemübersicht",
+} as const;
