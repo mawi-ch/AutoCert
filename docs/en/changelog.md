@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **LDAP bind (AD login/test):** correct BER length encoding for long DNs/passwords and strict parsing of the BindResponse (message ID, result code) instead of a byte-pattern search.
 - **Backup tooling:** `autocert-cli backup-verify <file.enc>` checks a backup offline (decryption + authenticity, master key from `AUTOCERT_MASTER_KEY_FILE`); `backup-extract <file.enc> <out.json>` writes the decrypted snapshot (0600, never overwrites).
 - **SSO notice:** the SSO settings now state what is actually active (web sign-in is local only; AD is used for Windows CA authentication and the connection test; Entra ID sign-in is not finished).
+- **Windows binaries:** `make dist-windows` builds `autocert-server.exe`, `autocert-cli.exe` and `autocert-agent.exe` (Docker only, UI embedded, with `SHA256SUMS.txt`); a new `release.yml` workflow attaches Linux/Windows binaries to GitHub releases for `v*` tags (unsigned).
 - **CRL/OCSP cache:** Public endpoints no longer sign on every request (CPU DoS). CRL 10 min, OCSP 5 min; revocation, the scheduler and manual publishing force a new CRL and discard the OCSP responses.
 - **CRL number (RFC 5280 §5.2.3):** was always `1`; it now increases strictly monotonically per issued CRL and is persisted.
 - **Brute-force protection also for "change password" and "disable MFA"** (separate counters that do not lock the login); the counter table is pruned; login timing for unknown users is equalised (no user enumeration through response time).
