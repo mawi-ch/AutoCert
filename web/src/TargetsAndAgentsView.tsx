@@ -23,6 +23,8 @@ import {
   downloadAuthorizedFile,
 } from "./api";
 import { Lang, tr } from "./i18n";
+import { useConfirm } from "./ConfirmDialog";
+import { useCan } from "./permissions";
 
 interface Props {
   tenantId: string;
@@ -45,6 +47,8 @@ export function TargetsAndAgentsView({
   onFirewallChange,
   pushToast,
 }: Props) {
+  const confirm = useConfirm();
+  const can = useCan();
   const [subTab, setSubTab] = useState<"targets" | "agents" | "scanner">("targets");
   const [busy, setBusy] = useState(false);
 
@@ -193,6 +197,17 @@ export function TargetsAndAgentsView({
   }
 
   async function handleDeleteTarget(id: string) {
+    const name = targets.find((x) => x.id === id)?.name ?? id;
+    const decision = await confirm({
+      title: tr(lang, "Zielsystem löschen?", "Delete target?"),
+      message: tr(
+        lang,
+        `„${name}“ wird entfernt. Gespeicherte Zugangsdaten gehen verloren und das Zertifikat wird dort nicht mehr automatisch erneuert. Das Zertifikat auf dem Zielsystem selbst bleibt unverändert.`,
+        `"${name}" will be removed. Stored credentials are lost and the certificate there will no longer be renewed automatically. The certificate on the target itself is not touched.`
+      ),
+      confirmLabel: tr(lang, "Löschen", "Delete"),
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/targets/${id}`, { method: "DELETE" });
@@ -234,6 +249,18 @@ export function TargetsAndAgentsView({
   }
 
   async function handleDeleteAgent(id: string) {
+    const name = agents.find((x) => x.id === id)?.name ?? id;
+    const decision = await confirm({
+      title: tr(lang, "Agent löschen?", "Delete agent?"),
+      message: tr(
+        lang,
+        `Der Agent „${name}“ kann sich danach nicht mehr anmelden; Targets, die über ihn laufen, werden nicht mehr ausgerollt. Der Agent muss neu angelegt und neu installiert werden.`,
+        `The agent "${name}" can no longer sign in; targets using it will no longer be deployed. It must be recreated and reinstalled.`
+      ),
+      confirmLabel: tr(lang, "Löschen", "Delete"),
+      requireText: name,
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/agents/${id}`, { method: "DELETE" });
@@ -307,6 +334,8 @@ export function TargetsAndAgentsView({
               id: "scanner",
               label: tr(lang, "Live-TLS Scanner", "Live TLS Scanner"),
               icon: <Search className="w-3.5 h-3.5" />,
+              // Der Scanner lässt den Server beliebige Hosts anwählen und erfordert die Berechtigung "probe".
+              hidden: !can("probe"),
             },
           ]}
         />
@@ -540,6 +569,7 @@ export function TargetsAndAgentsView({
                         >
                           <Play className="w-3.5 h-3.5" /> {tr(lang, "Jetzt ausrollen", "Deploy Now")}
                         </button>
+                        {can("deploy_target") && (
                         <button
                           onClick={() => handleDeleteTarget(tg.id)}
                           disabled={busy}
@@ -547,6 +577,7 @@ export function TargetsAndAgentsView({
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+)}
                       </div>
                     </div>
 
@@ -742,14 +773,15 @@ export function TargetsAndAgentsView({
                 </label>
                 <div>
                   <label className="block text-xs font-medium mb-1">
-                    mTLS Client-Zertifikat sofort mitausstellen (empfohlen)
+                    mTLS Client-Zertifikat – ausstellende CA (Pflicht)
                   </label>
                   <select
                     value={agentCAId}
+                    required
                     onChange={(e) => setAgentCAId(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                   >
-                    <option value="">— Ohne neues mTLS-Zertifikat (nur ID) —</option>
+                    <option value="">— CA für das Agent-Zertifikat wählen —</option>
                     {issuingCAs.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.common_name} ({c.slug})
@@ -851,6 +883,7 @@ export function TargetsAndAgentsView({
                           Status: {a.status} {a.last_seen_at ? `· Zuletzt gesehen: ${a.last_seen_at.slice(0, 19).replace("T", " ")}` : ""}
                         </div>
                       </div>
+                      {can("manage_pki") && (
                       <button
                         onClick={() => handleDeleteAgent(a.id)}
                         disabled={busy}
@@ -858,6 +891,7 @@ export function TargetsAndAgentsView({
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+)}
                     </div>
                   ))}
                 </div>

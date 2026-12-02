@@ -42,6 +42,9 @@ import { UsersAndRBACView } from "./UsersAndRBACView";
 import { HelpAndChangelogModal } from "./HelpAndChangelogModal";
 import { QuickstartModal } from "./QuickstartModal";
 import { SubTabBar } from "./SubTabBar";
+import { useConfirm } from "./ConfirmDialog";
+import { setSessionRoles, useCan } from "./permissions";
+import { revokeReasonOptions } from "./revocation";
 import {
   apiRequest,
   asArray,
@@ -57,6 +60,7 @@ import {
   type TargetItem,
   type AuditEntry,
   type MonitoringSummary,
+  adoptSessionToken,
 } from "./api";
 
 type TabKey = "dashboard" | "tenants" | "users" | "public_acme" | "pki" | "ad_enroll" | "vault" | "targets" | "monitoring" | "firewall" | "account" | "system";
@@ -79,6 +83,13 @@ export default function App() {
     localStorage.getItem("autocert_lang") === "en" ? "en" : "de"
   );
   const t = (de: string, en: string) => (lang === "de" ? de : en);
+  const confirm = useConfirm();
+  const can = useCan();
+
+  // Rollen für die Darstellung (Buttons ausblenden) an alle Views weitergeben; durchgesetzt wird im Backend.
+  useEffect(() => {
+    setSessionRoles(me);
+  }, [me]);
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
   const [pkiSubTab, setPkiSubTab] = useState<"overview" | "setup" | "eab">("overview");
   const [sysSubTab, setSysSubTab] = useState<"endpoints" | "security" | "audit">("endpoints");
@@ -324,6 +335,11 @@ export default function App() {
   }
 
   function handleLogout() {
+    // Token serverseitig sperren (Fire-and-forget), danach lokal aufräumen.
+    const tok = sessionStorage.getItem("autocert_token");
+    if (tok) {
+      void fetch("/api/v1/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${tok}` } }).catch(() => undefined);
+    }
     sessionStorage.clear();
     setToken("");
     setMe(null);
@@ -502,11 +518,24 @@ export default function App() {
   }
 
   async function handleRevokeCert(certId: string) {
+    const target = certs.find((c) => c.id === certId);
+    const cn = target?.common_name ?? certId;
+    const decision = await confirm({
+      title: t("Zertifikat widerrufen?", "Revoke certificate?"),
+      message: t(
+        `„${cn}“ wird unwiderruflich gesperrt. Die CRL wird sofort neu erzeugt und an alle Publisher gepusht; Clients lehnen das Zertifikat danach ab.`,
+        `"${cn}" will be revoked irreversibly. The CRL is regenerated immediately and pushed to all publishers; clients will reject the certificate afterwards.`
+      ),
+      confirmLabel: t("Widerrufen", "Revoke"),
+      requireText: cn,
+      select: { label: t("Widerrufsgrund", "Revocation reason"), options: revokeReasonOptions(lang), defaultValue: "0" },
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/certificates/${certId}/revoke`, {
         method: "POST",
-        body: { reason: 1 },
+        body: { reason: Number(decision.value ?? 0) },
       });
       pushToast("ok", "Zertifikat widerrufen & CRL/OCSP sofort aktualisiert.");
       await loadTenantScopedData(selectedTenantId, token);
@@ -575,10 +604,11 @@ export default function App() {
     e.preventDefault();
     setBusy(true);
     try {
-      await apiRequest("/api/v1/auth/change-password", {
+      const out = await apiRequest<{ token?: string }>("/api/v1/auth/change-password", {
         method: "POST",
         body: { current_password: oldPassword, new_password: newPassword },
       });
+      adoptSessionToken(out.token);
       setOldPassword("");
       setNewPassword("");
       pushToast("ok", "Passwort erfolgreich mit Argon2id aktualisiert.");
@@ -609,10 +639,11 @@ export default function App() {
     e.preventDefault();
     setBusy(true);
     try {
-      await apiRequest("/api/v1/auth/mfa/enable", {
+      const out = await apiRequest<{ token?: string }>("/api/v1/auth/mfa/enable", {
         method: "POST",
         body: { secret: mfaSecret, code: mfaCode },
       });
+      adoptSessionToken(out.token);
       setMfaSecret("");
       setMfaQRDataUrl("");
       setMfaCode("");
@@ -626,6 +657,18 @@ export default function App() {
   }
 
   async function handleToggleEncryption(nextEnabled: boolean) {
+    if (!nextEnabled) {
+      const decision = await confirm({
+        title: t("Feldverschlüsselung ausschalten?", "Disable field encryption?"),
+        message: t(
+          "Alle Private Keys, Mandanten-Schlüssel und Zugangsdaten werden im Klartext in der Datenbank gespeichert. Jeder mit Datenbank- oder Backup-Zugriff kann sie lesen. Nur für Tests oder Migrationen sinnvoll.",
+          "All private keys, tenant keys and credentials will be stored in plaintext in the database. Anyone with database or backup access can read them. Only sensible for tests or migrations."
+        ),
+        confirmLabel: t("Auf Klartext umstellen", "Switch to plaintext"),
+        requireText: "KLARTEXT",
+      });
+      if (!decision.ok) return;
+    }
     setBusy(true);
     try {
       const out = await apiRequest<{ db_encryption_enabled: boolean; migrated_secrets: number }>(
@@ -1972,7 +2015,7 @@ export default function App() {
                               </span>
                             </td>
                             <td className="py-3">
-                              {c.status !== "revoked" && (
+                              {c.status !== "revoked" && can("revoke_cert") && (
                                 <button
                                   onClick={() => handleRevokeCert(c.id)}
                                   className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold cursor-pointer"

@@ -21,6 +21,8 @@ import {
   type CNAMEDiagnostic,
 } from "./api";
 import { Lang, tr } from "./i18n";
+import { useConfirm } from "./ConfirmDialog";
+import { useCan } from "./permissions";
 
 interface Props {
   tenantId: string;
@@ -30,6 +32,8 @@ interface Props {
 }
 
 export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushToast }: Props) {
+  const confirm = useConfirm();
+  const can = useCan();
   const [subTab, setSubTab] = useState<"dns" | "accounts" | "order">("dns");
   const [busy, setBusy] = useState(false);
 
@@ -126,6 +130,17 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
   }
 
   async function handleDeleteProvider(id: string) {
+    const name = providers.find((x) => x.id === id)?.name ?? id;
+    const decision = await confirm({
+      title: tr(lang, "DNS-Provider löschen?", "Delete DNS provider?"),
+      message: tr(
+        lang,
+        `„${name}“ wird entfernt. Öffentliche Zertifikate, die diesen Provider für DNS-01 nutzen, können nicht mehr erneuert werden.`,
+        `"${name}" will be removed. Public certificates using this provider for DNS-01 can no longer be renewed.`
+      ),
+      confirmLabel: tr(lang, "Löschen", "Delete"),
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/dns-providers/${id}`, { method: "DELETE" });
@@ -182,6 +197,18 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
   }
 
   async function handleDeleteAccount(id: string) {
+    const name = accounts.find((x) => x.id === id)?.name ?? id;
+    const decision = await confirm({
+      title: tr(lang, "ACME-Account löschen?", "Delete ACME account?"),
+      message: tr(
+        lang,
+        `„${name}“ wird entfernt. Der Account-Schlüssel ist danach unwiederbringlich verloren; bestehende Zertifikate können damit nicht mehr widerrufen oder erneuert werden.`,
+        `"${name}" will be removed. The account key is lost permanently; existing certificates can no longer be revoked or renewed with it.`
+      ),
+      confirmLabel: tr(lang, "Löschen", "Delete"),
+      requireText: name,
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/acme/accounts/${id}`, { method: "DELETE" });
@@ -324,12 +351,14 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                         </td>
                         <td className="py-3 text-xs">{p.storage_mode}</td>
                         <td className="py-3">
+                          {can("manage_pki") && (
                           <button
                             onClick={() => handleDeleteProvider(p.id)}
                             className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
+)}
                         </td>
                       </tr>
                     );})}
@@ -763,12 +792,14 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                         Kontakt: {a.email} {a.eab_kid ? `· EAB KID: ${a.eab_kid}` : ""}
                       </div>
                     </div>
+                    {can("manage_pki") && (
                     <button
                       onClick={() => handleDeleteAccount(a.id)}
                       className="p-2 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+)}
                   </div>
                 ))}
               </div>

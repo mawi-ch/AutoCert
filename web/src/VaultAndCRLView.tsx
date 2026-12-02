@@ -21,6 +21,8 @@ import {
   type EABTokenItem,
 } from "./api";
 import { Lang, tr } from "./i18n";
+import { useConfirm } from "./ConfirmDialog";
+import { useCan } from "./permissions";
 
 interface Props {
   tenantId: string;
@@ -47,6 +49,8 @@ function triggerDownloadFromBase64(filename: string, mime: string, b64: string) 
 }
 
 export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onChanged, pushToast }: Props) {
+  const confirm = useConfirm();
+  const can = useCan();
   const [subTab, setSubTab] = useState<"vault" | "crl" | "adcs" | "eab">("vault");
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
@@ -129,6 +133,19 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
 
   async function handleExport(format: "pem_cert" | "pem_fullchain" | "pem_bundle" | "pfx") {
     if (!selectedCert) return;
+    if (format === "pfx" || format === "pem_bundle") {
+      const decision = await confirm({
+        title: tr(lang, "Privaten Schlüssel exportieren?", "Export private key?"),
+        message: tr(
+          lang,
+          `Der private Schlüssel von „${selectedCert.common_name}“ verlässt den Tresor. Der Export wird mit Benutzer und Zeitpunkt im Audit-Log protokolliert. Schütze die Datei und lösche sie nach der Verwendung.`,
+          `The private key of "${selectedCert.common_name}" leaves the vault. The export is recorded with user and time in the audit log. Protect the file and delete it after use.`
+        ),
+        confirmLabel: tr(lang, "Exportieren", "Export"),
+        danger: false,
+      });
+      if (!decision.ok) return;
+    }
     setBusy(true);
     try {
       const out = await apiRequest<{ filename: string; mime: string; data_b64: string }>(
@@ -154,6 +171,17 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
 
   async function handleRevokeSelected() {
     if (!selectedCert) return;
+    const decision = await confirm({
+      title: tr(lang, "Zertifikat widerrufen?", "Revoke certificate?"),
+      message: tr(
+        lang,
+        `„${selectedCert.common_name}“ (Grund ${revokeReason}) wird unwiderruflich gesperrt. Die CRL wird sofort neu erzeugt und an alle Publisher gepusht.`,
+        `"${selectedCert.common_name}" (reason ${revokeReason}) will be revoked irreversibly. The CRL is regenerated immediately and pushed to all publishers.`
+      ),
+      confirmLabel: tr(lang, "Widerrufen", "Revoke"),
+      requireText: selectedCert.common_name,
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/certificates/${selectedCert.id}/revoke`, {
@@ -269,6 +297,17 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
   }
 
   async function handleDeletePublisher(id: string) {
+    const name = publishers.find((p) => p.id === id)?.name ?? id;
+    const decision = await confirm({
+      title: tr(lang, "CRL-Publisher löschen?", "Delete CRL publisher?"),
+      message: tr(
+        lang,
+        `„${name}“ wird entfernt. Die Sperrliste wird dann nicht mehr automatisch an dieses Ziel übertragen – Clients, die nur dort abrufen, sehen neue Widerrufe nicht mehr.`,
+        `"${name}" will be removed. The CRL will no longer be pushed to this target automatically – clients fetching only from there will miss new revocations.`
+      ),
+      confirmLabel: tr(lang, "Löschen", "Delete"),
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/crl-publishers/${id}`, { method: "DELETE" });
@@ -282,6 +321,17 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
   }
 
   async function handleRevokeEAB(id: string) {
+    const desc = eabList.find((e) => e.id === id)?.description ?? id;
+    const decision = await confirm({
+      title: tr(lang, "EAB-Token sperren?", "Revoke EAB token?"),
+      message: tr(
+        lang,
+        `Clients mit dem Token „${desc}“ können danach keine Zertifikate mehr über den internen ACME-Server beziehen.`,
+        `Clients using the token "${desc}" can no longer obtain certificates from the internal ACME server.`
+      ),
+      confirmLabel: tr(lang, "Sperren", "Revoke"),
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/acme/eab/${id}`, { method: "DELETE" });
@@ -613,12 +663,15 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
                       >
                         <Send className="w-3.5 h-3.5" /> Jetzt übertragen
                       </button>
-                      <button
-                        onClick={() => handleDeletePublisher(p.id)}
-                        className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {can("manage_pki") && (
+                        <button
+                          onClick={() => handleDeletePublisher(p.id)}
+                          aria-label={tr(lang, "CRL-Publisher löschen", "Delete CRL publisher")}
+                          className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -760,7 +813,7 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
                         </span>
                       </td>
                       <td className="py-3">
-                        {!e.revoked && (
+                        {!e.revoked && can("manage_pki") && (
                           <button
                             onClick={() => handleRevokeEAB(e.id)}
                             className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer"
@@ -830,7 +883,7 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
             </div>
 
             {/* Audited Private Key / PKCS#12 (.pfx) Export */}
-            {selectedCert.has_private_key && (
+            {selectedCert.has_private_key && can("export_key") && (
               <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 space-y-3">
                 <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -864,7 +917,7 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
             )}
 
             {/* Revocation */}
-            {selectedCert.status !== "revoked" && (
+            {selectedCert.status !== "revoked" && can("revoke_cert") && (
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                 <select
                   value={revokeReason}

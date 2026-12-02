@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Plus, ShieldAlert, Trash2, UserCheck, Users } from "lucide-react";
 import { Tenant, UserAccountItem, apiRequest, asArray } from "./api";
 import { Lang, tr } from "./i18n";
+import { useConfirm } from "./ConfirmDialog";
 
 interface Props {
   lang?: Lang;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function UsersAndRBACView({ lang = "de", isSuperAdmin, currentUserId, tenants, pushToast }: Props) {
+  const confirm = useConfirm();
   const [users, setUsers] = useState<UserAccountItem[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -85,6 +87,18 @@ export function UsersAndRBACView({ lang = "de", isSuperAdmin, currentUserId, ten
   }
 
   async function handleDeleteUser(id: string) {
+    const name = users.find((u) => u.id === id)?.username ?? id;
+    const decision = await confirm({
+      title: tr(lang, "Benutzer löschen?", "Delete user?"),
+      message: tr(
+        lang,
+        `Das Konto „${name}“ wird endgültig gelöscht, bestehende Sitzungen sind sofort ungültig.`,
+        `The account "${name}" will be deleted permanently; existing sessions become invalid immediately.`
+      ),
+      confirmLabel: tr(lang, "Löschen", "Delete"),
+      requireText: name,
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/users/${id}`, { method: "DELETE" });

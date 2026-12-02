@@ -22,6 +22,8 @@ import {
   asArray,
 } from "./api";
 import { Lang, tr } from "./i18n";
+import { useConfirm } from "./ConfirmDialog";
+import { useCan } from "./permissions";
 
 interface Props {
   tenantId: string;
@@ -44,6 +46,8 @@ export function MonitoringAndSSOView({
   onFirewallChange,
   pushToast,
 }: Props) {
+  const confirm = useConfirm();
+  const can = useCan();
   const [subTab, setSubTab] = useState<"endpoints" | "alerts" | "sso">("endpoints");
   const [busy, setBusy] = useState(false);
 
@@ -168,6 +172,17 @@ export function MonitoringAndSSOView({
   }
 
   async function handleDeleteEndpoint(id: string) {
+    const name = endpoints.find((x) => x.id === id)?.name ?? id;
+    const decision = await confirm({
+      title: tr(lang, "Überwachung löschen?", "Delete monitored endpoint?"),
+      message: tr(
+        lang,
+        `„${name}“ wird nicht mehr überwacht; offene Alarme dazu werden nicht mehr aktualisiert.`,
+        `"${name}" will no longer be monitored; open alerts for it will not be updated anymore.`
+      ),
+      confirmLabel: tr(lang, "Löschen", "Delete"),
+    });
+    if (!decision.ok) return;
     setBusy(true);
     try {
       await apiRequest(`/api/v1/monitoring/endpoints/${id}`, { method: "DELETE" });
@@ -437,6 +452,7 @@ export function MonitoringAndSSOView({
                         >
                           <RefreshCw className="w-3.5 h-3.5" /> Prüfen
                         </button>
+                        {can("manage_pki") && (
                         <button
                           onClick={() => handleDeleteEndpoint(ep.id)}
                           disabled={busy}
@@ -444,6 +460,7 @@ export function MonitoringAndSSOView({
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+)}
                       </div>
                     </div>
                   ))}
