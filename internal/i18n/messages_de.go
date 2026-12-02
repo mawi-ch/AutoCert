@@ -3,6 +3,12 @@ package i18n
 // Meldungen (Deutsch – Referenzsprache). Schlüssel: msg.<bereich>.<name>.
 // Platzhalter sind fmt-Verben und müssen in allen Sprachen in gleicher Anzahl und Reihenfolge stehen.
 var de = map[string]string{
+	"msg.auth.password_weak":                    "Das Passwort ist zu schwach (zu häufig, zu einfach oder enthält den Benutzernamen)",
+	"msg.auth.password_same":                    "Das neue Passwort muss sich vom aktuellen unterscheiden",
+	"msg.auth.mfa_setup_expired":                "Die MFA-Einrichtung ist abgelaufen oder wurde nicht gestartet – bitte erneut beginnen",
+	"msg.auth.mfa_not_enabled":                  "Die Zwei-Faktor-Anmeldung ist nicht aktiv",
+	"msg.auth.restricted_password_change":       "Du musst zuerst dein Passwort ändern, bevor du AutoCert nutzen kannst",
+	"msg.auth.restricted_mfa_setup":             "Für Administratoren ist die Zwei-Faktor-Anmeldung Pflicht – bitte richte sie zuerst ein",
 	"msg.api.acme_issue_failed":                 "ACME DNS-01 Ausstellung fehlgeschlagen: %s",
 	"msg.api.user_credentials_required":         "Benutzername und Passwort (min. 10 Zeichen) erforderlich",
 	"msg.api.provider_fields_required":          "Bezeichnung und Provider-Typ sind Pflichtfelder",

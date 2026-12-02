@@ -33,7 +33,13 @@ type User struct {
 	Disabled         bool               `json:"disabled"`
 	// TokenVersion wird bei sicherheitsrelevanten Änderungen (Passwort, Rollen, Mandant, MFA, Sperre)
 	// serverseitig erhöht und macht alle zuvor ausgestellten Sitzungs-Tokens sofort ungültig.
-	TokenVersion int        `json:"token_version"`
+	TokenVersion int `json:"token_version"`
+	// MustChangePassword erzwingt vor jeder weiteren Aktion einen Passwortwechsel (Bootstrap-/Admin-gesetzte Passwörter).
+	MustChangePassword bool `json:"must_change_password,omitempty"`
+	// RecoveryCodeHashes: SHA-256 der noch unverbrauchten Einmal-Wiederherstellungscodes (MFA-Verlust).
+	RecoveryCodeHashes []string `json:"recovery_code_hashes,omitempty"`
+	// TOTPLastStep: zuletzt akzeptierter TOTP-Zeitschritt – verhindert die Wiederverwendung eines Codes.
+	TOTPLastStep int64      `json:"totp_last_step,omitempty"`
 	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
 }

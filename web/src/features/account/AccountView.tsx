@@ -14,6 +14,8 @@ export function AccountView() {
   const [mfaSecret, setMfaSecret] = useState("");
   const [mfaQRDataUrl, setMfaQRDataUrl] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [regenPassword, setRegenPassword] = useState("");
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -26,6 +28,7 @@ export function AccountView() {
       setOldPassword("");
       setNewPassword("");
       pushToast("ok", t("account.passwordUpdatedSuccessfullyArgon2id"));
+      await bootstrapSession(out.token ?? token);
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -51,15 +54,34 @@ export function AccountView() {
     e.preventDefault();
     setBusy(true);
     try {
-      const out = await apiRequest<{ token?: string }>("/api/v1/auth/mfa/enable", {
+      const out = await apiRequest<{ token?: string; recovery_codes?: string[] }>("/api/v1/auth/mfa/enable", {
         method: "POST",
-        body: { secret: mfaSecret, code: mfaCode },
+        body: { code: mfaCode },
       });
       adoptSessionToken(out.token);
       setMfaSecret("");
       setMfaQRDataUrl("");
       setMfaCode("");
+      setRecoveryCodes(out.recovery_codes ?? []);
       pushToast("ok", t("account.totpTwoFactorAuthentication"));
+      await bootstrapSession(out.token ?? token);
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function handleRegenerateCodes() {
+    const pw = regenPassword;
+    if (!pw) return;
+    setBusy(true);
+    try {
+      const out = await apiRequest<{ recovery_codes?: string[] }>("/api/v1/auth/mfa/recovery-codes", {
+        method: "POST",
+        body: { current_password: pw },
+      });
+      setRecoveryCodes(out.recovery_codes ?? []);
+      setRegenPassword("");
       await bootstrapSession(token);
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -70,6 +92,38 @@ export function AccountView() {
   if (!me) return null;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {me.restriction && (
+        <div role="alert" className="lg:col-span-2 p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-sm text-amber-200">
+          {me.restriction === "password_change" ? t("account.restrictedPasswordChange") : t("account.restrictedMfaSetup")}
+        </div>
+      )}
+      {recoveryCodes.length > 0 && (
+        <div className="lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-500/40">
+          <h3 className="text-lg font-bold mb-1">{t("account.recoveryCodesTitle")}</h3>
+          <p className="text-xs text-slate-400 mb-4">{t("account.recoveryCodesHint")}</p>
+          <ul className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4 font-mono text-sm">
+            {recoveryCodes.map((c) => (
+              <li key={c} className="p-2 rounded bg-slate-100 dark:bg-slate-950 text-center">{c}</li>
+            ))}
+          </ul>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard?.writeText(recoveryCodes.join("\n"))}
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm cursor-pointer"
+            >
+              {t("account.recoveryCodesCopy")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecoveryCodes([])}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+            >
+              {t("account.recoveryCodesDone")}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <h3 className="text-lg font-bold mb-1 flex items-center gap-2">
           <KeyRound className="w-4 h-4 text-sky-400" /> {t("account.changePassword")}
@@ -147,6 +201,29 @@ export function AccountView() {
               </button>
             </div>
           </form>
+        )}
+        {me.totp_enabled && !mfaQRDataUrl && (
+          <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <p className="text-xs text-slate-400">{t("account.recoveryCodesLeft", { count: me.recovery_codes_left ?? 0 })}</p>
+            <div className="flex gap-3">
+              <input
+                type="password"
+                value={regenPassword}
+                onChange={(e) => setRegenPassword(e.target.value)}
+                placeholder={t("account.currentPassword")}
+                aria-label={t("account.currentPassword")}
+                className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              />
+              <button
+                type="button"
+                onClick={handleRegenerateCodes}
+                disabled={busy || !regenPassword}
+                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm cursor-pointer"
+              >
+                {t("account.recoveryCodesRegenerate")}
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </div>

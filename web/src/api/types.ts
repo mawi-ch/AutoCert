@@ -18,6 +18,8 @@ export interface UserMe {
   tenant_role?: string;
   auth_source: string;
   totp_enabled: boolean;
+  recovery_codes_left?: number;
+  restriction?: "password_change" | "mfa_setup" | "";
 }
 
 export interface UserAccountItem {

@@ -16,4 +16,12 @@ export default {
   scanQrCodeBitwarden: "Scanne den QR-Code mit Bitwarden oder Microsoft Authenticator und gib den 6-stelligen Code zur Bestätigung ein:",
   n6DigitCode: "6-stelliger Code",
   enableMfa: "MFA aktivieren",
+  restrictedPasswordChange: "Aus Sicherheitsgründen musst du zuerst ein neues Passwort setzen. Bis dahin sind alle anderen Bereiche gesperrt.",
+  restrictedMfaSetup: "Für Administratoren ist Zwei-Faktor-Authentifizierung Pflicht. Richte zuerst TOTP ein, bis dahin sind alle anderen Bereiche gesperrt.",
+  recoveryCodesTitle: "Wiederherstellungscodes",
+  recoveryCodesHint: "Bewahre diese Codes sicher auf. Jeder Code funktioniert genau einmal anstelle des TOTP-Codes. Sie werden nur jetzt angezeigt.",
+  recoveryCodesLeft: "Verbleibende Wiederherstellungscodes: {count}",
+  recoveryCodesRegenerate: "Neue Wiederherstellungscodes erzeugen",
+  recoveryCodesDone: "Ich habe die Codes gespeichert",
+  recoveryCodesCopy: "Kopieren"
 } as const;

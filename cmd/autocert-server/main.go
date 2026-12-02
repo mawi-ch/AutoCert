@@ -173,6 +173,7 @@ func runServer(ctx context.Context) {
 	enrollBase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.EnrollListenAddr)
 	winCABase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.WinCAListenAddr)
 	authMgr := auth.NewManager(masterKEK, repo, vault)
+	authMgr.SetRequireAdminMFA(cfg.RequireAdminMFA)
 	intACME := acmeserver.NewServer(enrollBase, repo, vault, pkiEngine, auditLog)
 	cepCES := acmeserver.NewCEPCESHandler(winCABase, repo, pkiEngine, authMgr, auditLog)
 	pubACME := acmeclient.NewManager(repo, vault)

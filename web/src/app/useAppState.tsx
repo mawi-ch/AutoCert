@@ -100,8 +100,14 @@ export function useAppState() {
     async (tok: string) => {
       if (!tok) return;
       try {
-        const [meResp, sysResp, tenantList, settingsResp] = await Promise.all([
-          apiRequest<UserMe>("/api/v1/auth/me", { token: tok }),
+        const meResp = await apiRequest<UserMe>("/api/v1/auth/me", { token: tok });
+        if (meResp.restriction) {
+          // Eingeschränkte Sitzung (Passwortwechsel/MFA-Einrichtung erzwungen): nur das Konto-Menü laden.
+          setMe(meResp);
+          setActiveTab("account");
+          return;
+        }
+        const [sysResp, tenantList, settingsResp] = await Promise.all([
           apiRequest<SystemInfo>("/api/v1/system/info", { token: tok }),
           apiRequest<Tenant[]>("/api/v1/tenants", { token: tok }),
           apiRequest<SystemSettingsItem>("/api/v1/system/settings", { token: tok }).catch(() => null),

@@ -16,6 +16,8 @@ func sanitizeUser(u *store.User) *store.User {
 	cp := *u
 	cp.PasswordHash = ""
 	cp.TOTPSecretSealed = nil
+	cp.RecoveryCodeHashes = nil
+	cp.TOTPLastStep = 0
 	return &cp
 }
 
@@ -52,6 +54,10 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		p.fail(w, r, http.StatusBadRequest, "msg.api.user_credentials_required")
 		return
 	}
+	if err := acrypto.ValidatePassword(req.Password, req.Username); err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
 	if !scope.IsSuperAdmin {
 		if req.GlobalRole != "" {
 			p.fail(w, r, http.StatusForbidden, "msg.api.global_roles_superadmin_only")
@@ -75,11 +81,13 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		Username:     req.Username,
 		Email:        req.Email,
 		PasswordHash: hash,
-		GlobalRole:   req.GlobalRole,
-		TenantID:     req.TenantID,
-		TenantRole:   req.TenantRole,
-		AuthSource:   "local",
-		Disabled:     req.Disabled,
+		// Vom Administrator gesetzte Passwörter sind dem Admin bekannt: der Benutzer muss sie beim ersten Login ändern.
+		MustChangePassword: true,
+		GlobalRole:         req.GlobalRole,
+		TenantID:           req.TenantID,
+		TenantRole:         req.TenantRole,
+		AuthSource:         "local",
+		Disabled:           req.Disabled,
 	}
 	if err := p.Repo.SaveUser(scope, u); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
@@ -123,8 +131,8 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 		u.Email = strings.TrimSpace(*req.Email)
 	}
 	if req.Password != "" {
-		if len(req.Password) < 10 {
-			p.fail(w, r, http.StatusBadRequest, "msg.api.password_too_short")
+		if err := acrypto.ValidatePassword(req.Password, u.Username); err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
 			return
 		}
 		hash, hErr := acrypto.HashPassword(req.Password)
@@ -133,6 +141,7 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 			return
 		}
 		u.PasswordHash = hash
+		u.MustChangePassword = true // Admin-Reset: der Benutzer muss beim nächsten Login ein eigenes Passwort setzen
 	}
 	if req.GlobalRole != nil {
 		if !scope.IsSuperAdmin && strings.TrimSpace(*req.GlobalRole) != "" {

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"time"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
@@ -98,18 +100,22 @@ func (p *Platform) handleAuthMe(w http.ResponseWriter, r *http.Request, claims *
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"id":           u.ID,
-		"username":     u.Username,
-		"email":        u.Email,
-		"tenant_id":    u.TenantID,
-		"global_role":  u.GlobalRole,
-		"tenant_role":  u.TenantRole,
-		"auth_source":  u.AuthSource,
-		"totp_enabled": u.TOTPEnabled,
-		"expires_at":   claims.ExpiresAt,
+		"id":                  u.ID,
+		"username":            u.Username,
+		"email":               u.Email,
+		"tenant_id":           u.TenantID,
+		"global_role":         u.GlobalRole,
+		"tenant_role":         u.TenantRole,
+		"auth_source":         u.AuthSource,
+		"totp_enabled":        u.TOTPEnabled,
+		"recovery_codes_left": len(u.RecoveryCodeHashes),
+		"restriction":         claims.Restriction, // "", "password_change" oder "mfa_setup"
+		"expires_at":          claims.ExpiresAt,
 	})
 }
 
+// handleChangePassword ändert das Passwort des angemeldeten lokalen Kontos (Bestätigung per aktuellem Passwort,
+// Passwortrichtlinie, kein Wiederverwenden). Hebt eine erzwungene Passwortänderung auf.
 func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	var req struct {
 		CurrentPassword string `json:"current_password"`
@@ -127,17 +133,27 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, 
 	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.password_change_failed", "msg.api.current_password_wrong") {
 		return
 	}
+	if req.NewPassword == req.CurrentPassword {
+		p.fail(w, r, http.StatusBadRequest, "msg.auth.password_same")
+		return
+	}
+	if err := acrypto.ValidatePassword(req.NewPassword, u.Username); err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
 	newHash, err := acrypto.HashPassword(req.NewPassword)
 	if err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
 	u.PasswordHash = newHash
+	u.MustChangePassword = false
 	if err := p.Repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, u); err != nil {
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.password_changed", "user", u.ID, nil)
+	p.removeBootstrapPasswordFile(u)
+	p.Audit.Record(u.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "user.password_changed", "user", u.ID, nil)
 	p.Repo.SyncAudit()
 	out := p.sessionTokenFields(claims)
 	out["status"] = "ok"
@@ -145,13 +161,22 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, http.StatusOK, out)
 }
 
+// removeBootstrapPasswordFile löscht die Datei mit dem Einmal-Passwort, sobald der Bootstrap-Admin es geändert hat.
+func (p *Platform) removeBootstrapPasswordFile(u *store.User) {
+	if p.Cfg == nil || p.Cfg.DataDir == "" || !strings.EqualFold(u.Username, p.Cfg.BootstrapAdminUser) {
+		return
+	}
+	_ = os.Remove(filepath.Join(p.Cfg.DataDir, "initial-admin-password.txt"))
+}
+
+// handleMFASetup erzeugt ein TOTP-Geheimnis und merkt es serverseitig vor (Bestätigung per handleMFAEnable).
 func (p *Platform) handleMFASetup(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
 		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
 		return
 	}
-	secret, otpauthURI, err := auth.GenerateTOTPSecret("AutoCert", u.Username)
+	secret, otpauthURI, err := p.Auth.BeginTOTPSetup(u.ID, u.Username)
 	if err != nil {
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
@@ -162,17 +187,14 @@ func (p *Platform) handleMFASetup(w http.ResponseWriter, r *http.Request, claims
 	})
 }
 
+// handleMFAEnable bestätigt die Einrichtung mit einem gültigen Code, aktiviert MFA und liefert einmalig die
+// Wiederherstellungscodes. Das Geheimnis stammt aus dem serverseitig vorgemerkten Setup, nicht vom Client.
 func (p *Platform) handleMFAEnable(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	var req struct {
-		Secret string `json:"secret"`
-		Code   string `json:"code"`
+		Code string `json:"code"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_request")
-		return
-	}
-	if !auth.VerifyTOTP(req.Secret, req.Code, time.Now()) {
-		p.fail(w, r, http.StatusBadRequest, "msg.api.totp_invalid")
 		return
 	}
 	u, err := p.Repo.GetUserByID(claims.Subject)
@@ -180,25 +202,50 @@ func (p *Platform) handleMFAEnable(w http.ResponseWriter, r *http.Request, claim
 		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
 		return
 	}
-	sealed, err := p.Auth.SealUserTOTPSecret(u, req.Secret)
+	codes, err := p.Auth.CompleteTOTPSetup(u, req.Code)
 	if err != nil {
-		p.failErr(w, r, http.StatusInternalServerError, err)
+		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
-	u.TOTPSecretSealed = sealed
-	u.TOTPEnabled = true
-	if err := p.Repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, u); err != nil {
-		p.failErr(w, r, http.StatusInternalServerError, err)
-		return
-	}
-	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.mfa_enabled", "user", u.ID, nil)
+	p.Audit.Record(u.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "user.mfa_enabled", "user", u.ID, nil)
 	p.Repo.SyncAudit()
 	out := p.sessionTokenFields(claims)
 	out["status"] = "ok"
 	out["totp_enabled"] = true
+	out["recovery_codes"] = codes
 	writeJSON(w, http.StatusOK, out)
 }
 
+// handleMFARecoveryCodes erzeugt neue Wiederherstellungscodes (Bestätigung per Passwort); die alten werden ungültig.
+func (p *Platform) handleMFARecoveryCodes(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req)
+	u, err := p.Repo.GetUserByID(claims.Subject)
+	if err != nil {
+		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
+		return
+	}
+	if !u.TOTPEnabled {
+		p.fail(w, r, http.StatusBadRequest, "msg.auth.mfa_not_enabled")
+		return
+	}
+	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.recovery_codes_failed", "msg.api.current_password_wrong") {
+		return
+	}
+	codes, err := p.Auth.RegenerateRecoveryCodes(u)
+	if err != nil {
+		p.failErr(w, r, http.StatusInternalServerError, err)
+		return
+	}
+	p.Audit.Record(u.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "user.recovery_codes_regenerated", "user", u.ID, nil)
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "recovery_codes": codes})
+}
+
+// handleMFADisable deaktiviert MFA (Bestätigung per Passwort). Für Administratorrollen kann dies – je nach Richtlinie –
+// zur erneuten Pflicht der MFA-Einrichtung führen.
 func (p *Platform) handleMFADisable(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	var req struct {
 		CurrentPassword string `json:"current_password"`
@@ -212,13 +259,11 @@ func (p *Platform) handleMFADisable(w http.ResponseWriter, r *http.Request, clai
 	if !p.verifyCurrentPassword(w, r, claims, u, req.CurrentPassword, "user.mfa_disable_failed", "msg.api.mfa_disable_password_wrong") {
 		return
 	}
-	u.TOTPEnabled = false
-	u.TOTPSecretSealed = nil
-	if err := p.Repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, u); err != nil {
+	if err := p.Auth.DisableTOTP(u); err != nil {
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	p.Audit.Record(u.TenantID, claims.Username, r.RemoteAddr, "user.mfa_disabled", "user", u.ID, nil)
+	p.Audit.Record(u.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "user.mfa_disabled", "user", u.ID, nil)
 	p.Repo.SyncAudit()
 	out := p.sessionTokenFields(claims)
 	out["status"] = "ok"

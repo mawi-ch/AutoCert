@@ -59,7 +59,7 @@ func (g *BruteforceGuard) RecordFailureKeys(keys ...string) (locked bool) {
 	now := time.Now()
 	g.sweepLocked(now)
 	for _, k := range keys {
-		if g.bumpLocked(k, now) {
+		if g.bumpLocked(k, now, g.maxAttempts) {
 			locked = true
 		}
 	}
@@ -109,15 +109,19 @@ func NewBruteforceGuard(maxAttempts int, lockoutMinutes int) *BruteforceGuard {
 }
 
 // IsBlocked prüft, ob Quell-IP oder Benutzername aktuell wegen Fehlversuchen gesperrt ist.
+// IsBlocked prüft, ob die Kombination aus Benutzer und Quell-IP, die Quell-IP insgesamt oder der Benutzer über viele
+// Quellen hinweg wegen Fehlversuchen gesperrt ist.
 func (g *BruteforceGuard) IsBlocked(sourceIP, username string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := time.Now()
-	if b, ok := g.buckets["ip:"+sourceIP]; ok && now.Before(b.lockedUntil) {
-		return true
-	}
+	keys := []string{"ip:" + sourceIP}
 	if username != "" {
-		if b, ok := g.buckets["usr:"+strings.ToLower(username)]; ok && now.Before(b.lockedUntil) {
+		u := strings.ToLower(username)
+		keys = append(keys, "usr:"+u, "usrip:"+u+"|"+sourceIP)
+	}
+	for _, k := range keys {
+		if b, ok := g.buckets[k]; ok && now.Before(b.lockedUntil) {
 			return true
 		}
 	}
@@ -131,12 +135,20 @@ func (g *BruteforceGuard) RecordFailure(sourceIP, username string) (locked bool)
 	now := time.Now()
 	g.sweepLocked(now)
 
-	ipLocked := g.bumpLocked("ip:"+sourceIP, now)
-	usrLocked := false
+	// Gestaffelte Schwellen: Wer nur falsch rät, sperrt sich selbst (Benutzer+IP). Ein Fremder aus dem Netz kann das
+	// Konto des echten Benutzers nicht mit wenigen Versuchen sperren – dafür braucht er viele Fehlversuche über
+	// verteilte Quellen (hohe Konto-Schwelle) bzw. eine Quelle sperrt sich bei breitem Raten (IP-Schwelle).
+	locked = g.bumpLocked("ip:"+sourceIP, now, g.maxAttempts*3)
 	if username != "" {
-		usrLocked = g.bumpLocked("usr:"+strings.ToLower(username), now)
+		u := strings.ToLower(username)
+		if g.bumpLocked("usrip:"+u+"|"+sourceIP, now, g.maxAttempts) {
+			locked = true
+		}
+		if g.bumpLocked("usr:"+u, now, g.maxAttempts*6) {
+			locked = true
+		}
 	}
-	return ipLocked || usrLocked
+	return locked
 }
 
 // RecordSuccess setzt den Fehlerzähler nach erfolgreicher MFA-Anmeldung zurück.
@@ -145,11 +157,13 @@ func (g *BruteforceGuard) RecordSuccess(sourceIP, username string) {
 	defer g.mu.Unlock()
 	delete(g.buckets, "ip:"+sourceIP)
 	if username != "" {
-		delete(g.buckets, "usr:"+strings.ToLower(username))
+		u := strings.ToLower(username)
+		delete(g.buckets, "usr:"+u)
+		delete(g.buckets, "usrip:"+u+"|"+sourceIP)
 	}
 }
 
-func (g *BruteforceGuard) bumpLocked(key string, now time.Time) bool {
+func (g *BruteforceGuard) bumpLocked(key string, now time.Time, limit int) bool {
 	b, ok := g.buckets[key]
 	if !ok || now.Sub(b.lastSeen) > g.lockoutDur {
 		b = &attemptBucket{}
@@ -157,7 +171,7 @@ func (g *BruteforceGuard) bumpLocked(key string, now time.Time) bool {
 	}
 	b.failures++
 	b.lastSeen = now
-	if b.failures >= g.maxAttempts {
+	if b.failures >= limit {
 		b.lockedUntil = now.Add(g.lockoutDur)
 		return true
 	}

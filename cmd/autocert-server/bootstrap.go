@@ -42,11 +42,12 @@ func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Reposi
 			return err
 		}
 		u := &store.User{
-			Username:     cfg.BootstrapAdminUser,
-			Email:        cfg.BootstrapAdminEmail,
-			AuthSource:   "local",
-			PasswordHash: hash,
-			GlobalRole:   "GlobalSuperAdmin",
+			Username:           cfg.BootstrapAdminUser,
+			Email:              cfg.BootstrapAdminEmail,
+			AuthSource:         "local",
+			PasswordHash:       hash,
+			GlobalRole:         "GlobalSuperAdmin",
+			MustChangePassword: true,
 		}
 		if err := repo.SaveUser(super, u); err != nil {
 			return err
@@ -54,9 +55,17 @@ func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Reposi
 		auditLog.Record("", "bootstrap", "127.0.0.1", "user.bootstrap_created", "user", u.ID, map[string]string{"username": u.Username})
 		repo.SyncAudit()
 		if generated {
+			pwFile := filepath.Join(cfg.DataDir, "initial-admin-password.txt")
+			content := "Benutzer: " + u.Username + "\nEinmal-Passwort: " + pw + "\nWird nach der ersten Passwortänderung gelöscht.\n"
+			if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
+				return err
+			}
+			if err := os.WriteFile(pwFile, []byte(content), 0o600); err != nil {
+				return err
+			}
 			log.Printf("========================================================================")
-			log.Printf("INITIALER SUPER-ADMIN ERSTELLT: Benutzer=%q | Einmal-Passwort=%q", u.Username, pw)
-			log.Printf("Bitte sofort nach dem ersten Login ändern und TOTP-MFA aktivieren!")
+			log.Printf("INITIALER SUPER-ADMIN ERSTELLT: Benutzer=%q", u.Username)
+			log.Printf("Einmal-Passwort liegt in %s (Rechte 0600) – nach dem ersten Login ändern und TOTP-MFA aktivieren.", pwFile)
 			log.Printf("========================================================================")
 		}
 	}

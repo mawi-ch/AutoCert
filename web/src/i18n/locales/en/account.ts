@@ -18,6 +18,14 @@ const account: Messages["account"] = {
   scanQrCodeBitwarden: "Scan the QR code with Bitwarden or Microsoft Authenticator and enter the 6-digit code to confirm:",
   n6DigitCode: "6-digit code",
   enableMfa: "Enable MFA",
+  restrictedPasswordChange: "For security reasons you must set a new password first. All other areas stay locked until then.",
+  restrictedMfaSetup: "Two-factor authentication is mandatory for administrators. Set up TOTP first; all other areas stay locked until then.",
+  recoveryCodesTitle: "Recovery codes",
+  recoveryCodesHint: "Store these codes safely. Each code works exactly once in place of the TOTP code. They are only shown now.",
+  recoveryCodesLeft: "Recovery codes left: {count}",
+  recoveryCodesRegenerate: "Generate new recovery codes",
+  recoveryCodesDone: "I have saved the codes",
+  recoveryCodesCopy: "Copy"
 };
 
 export default account;

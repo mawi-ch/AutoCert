@@ -22,6 +22,9 @@ func (p *Platform) withAuth(requiredPerm auth.Permission, next func(http.Respons
 			p.failErr(w, r, http.StatusUnauthorized, err)
 			return
 		}
+		if p.restricted(w, r, claims) {
+			return
+		}
 		reqTenant := strings.TrimSpace(r.Header.Get("X-Tenant-ID"))
 		scope := claims.Scope(reqTenant)
 		if !claims.HasPermission(scope.TenantID, requiredPerm) {
@@ -88,6 +91,23 @@ func (p *Platform) withSession(next func(http.ResponseWriter, *http.Request, *au
 			p.fail(w, r, http.StatusUnauthorized, "msg.api.session_expired_relogin")
 			return
 		}
+		if p.restricted(w, r, claims) {
+			return
+		}
 		next(w, r, claims)
 	}
+}
+
+// restricted blockiert Konten mit erzwungenem Passwortwechsel bzw. erzwungener MFA-Einrichtung für alle Endpunkte
+// außer denen, die zur Behebung nötig sind. Gibt true zurück, wenn die Anfrage abgewiesen wurde.
+func (p *Platform) restricted(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) bool {
+	if claims.Restriction == "" || auth.RestrictedPathAllowed(r.Method, r.URL.Path) {
+		return false
+	}
+	key := "msg.auth.restricted_mfa_setup"
+	if claims.Restriction == "password_change" {
+		key = "msg.auth.restricted_password_change"
+	}
+	p.fail(w, r, http.StatusForbidden, key)
+	return true
 }

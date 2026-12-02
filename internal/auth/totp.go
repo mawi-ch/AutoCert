@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/subtle"
 	"encoding/base32"
 	"encoding/binary"
 	"fmt"
@@ -31,9 +32,17 @@ func GenerateTOTPSecret(issuer, accountName string) (secretBase32 string, otpaut
 
 // VerifyTOTP prüft einen 6-stelligen RFC-6238-TOTP-Code mit +/- 1 Zeitfenster Toleranz (30s).
 func VerifyTOTP(secretBase32, code string, now time.Time) bool {
+	_, ok := VerifyTOTPStep(secretBase32, code, now)
+	return ok
+}
+
+// VerifyTOTPStep wie VerifyTOTP, liefert zusätzlich den Zeitschritt des akzeptierten Codes. Der Aufrufer speichert ihn
+// und lehnt Codes mit einem Schritt <= dem zuletzt akzeptierten ab (Schutz vor Wiederverwendung/Replay).
+// Der Vergleich erfolgt zeitkonstant.
+func VerifyTOTPStep(secretBase32, code string, now time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != 6 {
-		return false
+		return 0, false
 	}
 	normalized := strings.ToUpper(strings.TrimSpace(secretBase32))
 	if rem := len(normalized) % 8; rem != 0 {
@@ -41,16 +50,17 @@ func VerifyTOTP(secretBase32, code string, now time.Time) bool {
 	}
 	key, err := base32.StdEncoding.DecodeString(normalized)
 	if err != nil {
-		return false
+		return 0, false
 	}
 
 	step := now.UTC().Unix() / 30
-	for offset := int64(-1); offset <= 1; offset++ {
-		if computeHOTP(key, uint64(step+offset)) == code {
-			return true
+	matched := int64(-1)
+	for offset := int64(-1); offset <= 1; offset++ { // alle Fenster prüfen, kein vorzeitiger Abbruch
+		if subtle.ConstantTimeCompare([]byte(computeHOTP(key, uint64(step+offset))), []byte(code)) == 1 {
+			matched = step + offset
 		}
 	}
-	return false
+	return matched, matched >= 0
 }
 
 func computeHOTP(key []byte, counter uint64) string {

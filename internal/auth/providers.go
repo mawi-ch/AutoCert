@@ -66,6 +66,9 @@ type SessionClaims struct {
 	Ver int `json:"ver"`
 	// SessionExp ist die absolute Maximaldauer der Sitzung; Refresh verlängert sie nicht.
 	SessionExp int64 `json:"sexp,omitempty"`
+	// Restriction ist nicht Teil des Tokens, sondern wird bei jeder Prüfung aus dem Konto abgeleitet:
+	// "password_change" (Passwortwechsel erzwungen) oder "mfa_setup" (MFA-Einrichtung für Admins erzwungen).
+	Restriction string `json:"-"`
 }
 
 const (
@@ -128,6 +131,11 @@ type Manager struct {
 
 	revMu   sync.Mutex
 	revoked map[string]int64 // JTI -> Ablaufzeit des Tokens (Unix); nur bis dahin relevant
+
+	loginMu         sync.Mutex // serialisiert TOTP-/Recovery-Prüfung samt Speichern (Replay-Schutz)
+	pendingMu       sync.Mutex
+	pending         map[string]pendingTOTP // userID -> noch nicht bestätigtes TOTP-Geheimnis
+	requireAdminMFA bool
 }
 
 func NewManager(masterKey []byte, repo *store.Repository, vault *crypto.EnvelopeVault) *Manager {
@@ -138,6 +146,7 @@ func NewManager(masterKey []byte, repo *store.Repository, vault *crypto.Envelope
 		repo:          repo,
 		vault:         vault,
 		revoked:       make(map[string]int64),
+		pending:       make(map[string]pendingTOTP),
 	}
 }
 
@@ -205,16 +214,71 @@ func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*Sessi
 	if !crypto.VerifyPassword(password, u.PasswordHash) {
 		return nil, "", i18n.New("msg.auth.invalid_credentials")
 	}
-	if u.TOTPEnabled && u.TOTPSecretSealed != nil {
-		secret, err := m.openUserTOTPSecret(u)
+	if u.TOTPEnabled {
+		fresh, err := m.verifySecondFactor(u, totpCode)
 		if err != nil {
-			return nil, "", i18n.New("msg.auth.mfa_check_failed")
+			return nil, "", err
 		}
-		if !VerifyTOTP(secret, totpCode, time.Now()) {
-			return nil, "", i18n.New("msg.auth.mfa_code_invalid")
-		}
+		u = fresh
 	}
 	return m.issueSessionUntil(u, 0)
+}
+
+// verifySecondFactor prüft TOTP-Code oder Wiederherstellungscode. Fail-closed: ist MFA aktiv, aber das Geheimnis
+// nicht lesbar, wird die Anmeldung abgelehnt. Ein TOTP-Zeitschritt wird nur einmal akzeptiert (Replay-Schutz),
+// Wiederherstellungscodes sind Einmalcodes. Prüfung und Speichern laufen unter einem Mutex, damit zwei parallele
+// Anmeldungen denselben Code nicht beide verbrauchen können.
+func (m *Manager) verifySecondFactor(stale *store.User, code string) (*store.User, error) {
+	m.loginMu.Lock()
+	defer m.loginMu.Unlock()
+	u, err := m.repo.GetUserByID(stale.ID) // aktuellen Stand (TOTPLastStep, Codes) lesen
+	if err != nil || u.TOTPSecretSealed == nil {
+		return nil, i18n.New("msg.auth.mfa_check_failed")
+	}
+	code = strings.TrimSpace(code)
+	scope := store.AccessScope{IsSuperAdmin: true, Actor: "auth"}
+	if LooksLikeRecoveryCode(code) {
+		rest, ok := ConsumeRecoveryCode(code, u.RecoveryCodeHashes)
+		if !ok {
+			return nil, i18n.New("msg.auth.mfa_code_invalid")
+		}
+		u.RecoveryCodeHashes = rest
+		if err := m.repo.SaveUser(scope, u); err != nil {
+			return nil, i18n.New("msg.auth.mfa_check_failed")
+		}
+		return u, nil
+	}
+	secret, err := m.openUserTOTPSecret(u)
+	if err != nil {
+		return nil, i18n.New("msg.auth.mfa_check_failed")
+	}
+	step, ok := VerifyTOTPStep(secret, code, time.Now())
+	if !ok || step <= u.TOTPLastStep {
+		return nil, i18n.New("msg.auth.mfa_code_invalid")
+	}
+	u.TOTPLastStep = step
+	if err := m.repo.SaveUser(scope, u); err != nil {
+		return nil, i18n.New("msg.auth.mfa_check_failed")
+	}
+	return u, nil
+}
+
+// SetRequireAdminMFA erzwingt für Administratorrollen (global sowie TenantAdmin) mit lokalem Konto die MFA-Einrichtung.
+func (m *Manager) SetRequireAdminMFA(v bool) { m.requireAdminMFA = v }
+
+// restrictionFor leitet die Zugriffsbeschränkung eines Kontos ab (leer = uneingeschränkt).
+func (m *Manager) restrictionFor(u *store.User) string {
+	if u.AuthSource != "local" {
+		return ""
+	}
+	if u.MustChangePassword {
+		return "password_change"
+	}
+	isAdmin := u.GlobalRole == "GlobalSuperAdmin" || u.TenantRole == "TenantAdmin"
+	if m.requireAdminMFA && isAdmin && !u.TOTPEnabled {
+		return "mfa_setup"
+	}
+	return ""
 }
 
 // AuthenticateADLDAPS führt einen direkten TLS-1.2/1.3-geschützten LDAP-Simple-Bind gegen einen
@@ -385,6 +449,7 @@ func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
 		if uErr != nil || u.Disabled || u.TokenVersion != claims.Ver {
 			return nil, i18n.New("msg.auth.session_revoked")
 		}
+		claims.Restriction = m.restrictionFor(u)
 	}
 	return &claims, nil
 }

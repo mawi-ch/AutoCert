@@ -80,6 +80,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/mfa/setup", p.withSession(p.handleMFASetup))
 	mux.HandleFunc("POST /api/v1/auth/mfa/enable", p.withSession(p.handleMFAEnable))
 	mux.HandleFunc("POST /api/v1/auth/mfa/disable", p.withSession(p.handleMFADisable))
+	mux.HandleFunc("POST /api/v1/auth/mfa/recovery-codes", p.withSession(p.handleMFARecoveryCodes))
 	mux.HandleFunc("GET /api/v1/system/info", p.withSession(p.handleSystemInfo))
 	mux.HandleFunc("GET /api/v1/system/settings", p.withSession(p.handleGetSystemSettings))
 	mux.HandleFunc("PUT /api/v1/system/settings", p.withSession(p.handleUpdateSystemSettings))
