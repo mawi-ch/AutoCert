@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { ArrowRight, CheckCircle2, Compass, Globe, Award, Laptop, ServerCog, ShieldCheck, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 

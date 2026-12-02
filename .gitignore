@@ -38,3 +38,8 @@ coverage.txt
 .idea/
 .DS_Store
 Thumbs.db
+
+# Gebautes Web-UI-Bundle (wird per `npm run build` / Docker-Build erzeugt)
+/internal/ui/dist/*
+!/internal/ui/dist/.gitkeep
+*.tsbuildinfo

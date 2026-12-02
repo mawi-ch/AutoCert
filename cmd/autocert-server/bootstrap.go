@@ -1,0 +1,101 @@
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/hex"
+	"encoding/pem"
+	"log"
+	"math/big"
+	"net"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/audit"
+	"github.com/mawi-ch/AutoCert/internal/config"
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Repository, auditLog *audit.Logger) error {
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "bootstrap"}
+	if len(repo.ListTenants(super)) == 0 {
+		if _, err := repo.CreateTenant(super, "default", "Standard-Mandant", cfg.BootstrapAdminEmail); err != nil {
+			return err
+		}
+	}
+	if _, err := repo.FindUserByUsername(cfg.BootstrapAdminUser); err != nil {
+		pw := cfg.BootstrapAdminPassword
+		generated := false
+		if pw == "" {
+			raw := make([]byte, 12)
+			_, _ = rand.Read(raw)
+			pw = "AC#" + hex.EncodeToString(raw)
+			generated = true
+		}
+		hash, err := acrypto.HashPassword(pw)
+		if err != nil {
+			return err
+		}
+		u := &store.User{
+			Username:     cfg.BootstrapAdminUser,
+			Email:        cfg.BootstrapAdminEmail,
+			AuthSource:   "local",
+			PasswordHash: hash,
+			GlobalRole:   "GlobalSuperAdmin",
+		}
+		if err := repo.SaveUser(super, u); err != nil {
+			return err
+		}
+		auditLog.Record("", "bootstrap", "127.0.0.1", "user.bootstrap_created", "user", u.ID, map[string]string{"username": u.Username})
+		repo.SyncAudit()
+		if generated {
+			log.Printf("========================================================================")
+			log.Printf("INITIALER SUPER-ADMIN ERSTELLT: Benutzer=%q | Einmal-Passwort=%q", u.Username, pw)
+			log.Printf("Bitte sofort nach dem ersten Login ändern und TOTP-MFA aktivieren!")
+			log.Printf("========================================================================")
+		}
+	}
+	return nil
+}
+
+func ensureServerTLSCert(certPath, keyPath, baseDomain string) error {
+	if _, err := os.Stat(certPath); err == nil {
+		if _, kErr := os.Stat(keyPath); kErr == nil {
+			return nil
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(certPath), 0o700); err != nil {
+		return err
+	}
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: baseDomain, Organization: []string{"AutoCert Bootstrap TLS"}},
+		DNSNames:     []string{baseDomain, "localhost"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
+		NotBefore:    time.Now().Add(-5 * time.Minute),
+		NotAfter:     time.Now().AddDate(2, 0, 0),
+		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &priv.PublicKey, priv)
+	if err != nil {
+		return err
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600)
+}

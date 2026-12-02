@@ -1,5 +1,5 @@
 # ==============================================================================
-# AutoCert v0.2.0-alpha – Gehärtetes Multi-Stage Dockerfile
+# AutoCert – Gehärtetes Multi-Stage Dockerfile
 # Stage 1: React 19 + TypeScript + Tailwind CSS v4 Build (Node 22 Alpine)
 # Stage 2: Go 1.24 Static Build + Automated Security & Unit Tests
 # Stage 3: Distroless Non-Root Runtime (kein Node.js, keine Shell im Betrieb!)
@@ -8,10 +8,10 @@
 FROM node:22-alpine AS ui-builder
 
 WORKDIR /web
-COPY web/package.json ./
-RUN npm install --no-audit --no-fund
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY web/ ./
-RUN mkdir -p /internal/ui/dist && npm run build
+RUN mkdir -p /internal/ui/dist && npm run check:i18n && npm run build
 
 FROM golang:1.24-alpine AS builder
 

@@ -111,7 +111,7 @@ func (e *Engine) SignADTemplateCSR(
 		notAfter = caCert.NotAfter
 	}
 
-	ekus := []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
+	var ekus []x509.ExtKeyUsage
 	var unknownEKUs []asn1.ObjectIdentifier
 	switch strings.ToLower(templateName) {
 	case "ad_domain_controller", "autocert-domaincontroller":

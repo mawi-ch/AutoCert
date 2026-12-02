@@ -1,0 +1,212 @@
+package store
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
+)
+
+func (r *Repository) SaveAgent(scope AccessScope, a *Agent) error {
+	if err := AssertScope(scope, a.TenantID); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if a.ID == "" {
+		a.ID = NewUUID()
+		a.CreatedAt = time.Now().UTC()
+	}
+	cp := *a
+	r.state.Agents[a.ID] = &cp
+	return r.persistLocked()
+}
+
+func (r *Repository) ListAgents(scope AccessScope) []*Agent {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*Agent, 0)
+	for _, a := range r.state.Agents {
+		if matchesTenantFilter(scope, a.TenantID) {
+			cp := *a
+			out = append(out, &cp)
+		}
+	}
+	return out
+}
+
+func (r *Repository) DeleteAgent(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.state.Agents[id]
+	if !ok {
+		return i18n.New("msg.store.agent_not_found")
+	}
+	if err := AssertScope(scope, a.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.Agents, id)
+	return r.persistLocked()
+}
+
+// LookupAgentIdentity liefert (ohne Scope, nur für die interne mTLS-Authentisierung) den Agenten,
+// die Zertifikate der Mandanten-CAs und den Widerrufsstatus des Client-Zertifikats mit dem gegebenen SHA-256-Fingerprint.
+func (r *Repository) LookupAgentIdentity(agentID, thumbprintSHA256 string) (agent *Agent, cas []*CertificateAuthority, certRevoked bool, err error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	a, ok := r.state.Agents[agentID]
+	if !ok {
+		return nil, nil, false, errors.New("agent unbekannt")
+	}
+	cp := *a
+	for _, ca := range r.state.CAs {
+		if ca.TenantID == a.TenantID && ca.CertPEM != "" {
+			c := *ca
+			c.PrivateKeySealed = nil
+			cas = append(cas, &c)
+		}
+	}
+	for _, c := range r.state.Certificates {
+		if c.TenantID == a.TenantID && strings.EqualFold(c.ThumbprintSHA256, thumbprintSHA256) {
+			certRevoked = c.RevokedAt != nil || c.Status == "revoked"
+			break
+		}
+	}
+	return &cp, cas, certRevoked, nil
+}
+
+func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.state.Agents[agentID]
+	if !ok {
+		return
+	}
+	a.LastSeenAt = time.Now().UTC()
+	a.Status = "online"
+	if version != "" {
+		a.Version = version
+	}
+	if osArch != "" {
+		a.OSArch = osArch
+	}
+	_ = r.persistLocked()
+}
+
+func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
+	if err := AssertScope(scope, job.TenantID); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if job.ID == "" {
+		job.ID = NewUUID()
+		job.CreatedAt = time.Now().UTC()
+	}
+	job.State = "queued"
+	cp := *job
+	// Nutzlast (enthält Private Key & Zugangsdaten) nie im Klartext im Zustand ablegen.
+	if r.vault != nil && len(cp.PayloadJSON) > 0 {
+		t, ok := r.state.Tenants[cp.TenantID]
+		if !ok {
+			return i18n.New("msg.store.job_tenant_not_found")
+		}
+		sealed, err := r.vault.SealTenantSecret(cp.TenantID, t.WrappedDEK, "agent_job", cp.ID, cp.PayloadJSON)
+		if err != nil {
+			return fmt.Errorf("agent-job nutzlast konnte nicht verschlüsselt werden: %w", err)
+		}
+		cp.PayloadSealed = sealed
+		cp.PayloadJSON = nil
+	}
+	r.state.AgentJobs[job.ID] = &cp
+	return r.persistLocked()
+}
+
+const (
+	agentJobLeaseTimeout = 10 * time.Minute // nicht quittierte Jobs werden danach erneut ausgeliefert
+	agentJobMaxAge       = 24 * time.Hour   // nie abgeholte Jobs verfallen (inkl. Löschung der Nutzlast)
+)
+
+// scrubJobLocked entfernt die sensible Nutzlast eines Jobs unwiderruflich.
+func scrubJobLocked(j *AgentJob) {
+	j.PayloadJSON = nil
+	j.PayloadSealed = nil
+}
+
+// LeaseAgentJobs liefert fällige Jobs des Agenten aus. Die Nutzlast wird erst hier – und nur für die
+// Antwort – entschlüsselt. Abgelaufene Jobs werden verworfen, verwaiste Leases erneut ausgeliefert.
+func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now().UTC()
+	changed := false
+	out := make([]*AgentJob, 0)
+	for _, j := range r.state.AgentJobs {
+		if (j.State == "queued" || j.State == "leased") && now.Sub(j.CreatedAt) > agentJobMaxAge {
+			j.State = "expired"
+			j.ResultMessage = "Auftrag nicht rechtzeitig abgeholt"
+			scrubJobLocked(j)
+			changed = true
+			continue
+		}
+		if j.AgentID != agentID {
+			continue
+		}
+		orphaned := j.State == "leased" && j.LeasedAt != nil && now.Sub(*j.LeasedAt) > agentJobLeaseTimeout
+		if j.State != "queued" && !orphaned {
+			continue
+		}
+		cp := *j
+		if j.PayloadSealed != nil && r.vault != nil {
+			t, ok := r.state.Tenants[j.TenantID]
+			if !ok {
+				continue
+			}
+			plain, err := r.vault.OpenTenantSecret(j.TenantID, t.WrappedDEK, "agent_job", j.ID, j.PayloadSealed)
+			if err != nil {
+				j.State = "failed"
+				j.ResultMessage = "Nutzlast nicht entschlüsselbar"
+				scrubJobLocked(j)
+				changed = true
+				continue
+			}
+			cp.PayloadJSON = plain
+			cp.PayloadSealed = nil
+		}
+		j.State = "leased"
+		j.LeasedAt = &now
+		changed = true
+		out = append(out, &cp)
+	}
+	if changed {
+		_ = r.persistLocked()
+	}
+	return out
+}
+
+func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, message string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	j, ok := r.state.AgentJobs[jobID]
+	if !ok || j.AgentID != agentID {
+		return i18n.New("msg.store.job_not_found")
+	}
+	if j.State != "leased" {
+		return i18n.New("msg.store.job_not_leased")
+	}
+	now := time.Now().UTC()
+	scrubJobLocked(j) // Private Key & Zugangsdaten sofort nach Abschluss löschen
+	j.CompletedAt = &now
+	if len(message) > 2000 {
+		message = message[:2000]
+	}
+	j.ResultMessage = message
+	if success {
+		j.State = "completed"
+	} else {
+		j.State = "failed"
+	}
+	return r.persistLocked()
+}

@@ -1,0 +1,115 @@
+package api
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+
+	"github.com/mawi-ch/AutoCert/internal/auth"
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+func (p *Platform) handleListTargets(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, scrubTargets(p.Repo.ListTargets(scope)))
+}
+
+func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Name           string          `json:"name"`
+		ConnectorType  string          `json:"connector_type"`
+		ExecutionMode  string          `json:"execution_mode"`
+		AgentID        string          `json:"agent_id"`
+		AssignedCertID string          `json:"assigned_cert_id"`
+		Config         json.RawMessage `json:"config"`
+		Credentials    json.RawMessage `json:"credentials"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
+	if err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	tgID := store.NewUUID()
+	var sealedCreds *acrypto.SealedBlob
+	if len(req.Credentials) > 0 && string(req.Credentials) != "{}" {
+		sealedCreds, err = p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "target_cred", tgID, req.Credentials)
+		if err != nil {
+			p.failErr(w, r, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	tg := &store.Target{
+		ID:                tgID,
+		TenantID:          scope.TenantID,
+		Name:              req.Name,
+		ConnectorType:     req.ConnectorType,
+		ExecutionMode:     req.ExecutionMode,
+		AgentID:           req.AgentID,
+		ConfigJSON:        req.Config,
+		CredentialsSealed: sealedCreds,
+		AssignedCertID:    req.AssignedCertID,
+		Enabled:           true,
+	}
+	if err := p.Repo.SaveTarget(scope, tg); err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.created", "target", tg.ID, map[string]string{"type": tg.ConnectorType, "mode": tg.ExecutionMode})
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusCreated, scrubTarget(tg))
+}
+
+func (p *Platform) handleDeployTarget(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	res, err := p.Deploy.DeployToTarget(r.Context(), scope, r.PathValue("id"))
+	p.Repo.SyncAudit()
+	if err != nil {
+		p.failErr(w, r, http.StatusBadGateway, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+func (p *Platform) handleDeleteTarget(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	id := r.PathValue("id")
+	if err := p.Repo.DeleteTarget(scope, id); err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.deleted", "target", id, nil)
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func (p *Platform) handleAssignTargetCert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	tg, err := p.Repo.GetTarget(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	var req struct {
+		AssignedCertID string `json:"assigned_cert_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&req); err != nil {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+		return
+	}
+	if req.AssignedCertID != "" {
+		if _, cErr := p.Repo.GetCertificate(scope, req.AssignedCertID); cErr != nil {
+			p.failErr(w, r, http.StatusBadRequest, cErr)
+			return
+		}
+	}
+	tg.AssignedCertID = req.AssignedCertID
+	if err := p.Repo.SaveTarget(scope, tg); err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.cert_assigned", "target", tg.ID, map[string]string{"cert_id": req.AssignedCertID})
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, scrubTarget(tg))
+}
+
+// --- Agenten & Site-Relay 1-Klick-Onboarding ---

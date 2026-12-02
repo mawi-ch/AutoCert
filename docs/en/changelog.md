@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased] – Planned Next Steps
 
+### Architecture, Quality & Internationalization
+- **Consistent web UI i18n:** All UI texts (~760 places) live type-safely in `web/src/i18n/locales/{de,en}/<namespace>.ts` (`{name}` placeholders, German fallback); `npm run check:i18n` verifies catalog parity, placeholders, usage and hard-coded text and runs in the Docker build.
+- **API errors translated on the server:** New package `internal/i18n`; the web UI sends `Accept-Language`, responses contain `{"error": "<translated>", "code": "msg.…"}` with a stable code. Covers ~170 handler messages as well as errors from store, auth, PKI, deploy and probe; middleware rejections (IP ACL, rate limit) are localized too.
+- **Documentation fully bilingual:** `docs/de` and `docs/en` with identical English file names; missing or abridged English chapters (00, 01, 03–07, changelog) completed; parity enforced by a test. No copied docs folder under `internal/` any more.
+- **Structure:** `App.tsx` (2764 → ~640 lines) split into shell, `app/useAppState` + `useApp()` and feature views; files organised in `features/`, `components/`, `lib/`, `api/` with consistent PascalCase names. Go: `repository.go` and `listeners.go` split by domain (`repo_*.go`, `handlers_*.go`, `routes.go`, `middleware.go`, `respond.go`), server start separated from bootstrap/backup.
+- **Clean-up:** removed the obsolete vanilla UI under `internal/ui/dist` and duplicate doc copies; dead code removed (`noUnusedLocals` enabled); `.gitattributes` unified to LF; `.env.example` updated; `package-lock.json` added, the Docker build uses `npm ci`.
+- **Tooling:** `Makefile` (`make check`, `make docker-check`), CI pipeline (`.github/workflows/ci.yml`: gofmt, vet, staticcheck, tests, Windows builds, tsc, i18n, `npm audit`, Docker build), `staticcheck.conf`, `CONTRIBUTING.md`.
+
 ### Security
 - **Agent listener (`:8446`) enforces mTLS:** A client certificate is mandatory; chain verification against the tenant CAs (EKU `clientAuth`), revocation check and fingerprint binding to the `agentID`. Agents without an mTLS certificate can no longer connect; choosing an issuing CA when creating an agent is mandatory. The generated start command now points to the agent port instead of `:8444`.
 - **Agent jobs:** The payload (private key, credentials) is only stored sealed per tenant, decrypted only on delivery and deleted after acknowledgement; jobs that are never fetched expire after 24 h, orphaned leases are redelivered after 10 min.

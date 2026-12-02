@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (format, vet, staticcheck, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+      - name: gofmt
+        run: test -z "$(gofmt -l cmd internal docs)" || (gofmt -l cmd internal docs; exit 1)
+      - run: go vet ./...
+      - name: staticcheck
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.6.1
+          "$(go env GOPATH)/bin/staticcheck" ./...
+      - run: go test -race ./...
+      - name: Windows-Builds (Server & Agent)
+        run: |
+          GOOS=windows go build -o /dev/null ./cmd/autocert-server
+          GOOS=windows go build -o /dev/null ./cmd/autocert-agent
+
+  web:
+    name: Web (TypeScript, i18n, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm run build
+      - name: Abhängigkeiten auf bekannte Schwachstellen prüfen (Laufzeit)
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker-Image (führt alle Tests im Build aus)
+    runs-on: ubuntu-latest
+    needs: [go, web]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/docker/Dockerfile -t autocert/server:ci .

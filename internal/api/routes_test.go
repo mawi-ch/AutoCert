@@ -17,7 +17,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-func TestStrictThreePortListenerIsolation(t *testing.T) {
+func TestListenerIsolation(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
 	vault, _ := acrypto.NewEnvelopeVault(kek)

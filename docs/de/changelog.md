@@ -6,6 +6,14 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ---
 
 ## [Unreleased] – Geplante nächste Schritte
+### Architektur, Qualität & Mehrsprachigkeit
+- **Durchgängige i18n der Web-UI:** Alle UI-Texte (~760 Stellen) liegen typsicher in `web/src/i18n/locales/{de,en}/<namespace>.ts` (Platzhalter `{name}`, Fallback Deutsch); `npm run check:i18n` prüft Katalogparität, Platzhalter, Verwendung und hartkodierte Texte und läuft im Docker-Build.
+- **API-Fehler serverseitig übersetzt:** Neues Paket `internal/i18n`; die Web-UI sendet `Accept-Language`, Antworten enthalten `{"error": "<übersetzt>", "code": "msg.…"}` mit stabilem Code. Betrifft ~170 Handler-Meldungen sowie Fehler aus Store, Auth, PKI, Deploy und Probe; Middleware-Abweisungen (IP-ACL, Rate-Limit) ebenfalls.
+- **Dokumentation vollständig zweisprachig:** `docs/de` und `docs/en` mit identischen, englischen Dateinamen; fehlende bzw. verkürzte englische Kapitel (00, 01, 03–07, Changelog) ergänzt; Parität per Test abgesichert. Kein kopierter Doku-Ordner mehr unter `internal/`.
+- **Struktur:** `App.tsx` (2764 → ~640 Zeilen) in Shell, `app/useAppState` + `useApp()` und Feature-Views zerlegt; Dateien in `features/`, `components/`, `lib/`, `api/` mit durchgängiger PascalCase-Benennung. Go: `repository.go` und `listeners.go` nach Fachgebieten getrennt (`repo_*.go`, `handlers_*.go`, `routes.go`, `middleware.go`, `respond.go`), Server-Start von Bootstrap/Backup getrennt.
+- **Aufräumen:** veraltete Vanilla-UI unter `internal/ui/dist` und doppelte Doku-Kopien entfernt; toter Code entfernt (`noUnusedLocals` aktiv); `.gitattributes` auf LF vereinheitlicht; `.env.example` aktualisiert; `package-lock.json` ergänzt, Docker-Build nutzt `npm ci`.
+- **Werkzeuge:** `Makefile` (`make check`, `make docker-check`), CI-Pipeline (`.github/workflows/ci.yml`: gofmt, vet, staticcheck, Tests, Windows-Builds, tsc, i18n, `npm audit`, Docker-Build), `staticcheck.conf`, `CONTRIBUTING.md`.
+
 ### Sicherheit
 - **Agent-Listener (:8446) erzwingt mTLS:** Client-Zertifikat Pflicht; Kettenprüfung gegen Mandanten-CAs (EKU `clientAuth`), Widerrufsprüfung und Fingerabdruck-Bindung an die `agentID`. Agenten ohne mTLS-Zertifikat können sich nicht mehr verbinden; die CA-Auswahl beim Anlegen ist Pflicht. Der generierte Startbefehl zeigt jetzt auf den Agent-Port statt auf :8444.
 - **Agent-Jobs:** Nutzlast (Private Key, Zugangsdaten) liegt nur noch mandantenverschlüsselt im Zustand, wird erst bei der Auslieferung entschlüsselt und nach Quittierung gelöscht; nicht abgeholte Jobs verfallen nach 24 h, verwaiste Leases werden nach 10 min erneut ausgeliefert.

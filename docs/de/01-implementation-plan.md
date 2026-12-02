@@ -135,6 +135,7 @@ AutoCert/
 │   ├── deploy/                 # Einheitliches Deployment-Framework + Queue für Direct-Push & Site-Relay
 │   │   └── connectors/         # FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache, WinRM-JEA, Cloud-Hook
 │   ├── agent/                  # Agent-Protokoll (mTLS), Windows/Linux Lokal-Installer (DC, Exchange, NPS, RDS, IIS)
+│   ├── i18n/                   # Serverseitig übersetzte Meldungen (de/en) + lokalisierbare Fehler
 │   ├── monitor/                # Live-TLS/STARTTLS/LDAPS/RDP Scanner, Discovery, Alerting, Ticket-Hooks, PRTG/Prometheus
 │   ├── updater/                # Server Backup/Rollback-Helper & Agent Ed25519 Release-Distributor
 │   ├── ui/                     # Go embed.FS Wrapper für das kompilierte React/Tailwind Web-UI

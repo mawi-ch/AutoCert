@@ -90,11 +90,6 @@ export default function App() {
   const [loginUser, setLoginUser] = useState("admin");
   const [loginPass, setLoginPass] = useState("");
   const [loginTotp, setLoginTotp] = useState("");
-  // Forms: Live Probe
-  const [probeHost, setProbeHost] = useState("github.com");
-  const [probePort, setProbePort] = useState(443);
-  const [probeProto, setProbeProto] = useState("https");
-  const [probeOut, setProbeOut] = useState<Record<string, unknown> | null>(null);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.setItem("autocert_theme", dark ? "dark" : "light");
@@ -130,22 +125,6 @@ export default function App() {
     sessionStorage.clear();
     setToken("");
     setMe(null);
-  }
-  async function handleRunProbe(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const out = await apiRequest<Record<string, unknown>>("/api/v1/monitoring/probe", {
-        method: "POST",
-        body: { host: probeHost, port: Number(probePort), protocol: probeProto },
-      });
-      setProbeOut(out);
-      pushToast("ok", t("common.liveTlsCheckCompleted", { probeHost, probePort }));
-    } catch (err) {
-      pushToast("err", (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
   }
   // ===========================================================================
   // LOGIN VIEW
@@ -308,7 +287,6 @@ export default function App() {
       ],
     },
   ];
-  const navItems = navGroups.flatMap((g) => g.items);
 
   return (
     <AppContext.Provider value={app}>

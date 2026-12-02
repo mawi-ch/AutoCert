@@ -135,6 +135,7 @@ AutoCert/
 │   ├── deploy/                 # Unified deployment framework + queue for direct push & site relay
 │   │   └── connectors/         # FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache, WinRM-JEA, cloud hook, ...
 │   ├── agent/                  # Local installers for Windows/Linux (DC, Exchange, NPS, RDS, IIS)
+│   ├── i18n/                   # Server-side translated messages (de/en) + localizable errors
 │   ├── monitor/                # Live TLS/STARTTLS/LDAPS/RDP scanner, alerting, ticket hooks, PRTG/Prometheus
 │   ├── scheduler/              # Background jobs: renewals, CRL refresh, probes, backups
 │   ├── updater/                # Server backup/rollback helper & agent Ed25519 release distributor

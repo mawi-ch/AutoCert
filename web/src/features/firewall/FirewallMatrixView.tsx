@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Download, Network, RefreshCw, ShieldCheck } from "lucide-react";
 import { FirewallMatrix, FirewallRule, apiRequest, asArray } from "../../api";
 import { useI18n } from "../../i18n";

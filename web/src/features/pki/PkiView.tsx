@@ -12,7 +12,7 @@ export function PkiView() {
   const { t } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
-  const { token, busy, setBusy, selectedTenantId, summary, cas, certs, pushToast, loadTenantScopedData } = useApp();
+  const { token, busy, setBusy, selectedTenantId, cas, certs, pushToast, loadTenantScopedData } = useApp();
   const [rootBackupCard, setRootBackupCard] = useState<{
     id: string;
     slug: string;

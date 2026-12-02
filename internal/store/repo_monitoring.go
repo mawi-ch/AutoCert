@@ -1,0 +1,168 @@
+package store
+
+import (
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
+)
+
+func (r *Repository) SaveEndpoint(scope AccessScope, ep *MonitoredEndpoint) error {
+	if err := AssertScope(scope, ep.TenantID); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if ep.ID == "" {
+		ep.ID = NewUUID()
+		ep.CreatedAt = time.Now().UTC()
+	}
+	cp := *ep
+	r.state.Endpoints[ep.ID] = &cp
+	return r.persistLocked()
+}
+
+func (r *Repository) ListEndpoints(scope AccessScope) []*MonitoredEndpoint {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*MonitoredEndpoint, 0)
+	for _, ep := range r.state.Endpoints {
+		if matchesTenantFilter(scope, ep.TenantID) {
+			cp := *ep
+			out = append(out, &cp)
+		}
+	}
+	return out
+}
+
+func (r *Repository) GetEndpoint(scope AccessScope, id string) (*MonitoredEndpoint, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	ep, ok := r.state.Endpoints[id]
+	if !ok {
+		return nil, i18n.New("msg.store.endpoint_not_found")
+	}
+	if err := AssertScope(scope, ep.TenantID); err != nil {
+		return nil, err
+	}
+	cp := *ep
+	return &cp, nil
+}
+
+func (r *Repository) DeleteEndpoint(scope AccessScope, id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ep, ok := r.state.Endpoints[id]
+	if !ok {
+		return i18n.New("msg.store.endpoint_not_found")
+	}
+	if err := AssertScope(scope, ep.TenantID); err != nil {
+		return err
+	}
+	delete(r.state.Endpoints, id)
+	return r.persistLocked()
+}
+
+func (r *Repository) ResolveIncidentByID(scope AccessScope, id string) (*Incident, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	inc, ok := r.state.Incidents[id]
+	if !ok {
+		return nil, i18n.New("msg.store.incident_not_found")
+	}
+	if err := AssertScope(scope, inc.TenantID); err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	inc.State = "resolved"
+	inc.ResolvedAt = &now
+	cp := *inc
+	return &cp, r.persistLocked()
+}
+
+func (r *Repository) UpsertIncident(scope AccessScope, inc *Incident) (*Incident, bool, error) {
+	if err := AssertScope(scope, inc.TenantID); err != nil {
+		return nil, false, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, existing := range r.state.Incidents {
+		if existing.TenantID == inc.TenantID && existing.DedupKey == inc.DedupKey && existing.State != "resolved" {
+			existing.Details = inc.Details
+			existing.Severity = inc.Severity
+			cp := *existing
+			return &cp, false, r.persistLocked()
+		}
+	}
+
+	inc.ID = NewUUID()
+	inc.State = "open"
+	inc.OpenedAt = time.Now().UTC()
+	cp := *inc
+	r.state.Incidents[inc.ID] = &cp
+	return &cp, true, r.persistLocked()
+}
+
+func (r *Repository) ResolveIncidentByDedupKey(scope AccessScope, tenantID, dedupKey string) (*Incident, bool, error) {
+	if err := AssertScope(scope, tenantID); err != nil {
+		return nil, false, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, existing := range r.state.Incidents {
+		if existing.TenantID == tenantID && existing.DedupKey == dedupKey && existing.State != "resolved" {
+			now := time.Now().UTC()
+			existing.State = "resolved"
+			existing.ResolvedAt = &now
+			cp := *existing
+			return &cp, true, r.persistLocked()
+		}
+	}
+	return nil, false, nil
+}
+
+func (r *Repository) ListIncidents(scope AccessScope) []*Incident {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*Incident, 0)
+	for _, inc := range r.state.Incidents {
+		if matchesTenantFilter(scope, inc.TenantID) {
+			cp := *inc
+			out = append(out, &cp)
+		}
+	}
+	return out
+}
+
+func (r *Repository) GetAlertConfig(scope AccessScope, tenantID string) *AlertChannelConfig {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if err := AssertScope(scope, tenantID); err != nil {
+		return nil
+	}
+	cfg, ok := r.state.AlertConfigs[tenantID]
+	if !ok {
+		return &AlertChannelConfig{TenantID: tenantID, SMTPTo: []string{}}
+	}
+	cp := *cfg
+	if cp.SMTPTo == nil {
+		cp.SMTPTo = []string{}
+	}
+	return &cp
+}
+
+func (r *Repository) SaveAlertConfig(scope AccessScope, cfg *AlertChannelConfig) error {
+	if err := AssertScope(scope, cfg.TenantID); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cfg.UpdatedAt = time.Now().UTC()
+	cp := *cfg
+	if cp.SMTPTo == nil {
+		cp.SMTPTo = []string{}
+	}
+	r.state.AlertConfigs[cfg.TenantID] = &cp
+	return r.persistLocked()
+}
