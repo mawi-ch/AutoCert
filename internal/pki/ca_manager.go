@@ -90,9 +90,39 @@ func ResolveCRLAndOCSPURLs(baseCSV string, ca *store.CertificateAuthority) (crlU
 	return crlURLs, ocspURLs
 }
 
+// CASubjectOptions erweitert Root- und Sub-CA-Zertifikate um optionale Subject- und CRL-Felder.
+type CASubjectOptions struct {
+	Country       string
+	OrgUnit       string
+	Locality      string
+	CustomCRLURLs []string
+}
+
+func buildCASubject(commonName, org string, opts CASubjectOptions) pkix.Name {
+	subj := pkix.Name{CommonName: commonName}
+	if strings.TrimSpace(org) != "" {
+		subj.Organization = []string{strings.TrimSpace(org)}
+	}
+	if strings.TrimSpace(opts.OrgUnit) != "" {
+		subj.OrganizationalUnit = []string{strings.TrimSpace(opts.OrgUnit)}
+	}
+	if strings.TrimSpace(opts.Country) != "" {
+		subj.Country = []string{strings.ToUpper(strings.TrimSpace(opts.Country))}
+	}
+	if strings.TrimSpace(opts.Locality) != "" {
+		subj.Locality = []string{strings.TrimSpace(opts.Locality)}
+	}
+	return subj
+}
+
 // CreateRootCA erstellt eine neue eigene Root-CA und versiegelt deren Private Key per Argon2id-Passphrase + Tenant-DEK.
 // Im Regelbetrieb bleibt dieser Schlüssel gesperrt (Status: locked_offline).
 func (e *Engine) CreateRootCA(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg, rootPassphrase string, validityYears int) (*store.CertificateAuthority, error) {
+	return e.CreateRootCAWithOptions(scope, tenantID, slug, commonName, org, keyAlg, rootPassphrase, validityYears, CASubjectOptions{})
+}
+
+// CreateRootCAWithOptions erstellt eine Root-CA inkl. optionaler Subject-Felder (C, OU, L).
+func (e *Engine) CreateRootCAWithOptions(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg, rootPassphrase string, validityYears int, opts CASubjectOptions) (*store.CertificateAuthority, error) {
 	tenant, err := e.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, err
@@ -119,11 +149,8 @@ func (e *Engine) CreateRootCA(scope store.AccessScope, tenantID, slug, commonNam
 	}
 
 	tmpl := &x509.Certificate{
-		SerialNumber: serial,
-		Subject: pkix.Name{
-			CommonName:   commonName,
-			Organization: []string{org},
-		},
+		SerialNumber:          serial,
+		Subject:               buildCASubject(commonName, org, opts),
 		NotBefore:             now,
 		NotAfter:              notAfter,
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
@@ -172,6 +199,10 @@ func (e *Engine) CreateRootCA(scope store.AccessScope, tenantID, slug, commonNam
 // signiert eine Issuing Sub-CA (inkl. RFC-5280 HTTP-CDP & OCSP-URLs sowie optionaler Name Constraints)
 // und verwirft den Root-Private-Key danach sofort wieder aus dem Speicher.
 func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, rootCAID, rootPassphrase, slug, commonName, org, keyAlg string, validityYears int, permittedDomains []string) (*store.CertificateAuthority, error) {
+	return e.CreateIssuingSubCAWithOptions(scope, tenantID, rootCAID, rootPassphrase, slug, commonName, org, keyAlg, validityYears, permittedDomains, CASubjectOptions{})
+}
+
+func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID, rootCAID, rootPassphrase, slug, commonName, org, keyAlg string, validityYears int, permittedDomains []string, opts CASubjectOptions) (*store.CertificateAuthority, error) {
 	tenant, err := e.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, err
@@ -220,12 +251,15 @@ func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, r
 	}
 
 	crlURLs, _ := ResolveCRLAndOCSPURLs(e.getCRLBaseURL(), rootCA)
+	for _, u := range opts.CustomCRLURLs {
+		u = strings.TrimSpace(u)
+		if u != "" {
+			crlURLs = append(crlURLs, u)
+		}
+	}
 	tmpl := &x509.Certificate{
-		SerialNumber: serial,
-		Subject: pkix.Name{
-			CommonName:   commonName,
-			Organization: []string{org},
-		},
+		SerialNumber:          serial,
+		Subject:               buildCASubject(commonName, org, opts),
 		NotBefore:             now,
 		NotAfter:              notAfter,
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
@@ -268,6 +302,7 @@ func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, r
 		PrivateKeySealed:   sealedSubKey,
 		CRLNumber:          1,
 		CRLValidityHours:   24,
+		CustomCRLURLs:      opts.CustomCRLURLs,
 		NameConstraintsDNS: permittedDomains,
 		NotBefore:          now,
 		NotAfter:           notAfter,
@@ -282,6 +317,10 @@ func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, r
 // CreateExternalSubCACSR erzeugt einen Sub-CA Private Key im Vault und liefert einen X.509 CSR
 // zur Signierung durch eine bestehende Unternehmens-Root-CA (z. B. Microsoft AD CS oder Offline-Root-CA).
 func (e *Engine) CreateExternalSubCACSR(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg string) (*store.CertificateAuthority, error) {
+	return e.CreateExternalSubCACSRWithOptions(scope, tenantID, slug, commonName, org, keyAlg, CASubjectOptions{})
+}
+
+func (e *Engine) CreateExternalSubCACSRWithOptions(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg string, opts CASubjectOptions) (*store.CertificateAuthority, error) {
 	tenant, err := e.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, err
@@ -293,10 +332,7 @@ func (e *Engine) CreateExternalSubCACSR(scope store.AccessScope, tenantID, slug,
 	defer acrypto.ZeroBytes(keyPEM)
 
 	csrTmpl := &x509.CertificateRequest{
-		Subject: pkix.Name{
-			CommonName:   commonName,
-			Organization: []string{org},
-		},
+		Subject: buildCASubject(commonName, org, opts),
 	}
 	csrDER, err := x509.CreateCertificateRequest(rand.Reader, csrTmpl, priv)
 	if err != nil {

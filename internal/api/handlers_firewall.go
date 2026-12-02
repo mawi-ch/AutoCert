@@ -37,13 +37,15 @@ type FirewallRule struct {
 }
 
 type FirewallMatrix struct {
-	ServerHost    string         `json:"server_host"`
-	WinCAEnabled  bool           `json:"win_ca_enabled"`
-	InboundCount  int            `json:"inbound_count"`
-	OutboundCount int            `json:"outbound_count"`
-	RelayCount    int            `json:"relay_count"`
-	AgentsCount   int            `json:"agents_count"`
-	Rules         []FirewallRule `json:"rules"`
+	ServerHost         string         `json:"server_host"`
+	PublicACMEEnabled  bool           `json:"public_acme_enabled"`
+	InternalPKIEnabled bool           `json:"internal_pki_enabled"`
+	WinCAEnabled       bool           `json:"win_ca_enabled"`
+	InboundCount       int            `json:"inbound_count"`
+	OutboundCount      int            `json:"outbound_count"`
+	RelayCount         int            `json:"relay_count"`
+	AgentsCount        int            `json:"agents_count"`
+	Rules              []FirewallRule `json:"rules"`
 }
 
 func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
@@ -54,6 +56,17 @@ func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, _ *http.Request
 // BuildFirewallMatrix berechnet dynamisch alle erforderlichen Firewall-Freischaltungen
 // aus der Server-Konfiguration und den aktiven Mandanten-Systemen.
 func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope store.AccessScope, winCAEnabled bool) FirewallMatrix {
+	publicACMEEnabled := true
+	internalPKIEnabled := true
+	if repo != nil {
+		sys := repo.GetSystemSettings(store.SystemRuntimeSettings{
+			PublicACMEEnabled:  true,
+			InternalPKIEnabled: true,
+			WinCAEnabled:       winCAEnabled,
+		})
+		publicACMEEnabled = sys.PublicACMEEnabled
+		internalPKIEnabled = sys.InternalPKIEnabled
+	}
 	host := "autocert-server"
 	adminPort := ":8443"
 	enrollPort := ":8444"
@@ -97,6 +110,19 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		Purpose:     "Verwaltungsoberfläche & REST-API (durch IP-Allowlist & MFA geschützt)",
 		Status:      "active",
 	})
+	acmeStatus := "disabled"
+	if publicACMEEnabled || internalPKIEnabled {
+		acmeStatus = "active"
+	}
+	crlStatus := "disabled"
+	if internalPKIEnabled {
+		crlStatus = "active"
+	}
+	publicStatus := "disabled"
+	if publicACMEEnabled {
+		publicStatus = "active"
+	}
+
 	add(FirewallRule{
 		Direction:   "inbound",
 		Source:      "Interne Server / NAS / Clients (LAN/VPN)",
@@ -104,7 +130,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS)",
 		Category:    "ACME Server (Intern & Public-Proxy)",
 		Purpose:     "RFC-8555 ACME-Server (Synology/win-acme/Certbot) ohne Internet-Freigabe",
-		Status:      "active",
+		Status:      acmeStatus,
 	})
 	agentPort := ":8446"
 	if cfg != nil && cfg.AgentListenAddr != "" {
@@ -126,7 +152,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PortProto:   strings.TrimPrefix(crlPort, ":") + "/TCP (HTTP)",
 		Category:    "CRL & OCSP (Read-Only)",
 		Purpose:     "RFC-5280 Sperrlisten (.crl/.pem/.json/.csv) & RFC-6960 OCSP",
-		Status:      "active",
+		Status:      crlStatus,
 	})
 
 	winCAStatus := "disabled"
@@ -159,7 +185,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 				PortProto:   "443/TCP (HTTPS)",
 				Category:    "Public ACME CA",
 				Purpose:     fmt.Sprintf("Zertifikatsbestellung (%s)", acc.Name),
-				Status:      "active",
+				Status:      publicStatus,
 			})
 		}
 
@@ -190,7 +216,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 				PortProto:   "443/TCP (HTTPS)",
 				Category:    "DNS-01 Challenge",
 				Purpose:     fmt.Sprintf("Automatisches TXT-Record Setzen (%s)", dp.Name),
-				Status:      "active",
+				Status:      publicStatus,
 			})
 		}
 
@@ -231,7 +257,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			purpose := "Holt lokale Zertifikate rein ausgehend ab (keine eingehenden Ports auf dem Client)"
 			if ag.IsSiteRelay {
 				cat = "Site-Relay-Agent (Kundennetz)"
-				purpose = "Pollt rein ausgehend :8444 und verteilt Zertifikate/CRLs im Kunden-LAN ohne VPN"
+				purpose = "Pollt rein ausgehend :8446 und verteilt Zertifikate/CRLs im Kunden-LAN ohne VPN"
 			}
 			add(FirewallRule{
 				Direction:   "inbound",
@@ -290,8 +316,10 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 	}
 
 	m := FirewallMatrix{
-		ServerHost:   host,
-		WinCAEnabled: winCAEnabled,
+		ServerHost:         host,
+		PublicACMEEnabled:  publicACMEEnabled,
+		InternalPKIEnabled: internalPKIEnabled,
+		WinCAEnabled:       winCAEnabled,
 		AgentsCount:  0,
 		Rules:        rules,
 	}

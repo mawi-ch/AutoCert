@@ -125,6 +125,10 @@ export default function App() {
   const [rcaSlug, setRcaSlug] = useState("");
   const [rcaCN, setRcaCN] = useState("");
   const [rcaOrg, setRcaOrg] = useState("");
+  const [rcaOrgUnit, setRcaOrgUnit] = useState("");
+  const [rcaCountry, setRcaCountry] = useState("");
+  const [rcaLocality, setRcaLocality] = useState("");
+  const [rcaYears, setRcaYears] = useState(15);
   const [rcaAlg, setRcaAlg] = useState("ECDSA-P384");
   const [rcaPass, setRcaPass] = useState("");
   const [rootBackupCard, setRootBackupCard] = useState<{
@@ -142,6 +146,13 @@ export default function App() {
   const [scaPass, setScaPass] = useState("");
   const [scaSlug, setScaSlug] = useState("");
   const [scaCN, setScaCN] = useState("");
+  const [scaOrg, setScaOrg] = useState("");
+  const [scaOrgUnit, setScaOrgUnit] = useState("");
+  const [scaCountry, setScaCountry] = useState("");
+  const [scaAlg, setScaAlg] = useState("ECDSA-P256");
+  const [scaYears, setScaYears] = useState(5);
+  const [scaDomains, setScaDomains] = useState("");
+  const [scaCustomCRLs, setScaCustomCRLs] = useState("");
   const [generatedCSR, setGeneratedCSR] = useState("");
 
   const [certName, setCertName] = useState("");
@@ -351,6 +362,16 @@ export default function App() {
     }
   }
 
+  function downloadPEMFile(filename: string, content: string) {
+    const blob = new Blob([content], { type: "application/x-x509-ca-cert" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleCreateRootCA(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -361,9 +382,12 @@ export default function App() {
           slug: previewSlug(rcaSlug || rcaCN),
           common_name: rcaCN,
           organization: rcaOrg,
+          org_unit: rcaOrgUnit.trim(),
+          country: rcaCountry.trim(),
+          locality: rcaLocality.trim(),
           key_algorithm: rcaAlg,
           root_passphrase: rcaPass,
-          validity_years: 15,
+          validity_years: Number(rcaYears) || 15,
         },
       });
       setRootBackupCard({
@@ -392,6 +416,11 @@ export default function App() {
     e.preventDefault();
     setBusy(true);
     try {
+      const splitCSV = (raw: string) =>
+        raw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
       const out = await apiRequest<CAItem>("/api/v1/pki/sub-ca", {
         method: "POST",
         body: {
@@ -399,9 +428,13 @@ export default function App() {
           root_passphrase: scaPass,
           slug: previewSlug(scaSlug || scaCN),
           common_name: scaCN,
-          organization: "AutoCert PKI",
-          key_algorithm: "ECDSA-P256",
-          validity_years: 5,
+          organization: scaOrg.trim() || "AutoCert PKI",
+          org_unit: scaOrgUnit.trim(),
+          country: scaCountry.trim(),
+          key_algorithm: scaAlg,
+          validity_years: Number(scaYears) || 5,
+          permitted_domains: splitCSV(scaDomains),
+          custom_crl_urls: splitCSV(scaCustomCRLs),
         },
       });
       setScaPass("");
@@ -1434,6 +1467,38 @@ export default function App() {
                         <option value="ECDSA-P256">ECDSA P-256</option>
                       </select>
                     </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <input
+                        placeholder={t("Abteilung / OU (optional)", "Org Unit / OU (optional)")}
+                        value={rcaOrgUnit}
+                        onChange={(e) => setRcaOrgUnit(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          placeholder={t("Land (CH)", "Country (CH)")}
+                          maxLength={2}
+                          value={rcaCountry}
+                          onChange={(e) => setRcaCountry(e.target.value.toUpperCase())}
+                          className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                        />
+                        <input
+                          type="number"
+                          min={5}
+                          max={30}
+                          value={rcaYears}
+                          onChange={(e) => setRcaYears(Number(e.target.value))}
+                          title={t("Laufzeit in Jahren", "Validity in years")}
+                          className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <input
+                      placeholder={t("Ort / Locality (optional, z. B. Zürich)", "Locality (optional, e.g. Zurich)")}
+                      value={rcaLocality}
+                      onChange={(e) => setRcaLocality(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                    />
                     <input
                       type="password"
                       minLength={12}
@@ -1501,6 +1566,62 @@ export default function App() {
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                       />
                     </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        placeholder={t("Organisation (O)", "Organization (O)")}
+                        value={scaOrg}
+                        onChange={(e) => setScaOrg(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                      <input
+                        placeholder={t("Abteilung (OU)", "Org Unit (OU)")}
+                        value={scaOrgUnit}
+                        onChange={(e) => setScaOrgUnit(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                      <input
+                        placeholder={t("Land (CH)", "Country (CH)")}
+                        maxLength={2}
+                        value={scaCountry}
+                        onChange={(e) => setScaCountry(e.target.value.toUpperCase())}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <select
+                        value={scaAlg}
+                        onChange={(e) => setScaAlg(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      >
+                        <option value="ECDSA-P256">ECDSA P-256</option>
+                        <option value="ECDSA-P384">ECDSA P-384</option>
+                        <option value="RSA-4096">RSA 4096</option>
+                        <option value="RSA-2048">RSA 2048</option>
+                      </select>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={scaYears}
+                        onChange={(e) => setScaYears(Number(e.target.value))}
+                        title={t("Laufzeit in Jahren", "Validity in years")}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        placeholder={t("Erlaubte DNS-Domains (optional, z. B. intern.ch)", "Permitted DNS Domains (optional)")}
+                        value={scaDomains}
+                        onChange={(e) => setScaDomains(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                      />
+                      <input
+                        placeholder={t("Eigene CRL-URLs (optional, kommagetrennt)", "Custom CRL URLs (optional, CSV)")}
+                        value={scaCustomCRLs}
+                        onChange={(e) => setScaCustomCRLs(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                      />
+                    </div>
                     <button
                       type="submit"
                       disabled={busy}
@@ -1533,6 +1654,7 @@ export default function App() {
                           <th className="py-2">{t("Typ", "Type")}</th>
                           <th className="py-2">Status</th>
                           <th className="py-2">{t("CRL & OCSP Endpunkte", "CRL & OCSP Endpoints")}</th>
+                          <th className="py-2">{t("Public-Download (GPO / Intune)", "Public Download (GPO / Intune)")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1550,12 +1672,53 @@ export default function App() {
                             <td className="py-3 text-xs font-mono text-slate-400">
                               http://localhost:8080/crl/{ca.slug}.crl · /ocsp/{ca.slug}
                             </td>
+                            <td className="py-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                {ca.cert_pem && (
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadPEMFile(`${ca.slug}.crt`, ca.cert_pem || "")}
+                                    className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Public .crt
+                                  </button>
+                                )}
+                                {ca.chain_pem && ca.ca_type !== "root" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadPEMFile(`${ca.slug}-chain.pem`, ca.chain_pem || "")}
+                                    className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
+                                  >
+                                    Chain .pem
+                                  </button>
+                                )}
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 )}
+                <details className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 text-xs">
+                  <summary className="font-semibold text-sky-700 dark:text-sky-300 cursor-pointer select-none">
+                    {t("Verteilung der öffentlichen CA-Zertifikate per Windows GPO, Microsoft Intune & Linux/macOS", "Distributing Public CA Certificates via Windows GPO, Microsoft Intune & Linux/macOS")}
+                  </summary>
+                  <div className="mt-2.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-700 dark:text-slate-300">
+                    <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <div className="font-bold mb-1">Windows AD (GPO)</div>
+                      <p>{t("Computerkonfiguration → Richtlinien → Windows-Einstellungen → Sicherheitseinstellungen → Richtlinien für öffentliche Schlüssel: Root-CA (.crt) unter «Vertrauenswürdige Stammzertifizierungsstellen», Issuing Sub-CA (.crt) unter «Zwischenzertifizierungsstellen» importieren.", "Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies: Import Root CA (.crt) into Trusted Root CAs and Issuing Sub-CA (.crt) into Intermediate CAs.")}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <div className="font-bold mb-1">Microsoft Intune</div>
+                      <p>{t("Geräte → Konfiguration → Profil erstellen → Plattform (Windows/macOS/iOS) → «Vertrauenswürdiges Zertifikat»: Je ein Profil für Root-CA (.crt) und Sub-CA (.crt) hochladen und den Gerätegruppen zuweisen.", "Devices → Configuration → Create profile → «Trusted certificate»: Upload one profile per Root CA (.crt) and Sub-CA (.crt) and assign to device groups.")}</p>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <div className="font-bold mb-1">Linux / macOS / Appliances</div>
+                      <p>{t("Linux: .crt nach /usr/local/share/ca-certificates/ kopieren und «update-ca-certificates» ausführen. macOS: In Schlüsselbundverwaltung → System importieren und «Immer vertrauen» setzen.", "Linux: Copy .crt to /usr/local/share/ca-certificates/ and run «update-ca-certificates». macOS: Import into System Keychain and set Always Trust.")}</p>
+                    </div>
+                  </div>
+                </details>
               </div>
               )}
 
@@ -1697,6 +1860,22 @@ export default function App() {
               )}
 
               {pkiSubTab === "eab" && (
+                <div className="space-y-4 max-w-3xl">
+                  <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-xs space-y-1.5">
+                    <div className="font-bold text-sky-800 dark:text-sky-200">
+                      {t("Interner ACME vs. Public-ACME-Proxy: Welches Zertifikat erhält der Client?", "Internal ACME vs. Public ACME Proxy: Which Certificate Does the Client Receive?")}
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-300">
+                      {t(
+                        "Die Auswahl erfolgt nicht automatisch über den Domainnamen, sondern explizit über die konfigurierte ACME Directory-URL auf Port :8444:",
+                        "Selection is not guessed from the domain name; it is determined explicitly by the ACME Directory URL configured on port :8444:"
+                      )}
+                    </p>
+                    <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                      <li>{t("Internes Zertifikat (eigene Issuing Sub-CA): https://<server>:8444/acme/<sub-ca-slug>/directory + EAB dieser Sub-CA", "Internal Cert (own Issuing Sub-CA): https://<server>:8444/acme/<sub-ca-slug>/directory + EAB of that Sub-CA")}</li>
+                      <li>{t("Öffentliches Zertifikat (Let's Encrypt via DNS-01): https://<server>:8444/acme/public/<dns-provider-id>/directory + EAB", "Public Cert (Let's Encrypt via DNS-01): https://<server>:8444/acme/public/<dns-provider-id>/directory + EAB")}</li>
+                    </ul>
+                  </div>
                 <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
                   <h3 className="text-base font-bold mb-3">{t("Interner ACME EAB-Generator (Synology / win-acme)", "Internal ACME EAB Generator (Synology / win-acme)")}</h3>
                   <form onSubmit={handleCreateEAB} className="space-y-3">
@@ -1751,6 +1930,7 @@ export default function App() {
                       </pre>
                     </div>
                   )}
+                </div>
                 </div>
               )}
 
@@ -2059,57 +2239,17 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* 3 Modul-Toggles */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <label className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={sysSettings.public_acme_enabled}
-                        onChange={(e) => setSysSettings({ ...sysSettings, public_acme_enabled: e.target.checked })}
-                      />
-                      <div>
-                        <div className="text-sm font-semibold">{t("Öffentl. SSL & DNS-01", "Public SSL & DNS-01")}</div>
-                        <div className="text-xs text-slate-500">{t("Let's Encrypt / ZeroSSL / DNS-01", "Let's Encrypt / ZeroSSL / DNS-01")}</div>
-                      </div>
-                    </label>
-                    <label className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={sysSettings.internal_pki_enabled}
-                        onChange={(e) => setSysSettings({ ...sysSettings, internal_pki_enabled: e.target.checked })}
-                      />
-                      <div>
-                        <div className="text-sm font-semibold">{t("Interne CA & ACME", "Internal CA & ACME")}</div>
-                        <div className="text-xs text-slate-500">{t("Root-/Sub-CA, EAB & CRL/OCSP", "Root/Sub CA, EAB & CRL/OCSP")}</div>
-                      </div>
-                    </label>
-                    <label className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={sysSettings.win_ca_enabled}
-                        onChange={(e) => setSysSettings({ ...sysSettings, win_ca_enabled: e.target.checked })}
-                      />
-                      <div>
-                        <div className="text-sm font-semibold">{t("Windows AD Auto-Enroll", "Windows AD Auto-Enroll")}</div>
-                        <div className="text-xs text-slate-500">{t("MS-XCEP / WSTEP & GPO (:8445)", "MS-XCEP / WSTEP & GPO (:8445)")}</div>
-                      </div>
-                    </label>
-                  </div>
-
-                  {/* Kombinierte Zugangspunkte (Port + IP-ACL in einer Zeile) */}
+                  {/* Kombinierte Module, Zugangspunkte & IP-ACLs */}
                   <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden">
                     <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {t("Zugangspunkte & IP-Zugriffskontrolle (CIDR Allowlists)", "Endpoints & IP Access Control (CIDR Allowlists)")}
+                          {t("Module, Zugangspunkte & IP-Zugriffskontrolle (CIDR Allowlists)", "Modules, Endpoints & IP Access Control (CIDR Allowlists)")}
                         </div>
                         <div className="text-[11px] text-slate-500">
                           {t(
-                            "Jeder Dienst hat seinen eigenen Port und eine live-nachladbare IP-ACL (Default: RFC 1918 + Loopback). Port-Änderungen erfordern Neustart.",
-                            "Each service has its own port and live-reloaded IP ACL (default: RFC 1918 + loopback). Port changes require restart."
+                            "Module zentral ein-/ausschalten (wirkt auch direkt in der Firewall-Matrix) und pro Zugangspunkt Port & IP-ACL festlegen.",
+                            "Toggle modules centrally (reflected directly in the Firewall Matrix) and configure port & IP ACL per endpoint."
                           )}
                         </div>
                       </div>
@@ -2132,78 +2272,174 @@ export default function App() {
                       </button>
                     </div>
                     <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                      {[
-                        {
-                          title: t("Admin Web-UI", "Admin Web-UI"),
-                          desc: t("Verwaltung, REST-API & MFA", "Admin UI, REST API & MFA"),
-                          portVal: sysSettings.admin_listen_addr,
-                          portPh: ":8443",
-                          onPort: (v: string) => setSysSettings({ ...sysSettings, admin_listen_addr: v }),
-                          aclVal: sysSettings.admin_ip_allowlist_csv || "",
-                          onAcl: (v: string) => setSysSettings({ ...sysSettings, admin_ip_allowlist_csv: v }),
-                        },
-                        {
-                          title: t("ACME Enrollment", "ACME Enrollment"),
-                          desc: t("Intern & Public-Proxy (Exchange / Synology)", "Internal & Public Proxy (Exchange / Synology)"),
-                          portVal: sysSettings.enroll_listen_addr,
-                          portPh: ":8444",
-                          onPort: (v: string) => setSysSettings({ ...sysSettings, enroll_listen_addr: v }),
-                          aclVal: sysSettings.acme_ip_allowlist_csv || "",
-                          onAcl: (v: string) => setSysSettings({ ...sysSettings, acme_ip_allowlist_csv: v }),
-                        },
-                        {
-                          title: t("Windows CA (XCEP/WSTEP)", "Windows CA (XCEP/WSTEP)"),
-                          desc: t("AD Auto-Enrollment & GPO", "AD Auto-Enrollment & GPO"),
-                          portVal: sysSettings.win_ca_listen_addr,
-                          portPh: ":8445",
-                          onPort: (v: string) => setSysSettings({ ...sysSettings, win_ca_listen_addr: v }),
-                          aclVal: sysSettings.win_ca_ip_allowlist_csv || "",
-                          onAcl: (v: string) => setSysSettings({ ...sysSettings, win_ca_ip_allowlist_csv: v }),
-                        },
-                        {
-                          title: t("Agent & Site-Relay", "Agent & Site-Relay"),
-                          desc: t("Ausgehendes mTLS-Polling", "Outbound mTLS Polling"),
-                          portVal: sysSettings.agent_listen_addr || ":8446",
-                          portPh: ":8446",
-                          onPort: (v: string) => setSysSettings({ ...sysSettings, agent_listen_addr: v }),
-                          aclVal: sysSettings.agent_ip_allowlist_csv || "",
-                          onAcl: (v: string) => setSysSettings({ ...sysSettings, agent_ip_allowlist_csv: v }),
-                        },
-                        {
-                          title: t("CRL / OCSP HTTP", "CRL / OCSP HTTP"),
-                          desc: t("Öffentliche Sperrlisten & OCSP", "Public Revocation & OCSP"),
-                          portVal: sysSettings.crl_listen_addr,
-                          portPh: ":8080",
-                          onPort: (v: string) => setSysSettings({ ...sysSettings, crl_listen_addr: v }),
-                          aclVal: sysSettings.crl_ip_allowlist_csv || "",
-                          onAcl: (v: string) => setSysSettings({ ...sysSettings, crl_ip_allowlist_csv: v }),
-                        },
-                      ].map((row) => (
-                        <div key={row.portPh} className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
-                          <div className="lg:col-span-3">
-                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{row.title}</div>
-                            <div className="text-[11px] text-slate-500">{row.desc}</div>
-                          </div>
-                          <div className="lg:col-span-2">
-                            <input
-                              value={row.portVal}
-                              onChange={(e) => row.onPort(e.target.value)}
-                              placeholder={row.portPh}
-                              aria-label={`${row.title} Port`}
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
-                            />
-                          </div>
-                          <div className="lg:col-span-7">
-                            <input
-                              value={row.aclVal}
-                              onChange={(e) => row.onAcl(e.target.value)}
-                              placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
-                              aria-label={`${row.title} IP ACL`}
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
-                            />
-                          </div>
+                      {/* 1. Admin Web-UI */}
+                      <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+                        <div className="lg:col-span-3">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("Admin Web-UI", "Admin Web-UI")}</div>
+                          <div className="text-[11px] text-slate-500">{t("Verwaltung, REST-API & MFA", "Admin UI, REST API & MFA")}</div>
                         </div>
-                      ))}
+                        <div className="lg:col-span-2">
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Core (Aktiv)</span>
+                        </div>
+                        <div className="lg:col-span-2">
+                          <input
+                            value={sysSettings.admin_listen_addr}
+                            onChange={(e) => setSysSettings({ ...sysSettings, admin_listen_addr: e.target.value })}
+                            placeholder=":8443"
+                            aria-label="Admin Web-UI Port"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div className="lg:col-span-5">
+                          <input
+                            value={sysSettings.admin_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, admin_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            aria-label="Admin Web-UI IP ACL"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      {/* 2. ACME Enrollment (Public & Intern) */}
+                      <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+                        <div className="lg:col-span-3">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("ACME Enrollment", "ACME Enrollment")}</div>
+                          <div className="text-[11px] text-slate-500">{t("Intern & Public-Proxy (Exchange / Synology)", "Internal & Public Proxy (Exchange / Synology)")}</div>
+                        </div>
+                        <div className="lg:col-span-2 flex flex-col gap-1 text-[11px]">
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sysSettings.public_acme_enabled}
+                              onChange={(e) => setSysSettings({ ...sysSettings, public_acme_enabled: e.target.checked })}
+                            />
+                            <span>{t("Öffentl. ACME", "Public ACME")}</span>
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sysSettings.internal_pki_enabled}
+                              onChange={(e) => setSysSettings({ ...sysSettings, internal_pki_enabled: e.target.checked })}
+                            />
+                            <span>{t("Interne PKI", "Internal PKI")}</span>
+                          </label>
+                        </div>
+                        <div className="lg:col-span-2">
+                          <input
+                            value={sysSettings.enroll_listen_addr}
+                            onChange={(e) => setSysSettings({ ...sysSettings, enroll_listen_addr: e.target.value })}
+                            placeholder=":8444"
+                            aria-label="ACME Enrollment Port"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div className="lg:col-span-5">
+                          <input
+                            value={sysSettings.acme_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, acme_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            aria-label="ACME Enrollment IP ACL"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      {/* 3. Windows CA (XCEP/WSTEP) */}
+                      <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+                        <div className="lg:col-span-3">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("Windows CA (XCEP/WSTEP)", "Windows CA (XCEP/WSTEP)")}</div>
+                          <div className="text-[11px] text-slate-500">{t("AD Auto-Enrollment & GPO", "AD Auto-Enrollment & GPO")}</div>
+                        </div>
+                        <div className="lg:col-span-2 text-[11px]">
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sysSettings.win_ca_enabled}
+                              onChange={(e) => setSysSettings({ ...sysSettings, win_ca_enabled: e.target.checked })}
+                            />
+                            <span>{sysSettings.win_ca_enabled ? t("Aktiv", "Enabled") : t("Aus", "Disabled")}</span>
+                          </label>
+                        </div>
+                        <div className="lg:col-span-2">
+                          <input
+                            value={sysSettings.win_ca_listen_addr}
+                            onChange={(e) => setSysSettings({ ...sysSettings, win_ca_listen_addr: e.target.value })}
+                            placeholder=":8445"
+                            aria-label="Windows CA Port"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div className="lg:col-span-5">
+                          <input
+                            value={sysSettings.win_ca_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, win_ca_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            aria-label="Windows CA IP ACL"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      {/* 4. Agent & Site-Relay */}
+                      <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+                        <div className="lg:col-span-3">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("Agent & Site-Relay", "Agent & Site-Relay")}</div>
+                          <div className="text-[11px] text-slate-500">{t("Ausgehendes mTLS-Polling", "Outbound mTLS Polling")}</div>
+                        </div>
+                        <div className="lg:col-span-2">
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Core (Aktiv)</span>
+                        </div>
+                        <div className="lg:col-span-2">
+                          <input
+                            value={sysSettings.agent_listen_addr || ":8446"}
+                            onChange={(e) => setSysSettings({ ...sysSettings, agent_listen_addr: e.target.value })}
+                            placeholder=":8446"
+                            aria-label="Agent & Site-Relay Port"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div className="lg:col-span-5">
+                          <input
+                            value={sysSettings.agent_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, agent_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            aria-label="Agent & Site-Relay IP ACL"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      {/* 5. CRL / OCSP HTTP */}
+                      <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
+                        <div className="lg:col-span-3">
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">{t("CRL / OCSP HTTP", "CRL / OCSP HTTP")}</div>
+                          <div className="text-[11px] text-slate-500">{t("Öffentliche Sperrlisten & OCSP", "Public Revocation & OCSP")}</div>
+                        </div>
+                        <div className="lg:col-span-2">
+                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${sysSettings.internal_pki_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500"}`}>
+                            {sysSettings.internal_pki_enabled ? t("Via Interne PKI", "Via Internal PKI") : t("Aus (PKI aus)", "Off (PKI off)")}
+                          </span>
+                        </div>
+                        <div className="lg:col-span-2">
+                          <input
+                            value={sysSettings.crl_listen_addr}
+                            onChange={(e) => setSysSettings({ ...sysSettings, crl_listen_addr: e.target.value })}
+                            placeholder=":8080"
+                            aria-label="CRL / OCSP HTTP Port"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div className="lg:col-span-5">
+                          <input
+                            value={sysSettings.crl_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, crl_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            aria-label="CRL / OCSP HTTP IP ACL"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 

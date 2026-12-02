@@ -339,6 +339,9 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 		Slug           string `json:"slug"`
 		CommonName     string `json:"common_name"`
 		Organization   string `json:"organization"`
+		OrgUnit        string `json:"org_unit"`
+		Country        string `json:"country"`
+		Locality       string `json:"locality"`
 		KeyAlgorithm   string `json:"key_algorithm"`
 		RootPassphrase string `json:"root_passphrase"`
 		ValidityYears  int    `json:"validity_years"`
@@ -347,7 +350,11 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ca, err := p.PKI.CreateRootCA(scope, scope.TenantID, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.RootPassphrase, req.ValidityYears)
+	ca, err := p.PKI.CreateRootCAWithOptions(scope, scope.TenantID, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.RootPassphrase, req.ValidityYears, pki.CASubjectOptions{
+		Country:  req.Country,
+		OrgUnit:  req.OrgUnit,
+		Locality: req.Locality,
+	})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -367,22 +374,32 @@ func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, cla
 		Slug             string   `json:"slug"`
 		CommonName       string   `json:"common_name"`
 		Organization     string   `json:"organization"`
+		OrgUnit          string   `json:"org_unit"`
+		Country          string   `json:"country"`
+		Locality         string   `json:"locality"`
 		KeyAlgorithm     string   `json:"key_algorithm"`
 		ValidityYears    int      `json:"validity_years"`
 		PermittedDomains []string `json:"permitted_domains"`
+		CustomCRLURLs    []string `json:"custom_crl_urls"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	opts := pki.CASubjectOptions{
+		Country:       req.Country,
+		OrgUnit:       req.OrgUnit,
+		Locality:      req.Locality,
+		CustomCRLURLs: req.CustomCRLURLs,
 	}
 	var (
 		ca  *store.CertificateAuthority
 		err error
 	)
 	if strings.TrimSpace(req.RootCAID) == "" {
-		ca, err = p.PKI.CreateExternalSubCACSR(scope, scope.TenantID, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm)
+		ca, err = p.PKI.CreateExternalSubCACSRWithOptions(scope, scope.TenantID, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, opts)
 	} else {
-		ca, err = p.PKI.CreateIssuingSubCAFromRoot(scope, scope.TenantID, req.RootCAID, req.RootPassphrase, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.ValidityYears, req.PermittedDomains)
+		ca, err = p.PKI.CreateIssuingSubCAWithOptions(scope, scope.TenantID, req.RootCAID, req.RootPassphrase, req.Slug, req.CommonName, req.Organization, req.KeyAlgorithm, req.ValidityYears, req.PermittedDomains, opts)
 	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())

@@ -106,9 +106,20 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
           <h3 className="text-base font-bold flex items-center gap-2">
             <Network className="w-4 h-4 text-sky-500" /> {tr(lang, "Grafische Netzwerk- & Port-Architektur (Zero-Inbound vom Internet)", "Graphical Network & Port Architecture (Zero-Inbound from Internet)")}
           </h3>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-            <ShieldCheck className="w-3.5 h-3.5" /> {tr(lang, "0 Ports aus dem Internet geöffnet", "0 Internet-Facing Inbound Ports")}
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.public_acme_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500 line-through"}`}>
+              Public ACME {matrix?.public_acme_enabled !== false ? "ON" : "OFF"}
+            </span>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.internal_pki_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500 line-through"}`}>
+              Internal PKI {matrix?.internal_pki_enabled !== false ? "ON" : "OFF"}
+            </span>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.win_ca_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500 line-through"}`}>
+              Win-CA (:8445) {matrix?.win_ca_enabled ? "ON" : "OFF"}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+              <ShieldCheck className="w-3.5 h-3.5" /> {tr(lang, "0 Internet-Inbound", "0 Internet Inbound")}
+            </span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -140,9 +151,13 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
               {agentPreview.length > 0 ? agentPreview[0].source.slice(0, 18) + " → :8446 mTLS" : tr(lang, "Ausgehend → :8446 mTLS", "Outbound → :8446 mTLS")}
             </text>
 
-            <rect x="30" y="176" width="202" height="44" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-400/60" />
-            <text x="42" y="195" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">{tr(lang, "CRL / OCSP Abrufer", "CRL / OCSP Clients")}</text>
-            <text x="42" y="211" className="fill-slate-600 dark:fill-slate-400 text-[10px] font-mono">Read-Only → :8080 HTTP</text>
+            <rect x="30" y="176" width="202" height="44" rx="10" className={matrix?.internal_pki_enabled !== false ? "fill-white dark:fill-slate-900 stroke-slate-400/60" : "fill-slate-200/60 dark:fill-slate-900/50 stroke-slate-400/40"} strokeDasharray={matrix?.internal_pki_enabled !== false ? "" : "4 3"} />
+            <text x="42" y="195" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">
+              {tr(lang, "CRL / OCSP Abrufer", "CRL / OCSP Clients")} {matrix?.internal_pki_enabled === false ? "(AUS)" : ""}
+            </text>
+            <text x="42" y="211" className="fill-slate-600 dark:fill-slate-400 text-[10px] font-mono">
+              {matrix?.internal_pki_enabled !== false ? "Read-Only → :8080 HTTP" : tr(lang, "Modul deaktiviert", "Module disabled")}
+            </text>
 
             <rect x="30" y="230" width="202" height="36" rx="10" className={matrix?.win_ca_enabled ? "fill-white dark:fill-slate-900 stroke-emerald-500" : "fill-slate-200/60 dark:fill-slate-900/50 stroke-slate-400/50"} strokeDasharray={matrix?.win_ca_enabled ? "" : "4 3"} />
             <text x="42" y="252" className="fill-slate-700 dark:fill-slate-300 text-[10px] font-mono">
@@ -155,7 +170,9 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
             <text x="366" y="82" className="fill-slate-600 dark:fill-slate-400 text-[11px] font-mono">{matrix?.server_host || "autocert-server"}</text>
 
             <rect x="366" y="100" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
-            <text x="378" y="121" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-mono">:8443 Admin · :8444 ACME</text>
+            <text x="378" y="121" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-mono">
+              :8443 Admin · :8444 ACME {matrix?.public_acme_enabled === false && matrix?.internal_pki_enabled === false ? "(AUS)" : ""}
+            </text>
 
             <rect x="366" y="144" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
             <text x="378" y="165" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-mono">:8446 Agent · :8445 Win-CA · :8080 CRL</text>
@@ -165,8 +182,10 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
             <text x="378" y="232" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{tr(lang, "Mandanten-RLS · SHA-256 Audit", "Tenant RLS · SHA-256 Audit")}</text>
 
             {/* Zone 3: Internet / Public */}
-            <rect x="714" y="24" width="250" height="114" rx="16" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/60" strokeWidth="1.5" />
-            <text x="730" y="50" className="fill-emerald-900 dark:fill-emerald-200 text-[13px] font-bold">{tr(lang, "Internet (Nur Ausgehend :443)", "Internet (Outbound Only :443)")}</text>
+            <rect x="714" y="24" width="250" height="114" rx="16" className={matrix?.public_acme_enabled !== false ? "fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/60" : "fill-slate-200/50 dark:fill-slate-900/50 stroke-slate-400/50"} strokeWidth="1.5" strokeDasharray={matrix?.public_acme_enabled !== false ? "" : "5 4"} />
+            <text x="730" y="50" className="fill-emerald-900 dark:fill-emerald-200 text-[13px] font-bold">
+              {tr(lang, "Internet (Nur Ausgehend :443)", "Internet (Outbound Only :443)")} {matrix?.public_acme_enabled === false ? "(AUS)" : ""}
+            </text>
             <text x="730" y="72" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• Public ACME CAs (Let&apos;s Encrypt, …)</text>
             <text x="730" y="90" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• DNS-01 APIs (Cloudflare, Infomaniak, …)</text>
             <text x="730" y="108" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• Entra ID / Teams / M365 Graph</text>

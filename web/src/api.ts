@@ -273,6 +273,8 @@ export interface FirewallRule {
 
 export interface FirewallMatrix {
   server_host: string;
+  public_acme_enabled?: boolean;
+  internal_pki_enabled?: boolean;
   win_ca_enabled: boolean;
   inbound_count: number;
   outbound_count: number;
