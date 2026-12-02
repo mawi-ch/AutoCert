@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
-	"encoding/asn1"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -306,12 +305,28 @@ func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUP
 	if _, err := conn.Write(bindReq); err != nil {
 		return err
 	}
-	resp := make([]byte, 512)
-	n, err := conn.Read(resp)
-	if err != nil {
-		return err
+	var resp []byte
+	buf := make([]byte, 1024)
+	for {
+		if n, ok := ldapMessageLen(resp); ok {
+			resp = resp[:n]
+			break
+		}
+		if len(resp) > 64*1024 {
+			return i18n.New("msg.auth.ad_rejected")
+		}
+		n, err := conn.Read(buf)
+		if n > 0 {
+			resp = append(resp, buf[:n]...)
+		}
+		if err != nil {
+			if _, ok := ldapMessageLen(resp); ok {
+				continue
+			}
+			return err
+		}
 	}
-	if !isLDAPBindSuccess(resp[:n]) {
+	if !isLDAPBindSuccess(resp, 1) {
 		return i18n.New("msg.auth.ad_rejected")
 	}
 	return nil
@@ -528,28 +543,4 @@ func (m *Manager) openUserTOTPSecret(u *store.User) (string, error) {
 	}
 	defer crypto.ZeroBytes(plain)
 	return string(plain), nil
-}
-
-// buildLDAPSimpleBindPacket kodiert einen RFC-4511 LDAPv3 BindRequest in ASN.1 BER.
-func buildLDAPSimpleBindPacket(msgID int, bindDN, password string) []byte {
-	idBytes, _ := asn1.Marshal(msgID)
-	verBytes, _ := asn1.Marshal(3)
-	dnBytes, _ := asn1.Marshal([]byte(bindDN))
-	// Context-specific primitive tag [0] (0x80) für Simple Auth Password
-	pwBytes := append([]byte{0x80, byte(len(password))}, []byte(password)...)
-	bindBody := append(append(verBytes, dnBytes...), pwBytes...)
-	// Application 0 (0x60) BindRequest
-	bindApp := append([]byte{0x60, byte(len(bindBody))}, bindBody...)
-	seqBody := append(idBytes, bindApp...)
-	return append([]byte{0x30, byte(len(seqBody))}, seqBody...)
-}
-
-func isLDAPBindSuccess(packet []byte) bool {
-	// Prüft im LDAPMessage BindResponse (0x61) auf resultCode ENUMERATED 0 (success: 0x0a 0x01 0x00)
-	for i := 0; i+2 < len(packet); i++ {
-		if packet[i] == 0x0a && packet[i+1] == 0x01 && packet[i+2] == 0x00 {
-			return true
-		}
-	}
-	return false
 }

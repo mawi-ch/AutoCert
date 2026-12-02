@@ -95,7 +95,7 @@ func LoadServerConfig() (*ServerConfig, error) {
 		BootstrapAdminUser:       getEnv("AUTOCERT_BOOTSTRAP_ADMIN_USER", "admin"),
 		BootstrapAdminEmail:      getEnv("AUTOCERT_BOOTSTRAP_ADMIN_EMAIL", "admin@localhost"),
 		BootstrapAdminPassword:   os.Getenv("AUTOCERT_BOOTSTRAP_ADMIN_PASSWORD"),
-		RequireAdminMFA:          getEnvBool("AUTOCERT_REQUIRE_ADMIN_MFA", true),
+		RequireAdminMFA:          getEnvBool("AUTOCERT_REQUIRE_ADMIN_MFA", false),
 		EntraEnabled:             getEnvBool("AUTOCERT_ENTRA_ENABLED", false),
 		EntraTenantID:            os.Getenv("AUTOCERT_ENTRA_TENANT_ID"),
 		EntraClientID:            os.Getenv("AUTOCERT_ENTRA_CLIENT_ID"),

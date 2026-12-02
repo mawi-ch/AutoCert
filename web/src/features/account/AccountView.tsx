@@ -92,10 +92,16 @@ export function AccountView() {
   if (!me) return null;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {me.restriction && (
-        <div role="alert" className="lg:col-span-2 p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-sm text-amber-200">
+      {me.restriction ? (
+        <div role="alert" className="lg:col-span-2 p-4 rounded-2xl border border-amber-500 bg-amber-50 dark:bg-amber-950 text-sm font-medium text-amber-900 dark:text-amber-100">
           {me.restriction === "password_change" ? t("account.restrictedPasswordChange") : t("account.restrictedMfaSetup")}
         </div>
+      ) : (
+        !me.totp_enabled && (
+          <div role="status" className="lg:col-span-2 p-4 rounded-2xl border border-sky-500 bg-sky-50 dark:bg-sky-950 text-sm text-sky-900 dark:text-sky-100">
+            {t("account.mfaRecommended")}
+          </div>
+        )
       )}
       {recoveryCodes.length > 0 && (
         <div className="lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-500/40">
