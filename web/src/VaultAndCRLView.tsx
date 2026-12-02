@@ -11,6 +11,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { SubTabBar } from "./SubTabBar";
 import {
   apiRequest,
   asArray,
@@ -313,40 +314,36 @@ export default function VaultAndCRLView({ tenantId, lang = "de", cas, certs, onC
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-          <button
-            onClick={() => setSubTab("vault")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              subTab === "vault" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
-            }`}
-          >
-            {tr(lang, "Tresor & .pfx-Export", "Vault & .pfx Export")} ({certs.length})
-          </button>
-          <button
-            onClick={() => setSubTab("crl")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              subTab === "crl" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
-            }`}
-          >
-            {tr(lang, "CRL-Publisher & AD-CDP", "CRL Publishers & AD CDP")} ({publishers.length})
-          </button>
-          <button
-            onClick={() => setSubTab("adcs")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              subTab === "adcs" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
-            }`}
-          >
-            {tr(lang, "Offline-Root / AD-CS CSR", "Offline Root / AD-CS CSR")} ({pendingCSRCAs.length})
-          </button>
-          <button
-            onClick={() => setSubTab("eab")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              subTab === "eab" ? "bg-sky-600 text-white" : "text-slate-700 dark:text-slate-300"
-            }`}
-          >
-            {tr(lang, "EAB-Tokens", "EAB Tokens")} ({eabList.length})
-          </button>
-        </div>
+        <SubTabBar
+          activeId={subTab}
+          onChange={setSubTab}
+          tabs={[
+            {
+              id: "vault",
+              label: tr(lang, "Tresor & .pfx-Export", "Vault & .pfx Export"),
+              count: certs.length,
+              icon: <FileKey2 className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "crl",
+              label: tr(lang, "CRL-Publisher & AD-CDP", "CRL Publishers & AD CDP"),
+              count: publishers.length,
+              icon: <Share2 className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "adcs",
+              label: tr(lang, "Offline-Root / AD-CS CSR", "Offline Root / AD-CS CSR"),
+              count: pendingCSRCAs.length,
+              icon: <Upload className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "eab",
+              label: tr(lang, "EAB-Tokens", "EAB Tokens"),
+              count: eabList.length,
+              icon: <ShieldAlert className="w-3.5 h-3.5" />,
+            },
+          ]}
+        />
       </div>
 
       {/* ==================== 1. ZERTIFIKATS-TRESOR ==================== */}

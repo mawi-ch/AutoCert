@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
+import { SubTabBar } from "./SubTabBar";
 import {
   AlertChannelConfigItem,
   CertItem,
@@ -293,39 +294,40 @@ export function MonitoringAndSSOView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setSubTab("endpoints")}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
-            subTab === "endpoints"
-              ? "bg-sky-600 text-white"
-              : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-          }`}
-        >
-          <Activity className="w-3.5 h-3.5" /> {tr(lang, "Live-Endpunkte & Incidents", "Live Endpoints & Incidents")} ({endpoints.length})
-        </button>
-        <button
-          onClick={() => setSubTab("alerts")}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
-            subTab === "alerts"
-              ? "bg-sky-600 text-white"
-              : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-          }`}
-        >
-          <Bell className="w-3.5 h-3.5" /> {tr(lang, "Alarmkanäle (Teams / PSA / SMTP)", "Alert Channels (Teams / PSA / SMTP)")}
-        </button>
-        {isSuperAdmin && (
-          <button
-            onClick={() => setSubTab("sso")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
-              subTab === "sso"
-                ? "bg-sky-600 text-white"
-                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-            }`}
-          >
-            <KeyRound className="w-3.5 h-3.5" /> {tr(lang, "Active Directory (LDAPS) & Entra ID", "Active Directory (LDAPS) & Entra ID")}
-          </button>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-bold">{tr(lang, "Monitoring, Alerting & SSO", "Monitoring, Alerting & SSO")}</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {tr(
+              lang,
+              "Live-TLS-Prüfung, Incident-Alarmierung sowie Active Directory / Entra ID Anbindung.",
+              "Live TLS checks, incident alerting, and Active Directory / Entra ID integration."
+            )}
+          </p>
+        </div>
+        <SubTabBar
+          activeId={subTab}
+          onChange={setSubTab}
+          tabs={[
+            {
+              id: "endpoints",
+              label: tr(lang, "Live-Endpunkte & Incidents", "Live Endpoints & Incidents"),
+              count: endpoints.length,
+              icon: <Activity className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "alerts",
+              label: tr(lang, "Alarmkanäle (Teams / PSA / SMTP)", "Alert Channels (Teams / PSA / SMTP)"),
+              icon: <Bell className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "sso",
+              label: tr(lang, "Active Directory (LDAPS) & Entra ID", "Active Directory (LDAPS) & Entra ID"),
+              icon: <KeyRound className="w-3.5 h-3.5" />,
+              hidden: !isSuperAdmin,
+            },
+          ]}
+        />
       </div>
 
       {/* ==================== 1. DAUERHAFTE ENDPUNKTE & INCIDENTS ==================== */}

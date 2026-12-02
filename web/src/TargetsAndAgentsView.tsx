@@ -11,6 +11,7 @@ import {
   Trash2,
   Wifi,
 } from "lucide-react";
+import { SubTabBar } from "./SubTabBar";
 import {
   AgentItem,
   CAItem,
@@ -275,37 +276,40 @@ export function TargetsAndAgentsView({
   return (
     <div className="space-y-6">
       {/* Unter-Navigation */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setSubTab("targets")}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
-            subTab === "targets"
-              ? "bg-sky-600 text-white"
-              : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-          }`}
-        >
-          <Server className="w-3.5 h-3.5" /> {tr(lang, "Zielsysteme & Rollout", "Targets & Rollout")} ({targets.length})
-        </button>
-        <button
-          onClick={() => setSubTab("agents")}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
-            subTab === "agents"
-              ? "bg-sky-600 text-white"
-              : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-          }`}
-        >
-          <Bot className="w-3.5 h-3.5" /> {tr(lang, "Agenten & Site-Relay", "Agents & Site-Relay")} ({agents.length})
-        </button>
-        <button
-          onClick={() => setSubTab("scanner")}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition ${
-            subTab === "scanner"
-              ? "bg-sky-600 text-white"
-              : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-          }`}
-        >
-          <Search className="w-3.5 h-3.5" /> {tr(lang, "Live-TLS Scanner", "Live TLS Scanner")}
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-bold">{tr(lang, "Rollout, Agenten & Live-Scanner", "Rollout, Agents & Live Scanner")}</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {tr(
+              lang,
+              "Zielsystem-Connectoren, Zero-Inbound Site-Relays (:8446) und Netzwerk-TLS-Discovery.",
+              "Target connectors, zero-inbound site relays (:8446), and network TLS discovery."
+            )}
+          </p>
+        </div>
+        <SubTabBar
+          activeId={subTab}
+          onChange={setSubTab}
+          tabs={[
+            {
+              id: "targets",
+              label: tr(lang, "Zielsysteme & Rollout", "Targets & Rollout"),
+              count: targets.length,
+              icon: <Server className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "agents",
+              label: tr(lang, "Agenten & Site-Relay", "Agents & Site-Relay"),
+              count: agents.length,
+              icon: <Bot className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "scanner",
+              label: tr(lang, "Live-TLS Scanner", "Live TLS Scanner"),
+              icon: <Search className="w-3.5 h-3.5" />,
+            },
+          ]}
+        />
       </div>
 
       {/* ==================== 1. ZIELSYSTEME & ROLLOUT ==================== */}

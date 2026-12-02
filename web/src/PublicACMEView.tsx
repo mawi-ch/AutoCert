@@ -11,6 +11,7 @@ import {
   ArrowRight,
   ShieldCheck,
 } from "lucide-react";
+import { SubTabBar } from "./SubTabBar";
 import {
   apiRequest,
   asArray,
@@ -241,32 +242,29 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-          <button
-            onClick={() => setSubTab("dns")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              subTab === "dns" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
-            }`}
-          >
-            1. {tr(lang, "DNS-01 Provider & Vorlagen", "DNS-01 Providers & Templates")} ({providers.length})
-          </button>
-          <button
-            onClick={() => setSubTab("accounts")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              subTab === "accounts" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
-            }`}
-          >
-            2. {tr(lang, "Öffentliche CAs / Accounts", "Public CAs / Accounts")} ({accounts.length})
-          </button>
-          <button
-            onClick={() => setSubTab("order")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              subTab === "order" ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-400"
-            }`}
-          >
-            3. {tr(lang, "Wildcard / FQDN bestellen", "Order Wildcard / FQDN")}
-          </button>
-        </div>
+        <SubTabBar
+          activeId={subTab}
+          onChange={setSubTab}
+          tabs={[
+            {
+              id: "dns",
+              label: `1. ${tr(lang, "DNS-01 Provider & Vorlagen", "DNS-01 Providers & Templates")}`,
+              count: providers.length,
+              icon: <Globe className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "accounts",
+              label: `2. ${tr(lang, "Öffentliche CAs / Accounts", "Public CAs / Accounts")}`,
+              count: accounts.length,
+              icon: <KeyRound className="w-3.5 h-3.5" />,
+            },
+            {
+              id: "order",
+              label: `3. ${tr(lang, "Wildcard / FQDN bestellen", "Order Wildcard / FQDN")}`,
+              icon: <ShieldCheck className="w-3.5 h-3.5" />,
+            },
+          ]}
+        />
       </div>
 
       {/* ==================== SUB-TAB 1: DNS-01 TEMPLATES & CNAME ==================== */}
