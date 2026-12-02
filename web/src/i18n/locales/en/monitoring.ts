@@ -48,6 +48,7 @@ const monitoring: Messages["monitoring"] = {
   defaultTenant: "— Default tenant —",
   tenantauditorReadOnly: "TenantAuditor (read-only)",
   enableMicrosoftEntraId: "Enable Microsoft Entra ID OIDC",
+  ssoNotice: "Note: web sign-in is currently local only (password + optional TOTP). Active Directory is used for Windows CA (auto-enrollment) authentication and the connection test; Entra ID sign-in is not finished yet (only the configuration is stored).",
   clientSecretOptionalPublic: "Client secret (optional for public PKCE)",
   redirectUrlEG: "Redirect URL (e.g. https://autocert.company.ch:8443/auth/entra/callback)",
   saveSsoConfiguration: "Save SSO configuration",

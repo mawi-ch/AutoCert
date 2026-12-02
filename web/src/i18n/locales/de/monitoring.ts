@@ -46,6 +46,7 @@ export default {
   defaultTenant: "— Standard-Mandant —",
   tenantauditorReadOnly: "TenantAuditor (Read-Only)",
   enableMicrosoftEntraId: "Microsoft Entra ID OIDC aktivieren",
+  ssoNotice: "Hinweis: Der Web-Login ist derzeit nur lokal (Passwort + optional TOTP). Active Directory wird für die Windows-CA-Anmeldung (Auto-Enrollment) und den Verbindungstest genutzt; der Entra-ID-Login ist noch nicht abgeschlossen (nur die Konfiguration wird gespeichert).",
   clientSecretOptionalPublic: "Client Secret (optional bei Public PKCE)",
   redirectUrlEG: "Redirect URL (z. B. https://autocert.firma.ch:8443/auth/entra/callback)",
   saveSsoConfiguration: "SSO-Konfiguration speichern",

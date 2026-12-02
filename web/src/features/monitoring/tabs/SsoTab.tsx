@@ -47,6 +47,9 @@ export function SsoTab() {
     <>
       {isSuperAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <p role="note" className="lg:col-span-2 p-4 rounded-2xl border border-sky-500 bg-sky-50 dark:bg-sky-950 text-sm text-sky-900 dark:text-sky-100">
+            {t("monitoring.ssoNotice")}
+          </p>
           <form
             onSubmit={handleSaveSSO}
             className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4"
