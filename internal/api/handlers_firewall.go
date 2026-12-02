@@ -99,11 +99,24 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 	})
 	add(FirewallRule{
 		Direction:   "inbound",
-		Source:      "Interne Server / Site-Relays / NAS (LAN/VPN)",
+		Source:      "Interne Server / NAS / Clients (LAN/VPN)",
 		Destination: host,
-		PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS/mTLS)",
-		Category:    "Interner ACME & Agenten",
-		Purpose:     "RFC-8555 ACME-Server (Synology/win-acme) & Agent-Polling (keine Internet-Freigabe!)",
+		PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS)",
+		Category:    "ACME Server (Intern & Public-Proxy)",
+		Purpose:     "RFC-8555 ACME-Server (Synology/win-acme/Certbot) ohne Internet-Freigabe",
+		Status:      "active",
+	})
+	agentPort := ":8446"
+	if cfg != nil && cfg.AgentListenAddr != "" {
+		agentPort = cfg.AgentListenAddr
+	}
+	add(FirewallRule{
+		Direction:   "inbound",
+		Source:      "AutoCert-Agenten & Site-Relays (LAN/VPN)",
+		Destination: host,
+		PortProto:   strings.TrimPrefix(agentPort, ":") + "/TCP (HTTPS/mTLS)",
+		Category:    "Agent & Site-Relay mTLS",
+		Purpose:     "Ausgehendes Agent-Polling & Site-Relay Job-Abruf (getrennt vom ACME-Port)",
 		Status:      "active",
 	})
 	add(FirewallRule{
@@ -224,7 +237,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 				Direction:   "inbound",
 				Source:      src,
 				Destination: host,
-				PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS/mTLS)",
+				PortProto:   strings.TrimPrefix(agentPort, ":") + "/TCP (HTTPS/mTLS)",
 				Category:    cat,
 				Purpose:     purpose,
 				Status:      "active",

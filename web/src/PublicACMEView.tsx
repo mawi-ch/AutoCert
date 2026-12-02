@@ -297,17 +297,32 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                       <th className="py-2">{tr(lang, "Name", "Name")}</th>
                       <th className="py-2">{tr(lang, "Treiber", "Driver")}</th>
                       <th className="py-2">{tr(lang, "CNAME-Alias-Zone", "CNAME Alias Zone")}</th>
+                      <th className="py-2">{tr(lang, "Public-ACME-Proxy (Synology/Exchange)", "Public ACME Proxy (Synology/Exchange)")}</th>
                       <th className="py-2">{tr(lang, "DB-Schutz", "DB Protection")}</th>
                       <th className="py-2">{tr(lang, "Aktion", "Action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {providers.map((p) => (
+                    {providers.map((p) => {
+                      const proxyUrl = `https://${window.location.hostname}:8444/acme/public/${p.id}/directory`;
+                      return (
                       <tr key={p.id}>
                         <td className="py-3 font-semibold">{p.name}</td>
                         <td className="py-3 font-mono text-xs text-sky-500 dark:text-sky-400">{p.provider_code}</td>
                         <td className="py-3 font-mono text-xs">
                           {p.challenge_alias_domain || <span className="text-slate-500">{tr(lang, "Direktmodus", "Direct Mode")}</span>}
+                        </td>
+                        <td className="py-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(proxyUrl);
+                              pushToast("ok", tr(lang, "Public-ACME-Proxy URL kopiert.", "Public ACME Proxy URL copied."));
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-600 hover:text-white text-[11px] font-mono cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" /> :8444/acme/public/…
+                          </button>
                         </td>
                         <td className="py-3 text-xs">{p.storage_mode}</td>
                         <td className="py-3">
@@ -319,7 +334,7 @@ export default function PublicACMEView({ tenantId, lang = "de", onChanged, pushT
                           </button>
                         </td>
                       </tr>
-                    ))}
+                    );})}
                   </tbody>
                 </table>
               </div>

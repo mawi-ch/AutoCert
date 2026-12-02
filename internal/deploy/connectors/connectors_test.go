@@ -141,3 +141,70 @@ func TestProxmoxAndVMwareConnectors(t *testing.T) {
 		}
 	}
 }
+
+func TestExtendedConnectors(t *testing.T) {
+	var hits []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.Method+" "+r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/api/") && r.Method == http.MethodPost:
+			_, _ = w.Write([]byte(`<response status="success"><result>ok</result></response>`))
+		case strings.Contains(r.URL.Path, "/webconsole/APIController"):
+			_, _ = w.Write([]byte(`<Response><Status code="200">Success</Status></Response>`))
+		default:
+			_, _ = w.Write([]byte(`{"status":"ok"}`))
+		}
+	}))
+	defer srv.Close()
+
+	bundle := deploy.CertBundle{
+		CertName:      "cert-ext-1",
+		CommonName:    "app.example.intern",
+		CertPEM:       "CERT",
+		ChainPEM:      "CHAIN",
+		FullChainPEM:  "CERT\nCHAIN",
+		PrivateKeyPEM: "KEY",
+	}
+
+	pa := &PaloAltoConnector{}
+	paCfg, _ := json.Marshal(map[string]any{"base_url": srv.URL, "cert_name": "autocert", "insecure_skip_tls": true})
+	paCreds, _ := json.Marshal(map[string]string{"api_key": "LUFRPT123"})
+	if _, err := pa.Deploy(context.Background(), bundle, paCfg, paCreds); err != nil {
+		t.Fatalf("PaloAlto Deploy fehlgeschlagen: %v", err)
+	}
+
+	kemp := &KempConnector{}
+	kempCfg, _ := json.Marshal(map[string]any{"base_url": srv.URL, "cert_name": "autocert", "insecure_skip_tls": true})
+	kempCreds, _ := json.Marshal(map[string]string{"username": "bal", "password": "secret"})
+	if _, err := kemp.Deploy(context.Background(), bundle, kempCfg, kempCreds); err != nil {
+		t.Fatalf("Kemp Deploy fehlgeschlagen: %v", err)
+	}
+
+	sophos := &SophosConnector{}
+	sophosCfg, _ := json.Marshal(map[string]any{"base_url": srv.URL, "cert_name": "autocert", "insecure_skip_tls": true})
+	sophosCreds, _ := json.Marshal(map[string]string{"username": "admin", "password": "secret"})
+	if _, err := sophos.Deploy(context.Background(), bundle, sophosCfg, sophosCreds); err != nil {
+		t.Fatalf("Sophos Deploy fehlgeschlagen: %v", err)
+	}
+
+	f5 := &F5Connector{}
+	f5Cfg, _ := json.Marshal(map[string]any{"base_url": srv.URL, "cert_name": "autocert", "insecure_skip_tls": true})
+	f5Creds, _ := json.Marshal(map[string]string{"username": "admin", "password": "secret"})
+	if _, err := f5.Deploy(context.Background(), bundle, f5Cfg, f5Creds); err != nil {
+		t.Fatalf("F5 Deploy fehlgeschlagen: %v", err)
+	}
+
+	joined := strings.Join(hits, "\n")
+	for _, want := range []string{
+		"POST /api/",
+		"POST /access/addcert",
+		"POST /webconsole/APIController",
+		"POST /mgmt/tm/sys/crypto/cert",
+		"POST /mgmt/tm/sys/crypto/key",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("erwarteter Appliance-Aufruf %q fehlte in:\n%s", want, joined)
+		}
+	}
+}

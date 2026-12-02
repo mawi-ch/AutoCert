@@ -160,3 +160,20 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		t.Fatalf("PFX-Roundtrip Thumbprint oder PrivateKey stimmt nicht überein")
 	}
 }
+
+func TestResolveCRLAndOCSPURLs(t *testing.T) {
+	ca := &store.CertificateAuthority{
+		Slug:          "issuing-01",
+		CustomCRLURLs: []string{"http://ca-custom.intern/issuing-01.crl", "http://pki1.intern:8080/crl/issuing-01.crl"},
+	}
+	crlURLs, ocspURLs := pki.ResolveCRLAndOCSPURLs("http://pki1.intern:8080/, http://pki2.intern:8080", ca)
+	if len(crlURLs) != 3 {
+		t.Fatalf("erwartete 3 deduplizierte CRL URLs, erhalten: %v", crlURLs)
+	}
+	if len(ocspURLs) != 2 {
+		t.Fatalf("erwartete 2 OCSP URLs, erhalten: %v", ocspURLs)
+	}
+	if crlURLs[0] != "http://ca-custom.intern/issuing-01.crl" {
+		t.Fatalf("CustomCRLURL fehlt oder falsche Reihenfolge: %v", crlURLs)
+	}
+}

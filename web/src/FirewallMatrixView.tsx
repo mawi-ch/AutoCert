@@ -137,7 +137,7 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
               {tr(lang, "Externe Agenten / Relays", "External Agents / Relays")} ({matrix?.agents_count ?? 0})
             </text>
             <text x="42" y="156" className="fill-amber-600 dark:fill-amber-400 text-[10px] font-mono">
-              {agentPreview.length > 0 ? agentPreview[0].source.slice(0, 18) + " → :8444 mTLS" : tr(lang, "Ausgehend → :8444 mTLS", "Outbound → :8444 mTLS")}
+              {agentPreview.length > 0 ? agentPreview[0].source.slice(0, 18) + " → :8446 mTLS" : tr(lang, "Ausgehend → :8446 mTLS", "Outbound → :8446 mTLS")}
             </text>
 
             <rect x="30" y="176" width="202" height="44" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-400/60" />
@@ -155,10 +155,10 @@ export function FirewallMatrixView({ tenantId, lang = "de", pushToast }: Props) 
             <text x="366" y="82" className="fill-slate-600 dark:fill-slate-400 text-[11px] font-mono">{matrix?.server_host || "autocert-server"}</text>
 
             <rect x="366" y="100" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
-            <text x="378" y="121" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-mono">:8443 Admin · :8444 ACME/Agent</text>
+            <text x="378" y="121" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-mono">:8443 Admin · :8444 ACME</text>
 
             <rect x="366" y="144" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
-            <text x="378" y="165" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-mono">:8080 CRL/OCSP · :8445 Win-CA</text>
+            <text x="378" y="165" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-mono">:8446 Agent · :8445 Win-CA · :8080 CRL</text>
 
             <rect x="366" y="192" width="228" height="54" rx="10" className="fill-emerald-500/10 stroke-emerald-500/50" />
             <text x="378" y="214" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-semibold">PostgreSQL 17 + Envelope Vault</text>

@@ -18,11 +18,12 @@ type ServerConfig struct {
 	BaseDomain       string
 	PublicCRLBaseURL string
 
-	// Strikte 4-Port-Listener-Trennung (4. Port :8445 für modulares Windows CA / AD Auto-Enrollment)
+	// Strikte 5-Port-Listener-Trennung
 	AdminListenAddr  string // Standard :8443 (HTTPS: Web-UI & Admin/CLI API)
-	EnrollListenAddr string // Standard :8444 (HTTPS/mTLS: Interner ACME & Agent/Site-Relay)
+	EnrollListenAddr string // Standard :8444 (HTTPS: Interner & Public-Proxy ACME-Server)
 	CRLListenAddr    string // Standard :8080 (Plain HTTP Read-Only: CRL & OCSP gemäss RFC 5280)
 	WinCAListenAddr  string // Standard :8445 (HTTPS: Modulares Windows CA / CEP-CES & GPO)
+	AgentListenAddr  string // Standard :8446 (HTTPS/mTLS: AutoCert Agent & Site-Relay Polling)
 	WinCAEnabled     bool   // Globaler Modul-Schalter (AUTOCERT_WINCA_ENABLED, Default false)
 
 	TLSCertFile string
@@ -79,6 +80,7 @@ func LoadServerConfig() (*ServerConfig, error) {
 		EnrollListenAddr:         getEnv("AUTOCERT_ENROLL_LISTEN_ADDR", ":8444"),
 		CRLListenAddr:            getEnv("AUTOCERT_CRL_LISTEN_ADDR", ":8080"),
 		WinCAListenAddr:          getEnv("AUTOCERT_WINCA_LISTEN_ADDR", ":8445"),
+		AgentListenAddr:          getEnv("AUTOCERT_AGENT_LISTEN_ADDR", ":8446"),
 		WinCAEnabled:             getEnvBool("AUTOCERT_WINCA_ENABLED", false),
 		TLSCertFile:              getEnv("AUTOCERT_TLS_CERT_FILE", "./data/tls/server.crt"),
 		TLSKeyFile:               getEnv("AUTOCERT_TLS_KEY_FILE", "./data/tls/server.key"),
@@ -109,13 +111,37 @@ func LoadServerConfig() (*ServerConfig, error) {
 		SyslogFormat:             getEnv("AUTOCERT_SYSLOG_FORMAT", "cef"),
 	}
 
-	if cfg.AdminListenAddr == cfg.EnrollListenAddr || cfg.AdminListenAddr == cfg.CRLListenAddr || cfg.EnrollListenAddr == cfg.CRLListenAddr ||
-		cfg.WinCAListenAddr == cfg.AdminListenAddr || cfg.WinCAListenAddr == cfg.EnrollListenAddr || cfg.WinCAListenAddr == cfg.CRLListenAddr {
-		return nil, errors.New("sicherheitsverstoss: Admin-, Enrollment-, CRL- und Windows-CA-Listener müssen auf getrennten Ports laufen")
+	addrs := map[string]string{
+		"admin":  cfg.AdminListenAddr,
+		"acme":   cfg.EnrollListenAddr,
+		"crl":    cfg.CRLListenAddr,
+		"win_ca": cfg.WinCAListenAddr,
+		"agent":  cfg.AgentListenAddr,
+	}
+	seenAddrs := make(map[string]bool)
+	for _, a := range addrs {
+		if seenAddrs[a] {
+			return nil, errors.New("sicherheitsverstoss: Admin-, ACME-, CRL-, Windows-CA- und Agent-Listener müssen auf getrennten Ports laufen")
+		}
+		seenAddrs[a] = true
 	}
 
-	rawAllowlist := getEnv("AUTOCERT_ADMIN_IP_ALLOWLIST", "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16")
-	for _, entry := range strings.Split(rawAllowlist, ",") {
+	rawAllowlist := getEnv("AUTOCERT_ADMIN_IP_ALLOWLIST", DefaultRFC1918AllowlistCSV)
+	parsed, err := ParseCIDRList(rawAllowlist)
+	if err != nil {
+		return nil, fmt.Errorf("ungültiger CIDR-Eintrag in AUTOCERT_ADMIN_IP_ALLOWLIST: %w", err)
+	}
+	cfg.AdminIPAllowlist = parsed
+
+	return cfg, nil
+}
+
+const DefaultRFC1918AllowlistCSV = "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+// ParseCIDRList parst eine kommagetrennte Liste von IPv4/IPv6-CIDRs oder einzelnen IPs.
+func ParseCIDRList(rawCSV string) ([]*net.IPNet, error) {
+	var out []*net.IPNet
+	for _, entry := range strings.FieldsFunc(rawCSV, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {
 			continue
@@ -129,12 +155,11 @@ func LoadServerConfig() (*ServerConfig, error) {
 		}
 		_, cidr, err := net.ParseCIDR(entry)
 		if err != nil {
-			return nil, fmt.Errorf("ungültiger CIDR-Eintrag in AUTOCERT_ADMIN_IP_ALLOWLIST (%q): %w", entry, err)
+			return nil, fmt.Errorf("%q: %w", entry, err)
 		}
-		cfg.AdminIPAllowlist = append(cfg.AdminIPAllowlist, cidr)
+		out = append(out, cidr)
 	}
-
-	return cfg, nil
+	return out, nil
 }
 
 // LoadOrInitMasterKey lädt den 32-Byte Master-KEK für Auto-Unseal oder legt ihn im Dev-/Erststartmodus sicher an.

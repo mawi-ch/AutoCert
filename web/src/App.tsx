@@ -125,6 +125,16 @@ export default function App() {
   const [rcaOrg, setRcaOrg] = useState("");
   const [rcaAlg, setRcaAlg] = useState("ECDSA-P384");
   const [rcaPass, setRcaPass] = useState("");
+  const [rootBackupCard, setRootBackupCard] = useState<{
+    id: string;
+    slug: string;
+    commonName: string;
+    org: string;
+    keyAlg: string;
+    passphrase: string;
+    certPem: string;
+  } | null>(null);
+  const [showRootPass, setShowRootPass] = useState(false);
 
   const [scaParent, setScaParent] = useState("");
   const [scaPass, setScaPass] = useState("");
@@ -135,8 +145,16 @@ export default function App() {
   const [certName, setCertName] = useState("");
   const [certSubCA, setCertSubCA] = useState("");
   const [certProfile, setCertProfile] = useState("tls_server");
+  const [certKeyAlg, setCertKeyAlg] = useState("ECDSA-P256");
   const [certCN, setCertCN] = useState("");
   const [certSANs, setCertSANs] = useState("");
+  const [certSANIPs, setCertSANIPs] = useState("");
+  const [certSANEmails, setCertSANEmails] = useState("");
+  const [certSubjOrg, setCertSubjOrg] = useState("");
+  const [certSubjOU, setCertSubjOU] = useState("");
+  const [certSubjCountry, setCertSubjCountry] = useState("");
+  const [certOwner, setCertOwner] = useState("");
+  const [certNotes, setCertNotes] = useState("");
   const [certDays, setCertDays] = useState(90);
 
   const [eabSubCA, setEabSubCA] = useState("");
@@ -160,6 +178,7 @@ export default function App() {
   // Audit Verification & System Settings
   const [auditResult, setAuditResult] = useState<{ valid: boolean; verified_entries: number } | null>(null);
   const [sysSettings, setSysSettings] = useState<SystemSettingsItem | null>(null);
+  const [initialCRLBaseURL, setInitialCRLBaseURL] = useState("");
   const [schedStatus, setSchedStatus] = useState<SchedulerStatusItem | null>(null);
   const [restartPending, setRestartPending] = useState<boolean>(false);
 
@@ -238,7 +257,10 @@ export default function App() {
         ]);
         setMe(meResp);
         setSys(sysResp);
-        if (settingsResp) setSysSettings(settingsResp);
+        if (settingsResp) {
+          setSysSettings(settingsResp);
+          setInitialCRLBaseURL(settingsResp.public_crl_base_url || "");
+        }
         if (schedResp) setSchedStatus(schedResp);
         const safeTenants = asArray(tenantList);
         setTenants(safeTenants);
@@ -331,7 +353,7 @@ export default function App() {
     e.preventDefault();
     setBusy(true);
     try {
-      await apiRequest("/api/v1/pki/root-ca", {
+      const created = await apiRequest<CAItem>("/api/v1/pki/root-ca", {
         method: "POST",
         body: {
           slug: previewSlug(rcaSlug || rcaCN),
@@ -342,6 +364,16 @@ export default function App() {
           validity_years: 15,
         },
       });
+      setRootBackupCard({
+        id: created.id,
+        slug: created.slug,
+        commonName: created.common_name || rcaCN,
+        org: rcaOrg,
+        keyAlg: rcaAlg,
+        passphrase: rcaPass,
+        certPem: created.cert_pem || "",
+      });
+      setShowRootPass(false);
       setRcaSlug("");
       setRcaCN("");
       setRcaPass("");
@@ -391,10 +423,11 @@ export default function App() {
     e.preventDefault();
     setBusy(true);
     try {
-      const sans = certSANs
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const splitCSV = (raw: string) =>
+        raw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
       await apiRequest("/api/v1/certificates/internal", {
         method: "POST",
         body: {
@@ -402,14 +435,28 @@ export default function App() {
           sub_ca_id: certSubCA,
           profile: certProfile,
           common_name: certCN,
-          san_dns: sans,
-          key_algorithm: "ECDSA-P256",
+          san_dns: splitCSV(certSANs),
+          san_ips: splitCSV(certSANIPs),
+          san_emails: splitCSV(certSANEmails),
+          key_algorithm: certKeyAlg,
+          subject_org: certSubjOrg.trim(),
+          subject_ou: certSubjOU.trim(),
+          subject_country: certSubjCountry.trim(),
+          owner: certOwner.trim(),
+          notes: certNotes.trim(),
           validity_days: Number(certDays) || 90,
         },
       });
       setCertName("");
       setCertCN("");
       setCertSANs("");
+      setCertSANIPs("");
+      setCertSANEmails("");
+      setCertSubjOrg("");
+      setCertSubjOU("");
+      setCertSubjCountry("");
+      setCertOwner("");
+      setCertNotes("");
       pushToast("ok", "Zertifikat erfolgreich signiert und gespeichert.");
       await loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
@@ -580,6 +627,7 @@ export default function App() {
         }
       );
       setSysSettings(out.settings);
+      setInitialCRLBaseURL(out.settings.public_crl_base_url || "");
       setRestartPending(out.restart_required);
       const sysResp = await apiRequest<SystemInfo>("/api/v1/system/info");
       setSys(sysResp);
@@ -660,7 +708,7 @@ export default function App() {
                 {lang.toUpperCase()}
               </button>
               <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">
-                v0.9.3-alpha
+                v0.9.4-alpha
               </span>
             </div>
           </div>
@@ -1545,22 +1593,35 @@ export default function App() {
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       >
                         <option value="tls_server">TLS Server</option>
+                        <option value="tls_server_client">TLS Server + Client (mTLS)</option>
                         <option value="domain_controller">Windows DC (LDAPS + KDC)</option>
                         <option value="exchange_mail">Microsoft Exchange</option>
                         <option value="nps_radius">Windows NPS (RADIUS 802.1X)</option>
                         <option value="tls_client">TLS Client (Agent mTLS)</option>
                       </select>
                     </div>
-                    <input
-                      placeholder={t("Common Name (FQDN, z. B. mail.example.com)", "Common Name (FQDN, e.g. mail.example.com)")}
-                      value={certCN}
-                      onChange={(e) => setCertCN(e.target.value)}
-                      required
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <input
+                        placeholder={t("Common Name (FQDN, z. B. mail.example.com)", "Common Name (FQDN, e.g. mail.example.com)")}
+                        value={certCN}
+                        onChange={(e) => setCertCN(e.target.value)}
+                        required
+                        className="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                      <select
+                        value={certKeyAlg}
+                        onChange={(e) => setCertKeyAlg(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      >
+                        <option value="ECDSA-P256">ECDSA P-256</option>
+                        <option value="ECDSA-P384">ECDSA P-384</option>
+                        <option value="RSA-2048">RSA 2048</option>
+                        <option value="RSA-4096">RSA 4096</option>
+                      </select>
+                    </div>
                     <div className="grid grid-cols-3 gap-3">
                       <input
-                        placeholder={t("Zusätzliche SANs (kommagetrennt)", "Additional SANs (comma-separated)")}
+                        placeholder={t("DNS-SANs (kommagetrennt, z. B. fw.lan)", "DNS SANs (comma-separated, e.g. fw.lan)")}
                         value={certSANs}
                         onChange={(e) => setCertSANs(e.target.value)}
                         className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
@@ -1569,9 +1630,63 @@ export default function App() {
                         type="number"
                         value={certDays}
                         onChange={(e) => setCertDays(Number(e.target.value))}
+                        placeholder={t("Tage", "Days")}
                         className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                       />
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        placeholder={t("IP-SANs (z. B. 10.0.10.1, 192.168.1.1)", "IP SANs (e.g. 10.0.10.1, 192.168.1.1)")}
+                        value={certSANIPs}
+                        onChange={(e) => setCertSANIPs(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                      <input
+                        placeholder={t("E-Mail-SANs (z. B. admin@example.com)", "Email SANs (e.g. admin@example.com)")}
+                        value={certSANEmails}
+                        onChange={(e) => setCertSANEmails(e.target.value)}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <details className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50/70 dark:bg-slate-950/60">
+                      <summary className="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        {t("Optionale Subject- & CMDB-Felder (O, OU, C, Owner, Notiz)", "Optional Subject & CMDB Fields (O, OU, C, Owner, Notes)")}
+                      </summary>
+                      <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          placeholder={t("Organisation (O)", "Organization (O)")}
+                          value={certSubjOrg}
+                          onChange={(e) => setCertSubjOrg(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                        />
+                        <input
+                          placeholder={t("Abteilung (OU)", "Org Unit (OU)")}
+                          value={certSubjOU}
+                          onChange={(e) => setCertSubjOU(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                        />
+                        <input
+                          placeholder={t("Land (C, z. B. CH)", "Country (C, e.g. CH)")}
+                          value={certSubjCountry}
+                          onChange={(e) => setCertSubjCountry(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                        />
+                      </div>
+                      <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          placeholder={t("Verantwortlich / Owner", "Responsible / Owner")}
+                          value={certOwner}
+                          onChange={(e) => setCertOwner(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                        />
+                        <input
+                          placeholder={t("Notiz / Ticket-Ref", "Notes / Ticket Ref")}
+                          value={certNotes}
+                          onChange={(e) => setCertNotes(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                        />
+                      </div>
+                    </details>
                     <button
                       type="submit"
                       disabled={busy || subCAs.length === 0}
@@ -1951,8 +2066,8 @@ export default function App() {
                     </label>
                   </div>
 
-                  {/* 4 Listener-Ports & Basis-URLs */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {/* 5 Listener-Ports & Basis-URLs */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <div>
                       <label className="block text-xs font-medium mb-1">{t("Admin Web-UI Port", "Admin Web-UI Port")}</label>
                       <input
@@ -1963,20 +2078,11 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">{t("ACME & Agent mTLS Port", "ACME & Agent mTLS Port")}</label>
+                      <label className="block text-xs font-medium mb-1">{t("ACME Enrollment Port", "ACME Enrollment Port")}</label>
                       <input
                         value={sysSettings.enroll_listen_addr}
                         onChange={(e) => setSysSettings({ ...sysSettings, enroll_listen_addr: e.target.value })}
                         placeholder=":8444"
-                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium mb-1">{t("CRL / OCSP HTTP Port", "CRL / OCSP HTTP Port")}</label>
-                      <input
-                        value={sysSettings.crl_listen_addr}
-                        onChange={(e) => setSysSettings({ ...sysSettings, crl_listen_addr: e.target.value })}
-                        placeholder=":8080"
                         className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                       />
                     </div>
@@ -1986,6 +2092,24 @@ export default function App() {
                         value={sysSettings.win_ca_listen_addr}
                         onChange={(e) => setSysSettings({ ...sysSettings, win_ca_listen_addr: e.target.value })}
                         placeholder=":8445"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("Agent & Relay mTLS Port", "Agent & Relay mTLS Port")}</label>
+                      <input
+                        value={sysSettings.agent_listen_addr || ":8446"}
+                        onChange={(e) => setSysSettings({ ...sysSettings, agent_listen_addr: e.target.value })}
+                        placeholder=":8446"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t("CRL / OCSP HTTP Port", "CRL / OCSP HTTP Port")}</label>
+                      <input
+                        value={sysSettings.crl_listen_addr}
+                        onChange={(e) => setSysSettings({ ...sysSettings, crl_listen_addr: e.target.value })}
+                        placeholder=":8080"
                         className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                       />
                     </div>
@@ -2003,13 +2127,75 @@ export default function App() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium mb-1">{t("Öffentliche CRL/OCSP Basis-URL", "Public CRL/OCSP Base URL")}</label>
+                      <label className="block text-xs font-medium mb-1">
+                        {t("Öffentliche CRL/OCSP Basis-URLs (kommagetrennt)", "Public CRL/OCSP Base URLs (comma-separated)")}
+                      </label>
                       <input
                         value={sysSettings.public_crl_base_url}
                         onChange={(e) => setSysSettings({ ...sysSettings, public_crl_base_url: e.target.value })}
-                        placeholder="http://pki.example.com:8080"
+                        placeholder="http://pki.example.com:8080, http://crl2.example.com:8080"
                         className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                       />
+                      {sysSettings.public_crl_base_url !== initialCRLBaseURL && (
+                        <div className="mt-2 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-800 dark:text-amber-200">
+                          {t(
+                            "Achtung: Bereits ausgestellte Zertifikate behalten ihren alten CRL Distribution Point (CDP) bis zur nächsten Erneuerung. Neue Zertifikate übernehmen die geänderten URIs sofort.",
+                            "Warning: Already-issued certificates retain their previous CRL Distribution Point (CDP) URI until renewal. Newly issued certificates will embed the updated URIs immediately."
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="sm:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5">
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        {t("IP-ACLs pro Zugangspunkt (CIDR kommagetrennt, Default RFC 1918 + Loopback)", "Per-Listener IP ACLs (CIDR comma-separated, Default RFC 1918 + Loopback)")}
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-medium mb-1">{t("Admin Web-UI (:8443)", "Admin Web-UI (:8443)")}</label>
+                          <input
+                            value={sysSettings.admin_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, admin_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium mb-1">{t("ACME Enrollment (:8444)", "ACME Enrollment (:8444)")}</label>
+                          <input
+                            value={sysSettings.acme_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, acme_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium mb-1">{t("Windows CA (:8445)", "Windows CA (:8445)")}</label>
+                          <input
+                            value={sysSettings.win_ca_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, win_ca_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium mb-1">{t("Agent & Site-Relay (:8446)", "Agent & Site-Relay (:8446)")}</label>
+                          <input
+                            value={sysSettings.agent_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, agent_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block text-[11px] font-medium mb-1">{t("CRL / OCSP HTTP (:8080)", "CRL / OCSP HTTP (:8080)")}</label>
+                          <input
+                            value={sysSettings.crl_ip_allowlist_csv || ""}
+                            onChange={(e) => setSysSettings({ ...sysSettings, crl_ip_allowlist_csv: e.target.value })}
+                            placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs font-medium mb-1">{t("Rate-Limit (Req/s)", "Rate Limit (Req/s)")}</label>
@@ -2170,6 +2356,86 @@ export default function App() {
           setQuickstartOpen(false);
         }}
       />
+      {rootBackupCard && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-amber-500/50 shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-amber-600 dark:text-amber-400">
+                  {t("Root-CA Notfall-Backup (Bitte sicher ablegen!)", "Root CA Emergency Backup (Store Securely!)")}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                  {t(
+                    "Bewahren Sie diese Root-CA-Daten inkl. Passphrase offline an einem sicheren Ort (Tresor / Passwort-Manager) auf. Die Passphrase wird nach dem Schliessen nicht erneut angezeigt.",
+                    "Store these Root CA details including the passphrase offline in a secure location (safe / password manager). The passphrase will not be shown again after closing."
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRootBackupCard(null)}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-800 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div><span className="text-slate-500">ID:</span> <code className="font-mono">{rootBackupCard.id}</code></div>
+              <div><span className="text-slate-500">Slug:</span> <code className="font-mono">{rootBackupCard.slug}</code></div>
+              <div><span className="text-slate-500">Common Name:</span> <strong>{rootBackupCard.commonName}</strong></div>
+              <div><span className="text-slate-500">{t("Algorithmus:", "Algorithm:")}</span> <code className="font-mono">{rootBackupCard.keyAlg}</code></div>
+              <div className="sm:col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
+                <span>
+                  <span className="text-slate-500">Root Passphrase: </span>
+                  <code className="font-mono font-semibold">{showRootPass ? rootBackupCard.passphrase : "••••••••••••••••"}</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowRootPass((v) => !v)}
+                  className="px-2 py-1 rounded-md bg-slate-200 dark:bg-slate-800 text-[11px] font-semibold cursor-pointer"
+                >
+                  {showRootPass ? t("Verbergen", "Hide") : t("Anzeigen", "Show")}
+                </button>
+              </div>
+            </div>
+            {rootBackupCard.certPem && (
+              <div>
+                <div className="text-xs font-semibold mb-1">{t("Root-Zertifikat (PEM)", "Root Certificate (PEM)")}</div>
+                <pre className="p-3 rounded-xl bg-slate-950 text-[11px] text-emerald-300 overflow-x-auto max-h-40">
+                  {rootBackupCard.certPem}
+                </pre>
+              </div>
+            )}
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const text = `AutoCert Root-CA Backup\nID: ${rootBackupCard.id}\nSlug: ${rootBackupCard.slug}\nCN: ${rootBackupCard.commonName}\nOrg: ${rootBackupCard.org}\nAlgorithm: ${rootBackupCard.keyAlg}\nPassphrase: ${rootBackupCard.passphrase}\n\n${rootBackupCard.certPem}`;
+                  navigator.clipboard.writeText(text);
+                  pushToast("ok", t("Root-CA Backup-Daten kopiert.", "Root CA backup data copied."));
+                }}
+                className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                {t("In Zwischenablage kopieren", "Copy to Clipboard")}
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                {t("Drucken / PDF", "Print / PDF")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRootBackupCard(null)}
+                className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold cursor-pointer"
+              >
+                {t("Verstanden & Schliessen", "Understood & Close")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

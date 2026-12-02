@@ -1264,6 +1264,21 @@ func (r *Repository) GetSystemSettings(defaults SystemRuntimeSettings) SystemRun
 	if out.WinCAListenAddr == "" {
 		out.WinCAListenAddr = defaults.WinCAListenAddr
 	}
+	if out.AgentListenAddr == "" {
+		out.AgentListenAddr = defaults.AgentListenAddr
+	}
+	if out.AdminIPAllowlistCSV == "" {
+		out.AdminIPAllowlistCSV = defaults.AdminIPAllowlistCSV
+	}
+	if out.ACMEIPAllowlistCSV == "" {
+		out.ACMEIPAllowlistCSV = defaults.ACMEIPAllowlistCSV
+	}
+	if out.WinCAIPAllowlistCSV == "" {
+		out.WinCAIPAllowlistCSV = defaults.WinCAIPAllowlistCSV
+	}
+	if out.AgentIPAllowlistCSV == "" {
+		out.AgentIPAllowlistCSV = defaults.AgentIPAllowlistCSV
+	}
 	if out.BaseDomain == "" {
 		out.BaseDomain = defaults.BaseDomain
 	}

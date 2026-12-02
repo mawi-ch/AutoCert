@@ -63,6 +63,7 @@ export interface SystemInfo {
     enroll_acme_mtls: string;
     crl_ocsp_http: string;
     win_ca_https?: string;
+    agent_mtls?: string;
   };
 }
 
@@ -74,6 +75,12 @@ export interface SystemSettingsItem {
   enroll_listen_addr: string;
   crl_listen_addr: string;
   win_ca_listen_addr: string;
+  agent_listen_addr?: string;
+  admin_ip_allowlist_csv?: string;
+  acme_ip_allowlist_csv?: string;
+  win_ca_ip_allowlist_csv?: string;
+  agent_ip_allowlist_csv?: string;
+  crl_ip_allowlist_csv?: string;
   base_domain: string;
   public_crl_base_url: string;
   rate_limit_rps: number;

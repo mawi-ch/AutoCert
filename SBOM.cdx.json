@@ -7,9 +7,9 @@
     "timestamp": "2026-12-01T16:28:00Z",
     "component": {
       "type": "application",
-      "bom-ref": "pkg:golang/github.com/mawi-ch/AutoCert@0.9.3-alpha",
+      "bom-ref": "pkg:golang/github.com/mawi-ch/AutoCert@0.9.4-alpha",
       "name": "AutoCert",
-      "version": "0.9.3-alpha",
+      "version": "0.9.4-alpha",
       "description": "Mandantenfähige Enterprise-PKI-, ACME-DNS-01- und Zertifikats-Automatisierungsplattform ohne eingehende Firewall-Ports",
       "authors": [
         {

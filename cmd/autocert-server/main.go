@@ -140,6 +140,7 @@ func runServer(ctx context.Context) {
 		EnrollListenAddr:         cfg.EnrollListenAddr,
 		CRLListenAddr:            cfg.CRLListenAddr,
 		WinCAListenAddr:          cfg.WinCAListenAddr,
+		AgentListenAddr:          cfg.AgentListenAddr,
 		BaseDomain:               cfg.BaseDomain,
 		PublicCRLBaseURL:         cfg.PublicCRLBaseURL,
 		RateLimitRPS:             cfg.RateLimitRPS,
@@ -152,6 +153,9 @@ func runServer(ctx context.Context) {
 	cfg.EnrollListenAddr = persistedSys.EnrollListenAddr
 	cfg.CRLListenAddr = persistedSys.CRLListenAddr
 	cfg.WinCAListenAddr = persistedSys.WinCAListenAddr
+	if persistedSys.AgentListenAddr != "" {
+		cfg.AgentListenAddr = persistedSys.AgentListenAddr
+	}
 	cfg.BaseDomain = persistedSys.BaseDomain
 	cfg.PublicCRLBaseURL = persistedSys.PublicCRLBaseURL
 	cfg.WinCAEnabled = persistedSys.WinCAEnabled
@@ -180,6 +184,26 @@ func runServer(ctx context.Context) {
 	intACME := acmeserver.NewServer(enrollBase, repo, vault, pkiEngine, auditLog)
 	cepCES := acmeserver.NewCEPCESHandler(winCABase, repo, pkiEngine, authMgr, auditLog)
 	pubACME := acmeclient.NewManager(repo, vault)
+	intACME.SetPublicProxyFunc(func(pCtx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error) {
+		super := store.AccessScope{IsSuperAdmin: true, TenantID: tenantID, Actor: "public-acme-proxy"}
+		dp, err := repo.GetDNSProvider(super, dnsProviderID)
+		if err != nil {
+			return "", fmt.Errorf("DNS-01 Provider %q nicht gefunden: %w", dnsProviderID, err)
+		}
+		accs := repo.ListACMEAccounts(super)
+		if len(accs) == 0 {
+			return "", errors.New("kein öffentlicher ACME-Account im Mandanten konfiguriert")
+		}
+		cn := csr.Subject.CommonName
+		if cn == "" && len(csr.DNSNames) > 0 {
+			cn = csr.DNSNames[0]
+		}
+		cert, err := pubACME.RequestOrRenewPublicCert(pCtx, super, tenantID, "acme-proxy-"+cn, cn, csr.DNSNames, "ECDSA-P256", accs[0], dp)
+		if err != nil {
+			return "", err
+		}
+		return cert.CertPEM + cert.ChainPEM, nil
+	})
 
 	deployEngine := deploy.NewEngine(repo, vault, auditLog)
 	deployEngine.Register(&connectors.FortiGateConnector{})
@@ -194,6 +218,12 @@ func runServer(ctx context.Context) {
 	deployEngine.Register(&connectors.ProxmoxConnector{Kind: "proxmox_pbs"})
 	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_vcenter"})
 	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_esxi"})
+	deployEngine.Register(&connectors.PaloAltoConnector{})
+	deployEngine.Register(&connectors.HAProxyConnector{})
+	deployEngine.Register(&connectors.KempConnector{})
+	deployEngine.Register(&connectors.SophosConnector{})
+	deployEngine.Register(&connectors.SynologyConnector{})
+	deployEngine.Register(&connectors.F5Connector{})
 
 	alerts := monitor.NewAlertDispatcher(repo)
 	sched := scheduler.NewService(repo, pkiEngine, revSvc, pubDisp, deployEngine, alerts, auditLog, 15*time.Minute)
@@ -247,6 +277,12 @@ func runServer(ctx context.Context) {
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	agentSrv := &http.Server{
+		Addr:              cfg.AgentListenAddr,
+		Handler:           platform.BuildAgentHandler(),
+		TLSConfig:         hardenedTLS,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 
 	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog)
 	sched.Start(ctx)
@@ -275,6 +311,12 @@ func runServer(ctx context.Context) {
 			log.Fatalf("Windows-CA-Listener Fehler: %v", sErr)
 		}
 	}()
+	go func() {
+		log.Printf("[Agent & Site-Relay mTLS %s] HTTPS aktiv auf %s", version.Version, cfg.AgentListenAddr)
+		if sErr := agentSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+			log.Fatalf("Agent-Listener Fehler: %v", sErr)
+		}
+	}()
 
 	<-ctx.Done()
 	log.Println("AutoCert Server fährt kontrolliert herunter...")
@@ -284,6 +326,7 @@ func runServer(ctx context.Context) {
 	_ = enrollSrv.Shutdown(shutCtx)
 	_ = crlSrv.Shutdown(shutCtx)
 	_ = winCASrv.Shutdown(shutCtx)
+	_ = agentSrv.Shutdown(shutCtx)
 }
 
 func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Repository, auditLog *audit.Logger) error {

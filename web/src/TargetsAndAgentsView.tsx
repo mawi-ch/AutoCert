@@ -583,13 +583,13 @@ export function TargetsAndAgentsView({
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   {tr(
                     lang,
-                    "Zero-Inbound-Prinzip: Der Agent baut ausschliesslich eine ausgehende mTLS-Verbindung zu AutoCert (:8444) auf – es sind keine eingehenden Firewall-Ports im Zielnetz nötig.",
-                    "Zero-Inbound principle: The agent initiates an outbound-only mTLS connection to AutoCert (:8444) — no inbound firewall ports are needed in the target network."
+                    "Zero-Inbound-Prinzip: Der Agent baut ausschliesslich eine ausgehende mTLS-Verbindung zu AutoCert (:8446) auf – es sind keine eingehenden Firewall-Ports im Zielnetz nötig.",
+                    "Zero-Inbound principle: The agent initiates an outbound-only mTLS connection to AutoCert (:8446) — no inbound firewall ports are needed in the target network."
                   )}
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                {tr(lang, "Ausgehend :8444 HTTPS/mTLS", "Outbound :8444 HTTPS/mTLS")}
+                {tr(lang, "Ausgehend :8446 HTTPS/mTLS", "Outbound :8446 HTTPS/mTLS")}
               </span>
             </div>
 
@@ -607,7 +607,7 @@ export function TargetsAndAgentsView({
                 {/* AutoCert Core */}
                 <rect x="16" y="34" width="210" height="122" rx="14" className="fill-sky-50 dark:fill-sky-950/40 stroke-sky-500" strokeWidth="1.8" />
                 <text x="32" y="62" className="fill-sky-800 dark:fill-sky-200 text-[13px] font-bold">AutoCert Core Server</text>
-                <text x="32" y="82" className="fill-slate-600 dark:fill-slate-400 text-[11px] font-mono">:8444 Agent / mTLS API</text>
+                <text x="32" y="82" className="fill-slate-600 dark:fill-slate-400 text-[11px] font-mono">:8446 Agent / mTLS API</text>
                 <rect x="32" y="98" width="178" height="42" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
                 <text x="42" y="116" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-semibold">
                   {tr(lang, "Job-Queue & Vault", "Job Queue & Vault")}
@@ -670,8 +670,8 @@ export function TargetsAndAgentsView({
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 {tr(
                   lang,
-                  "Keine offenen Firewall-Ports im Kundennetz nötig – der Agent pollt rein ausgehend über Port 8444 (HTTPS/mTLS).",
-                  "No inbound firewall ports required in the target network — the agent polls outbound-only via port 8444 (HTTPS/mTLS)."
+                  "Keine offenen Firewall-Ports im Kundennetz nötig – der Agent pollt rein ausgehend über Port 8446 (HTTPS/mTLS).",
+                  "No inbound firewall ports required in the target network — the agent polls outbound-only via port 8446 (HTTPS/mTLS)."
                 )}
               </p>
             </div>

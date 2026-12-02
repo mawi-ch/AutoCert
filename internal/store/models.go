@@ -50,6 +50,7 @@ type CertificateAuthority struct {
 	PrivateKeySealed   *crypto.SealedBlob `json:"private_key_sealed"`
 	CRLNumber          int64              `json:"crl_number"`
 	CRLValidityHours   int                `json:"crl_validity_hours"`
+	CustomCRLURLs      []string           `json:"custom_crl_urls,omitempty"`
 	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
 	NotBefore          time.Time          `json:"not_before"`
 	NotAfter           time.Time          `json:"not_after"`
@@ -92,6 +93,13 @@ type Certificate struct {
 	CommonName       string             `json:"common_name"`
 	SANDNS           []string           `json:"san_dns"`
 	SANIPs           []string           `json:"san_ips,omitempty"`
+	SANEmails        []string           `json:"san_emails,omitempty"`
+	SubjectOrg       string             `json:"subject_org,omitempty"`
+	SubjectOU        string             `json:"subject_ou,omitempty"`
+	SubjectCountry   string             `json:"subject_country,omitempty"`
+	SubjectLocality  string             `json:"subject_locality,omitempty"`
+	Owner            string             `json:"owner,omitempty"`
+	Notes            string             `json:"notes,omitempty"`
 	KeyAlgorithm     string             `json:"key_algorithm"`
 	RenewBeforeDays  int                `json:"renew_before_days"`
 	SerialNumber     string             `json:"serial_number"`
@@ -278,6 +286,12 @@ type SystemRuntimeSettings struct {
 	EnrollListenAddr         string    `json:"enroll_listen_addr"`
 	CRLListenAddr            string    `json:"crl_listen_addr"`
 	WinCAListenAddr          string    `json:"win_ca_listen_addr"`
+	AgentListenAddr          string    `json:"agent_listen_addr"`
+	AdminIPAllowlistCSV      string    `json:"admin_ip_allowlist_csv"`
+	ACMEIPAllowlistCSV       string    `json:"acme_ip_allowlist_csv"`
+	WinCAIPAllowlistCSV      string    `json:"win_ca_ip_allowlist_csv"`
+	AgentIPAllowlistCSV      string    `json:"agent_ip_allowlist_csv"`
+	CRLIPAllowlistCSV        string    `json:"crl_ip_allowlist_csv"`
 	BaseDomain               string    `json:"base_domain"`
 	PublicCRLBaseURL         string    `json:"public_crl_base_url"`
 	RateLimitRPS             int       `json:"rate_limit_rps"`

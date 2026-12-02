@@ -142,8 +142,7 @@ func (e *Engine) SignADTemplateCSR(
 		emails = []string{upn}
 	}
 
-	crlURL := fmt.Sprintf("%s/crl/%s.crl", e.publicCRLBaseURL, ca.Slug)
-	ocspURL := fmt.Sprintf("%s/ocsp/%s", e.publicCRLBaseURL, ca.Slug)
+	crlURLs, ocspURLs := ResolveCRLAndOCSPURLs(e.getCRLBaseURL(), ca)
 
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
@@ -157,8 +156,8 @@ func (e *Engine) SignADTemplateCSR(
 		ExtKeyUsage:           ekus,
 		UnknownExtKeyUsage:    unknownEKUs,
 		ExtraExtensions:       extraExts,
-		CRLDistributionPoints: []string{crlURL},
-		OCSPServer:            []string{ocspURL},
+		CRLDistributionPoints: crlURLs,
+		OCSPServer:            ocspURLs,
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, csr.PublicKey, caSigner)

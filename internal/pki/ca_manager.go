@@ -18,6 +18,7 @@ import (
 	"math/big"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
@@ -29,6 +30,7 @@ var oidPKInitKDC = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 2, 3, 5}
 
 // Engine verwaltet die gesamte interne PKI (eigene Root-CA + Issuing Sub-CA sowie externe AD-CS/CSR Sub-CAs).
 type Engine struct {
+	mu               sync.RWMutex
 	repo             *store.Repository
 	vault            *acrypto.EnvelopeVault
 	publicCRLBaseURL string
@@ -38,8 +40,54 @@ func NewEngine(repo *store.Repository, vault *acrypto.EnvelopeVault, publicCRLBa
 	return &Engine{
 		repo:             repo,
 		vault:            vault,
-		publicCRLBaseURL: strings.TrimRight(publicCRLBaseURL, "/"),
+		publicCRLBaseURL: strings.TrimSpace(publicCRLBaseURL),
 	}
+}
+
+func (e *Engine) SetPublicCRLBaseURL(raw string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.publicCRLBaseURL = strings.TrimSpace(raw)
+}
+
+func (e *Engine) getCRLBaseURL() string {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.publicCRLBaseURL
+}
+
+// ResolveCRLAndOCSPURLs unterstützt mehrere kommagetrennte Basis-URLs sowie pro-CA CustomCRLURLs.
+func ResolveCRLAndOCSPURLs(baseCSV string, ca *store.CertificateAuthority) (crlURLs, ocspURLs []string) {
+	seenCRL := make(map[string]bool)
+	seenOCSP := make(map[string]bool)
+	slug := ""
+	if ca != nil {
+		slug = ca.Slug
+		for _, u := range ca.CustomCRLURLs {
+			u = strings.TrimSpace(u)
+			if u != "" && !seenCRL[u] {
+				seenCRL[u] = true
+				crlURLs = append(crlURLs, u)
+			}
+		}
+	}
+	for _, raw := range strings.FieldsFunc(baseCSV, func(r rune) bool { return r == ',' || r == '\n' || r == ';' }) {
+		base := strings.TrimRight(strings.TrimSpace(raw), "/")
+		if base == "" || slug == "" {
+			continue
+		}
+		cURL := fmt.Sprintf("%s/crl/%s.crl", base, slug)
+		if !seenCRL[cURL] {
+			seenCRL[cURL] = true
+			crlURLs = append(crlURLs, cURL)
+		}
+		oURL := fmt.Sprintf("%s/ocsp/%s", base, slug)
+		if !seenOCSP[oURL] {
+			seenOCSP[oURL] = true
+			ocspURLs = append(ocspURLs, oURL)
+		}
+	}
+	return crlURLs, ocspURLs
 }
 
 // CreateRootCA erstellt eine neue eigene Root-CA und versiegelt deren Private Key per Argon2id-Passphrase + Tenant-DEK.
@@ -171,7 +219,7 @@ func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, r
 		return nil, err
 	}
 
-	cdpURL := fmt.Sprintf("%s/crl/%s.crl", e.publicCRLBaseURL, rootCA.Slug)
+	crlURLs, _ := ResolveCRLAndOCSPURLs(e.getCRLBaseURL(), rootCA)
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
 		Subject: pkix.Name{
@@ -187,7 +235,7 @@ func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, r
 		MaxPathLenZero:        true,
 		SubjectKeyId:          ski,
 		AuthorityKeyId:        rootCert.SubjectKeyId,
-		CRLDistributionPoints: []string{cdpURL},
+		CRLDistributionPoints: crlURLs,
 	}
 	if len(permittedDomains) > 0 {
 		tmpl.PermittedDNSDomainsCritical = true
@@ -310,26 +358,55 @@ func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, c
 	return ca, nil
 }
 
+type IssueCertOptions struct {
+	Name            string
+	Profile         string
+	CommonName      string
+	SANDNS          []string
+	SANIPs          []string
+	SANEmails       []string
+	SubjectOrg      string
+	SubjectOU       string
+	SubjectCountry  string
+	SubjectLocality string
+	Owner           string
+	Notes           string
+	KeyAlgorithm    string
+	ValidityDays    int
+}
+
 // IssueCertificate stellt ein internes End-Entity-Zertifikat (mit neuem Schlüsselpaar im Vault) über eine aktive Issuing Sub-CA aus.
 func (e *Engine) IssueCertificate(scope store.AccessScope, tenantID, subCAID, name, profile, commonName string, sanDNS, sanIPs []string, keyAlg string, validityDays int) (*store.Certificate, error) {
+	return e.IssueCertificateWithOptions(scope, tenantID, subCAID, IssueCertOptions{
+		Name:         name,
+		Profile:      profile,
+		CommonName:   commonName,
+		SANDNS:       sanDNS,
+		SANIPs:       sanIPs,
+		KeyAlgorithm: keyAlg,
+		ValidityDays: validityDays,
+	})
+}
+
+func (e *Engine) IssueCertificateWithOptions(scope store.AccessScope, tenantID, subCAID string, opts IssueCertOptions) (*store.Certificate, error) {
 	tenant, err := e.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, err
 	}
-	priv, keyPEM, err := GenerateKeyPair(keyAlg)
+	priv, keyPEM, err := GenerateKeyPair(opts.KeyAlgorithm)
 	if err != nil {
 		return nil, err
 	}
 	defer acrypto.ZeroBytes(keyPEM)
 
 	var parsedIPs []net.IP
-	for _, rawIP := range sanIPs {
+	for _, rawIP := range opts.SANIPs {
 		if ip := net.ParseIP(strings.TrimSpace(rawIP)); ip != nil {
 			parsedIPs = append(parsedIPs, ip)
 		}
 	}
 
-	certDER, subCA, err := e.signEndEntity(scope, tenant, subCAID, profile, commonName, sanDNS, parsedIPs, priv.Public(), validityDays)
+	certDER, subCA, err := e.signEndEntityWithOptions(scope, tenant, subCAID, opts.Profile, opts.CommonName, opts.SANDNS, parsedIPs, opts, priv.Public(), opts.ValidityDays)
 	if err != nil {
 		return nil, err
 	}
@@ -352,14 +429,21 @@ func (e *Engine) IssueCertificate(scope store.AccessScope, tenantID, subCAID, na
 	record := &store.Certificate{
 		ID:               certID,
 		TenantID:         tenantID,
-		Name:             name,
+		Name:             opts.Name,
 		SourceType:       "internal_ca",
 		IssuingCAID:      subCA.ID,
-		Profile:          profile,
-		CommonName:       commonName,
-		SANDNS:           sanDNS,
-		SANIPs:           sanIPs,
-		KeyAlgorithm:     keyAlg,
+		Profile:          opts.Profile,
+		CommonName:       opts.CommonName,
+		SANDNS:           opts.SANDNS,
+		SANIPs:           opts.SANIPs,
+		SANEmails:        opts.SANEmails,
+		SubjectOrg:       opts.SubjectOrg,
+		SubjectOU:        opts.SubjectOU,
+		SubjectCountry:   opts.SubjectCountry,
+		SubjectLocality:  opts.SubjectLocality,
+		Owner:            opts.Owner,
+		Notes:            opts.Notes,
+		KeyAlgorithm:     opts.KeyAlgorithm,
 		RenewBeforeDays:  14,
 		SerialNumber:     strings.ToUpper(hex.EncodeToString(parsedCert.SerialNumber.Bytes())),
 		ThumbprintSHA256: strings.ToUpper(hex.EncodeToString(sha256Sum[:])),
@@ -476,6 +560,10 @@ func (e *Engine) OpenSubCASigner(subCA *store.CertificateAuthority) (crypto.Sign
 }
 
 func (e *Engine) signEndEntity(scope store.AccessScope, tenant *store.Tenant, subCAID, profile, cn string, sanDNS []string, sanIPs []net.IP, pub crypto.PublicKey, validityDays int) ([]byte, *store.CertificateAuthority, error) {
+	return e.signEndEntityWithOptions(scope, tenant, subCAID, profile, cn, sanDNS, sanIPs, IssueCertOptions{}, pub, validityDays)
+}
+
+func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store.Tenant, subCAID, profile, cn string, sanDNS []string, sanIPs []net.IP, opts IssueCertOptions, pub crypto.PublicKey, validityDays int) ([]byte, *store.CertificateAuthority, error) {
 	subCA, err := e.repo.GetCA(scope, subCAID)
 	if err != nil {
 		return nil, nil, err
@@ -496,7 +584,7 @@ func (e *Engine) signEndEntity(scope store.AccessScope, tenant *store.Tenant, su
 		return nil, nil, err
 	}
 
-	if len(sanDNS) == 0 && cn != "" {
+	if len(sanDNS) == 0 && len(sanIPs) == 0 && cn != "" {
 		sanDNS = []string{cn}
 	}
 
@@ -506,28 +594,52 @@ func (e *Engine) signEndEntity(scope store.AccessScope, tenant *store.Tenant, su
 		notAfter = caCert.NotAfter
 	}
 
-	cdpURL := fmt.Sprintf("%s/crl/%s.crl", e.publicCRLBaseURL, subCA.Slug)
-	ocspURL := fmt.Sprintf("%s/ocsp/%s", e.publicCRLBaseURL, subCA.Slug)
+	crlURLs, ocspURLs := ResolveCRLAndOCSPURLs(e.getCRLBaseURL(), subCA)
+
+	subj := pkix.Name{CommonName: cn}
+	if strings.TrimSpace(opts.SubjectOrg) != "" {
+		subj.Organization = []string{strings.TrimSpace(opts.SubjectOrg)}
+	}
+	if strings.TrimSpace(opts.SubjectOU) != "" {
+		subj.OrganizationalUnit = []string{strings.TrimSpace(opts.SubjectOU)}
+	}
+	if strings.TrimSpace(opts.SubjectCountry) != "" {
+		subj.Country = []string{strings.ToUpper(strings.TrimSpace(opts.SubjectCountry))}
+	}
+	if strings.TrimSpace(opts.SubjectLocality) != "" {
+		subj.Locality = []string{strings.TrimSpace(opts.SubjectLocality)}
+	}
+
+	var emails []string
+	for _, em := range opts.SANEmails {
+		em = strings.TrimSpace(em)
+		if em != "" {
+			emails = append(emails, em)
+		}
+	}
 
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: cn},
+		Subject:               subj,
 		DNSNames:              sanDNS,
 		IPAddresses:           sanIPs,
+		EmailAddresses:        emails,
 		NotBefore:             now,
 		NotAfter:              notAfter,
 		BasicConstraintsValid: true,
 		IsCA:                  false,
 		SubjectKeyId:          ski,
 		AuthorityKeyId:        caCert.SubjectKeyId,
-		CRLDistributionPoints: []string{cdpURL},
-		OCSPServer:            []string{ocspURL},
+		CRLDistributionPoints: crlURLs,
+		OCSPServer:            ocspURLs,
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
 	}
 
 	switch profile {
 	case "tls_client":
 		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
+	case "tls_server_client":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
 	case "domain_controller":
 		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
 		tmpl.ExtraExtensions = []pkix.Extension{}

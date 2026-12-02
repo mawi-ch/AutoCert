@@ -5,6 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [0.9.4-alpha] – 2026-12-02
+
+### Added
+- **Multi-CRL URIs & Modification Warning (`ca_manager.go`, `listeners.go`, `App.tsx`):** Support for multiple comma-separated global CRL/OCSP base URLs plus optional per-CA `custom_crl_urls` (`PUT /api/v1/pki/cas/{id}/crl-urls`), live PKI engine update, and a GUI warning when changing CRL URLs (existing certificates retain their previous CDP URI until renewal).
+- **Root CA Emergency Backup & Print Card (`App.tsx`):** Displays a secure backup modal right after Root CA creation with ID, Slug, CN, algorithm, toggleable passphrase, Root Cert PEM, *Copy to Clipboard*, and *Print / PDF*.
+- **5-Port Listener Isolation (`:8446` Agent mTLS):** Separated Agent & Site-Relay polling (`AUTOCERT_AGENT_LISTEN_ADDR`, `BuildAgentHandler()`) onto port `:8446`, isolating it from ACME (`:8444`).
+- **Public ACME Proxy on `:8444` (`acme_handler.go`, `PublicACMEView.tsx`):** Added `/acme/public/{dnsProviderID}/directory` (with EAB) so Synology DSM or `win-acme` (Exchange) can obtain public Let's Encrypt certificates via AutoCert's DNS-01 providers.
+- **Extended Internal Certificate Fields & Profile (`ca_manager.go`, `ad_templates.go`, `App.tsx`):** Added `san_ips`, `key_algorithm` selector (`ECDSA-P256/P384`, `RSA-2048/4096`), `san_emails`, optional Subject/CMDB fields (`subject_org`, `subject_ou`, `subject_country`, `owner`, `notes`), and `tls_server_client` profile.
+- **6 New Target Connectors (`appliances_extended.go`):** `paloalto_panos`, `haproxy`, `kemp_loadmaster`, `sophos_sfos`, `synology_dsm`, and `f5_bigip`.
+- **Global & Per-Listener IP ACLs (`config.go`, `listeners.go`, `handlers_system_auth.go`, `App.tsx`):** Live-reloaded CIDR allowlists for all 5 listeners (`:8443`, `:8444`, `:8445`, `:8446`, `:8080`), defaulting to RFC 1918 + Loopback, with server-side `:8443` self-lockout protection (`HTTP 409 Conflict`).
+
+---
+
 ## [0.9.3-alpha] – 2026-12-02
 
 ### Added

@@ -10,6 +10,19 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
+## [0.9.4-alpha] – 2026-12-02
+
+### Hinzugefügt (Added)
+- **Multi-CRL-URIs & Änderungs-Warnhinweis (`ca_manager.go`, `listeners.go`, `App.tsx`):** Unterstützung mehrerer kommagetrennter globaler CRL/OCSP-Basis-URLs sowie optionaler pro-CA `custom_crl_urls` (`PUT /api/v1/pki/cas/{id}/crl-urls`), Live-Aktualisierung der PKI-Engine und Warnhinweis in der GUI beim Ändern der URLs (bestehende Zertifikate behalten bis zur Erneuerung ihre alte CDP-URI).
+- **Root-CA Notfall-Backup & Druckkarte (`App.tsx`):** Nach dem Erstellen einer internen Root-CA erscheint ein geschütztes Backup-Modal mit ID, Slug, CN, Algorithmus, einblendbarer Passphrase, Root-Zertifikat-PEM sowie *In Zwischenablage kopieren* und *Drucken / PDF*.
+- **5-Port-Trennung (`:8446` Agent mTLS):** Ausgehendes Agent- & Site-Relay-Polling läuft nun getrennt vom ACME-Port (`:8444`) auf `:8446` (`AUTOCERT_AGENT_LISTEN_ADDR`, `BuildAgentHandler()`).
+- **Public-ACME-Proxy auf `:8444` (`acme_handler.go`, `PublicACMEView.tsx`):** `/acme/public/{dnsProviderID}/directory` (mit EAB) ermöglicht Synology DSM oder `win-acme` (Exchange) den Bezug öffentlicher Let's-Encrypt-Zertifikate über die AutoCert DNS-01 Provider.
+- **Erweiterte interne Zertifikatsfelder & Profil (`ca_manager.go`, `ad_templates.go`, `App.tsx`):** Neue Felder `san_ips`, `key_algorithm`-Auswahl (`ECDSA-P256/P384`, `RSA-2048/4096`), `san_emails`, optionale Subject-/CMDB-Felder (`subject_org`, `subject_ou`, `subject_country`, `owner`, `notes`) und Profil `tls_server_client` (Server + Client mTLS).
+- **6 neue Zielsystem-Connectoren (`appliances_extended.go`):** `paloalto_panos`, `haproxy`, `kemp_loadmaster`, `sophos_sfos`, `synology_dsm` und `f5_bigip`.
+- **Globale & pro-Listener IP-ACLs (`config.go`, `listeners.go`, `handlers_system_auth.go`, `App.tsx`):** Live-nachladbare CIDR-Allowlists für alle 5 Listener (`:8443`, `:8444`, `:8445`, `:8446`, `:8080`), standardmässig auf RFC 1918 + Loopback gesetzt, inkl. serverseitigem Self-Lockout-Schutz auf `:8443` (`HTTP 409 Conflict`).
+
+---
+
 ## [0.9.3-alpha] – 2026-12-02
 
 ### Hinzugefügt (Added)

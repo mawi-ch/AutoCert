@@ -45,11 +45,13 @@ func TestStrictThreePortListenerIsolation(t *testing.T) {
 	}
 
 	enrollHandler := plat.BuildEnrollmentHandler()
+	agentHandler := plat.BuildAgentHandler()
 	crlHandler := plat.BuildPublicPKIHandler()
 
-	// Sicherstellen, dass Admin-Routen (/api/v1/tenants) weder auf Port 8444 noch auf Port 8080 existieren!
-	for name, h := range map[string]http.Handler{"enroll-8444": enrollHandler, "crl-8080": crlHandler} {
+	// Sicherstellen, dass Admin-Routen (/api/v1/tenants) auf Port 8444, 8446 und 8080 nicht existieren!
+	for name, h := range map[string]http.Handler{"enroll-8444": enrollHandler, "agent-8446": agentHandler, "crl-8080": crlHandler} {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/tenants", nil)
+		req.RemoteAddr = "127.0.0.1:12345"
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
@@ -93,11 +95,11 @@ func TestFirewallRuleGeneration(t *testing.T) {
 	}
 
 	mOff := BuildFirewallMatrix(cfg, repo, scope, false)
-	if mOff.InboundCount != 4 || mOff.OutboundCount != 1 || mOff.AgentsCount != 1 {
+	if mOff.InboundCount != 5 || mOff.OutboundCount != 1 || mOff.AgentsCount != 1 {
 		t.Fatalf("unerwartete Regelzahl bei winCA=false: inbound=%d outbound=%d agents=%d", mOff.InboundCount, mOff.OutboundCount, mOff.AgentsCount)
 	}
 	mOn := BuildFirewallMatrix(cfg, repo, scope, true)
-	if mOn.InboundCount != 5 {
-		t.Fatalf("erwartet 5 aktive Inbound-Regeln bei winCA=true + 1 Agent, erhalten: %d", mOn.InboundCount)
+	if mOn.InboundCount != 6 {
+		t.Fatalf("erwartet 6 aktive Inbound-Regeln bei winCA=true + 1 Agent (5-Port-Isolation), erhalten: %d", mOn.InboundCount)
 	}
 }

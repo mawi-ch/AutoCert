@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -102,6 +103,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/pki/cas", p.withAuth(auth.PermReadTenant, p.handleListCAs))
 	mux.HandleFunc("POST /api/v1/pki/root-ca", p.withAuth(auth.PermManagePKI, p.handleCreateRootCA))
 	mux.HandleFunc("POST /api/v1/pki/sub-ca", p.withAuth(auth.PermManagePKI, p.handleCreateSubCA))
+	mux.HandleFunc("PUT /api/v1/pki/cas/{id}/crl-urls", p.withAuth(auth.PermManagePKI, p.handleUpdateCACRLURLs))
 	mux.HandleFunc("POST /api/v1/pki/cas/{id}/activate", p.withAuth(auth.PermManagePKI, p.handleActivateExternalSubCA))
 
 	// Öffentliche ACME-Accounts & Schweizer/DACH DNS-01 Provider (0.3.0-alpha)
@@ -166,20 +168,63 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.Handle("/", ui.Handler())
 
 	secured := auth.SecurityHeadersMiddleware(mux)
-	return auth.IPAllowlistMiddleware(p.Cfg.AdminIPAllowlist, secured)
+	return p.dynamicIPAllowlistMiddleware("admin", secured)
 }
 
-// BuildEnrollmentHandler erstellt den strikt getrennten Handler für Port 8444 (Interner ACME & Agent/Site-Relay).
-// KEIN einziger Admin- oder UI-Endpunkt ist hier registriert!
+func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var nets []*net.IPNet
+		if p.Repo != nil {
+			s := p.Repo.GetSystemSettings(p.defaultSystemSettings())
+			var csv string
+			switch listenerKey {
+			case "admin":
+				csv = s.AdminIPAllowlistCSV
+			case "acme":
+				csv = s.ACMEIPAllowlistCSV
+			case "winca":
+				csv = s.WinCAIPAllowlistCSV
+			case "agent":
+				csv = s.AgentIPAllowlistCSV
+			case "crl":
+				csv = s.CRLIPAllowlistCSV
+			}
+			if strings.TrimSpace(csv) != "" {
+				if parsed, err := config.ParseCIDRList(csv); err == nil {
+					nets = parsed
+				}
+			}
+		}
+		if len(nets) == 0 && listenerKey == "admin" {
+			nets = p.Cfg.AdminIPAllowlist
+		}
+		if len(nets) == 0 {
+			next.ServeHTTP(w, r)
+			return
+		}
+		auth.IPAllowlistMiddleware(nets, next).ServeHTTP(w, r)
+	})
+}
+
+// BuildEnrollmentHandler erstellt den strikt getrennten Handler für Port 8444 (Interner & Public-Proxy ACME-Server).
 func (p *Platform) BuildEnrollmentHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/acme/", p.ACMEServer)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "acme-8444"})
+	})
+	return p.dynamicIPAllowlistMiddleware("acme", mux)
+}
+
+// BuildAgentHandler erstellt den strikt getrennten 5. Listener ausschliesslich für Port 8446 (AutoCert Agent & Site-Relay mTLS).
+func (p *Platform) BuildAgentHandler() http.Handler {
+	mux := http.NewServeMux()
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs", p.handleAgentLeaseJobs)
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.handleAgentAckJob)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "enroll-8444"})
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "agent-8446"})
 	})
-	return mux
+	return p.dynamicIPAllowlistMiddleware("agent", mux)
 }
 
 // BuildPublicPKIHandler erstellt den Read-Only Plain-HTTP Handler für Port 8080 (RFC-5280 CRL & RFC-6960 OCSP).
@@ -191,7 +236,7 @@ func (p *Platform) BuildPublicPKIHandler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "crl-ocsp-8080"})
 	})
-	return mux
+	return p.dynamicIPAllowlistMiddleware("crl", mux)
 }
 
 // BuildWinCAHandler erstellt den modularen 4. Listener ausschliesslich für Port 8445
@@ -200,7 +245,7 @@ func (p *Platform) BuildWinCAHandler() http.Handler {
 	if p.CEPCES == nil {
 		return http.NotFoundHandler()
 	}
-	return p.CEPCES.Handler()
+	return p.dynamicIPAllowlistMiddleware("winca", p.CEPCES.Handler())
 }
 
 // --- Admin Handlers ---
@@ -347,6 +392,37 @@ func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, cla
 	writeJSON(w, http.StatusCreated, ca)
 }
 
+func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	id := r.PathValue("id")
+	ca, err := p.Repo.GetCA(scope, id)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	var req struct {
+		CustomCRLURLs []string `json:"custom_crl_urls"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
+		return
+	}
+	var cleaned []string
+	for _, u := range req.CustomCRLURLs {
+		u = strings.TrimSpace(u)
+		if u != "" {
+			cleaned = append(cleaned, u)
+		}
+	}
+	ca.CustomCRLURLs = cleaned
+	if err := p.Repo.SaveCA(scope, ca); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.ca_crl_urls_updated", "ca", ca.ID, map[string]any{"custom_crl_urls": cleaned})
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, ca)
+}
+
 func (p *Platform) handleListCerts(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	writeJSON(w, http.StatusOK, p.Repo.ListCertificates(scope))
 }
@@ -357,20 +433,42 @@ func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var req struct {
-		Name         string   `json:"name"`
-		SubCAID      string   `json:"sub_ca_id"`
-		Profile      string   `json:"profile"`
-		CommonName   string   `json:"common_name"`
-		SANDNS       []string `json:"san_dns"`
-		SANIPs       []string `json:"san_ips"`
-		KeyAlgorithm string   `json:"key_algorithm"`
-		ValidityDays int      `json:"validity_days"`
+		Name            string   `json:"name"`
+		SubCAID         string   `json:"sub_ca_id"`
+		Profile         string   `json:"profile"`
+		CommonName      string   `json:"common_name"`
+		SANDNS          []string `json:"san_dns"`
+		SANIPs          []string `json:"san_ips"`
+		SANEmails       []string `json:"san_emails"`
+		SubjectOrg      string   `json:"subject_org"`
+		SubjectOU       string   `json:"subject_ou"`
+		SubjectCountry  string   `json:"subject_country"`
+		SubjectLocality string   `json:"subject_locality"`
+		Owner           string   `json:"owner"`
+		Notes           string   `json:"notes"`
+		KeyAlgorithm    string   `json:"key_algorithm"`
+		ValidityDays    int      `json:"validity_days"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	cert, err := p.PKI.IssueCertificate(scope, scope.TenantID, req.SubCAID, req.Name, req.Profile, req.CommonName, req.SANDNS, req.SANIPs, req.KeyAlgorithm, req.ValidityDays)
+	cert, err := p.PKI.IssueCertificateWithOptions(scope, scope.TenantID, req.SubCAID, pki.IssueCertOptions{
+		Name:            req.Name,
+		Profile:         req.Profile,
+		CommonName:      req.CommonName,
+		SANDNS:          req.SANDNS,
+		SANIPs:          req.SANIPs,
+		SANEmails:       req.SANEmails,
+		SubjectOrg:      req.SubjectOrg,
+		SubjectOU:       req.SubjectOU,
+		SubjectCountry:  req.SubjectCountry,
+		SubjectLocality: req.SubjectLocality,
+		Owner:           req.Owner,
+		Notes:           req.Notes,
+		KeyAlgorithm:    req.KeyAlgorithm,
+		ValidityDays:    req.ValidityDays,
+	})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/config"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/version"
@@ -177,11 +178,16 @@ func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, clai
 			"enroll_acme_mtls": p.Cfg.EnrollListenAddr,
 			"crl_ocsp_http":    p.Cfg.CRLListenAddr,
 			"win_ca_https":     p.Cfg.WinCAListenAddr,
+			"agent_mtls":       p.Cfg.AgentListenAddr,
 		},
 	})
 }
 
 func (p *Platform) defaultSystemSettings() store.SystemRuntimeSettings {
+	agentAddr := p.Cfg.AgentListenAddr
+	if agentAddr == "" {
+		agentAddr = ":8446"
+	}
 	return store.SystemRuntimeSettings{
 		PublicACMEEnabled:        true,
 		InternalPKIEnabled:       true,
@@ -190,6 +196,12 @@ func (p *Platform) defaultSystemSettings() store.SystemRuntimeSettings {
 		EnrollListenAddr:         p.Cfg.EnrollListenAddr,
 		CRLListenAddr:            p.Cfg.CRLListenAddr,
 		WinCAListenAddr:          p.Cfg.WinCAListenAddr,
+		AgentListenAddr:          agentAddr,
+		AdminIPAllowlistCSV:      config.DefaultRFC1918AllowlistCSV,
+		ACMEIPAllowlistCSV:       config.DefaultRFC1918AllowlistCSV,
+		WinCAIPAllowlistCSV:      config.DefaultRFC1918AllowlistCSV,
+		AgentIPAllowlistCSV:      config.DefaultRFC1918AllowlistCSV,
+		CRLIPAllowlistCSV:        "",
 		BaseDomain:               p.Cfg.BaseDomain,
 		PublicCRLBaseURL:         p.Cfg.PublicCRLBaseURL,
 		RateLimitRPS:             p.Cfg.RateLimitRPS,
@@ -215,11 +227,37 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "Ungültiges JSON-Format")
 		return
 	}
-	for _, addr := range []string{req.AdminListenAddr, req.EnrollListenAddr, req.CRLListenAddr, req.WinCAListenAddr} {
+	for _, addr := range []string{req.AdminListenAddr, req.EnrollListenAddr, req.CRLListenAddr, req.WinCAListenAddr, req.AgentListenAddr} {
 		if strings.TrimSpace(addr) == "" || !strings.Contains(addr, ":") {
 			writeError(w, http.StatusBadRequest, "Listener-Adresse muss das Format :PORT oder HOST:PORT haben (z. B. :8443)")
 			return
 		}
+	}
+	adminNets, err := config.ParseCIDRList(req.AdminIPAllowlistCSV)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Ungültige Admin IP-ACL: "+err.Error())
+		return
+	}
+	for _, csv := range []string{req.ACMEIPAllowlistCSV, req.WinCAIPAllowlistCSV, req.AgentIPAllowlistCSV, req.CRLIPAllowlistCSV} {
+		if _, cErr := config.ParseCIDRList(csv); cErr != nil {
+			writeError(w, http.StatusBadRequest, "Ungültige Listener IP-ACL: "+cErr.Error())
+			return
+		}
+	}
+	if len(adminNets) > 0 {
+		callerIP := auth.ExtractRemoteIP(r)
+		allowed := false
+		for _, n := range adminNets {
+			if n.Contains(callerIP) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			writeError(w, http.StatusConflict, "Ausschluss-Schutz: Deine aktuelle IP ("+callerIP.String()+") wäre durch diese Admin-IP-ACL blockiert")
+			return
+		}
+		p.Cfg.AdminIPAllowlist = adminNets
 	}
 	if req.RateLimitRPS < 1 {
 		req.RateLimitRPS = 15
@@ -241,7 +279,8 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	restartRequired := prev.AdminListenAddr != req.AdminListenAddr ||
 		prev.EnrollListenAddr != req.EnrollListenAddr ||
 		prev.CRLListenAddr != req.CRLListenAddr ||
-		prev.WinCAListenAddr != req.WinCAListenAddr
+		prev.WinCAListenAddr != req.WinCAListenAddr ||
+		prev.AgentListenAddr != req.AgentListenAddr
 
 	super := store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
 	if err := p.Repo.UpdateSystemSettings(super, req); err != nil {
@@ -250,7 +289,10 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	}
 	p.Cfg.WinCAEnabled = req.WinCAEnabled
 	p.Cfg.BaseDomain = strings.TrimSpace(req.BaseDomain)
-	p.Cfg.PublicCRLBaseURL = strings.TrimRight(strings.TrimSpace(req.PublicCRLBaseURL), "/")
+	p.Cfg.PublicCRLBaseURL = strings.TrimSpace(req.PublicCRLBaseURL)
+	if p.PKI != nil {
+		p.PKI.SetPublicCRLBaseURL(p.Cfg.PublicCRLBaseURL)
+	}
 	p.Cfg.RateLimitRPS = req.RateLimitRPS
 	p.Cfg.BruteforceMaxAttempts = req.BruteforceMaxAttempts
 	p.Cfg.BruteforceLockoutMinutes = req.BruteforceLockoutMinutes
