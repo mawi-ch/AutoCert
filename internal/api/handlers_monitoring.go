@@ -54,7 +54,7 @@ func (p *Platform) handleListAudit(w http.ResponseWriter, _ *http.Request, _ *au
 
 func (p *Platform) handleVerifyAudit(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, _ store.AccessScope) {
 	all := p.Audit.All()
-	ok, count, err := audit.VerifyChain(all)
+	ok, count, err := audit.VerifyChainKeyed(all, p.Audit.MACKey())
 	errMsg := ""
 	if err != nil {
 		errMsg = err.Error()

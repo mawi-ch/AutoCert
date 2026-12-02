@@ -31,6 +31,9 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
+// maxRequestBody begrenzt Anfragekörper aller Listener (Schutz vor Speichererschöpfung); Zertifikats-/PFX-Importe sind deutlich kleiner.
+const maxRequestBody = 8 << 20
+
 func main() {
 	if len(os.Args) >= 3 && os.Args[1] == "--service" {
 		if err := handleServiceCommand(os.Args[2]); err != nil {
@@ -72,6 +75,7 @@ func runServer(ctx context.Context) {
 	}
 
 	auditLog := audit.NewLogger(cfg.SyslogAddr, cfg.SyslogFormat)
+	auditLog.SetMACKey(deriveAuditMACKey(masterKEK))
 
 	// Produktive PostgreSQL-17-Anbindung aktivieren (falls AUTOCERT_DATABASE_URL gesetzt ist),
 	// sonst eingebettetes Pure-Go SQLite (WAL) für nativen Einzelserver-Betrieb auf Windows & Linux.
@@ -249,26 +253,38 @@ func runServer(ctx context.Context) {
 
 	adminSrv := &http.Server{
 		Addr:              cfg.AdminListenAddr,
-		Handler:           platform.BuildAdminHandler(),
+		Handler:           http.MaxBytesHandler(platform.BuildAdminHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 16,
 	}
 	enrollSrv := &http.Server{
 		Addr:              cfg.EnrollListenAddr,
-		Handler:           platform.BuildEnrollmentHandler(),
+		Handler:           http.MaxBytesHandler(platform.BuildEnrollmentHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 16,
 	}
 	crlSrv := &http.Server{
 		Addr:              cfg.CRLListenAddr,
-		Handler:           platform.BuildPublicPKIHandler(),
+		Handler:           http.MaxBytesHandler(platform.BuildPublicPKIHandler(), 64<<10),
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 16,
 	}
 	winCASrv := &http.Server{
 		Addr:              cfg.WinCAListenAddr,
-		Handler:           platform.BuildWinCAHandler(),
+		Handler:           http.MaxBytesHandler(platform.BuildWinCAHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 16,
 	}
 	// Agent-Listener: erzwingt ein Client-Zertifikat im TLS-Handshake. Kette, Widerruf und die Bindung an die
 	// agentID prüft die Middleware withAgentMTLS (die Mandanten-CAs sind zur Laufzeit veränderlich).
@@ -277,7 +293,7 @@ func runServer(ctx context.Context) {
 	agentTLS.ClientAuth = tls.RequireAnyClientCert
 	agentSrv := &http.Server{
 		Addr:              cfg.AgentListenAddr,
-		Handler:           platform.BuildAgentHandler(),
+		Handler:           http.MaxBytesHandler(platform.BuildAgentHandler(), maxRequestBody),
 		TLSConfig:         agentTLS,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

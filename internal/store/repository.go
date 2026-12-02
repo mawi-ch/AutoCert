@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -167,7 +168,9 @@ func (r *Repository) attachBackend(ctx context.Context, b StateBackend, kind str
 		if auditLog != nil && len(rawAudit) > 0 {
 			var entries []audit.Entry
 			if json.Unmarshal(rawAudit, &entries) == nil && len(entries) > 0 {
-				_ = auditLog.Restore(entries)
+				if rErr := auditLog.Restore(entries); rErr != nil {
+					log.Printf("WARNUNG: Audit-Kette nicht übernommen: %v", rErr)
+				}
 			}
 		}
 	}

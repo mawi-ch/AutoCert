@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/sshutil"
 )
 
 // =============================================================================
@@ -65,6 +66,15 @@ func (s *SSHWebserverConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 	}
 	if cfg.User == "" {
 		cfg.User = "autocert"
+	}
+	if err := sshutil.ValidateTarget(cfg.User, cfg.Host, cfg.Port); err != nil {
+		return nil, err
+	}
+	if err := sshutil.ValidatePath(cfg.FullChainPath); err != nil {
+		return nil, err
+	}
+	if err := sshutil.ValidatePath(cfg.PrivKeyPath); err != nil {
+		return nil, err
 	}
 	if cfg.TestCommand == "" {
 		if s.ServerKind == "ssh_apache" {
@@ -127,6 +137,7 @@ fi
 		"-o", "StrictHostKeyChecking=accept-new",
 		"-p", fmt.Sprintf("%d", cfg.Port),
 		"-i", keyFile.Name(),
+		"--",
 		fmt.Sprintf("%s@%s", cfg.User, cfg.Host),
 		"sh -s",
 	)

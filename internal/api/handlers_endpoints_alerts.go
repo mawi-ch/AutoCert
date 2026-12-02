@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -154,11 +155,13 @@ func (p *Platform) handleGetAlertConfig(w http.ResponseWriter, _ *http.Request, 
 	}
 	// Secrets aus Sicherheitsgründen maskieren
 	masked := *cfg
+	masked.TeamsWebhookURL = maskWebhookURL(masked.TeamsWebhookURL)
+	masked.TicketHookURL = maskWebhookURL(masked.TicketHookURL)
 	if masked.TicketHMACKey != "" {
-		masked.TicketHMACKey = "••••••••"
+		masked.TicketHMACKey = secretMask
 	}
 	if masked.M365ClientSecret != "" {
-		masked.M365ClientSecret = "••••••••"
+		masked.M365ClientSecret = secretMask
 	}
 	writeJSON(w, http.StatusOK, masked)
 }
@@ -184,18 +187,18 @@ func (p *Platform) handleSaveAlertConfig(w http.ResponseWriter, r *http.Request,
 	}
 	existing := p.Repo.GetAlertConfig(scope, scope.TenantID)
 	hmacKey := strings.TrimSpace(req.TicketHMACKey)
-	if hmacKey == "••••••••" && existing != nil {
+	if hmacKey == secretMask && existing != nil {
 		hmacKey = existing.TicketHMACKey
 	}
 	m365Secret := strings.TrimSpace(req.M365ClientSecret)
-	if m365Secret == "••••••••" && existing != nil {
+	if m365Secret == secretMask && existing != nil {
 		m365Secret = existing.M365ClientSecret
 	}
 
 	cfg := &store.AlertChannelConfig{
 		TenantID:         scope.TenantID,
-		TeamsWebhookURL:  strings.TrimSpace(req.TeamsWebhookURL),
-		TicketHookURL:    strings.TrimSpace(req.TicketHookURL),
+		TeamsWebhookURL:  keepIfMasked(strings.TrimSpace(req.TeamsWebhookURL), existingField(existing, true)),
+		TicketHookURL:    keepIfMasked(strings.TrimSpace(req.TicketHookURL), existingField(existing, false)),
 		TicketHMACKey:    hmacKey,
 		SMTPHostPort:     strings.TrimSpace(req.SMTPHostPort),
 		SMTPFrom:         strings.TrimSpace(req.SMTPFrom),
@@ -235,3 +238,35 @@ func (p *Platform) handleSendTestAlert(w http.ResponseWriter, r *http.Request, c
 }
 
 // --- Active Directory (LDAPS) & Microsoft Entra ID (OIDC/PKCE) ---
+
+const secretMask = "••••••••"
+
+// maskWebhookURL verbirgt Pfad und Query einer Webhook-URL (enthalten meist das Zugriffstoken); nur Schema und Host bleiben sichtbar.
+func maskWebhookURL(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return secretMask
+	}
+	return u.Scheme + "://" + u.Host + "/" + secretMask
+}
+
+// keepIfMasked liefert den gespeicherten Wert zurück, wenn der Client die maskierte Darstellung unverändert zurückschickt.
+func keepIfMasked(submitted, stored string) string {
+	if stored != "" && submitted == maskWebhookURL(stored) {
+		return stored
+	}
+	return submitted
+}
+
+func existingField(cfg *store.AlertChannelConfig, teams bool) string {
+	if cfg == nil {
+		return ""
+	}
+	if teams {
+		return cfg.TeamsWebhookURL
+	}
+	return cfg.TicketHookURL
+}

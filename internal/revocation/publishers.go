@@ -20,6 +20,7 @@ import (
 	"time"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/sshutil"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -213,6 +214,15 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 	if cfg.Port == 0 {
 		cfg.Port = 22
 	}
+	if cfg.User == "" {
+		cfg.User = "autocert"
+	}
+	if err := sshutil.ValidateTarget(cfg.User, cfg.Host, cfg.Port); err != nil {
+		return err
+	}
+	if err := sshutil.ValidatePath(cfg.RemotePath); err != nil {
+		return err
+	}
 	tmpFile, err := os.CreateTemp("", "autocert-crl-*.crl")
 	if err != nil {
 		return err
@@ -229,7 +239,7 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 		args = append(args, "-i", cfg.KeyPath)
 	}
 	target := fmt.Sprintf("%s@%s:%s", cfg.User, cfg.Host, cfg.RemotePath)
-	args = append(args, tmpFile.Name(), target)
+	args = append(args, "--", tmpFile.Name(), target)
 
 	cmd := exec.CommandContext(ctx, "scp", args...)
 	out, err := cmd.CombinedOutput()

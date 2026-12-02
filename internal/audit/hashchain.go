@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -29,6 +30,7 @@ type Entry struct {
 	Payload      json.RawMessage `json:"payload"`
 	PrevHash     string          `json:"prev_hash"`
 	EntryHash    string          `json:"entry_hash"`
+	MAC          string          `json:"mac,omitempty"` // HMAC-SHA256 über entry_hash mit geheimem Schlüssel: verhindert Neuberechnung der Kette durch Angreifer mit reinem DB-Zugriff
 }
 
 // Logger verwaltet die manipulationssichere Audit-Hashkette und optionales CEF/Syslog-Forwarding.
@@ -38,6 +40,7 @@ type Logger struct {
 	lastHash     string
 	syslogAddr   string
 	syslogFormat string
+	macKey       []byte
 }
 
 // NewLogger initialisiert die Audit-Engine.
@@ -91,6 +94,7 @@ func (l *Logger) Record(tenantID, actor, sourceIP, action, resourceType, resourc
 		PrevHash:     l.lastHash,
 	}
 	entry.EntryHash = ComputeEntryHash(entry)
+	entry.MAC = l.macFor(entry.EntryHash)
 	l.lastHash = entry.EntryHash
 	l.entries = append(l.entries, entry)
 
@@ -199,4 +203,56 @@ func (l *Logger) forwardSyslog(e Entry) {
 		msg = fmt.Sprintf("<134>1 %s autocert - - - %s\n", e.OccurredAt.Format(time.RFC3339), string(b))
 	}
 	_, _ = conn.Write([]byte(msg))
+}
+
+// SetMACKey aktiviert die Authentifizierung neuer Einträge per HMAC (Schlüssel z. B. aus dem Master-Key abgeleitet).
+func (l *Logger) SetMACKey(key []byte) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.macKey = append([]byte(nil), key...)
+}
+
+// MACKey liefert eine Kopie des Schlüssels für VerifyChainKeyed (nil, falls nicht gesetzt).
+func (l *Logger) MACKey() []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]byte(nil), l.macKey...)
+}
+
+func (l *Logger) macFor(entryHash string) string {
+	if len(l.macKey) == 0 {
+		return ""
+	}
+	return computeMAC(l.macKey, entryHash)
+}
+
+func computeMAC(key []byte, entryHash string) string {
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte(entryHash))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+// VerifyChainKeyed prüft zusätzlich die MACs. Einträge aus der Zeit vor Einführung der MACs (nur am Anfang der Kette)
+// bleiben gültig; sobald ein Eintrag einen MAC trägt, müssen alle folgenden einen gültigen tragen.
+func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
+	if ok, seq, err := VerifyChain(entries); !ok {
+		return ok, seq, err
+	}
+	if len(key) == 0 {
+		return true, int64(len(entries)), nil
+	}
+	seenMAC := false
+	for _, e := range entries {
+		if e.MAC == "" {
+			if seenMAC {
+				return false, e.Seq, errors.New("manipulationsverdacht: MAC fehlt nach MAC-geschützten Einträgen")
+			}
+			continue
+		}
+		seenMAC = true
+		if !hmac.Equal([]byte(e.MAC), []byte(computeMAC(key, e.EntryHash))) {
+			return false, e.Seq, errors.New("manipulationsverdacht: MAC ungültig (Kette ohne Schlüssel neu berechnet?)")
+		}
+	}
+	return true, int64(len(entries)), nil
 }

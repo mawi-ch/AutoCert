@@ -244,7 +244,11 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 		return nil, err
 	}
 	if cfg.ReloadCommand != "" {
-		cmd := exec.CommandContext(ctx, "sh", "-c", cfg.ReloadCommand)
+		argv, perr := parseReloadCommand(cfg.ReloadCommand)
+		if perr != nil {
+			return nil, perr
+		}
+		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return nil, fmt.Errorf("reload fehlgeschlagen: %w (%s)", err, string(out))
 		}

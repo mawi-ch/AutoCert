@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/sshutil"
 )
 
 func insecureHTTPClient(skipTLS bool, timeout time.Duration) *http.Client {
@@ -161,6 +162,12 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	if cfg.User == "" {
 		cfg.User = "autocert"
 	}
+	if err := sshutil.ValidateTarget(cfg.User, cfg.Host, cfg.Port); err != nil {
+		return nil, err
+	}
+	if err := sshutil.ValidatePath(cfg.BundlePath); err != nil {
+		return nil, err
+	}
 	if cfg.TestCommand == "" {
 		cfg.TestCommand = "sudo haproxy -c -f /etc/haproxy/haproxy.cfg"
 	}
@@ -185,7 +192,9 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	cmd := exec.CommandContext(ctx, "ssh",
 		"-i", tmpKey.Name(),
 		"-p", fmt.Sprintf("%d", cfg.Port),
+		"-o", "BatchMode=yes",
 		"-o", "StrictHostKeyChecking=accept-new",
+		"--",
 		fmt.Sprintf("%s@%s", cfg.User, cfg.Host),
 		remoteCmd,
 	)
