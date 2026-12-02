@@ -57,7 +57,7 @@ make check       # gofmt, go vet, staticcheck, Tests, TypeScript-Prüfung, i18n-
 make build       # Image bauen (führt Tests im Build aus)
 ```
 
-Voraussetzungen: Go 1.24, Node 22. Mehrsprachigkeit: siehe [CONTRIBUTING.md](./CONTRIBUTING.md#internationalisierung-i18n).
+Voraussetzungen: Go 1.26, Node 22. Mehrsprachigkeit: siehe [CONTRIBUTING.md](./CONTRIBUTING.md#internationalisierung-i18n).
 
 ---
 

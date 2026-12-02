@@ -1,24 +1,28 @@
 # AutoCert – Entwickler-Kommandos. `make help` zeigt alle Ziele.
 # Ohne lokale Go-/Node-Toolchain: Ziele mit Präfix docker- (nur Docker erforderlich).
 
-GO_IMAGE   ?= golang:1.24-alpine
+GO_IMAGE   ?= golang:1.26-alpine
 NODE_IMAGE ?= node:22-alpine
 STATICCHECK_VERSION ?= v0.6.1
 COMPOSE    ?= docker compose -f deploy/docker/docker-compose.yml --env-file .env
 
 .DEFAULT_GOAL := help
-.PHONY: help check fmt vet lint test web-install web-check web-build build up docker-check docker-go docker-web
+.PHONY: help check fmt vet vuln lint test web-install web-check web-build build up docker-check docker-go docker-web
 
 help: ## Alle Ziele anzeigen
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-check: fmt vet lint test web-check ## Alle Prüfungen (Go + Web + i18n)
+check: fmt vet lint vuln test web-check ## Alle Prüfungen (Go + Web + i18n)
 
 fmt: ## gofmt-Prüfung (Fehler bei unformatierten Dateien)
 	@test -z "$$(gofmt -l cmd internal docs)" || (echo "gofmt nötig für:"; gofmt -l cmd internal docs; exit 1)
 
 vet: ## go vet
 	go vet ./...
+
+vuln: ## Bekannte Schwachstellen (govulncheck)
+	@command -v govulncheck >/dev/null || go install golang.org/x/vuln/cmd/govulncheck@latest
+	govulncheck ./...
 
 lint: ## staticcheck
 	@command -v staticcheck >/dev/null || go install honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION)

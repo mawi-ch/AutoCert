@@ -7,7 +7,7 @@
 ## Deutsch
 
 ### Voraussetzungen
-Go 1.24 und Node 22 – oder nur Docker (`make docker-check`).
+Go 1.26 und Node 22 – oder nur Docker (`make docker-check`).
 
 ### Vor jedem Commit
 ```bash
@@ -54,7 +54,7 @@ Alle sichtbaren Texte sind zweisprachig (Deutsch = Referenz, Englisch). **Keine*
 ## English
 
 ### Prerequisites
-Go 1.24 and Node 22 – or just Docker (`make docker-check`).
+Go 1.26 and Node 22 – or just Docker (`make docker-check`).
 
 ### Before every commit
 ```bash

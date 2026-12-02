@@ -16,7 +16,7 @@ make check            # same with local Go + Node
 make build            # docker image build; runs ALL tests, tsc and the i18n check inside the build
 ```
 
-- Fast iteration without `make`: `docker run -v <repo>:/repo -w /repo golang:1.24-alpine go test ./...` and `npm run check` in `web/` (Node 22).
+- Fast iteration without `make`: `docker run -v <repo>:/repo -w /repo golang:1.26-alpine go test ./...` and `npm run check` in `web/` (Node 22).
 - A change is not done until `make docker-check` (or the equivalent) passes. State clearly if you could not run it.
 
 ## Layout
@@ -51,7 +51,7 @@ Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8
 - Destructive UI actions use `useConfirm()`; hide unavailable controls with `useCan()`.
 
 ### Code conventions
-- Go 1.24, `gofmt`, `staticcheck` (config in `staticcheck.conf`). Comments and log messages are mostly German; keep that style inside existing files.
+- Go 1.26, `gofmt`, `staticcheck` (config in `staticcheck.conf`). Comments and log messages are mostly German; keep that style inside existing files.
 - Add `//go:build`-aware code carefully: server and agent also build for Windows (`GOOS=windows go build ./cmd/...`).
 - Tenant isolation: every repository accessor takes an `AccessScope`; use `AssertScope`/`matchesTenantFilter`, never read `r.state` across tenants.
 - Frontend: strict TypeScript with `noUnusedLocals`; shared state via `useApp()`, not prop drilling; one feature per folder, PascalCase component files.

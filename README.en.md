@@ -57,7 +57,7 @@ make check       # gofmt, go vet, staticcheck, tests, TypeScript check, i18n che
 make build       # build the image (runs the tests during the build)
 ```
 
-Requirements: Go 1.24, Node 22. Internationalization: see [CONTRIBUTING.md](./CONTRIBUTING.md#internationalization-i18n).
+Requirements: Go 1.26, Node 22. Internationalization: see [CONTRIBUTING.md](./CONTRIBUTING.md#internationalization-i18n).
 
 ---
 
