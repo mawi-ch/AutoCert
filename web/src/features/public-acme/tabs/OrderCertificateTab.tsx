@@ -1,0 +1,160 @@
+import React, { useState } from "react";
+import { apiRequest } from "../../../api";
+import { useI18n } from "../../../i18n";
+import { usePublicAcmeCtx } from "../PublicAcmeContext";
+
+export function OrderCertificateTab() {
+  const { t } = useI18n();
+  const { onChanged, pushToast, busy, setBusy, providers, accounts, ordAccId, setOrdAccId, ordDnsId, setOrdDnsId } =
+    usePublicAcmeCtx();
+  // Public Cert Order Form
+  const [ordName, setOrdName] = useState("");
+  const [ordCN, setOrdCN] = useState("");
+  const [ordSANs, setOrdSANs] = useState("");
+  const [ordKeyAlg, setOrdKeyAlg] = useState("ECDSA-P256");
+  async function handleOrderPublicCert(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const sans = ordSANs
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await apiRequest("/api/v1/certificates/public", {
+        method: "POST",
+        body: {
+          name: ordName,
+          common_name: ordCN,
+          san_dns: sans,
+          key_algorithm: ordKeyAlg,
+          acme_account_id: ordAccId,
+          dns_provider_id: ordDnsId,
+        },
+      });
+      setOrdName("");
+      setOrdCN("");
+      setOrdSANs("");
+      pushToast("ok", t("publicAcme.publicCertificateIssuedSuccessfully"));
+      onChanged();
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="max-w-3xl p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div>
+          <h3 className="text-lg font-bold">{t("publicAcme.requestPublicFqdnWildcard")}</h3>
+          <p className="text-xs text-slate-400 mt-1">
+            {t("publicAcme.automaticallySets")} <code>_acme-challenge</code> {t("publicAcme.txtRecordSelectedDns")}
+          </p>
+        </div>
+
+        {accounts.length === 0 || providers.length === 0 ? (
+          <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 leading-relaxed">
+            {t("publicAcme.pleaseFirstCreateUnder")} <strong>{t("publicAcme.n1Dns01Providers")}</strong>{" "}
+            {t("publicAcme.leastOneApiProvider")} <strong>{t("publicAcme.n2PublicCas")}</strong>{" "}
+            {t("publicAcme.leastOneAcmeAccount")}
+          </div>
+        ) : (
+          <form onSubmit={handleOrderPublicCert} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium mb-1">{t("publicAcme.publicCaAccount")}</label>
+                <select
+                  value={ordAccId}
+                  onChange={(e) => setOrdAccId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">{t("publicAcme.dns01ApiProvider")}</label>
+                <select
+                  value={ordDnsId}
+                  onChange={(e) => setOrdDnsId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  {providers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.provider_code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium mb-1">{t("publicAcme.internalName")}</label>
+                <input
+                  value={ordName}
+                  onChange={(e) => setOrdName(e.target.value)}
+                  required
+                  placeholder={t("publicAcme.eGWildcardCompany")}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">{t("publicAcme.keyAlgorithm")}</label>
+                <select
+                  value={ordKeyAlg}
+                  onChange={(e) => setOrdKeyAlg(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="ECDSA-P256">{t("publicAcme.ecdsaP256Modern")}</option>
+                  <option value="ECDSA-P384">ECDSA P-384</option>
+                  <option value="RSA-4096">{t("publicAcme.rsa4096MaximumCompatibility")}</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium mb-1">
+                {t("publicAcme.mainDomainWildcardCommon")} <code>*.firma.ch</code> {t("publicAcme.or")}{" "}
+                <code>mail.firma.ch</code>) *
+              </label>
+              <input
+                value={ordCN}
+                onChange={(e) => setOrdCN(e.target.value)}
+                required
+                placeholder="*.firma.ch"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium mb-1">
+                {t("publicAcme.additionalSanDomains")}{" "}
+                <span className="text-slate-500">{t("publicAcme.optionalCommaSeparatedE")}</span>
+              </label>
+              <input
+                value={ordSANs}
+                onChange={(e) => setOrdSANs(e.target.value)}
+                placeholder="firma.ch, vpn.firma.ch"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
+            >
+              {busy ? t("publicAcme.runningAcmeDns01") : t("publicAcme.obtainCertificateNowVia")}
+            </button>
+          </form>
+        )}
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,384 @@
+import React, { useState } from "react";
+import { Play, Plus, Trash2 } from "lucide-react";
+import { apiRequest } from "../../../api";
+import { useI18n } from "../../../i18n";
+import { useConfirm } from "../../../components/ConfirmDialog";
+import { useCan } from "../../../lib/permissions";
+import { useTargetsCtx } from "../TargetsContext";
+
+export function TargetsTab() {
+  const { t } = useI18n();
+  const confirm = useConfirm();
+  const can = useCan();
+  const {
+    certs,
+    targets,
+    onRefresh,
+    onFirewallChange,
+    pushToast,
+    busy,
+    setBusy,
+    templates,
+    agents,
+    selectedType,
+    execMode,
+    setExecMode,
+    cfgValues,
+    setCfgValues,
+    credValues,
+    setCredValues,
+    applyTemplateDefaults,
+  } = useTargetsCtx();
+  // Zielsystem-Formular
+  const [selectedCategory, setSelectedCategory] = useState<"appliance" | "webserver_cloud" | "agent_local">(
+    "appliance"
+  );
+  const [targetName, setTargetName] = useState("");
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [assignedCertId, setAssignedCertId] = useState("");
+  const activeCerts = certs.filter((c) => c.status !== "revoked");
+  const filteredTemplates = templates.filter((t) => t.category === selectedCategory);
+  const currentTpl = templates.find((t) => t.type === selectedType) || filteredTemplates[0];
+  function handleCategoryChange(cat: "appliance" | "webserver_cloud" | "agent_local") {
+    setSelectedCategory(cat);
+    const first = templates.find((t) => t.category === cat);
+    if (first) applyTemplateDefaults(first);
+  }
+  async function handleCreateTarget(e: React.FormEvent) {
+    e.preventDefault();
+    if (!currentTpl) return;
+    setBusy(true);
+    try {
+      await apiRequest("/api/v1/targets", {
+        method: "POST",
+        body: {
+          name: targetName,
+          connector_type: currentTpl.type,
+          execution_mode: execMode,
+          agent_id: execMode === "direct" ? "" : selectedAgentId,
+          assigned_cert_id: assignedCertId,
+          config: cfgValues,
+          credentials: credValues,
+        },
+      });
+      setTargetName("");
+      setCredValues({});
+      pushToast("ok", t("targets.targetSavedSecurely", { targetName }));
+      onFirewallChange?.(t("targets.firewallHintTarget", { name: targetName }));
+      await onRefresh();
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function handleDeployTarget(id: string) {
+    setBusy(true);
+    try {
+      const res = await apiRequest<{ message: string; object_name: string }>(`/api/v1/targets/${id}/deploy`, {
+        method: "POST",
+      });
+      pushToast("ok", res.message || t("targets.deploymentTriggered"));
+      await onRefresh();
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function handleAssignCert(targetId: string, certId: string) {
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/targets/${targetId}/assign`, {
+        method: "PUT",
+        body: { assigned_cert_id: certId },
+      });
+      pushToast("ok", t("targets.certificateAssignmentUpdated"));
+      await onRefresh();
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function handleDeleteTarget(id: string) {
+    const name = targets.find((x) => x.id === id)?.name ?? id;
+    const decision = await confirm({
+      title: t("targets.deleteTarget"),
+      message: t("targets.removedStoredCredentialsLost", { name }),
+      confirmLabel: t("common.delete"),
+    });
+    if (!decision.ok) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/targets/${id}`, { method: "DELETE" });
+      pushToast("ok", t("targets.targetRemoved"));
+      await onRefresh();
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+          <h3 className="text-base font-bold flex items-center gap-2">
+            <Plus className="w-4 h-4 text-sky-500" /> {t("targets.connectNewTargetSystem")}
+          </h3>
+
+          {/* Kategorie-Wahl */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            {(
+              [
+                ["appliance", t("targets.firewallsHypervisors")],
+                ["webserver_cloud", t("targets.webCloud")],
+                ["agent_local", "Windows/Linux"],
+              ] as const
+            ).map(([cat, label]) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleCategoryChange(cat)}
+                className={`py-1.5 px-2 rounded-lg text-xs font-semibold cursor-pointer transition ${
+                  selectedCategory === cat
+                    ? "bg-sky-600 text-white shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleCreateTarget} className="space-y-3">
+            <div>
+              <label className="block text-xs font-medium mb-1">{t("targets.systemTemplate")}</label>
+              <select
+                value={currentTpl?.type || ""}
+                onChange={(e) => {
+                  const found = templates.find((t) => t.type === e.target.value);
+                  if (found) applyTemplateDefaults(found);
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              >
+                {filteredTemplates.map((t) => (
+                  <option key={t.type} value={t.type}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              {currentTpl && (
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">{currentTpl.description}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium mb-1">{t("common.name2")}</label>
+              <input
+                value={targetName}
+                onChange={(e) => setTargetName(e.target.value)}
+                required
+                placeholder={t("targets.eGFw01Pve01")}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              />
+            </div>
+
+            {/* Dynamische Config-Felder */}
+            {currentTpl?.config_fields.map((f) => (
+              <div key={f.key}>
+                {f.input_type === "checkbox" ? (
+                  <label className="flex items-center gap-2 text-xs font-medium cursor-pointer py-1">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(cfgValues[f.key])}
+                      onChange={(e) => setCfgValues({ ...cfgValues, [f.key]: e.target.checked })}
+                    />
+                    {f.label}
+                  </label>
+                ) : (
+                  <>
+                    <label className="block text-xs font-medium mb-1">
+                      {f.label} {f.required ? "*" : ""}
+                    </label>
+                    <input
+                      type={f.input_type === "number" ? "number" : "text"}
+                      required={f.required}
+                      placeholder={f.placeholder || ""}
+                      value={String(cfgValues[f.key] ?? "")}
+                      onChange={(e) =>
+                        setCfgValues({
+                          ...cfgValues,
+                          [f.key]: f.input_type === "number" ? Number(e.target.value) : e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    />
+                  </>
+                )}
+              </div>
+            ))}
+
+            {/* Dynamische Credential-Felder */}
+            {currentTpl?.credential_fields.map((f) => (
+              <div key={f.key}>
+                <label className="block text-xs font-medium mb-1">
+                  {f.label} {f.required ? "*" : ""}
+                </label>
+                {f.input_type === "textarea" ? (
+                  <textarea
+                    rows={3}
+                    required={f.required}
+                    placeholder={f.placeholder || ""}
+                    value={credValues[f.key] || ""}
+                    onChange={(e) => setCredValues({ ...credValues, [f.key]: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                  />
+                ) : (
+                  <input
+                    type={f.input_type === "password" ? "password" : "text"}
+                    required={f.required}
+                    placeholder={f.placeholder || ""}
+                    value={credValues[f.key] || ""}
+                    onChange={(e) => setCredValues({ ...credValues, [f.key]: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  />
+                )}
+              </div>
+            ))}
+
+            {/* Ausführungsmodus (Direkt vs. Site-Relay vs. Agent-Local) */}
+            {currentTpl?.supports_site_relay && (
+              <div>
+                <label className="block text-xs font-medium mb-1">{t("targets.connectionPath")}</label>
+                <select
+                  value={execMode}
+                  onChange={(e) => setExecMode(e.target.value as "direct" | "site_relay")}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="direct">{t("targets.directlyAutocertServerDirect")}</option>
+                  <option value="site_relay">{t("targets.viaSiteRelayAgent")}</option>
+                </select>
+              </div>
+            )}
+
+            {(execMode === "site_relay" || execMode === "agent_local") && (
+              <div>
+                <label className="block text-xs font-medium mb-1">{t("targets.executingAgent")}</label>
+                <select
+                  value={selectedAgentId}
+                  onChange={(e) => setSelectedAgentId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="">{t("targets.selectRegisteredAgent")}</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.os_arch} {a.is_site_relay ? "· Site-Relay" : ""})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium mb-1">{t("targets.assignedCertificateOptional")}</label>
+              <select
+                value={assignedCertId}
+                onChange={(e) => setAssignedCertId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              >
+                <option value="">{t("targets.assignLaterTarget")}</option>
+                {activeCerts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.common_name})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+            >
+              {t("targets.saveTarget")}
+            </button>
+          </form>
+        </div>
+
+        <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <h3 className="text-base font-bold mb-3">
+            {t("targets.configuredTargetSystems")} ({targets.length})
+          </h3>
+          {targets.length === 0 ? (
+            <p className="text-sm text-slate-500">{t("targets.targetSystemConfiguredYet")}</p>
+          ) : (
+            <div className="space-y-3">
+              {targets.map((tg) => (
+                <div
+                  key={tg.id}
+                  className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="font-semibold text-sm flex items-center gap-2">
+                        {tg.name}
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                          {tg.connector_type}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                          {tg.execution_mode}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                        {t("common.status2")}{" "}
+                        <span className="font-mono">{tg.last_deploy_status || t("targets.readyDeployedYet")}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleDeployTarget(tg.id)}
+                        disabled={busy || !tg.assigned_cert_id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5" /> {t("targets.deployNow")}
+                      </button>
+                      {can("deploy_target") && (
+                        <button
+                          onClick={() => handleDeleteTarget(tg.id)}
+                          disabled={busy}
+                          className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-500">{t("targets.certificate")}</span>
+                    <select
+                      value={tg.assigned_cert_id || ""}
+                      onChange={(e) => handleAssignCert(tg.id, e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
+                    >
+                      <option value="">{t("targets.assignCertificate")}</option>
+                      {activeCerts.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({c.common_name})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

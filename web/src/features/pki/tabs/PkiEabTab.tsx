@@ -1,0 +1,118 @@
+import React, { useState } from "react";
+import { useI18n } from "../../../i18n";
+import { Copy } from "lucide-react";
+import { apiRequest } from "../../../api";
+import { useApp } from "../../../app/AppContext";
+import { usePkiCtx } from "../PkiContext";
+
+export function PkiEabTab() {
+  const { t } = useI18n();
+  const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData } = useApp();
+  const { eabSubCA, setEabSubCA, subCAs } = usePkiCtx();
+  const [eabDesc, setEabDesc] = useState("");
+  const [eabDomains, setEabDomains] = useState("");
+  const [eabSnippet, setEabSnippet] = useState("");
+  async function handleCreateEAB(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const out = await apiRequest<{
+        kid: string;
+        hmac_key: string;
+        directory_url: string;
+        allowed_domains: string[];
+      }>("/api/v1/acme/eab", {
+        method: "POST",
+        body: {
+          sub_ca_id: eabSubCA,
+          description: eabDesc,
+          allowed_domains: eabDomains
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          allowed_cidrs: [],
+          allow_preauthorized: true,
+        },
+      });
+      setEabSnippet(
+        `# ACME Directory URL (Port 8444):\n${out.directory_url}\n\n` +
+          `# EAB Key ID:   ${out.kid}\n# EAB HMAC Key: ${out.hmac_key}\n\n` +
+          `# Synology / Linux (certbot):\ncertbot certonly --standalone --server "${out.directory_url}" \\\n  --eab-kid "${out.kid}" --eab-hmac-key "${out.hmac_key}" -d ${out.allowed_domains[0]}\n\n` +
+          `# Windows (win-acme):\nwacs.exe --baseuri "${out.directory_url}" --eab-key-identifier "${out.kid}" --eab-key "${out.hmac_key}" --target manual --host ${out.allowed_domains[0]}`
+      );
+      pushToast("ok", t("pki.acmeEabProvisionerToken"));
+      await loadTenantScopedData(selectedTenantId, token);
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="space-y-4 max-w-3xl">
+        <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-xs space-y-1.5">
+          <div className="font-bold text-sky-800 dark:text-sky-200">{t("pki.internalAcmeVsPublic")}</div>
+          <p className="text-slate-700 dark:text-slate-300">{t("pki.selectionGuessedDomainName")}</p>
+          <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+            <li>{t("pki.internalCertOwnIssuing")}</li>
+            <li>{t("pki.publicCertLetS")}</li>
+          </ul>
+        </div>
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
+          <h3 className="text-base font-bold mb-3">{t("pki.internalAcmeEabGenerator")}</h3>
+          <form onSubmit={handleCreateEAB} className="space-y-3">
+            <select
+              value={eabSubCA}
+              onChange={(e) => setEabSubCA(e.target.value)}
+              required
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+            >
+              <option value="">{t("pki.selectIssuingSubCa")}</option>
+              {subCAs.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.common_name} ({s.slug})
+                </option>
+              ))}
+            </select>
+            <input
+              placeholder={t("pki.descriptionEGSynology")}
+              value={eabDesc}
+              onChange={(e) => setEabDesc(e.target.value)}
+              required
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+            />
+            <input
+              placeholder={t("pki.allowedFqdnsWildcardsE")}
+              value={eabDomains}
+              onChange={(e) => setEabDomains(e.target.value)}
+              required
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+            />
+            <button
+              type="submit"
+              disabled={busy || subCAs.length === 0}
+              className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+            >
+              {t("pki.generateEabToken")}
+            </button>
+          </form>
+          {eabSnippet && (
+            <div className="mt-3 relative">
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(eabSnippet);
+                  pushToast("ok", t("pki.commandsCopiedClipboard"));
+                }}
+                className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <pre className="p-3 rounded-xl bg-slate-950 text-xs text-sky-300 overflow-x-auto">{eabSnippet}</pre>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
