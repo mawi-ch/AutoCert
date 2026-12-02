@@ -130,6 +130,20 @@ func main() {
 		})
 	case "monitoring":
 		call(http.MethodGet, "/api/v1/monitoring/summary", nil)
+	case "backup-verify":
+		if len(args) < 2 {
+			fatalf("Aufruf: backup-verify <datei.enc>")
+		}
+		if err := backupVerify(args[1]); err != nil {
+			fatalf("%v", err)
+		}
+	case "backup-extract":
+		if len(args) < 3 {
+			fatalf("Aufruf: backup-extract <datei.enc> <ausgabe.json>")
+		}
+		if err := backupExtract(args[1], args[2]); err != nil {
+			fatalf("%v", err)
+		}
 	case "audit-verify":
 		call(http.MethodGet, "/api/v1/audit/verify", nil)
 	default:
@@ -152,7 +166,9 @@ Befehle:
   deploy <target-id>                  Sofortigen Zertifikats-Rollout auf Zielsystem starten
   probe <host> <port> [proto]         Aktiven Live-TLS/STARTTLS/LDAPS/RDP Check ausführen
   monitoring                          PRTG / Checkmk / Zabbix JSON-Zusammenfassung abrufen
-  audit-verify                        Kryptografische SHA-256 Audit-Hashkette verifizieren`)
+  audit-verify                        Kryptografische SHA-256 Audit-Hashkette verifizieren
+  backup-verify <datei.enc>           Backup offline entschlüsseln und prüfen (AUTOCERT_MASTER_KEY_FILE)
+  backup-extract <datei.enc> <out>    Backup entschlüsseln und als JSON ablegen (0600)`)
 }
 
 func envOr(k, def string) string {
