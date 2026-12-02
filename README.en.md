@@ -14,7 +14,7 @@
 - **Swiss (CH) & DACH DNS-01 templates:** Native REST integration for Infomaniak, Exoscale, Cloudflare, Azure DNS, Hetzner, IONOS, netcup, PowerDNS/Infoblox, Windows/BIND RFC 2136 (TSIG) and webhooks. Guided **CNAME delegation templates** with a live DNS checker for Hostpoint, cyon, Metanet, Hoststar and Swisscom/SWITCH – AutoCert needs no write access to production main DNS zones.
 - **Integrated two-tier enterprise PKI, vault & revocation lists:** Own root CA (locked *offline at rest* by an Argon2id passphrase) + issuing sub-CAs – or a sub-CA under Microsoft AD CS / an offline root via CSR. Certificate vault with audited PKCS#12/PEM export, import, an **RFC 8555 internal ACME server** with EAB policies, **CRL & OCSP** including five push publishers (AD LDAP CDP, SMB, SFTP/SCP, S3/Blob, REST webhook).
 - **All on-prem targets & customer site relay:** Agentless push (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache, Proxmox, VMware, Palo Alto, HAProxy, Kemp, Sophos, Synology, F5, WinRM-JEA, webhook) and the **mTLS-secured `autocert-agent`** (Windows & Linux) for DCs, Exchange, NPS, RDS, IIS plus a site relay for remote customer networks without VPN.
-- **Security:** Argon2id + TOTP MFA, Active Directory (LDAPS) & Entra ID (OIDC), revocable sessions (idle timeout, `token_version`), granular RBAC (including a separate permission for private key export), rate limiting and brute-force protection, per-listener IP allow-list, **SHA-256 hash-chained audit log**, sealed secrets (AES-256-GCM envelope encryption, toggleable).
+- **Security:** Argon2id + TOTP MFA with recovery codes and password policy, Active Directory (LDAPS) & Entra ID (OIDC), revocable sessions (idle timeout, `token_version`), granular RBAC (including a separate permission for private key export), rate limiting and brute-force protection, per-listener IP allow-list, **SHA-256 hash-chained audit log with HMAC**, sealed secrets (AES-256-GCM envelope encryption, toggleable).
 - **Operations:** React 19/Tailwind web UI (German/English, dark/light) embedded into the Go binary via `embed.FS`, PostgreSQL 17 (RLS) **or** embedded SQLite for single-server operation without Docker, monitoring for PRTG / Checkmk / Prometheus and PSA tickets.
 
 ### Listeners
@@ -43,7 +43,7 @@ cp .env.example .env            # adjust POSTGRES_PASSWORD etc.
 docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
 ```
 
-A super admin is created on first start. If `AUTOCERT_BOOTSTRAP_ADMIN_PASSWORD` is empty, a one-time password is printed to the server log – change it immediately and enable MFA. The web UI is then available at `https://localhost:8443`.
+A super admin is created on first start. If `AUTOCERT_BOOTSTRAP_ADMIN_PASSWORD` is empty, a one-time password is written to `data/initial-admin-password.txt` – change it at first login; MFA is recommended. The web UI is then available at `https://localhost:8443`.
 
 Without Docker (SQLite, Linux systemd or Windows service): see [chapter 2](./docs/en/02-installation-and-hardening.md).
 

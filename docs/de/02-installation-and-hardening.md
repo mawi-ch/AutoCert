@@ -32,7 +32,7 @@ Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hint
    ```bash
    docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
    ```
-4. Beim ersten Start wird ein Super-Admin angelegt (`AUTOCERT_BOOTSTRAP_ADMIN_*`). Ist kein Passwort gesetzt, wird ein Einmal-Passwort in das Server-Log geschrieben – **sofort ändern und TOTP-MFA aktivieren**.
+4. Beim ersten Start wird ein Super-Admin angelegt (`AUTOCERT_BOOTSTRAP_ADMIN_*`), der beim ersten Login das Passwort ändern muss. Ist kein Passwort gesetzt, steht ein Einmal-Passwort in `<Datenverzeichnis>/initial-admin-password.txt` (0600, wird nach der ersten Änderung gelöscht) – **sofort ändern; TOTP-MFA wird empfohlen** (`AUTOCERT_REQUIRE_ADMIN_MFA=true` erzwingt sie für Administratoren).
 
 ---
 
@@ -54,6 +54,8 @@ AutoCert speichert sämtliche Daten transaktional (PostgreSQL 17 oder eingebette
 1. **OS-Sicherheitsupdates:** `deploy/linux-vm/host-hardening.sh` aktiviert `unattended-upgrades` und `ufw`.
 2. **Container-Updates mit Rollback-Garantie:** `deploy/linux-vm/autocert-update.sh` zieht vor jedem Update automatisch ein AES-256-verschlüsseltes Backup und führt bei fehlgeschlagenem `/healthz`-Check sofort ein Rollback auf das vorherige Container-Image durch.
 3. **Agent-Auto-Updates:** Alle `autocert-agent`-Instanzen verifizieren vor einem Update verpflichtend den **SHA-256-Digest** sowie die **Ed25519-Signatur** und testen das neue Binary per `--self-test`.
+4. **Geplante Backups:** `AUTOCERT_BACKUP_SCHEDULE_HOURS` / `AUTOCERT_BACKUP_RETENTION_DAYS` steuern Intervall und Aufbewahrung. Backups sind immer AES-256-GCM-verschlüsselt (unabhängig von der Feldverschlüsselung) und werden nach dem Schreiben geprüft; Fehler werden geloggt und auditiert. Offline prüfen/entpacken: `autocert-cli backup-verify <datei.enc>` / `backup-extract <datei.enc> <out.json>` (Master-Key aus `AUTOCERT_MASTER_KEY_FILE`).
+5. **Agent-Reload-Kommandos:** Der Agent führt nur freigegebene Reload-Kommandos aus (`systemctl reload/restart <Unit>`, `nginx -s reload`, …); weitere exakte Kommandos über `AUTOCERT_AGENT_ALLOWED_RELOAD` (`;`-getrennt) am Agenten.
 
 ---
 

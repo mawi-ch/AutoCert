@@ -32,7 +32,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
    ```bash
    docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
    ```
-4. On first start a super admin is created (`AUTOCERT_BOOTSTRAP_ADMIN_*`). If no password is set, a one-time password is written to the server log – **change it immediately and enable TOTP MFA**.
+4. On first start a super admin is created (`AUTOCERT_BOOTSTRAP_ADMIN_*`) and must change the password on first login. If no password is set, a one-time password is written to `<data dir>/initial-admin-password.txt` (0600, deleted after the first change) – **change it immediately; TOTP MFA is recommended** (`AUTOCERT_REQUIRE_ADMIN_MFA=true` enforces it for administrators).
 
 ---
 
@@ -54,6 +54,8 @@ AutoCert stores all data transactionally (PostgreSQL 17 or embedded SQLite) and 
 1. **OS security updates:** `deploy/linux-vm/host-hardening.sh` enables `unattended-upgrades` and `ufw`.
 2. **Container updates with rollback guarantee:** `deploy/linux-vm/autocert-update.sh` automatically takes an AES-256-encrypted backup before each update and rolls back to the previous container image immediately if the `/healthz` check fails.
 3. **Agent auto-updates:** Every `autocert-agent` must verify the **SHA-256 digest** and the **Ed25519 signature** before updating and tests the new binary with `--self-test`.
+4. **Scheduled backups:** `AUTOCERT_BACKUP_SCHEDULE_HOURS` / `AUTOCERT_BACKUP_RETENTION_DAYS` control interval and retention. Backups are always AES-256-GCM encrypted (independent of field encryption), verified after writing; failures are logged and audited. Check or extract offline: `autocert-cli backup-verify <file.enc>` / `backup-extract <file.enc> <out.json>` (master key from `AUTOCERT_MASTER_KEY_FILE`).
+5. **Agent reload commands:** the agent only runs allow-listed reload commands (`systemctl reload/restart <unit>`, `nginx -s reload`, …); further exact commands via `AUTOCERT_AGENT_ALLOWED_RELOAD` (`;`-separated) on the agent.
 
 ---
 
