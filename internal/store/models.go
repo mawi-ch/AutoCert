@@ -134,6 +134,8 @@ type Certificate struct {
 	// RenewedByID zeigt auf das Nachfolgezertifikat; RevokeAt sperrt das ersetzte Zertifikat zu diesem Zeitpunkt (superseded).
 	RenewedByID string     `json:"renewed_by_id,omitempty"`
 	RevokeAt    *time.Time `json:"revoke_at,omitempty"`
+	// Renewable wird nicht gespeichert, sondern nur für API-Antworten berechnet (scrubCert), da der Schlüssel dort fehlt.
+	Renewable bool `json:"renewable,omitempty"`
 }
 
 // ACMEServerAccount ist ein Konto eines Clients am internen ACME-Server bzw. Public-Proxy (RFC 8555 §7.3).

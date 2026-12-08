@@ -111,4 +111,5 @@ export default {
   newPublic: "Öffentlich bestellen",
   newPublicHint: "Let's Encrypt oder andere ACME-CA, per DNS-01",
   newImportHint: "Vorhandenes Zertifikat (.pfx oder PEM) übernehmen",
+  filterExpiring: "Läuft bald ab (≤ 21 Tage)",
 } as const;

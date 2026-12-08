@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Handle expiring certificates faster:** a filter “Expiring soon (≤ 21 days)” in the certificate list (`#/vault/expiring`), which the dashboard tiles “Expiry warning” and “Critical” now open. Renewable certificates that expire soon get a “Renew” button in the list (opens the detail view with the revocation delay). The API certificate list now includes `renewable`. “Connect a target or agent” counts as one step in both setup tracks; Escape closes the “New certificate” menu.
+
 ---
 
 ## [0.9.6-alpha] – 2026-12-08

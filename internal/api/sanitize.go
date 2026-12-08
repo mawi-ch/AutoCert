@@ -2,6 +2,7 @@ package api
 
 import (
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -32,6 +33,7 @@ func scrubCert(cert *store.Certificate) *store.Certificate {
 		return nil
 	}
 	c := *cert
+	c.Renewable = scheduler.Renewable(cert)
 	c.PrivateKeySealed = nil
 	return &c
 }

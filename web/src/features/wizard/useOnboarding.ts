@@ -70,7 +70,9 @@ export function useOnboarding(): {
         const key = `${track}:${step}`;
         const next = skip
           ? [...new Set([...cur, key])]
-          : cur.filter((k) => k !== key);
+          : cur.filter(
+              (k) => k !== key && !(step === "deploy" && k.endsWith(":deploy")),
+            );
         localStorage.setItem(skippedKey, JSON.stringify(next));
         return next;
       });
@@ -248,7 +250,11 @@ export function useOnboarding(): {
       ...tr,
       steps: tr.steps.map((s) => ({
         ...s,
-        skipped: !s.done && skipped.includes(`${tr.id}:${s.id}`),
+        // "deploy" steht in beiden Spuren und ist derselbe Schritt: einmal überspringen gilt für beide.
+        skipped:
+          !s.done &&
+          (skipped.includes(`${tr.id}:${s.id}`) ||
+            (s.id === "deploy" && skipped.some((k) => k.endsWith(":deploy")))),
       })),
     }));
   return { tracks, refresh, setSkipped };

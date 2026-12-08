@@ -7,6 +7,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Geändert
+- **Ablaufende Zertifikate schneller erledigen:** Filter „Läuft bald ab (≤ 21 Tage)“ in der Zertifikatsliste (`#/vault/expiring`), auf den die Dashboard-Kacheln „Ablauf-Warnung“ und „Kritisch“ führen. Bald ablaufende, erneuerbare Zertifikate haben in der Liste eine Schaltfläche „Erneuern“ (öffnet die Detailansicht mit der Sperrfrist). Die Zertifikatsliste der API liefert dafür `renewable` mit. „Zielsystem oder Agent anbinden“ gilt in beiden Einrichtungsspuren als ein Schritt; Escape schliesst das Menü „Neues Zertifikat“.
+
 ---
 
 ## [0.9.6-alpha] – 2026-12-08

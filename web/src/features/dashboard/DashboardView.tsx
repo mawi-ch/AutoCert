@@ -119,7 +119,7 @@ export function DashboardView() {
           label={t("dashboard.expiringWarning21d")}
           value={summary?.expiring_warning ?? 0}
           tone="text-amber-400"
-          onClick={() => navigate("vault")}
+          onClick={() => navigate("vault", "expiring")}
         />
         <Stat
           label={t("dashboard.criticalMismatch")}
@@ -128,7 +128,7 @@ export function DashboardView() {
             (summary?.unhealthy_targets ?? 0)
           }
           tone="text-rose-500"
-          onClick={() => navigate("vault")}
+          onClick={() => navigate("vault", "expiring")}
         />
         <Stat
           label={t("dashboard.internalCasSubCas")}

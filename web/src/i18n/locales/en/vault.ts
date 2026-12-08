@@ -113,6 +113,7 @@ const vault: Messages["vault"] = {
   newPublic: "Order publicly",
   newPublicHint: "Let's Encrypt or another ACME CA, via DNS-01",
   newImportHint: "Take over an existing certificate (.pfx or PEM)",
+  filterExpiring: "Expiring soon (≤ 21 days)",
 };
 
 export default vault;
