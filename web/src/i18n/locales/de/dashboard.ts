@@ -36,4 +36,7 @@ export default {
   stepCrlBase: "Öffentliche CRL-Basis-URL festlegen",
   stepTestCert: "Testzertifikat ausstellen",
   stepAlerting: "Alarmierung einrichten",
+  trackBasic: "Grundeinrichtung",
+  stepAddress: "Server-Adresse festlegen",
+  stepModules: "Module wählen",
 } as const;

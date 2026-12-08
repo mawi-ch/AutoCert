@@ -79,7 +79,7 @@ export function PkiRootTab() {
         {sysSettings && !crlBaseConfigured(sysSettings.public_crl_base_url) && (
           <p role="note" className="mb-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100">
             {t("wizard.crlBaseLocalhost")}{" "}
-            <button type="button" onClick={() => navigate("wizard", "internal/0")} className="underline font-semibold cursor-pointer">
+            <button type="button" onClick={() => navigate("wizard", "basic/1")} className="underline font-semibold cursor-pointer">
               {t("dashboard.stepCrlBase")}
             </button>
           </p>

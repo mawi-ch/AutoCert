@@ -1,6 +1,9 @@
 package api
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestInputValidation(t *testing.T) {
 	e := newRBACEnv(t)
@@ -53,5 +56,33 @@ func TestInputValidation(t *testing.T) {
 	}
 	if code, _ := e.do("pki", "POST", "/api/v1/pki/root-ca", root(nil)); code != 400 {
 		t.Errorf("doppelter Slug: erwartet 400, erhalten %d", code)
+	}
+}
+
+func TestModuleOffNeedsNoValidCerts(t *testing.T) {
+	e := newRBACEnv(t)
+	put := func(pki bool) (int, string) {
+		_, body := e.do("super", "GET", "/api/v1/system/settings", nil)
+		var s map[string]any
+		if err := json.Unmarshal([]byte(body), &s); err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range map[string]string{"admin_listen_addr": ":8443", "enroll_listen_addr": ":8444", "crl_listen_addr": ":8080", "win_ca_listen_addr": ":8445", "agent_listen_addr": ":8446"} {
+			s[k] = v
+		}
+		s["internal_pki_enabled"] = pki
+		return e.do("super", "PUT", "/api/v1/system/settings", s)
+	}
+	if code, body := put(false); code != 409 {
+		t.Fatalf("PKI mit gültigem Zertifikat ausgeschaltet: %d %s", code, body)
+	}
+	if code, body := e.do("pki", "POST", "/api/v1/certificates/"+e.certID+"/revoke", map[string]any{"reason": 4}); code != 200 {
+		t.Fatalf("Sperren: %d %s", code, body)
+	}
+	if code, body := put(false); code != 200 {
+		t.Fatalf("PKI ohne gültige Zertifikate nicht ausschaltbar: %d %s", code, body)
+	}
+	if code, _ := e.do("pki", "POST", "/api/v1/pki/root-ca", map[string]any{"slug": "x-root"}); code != 503 {
+		t.Errorf("ausgeschaltete PKI nimmt Anfragen an: %d", code)
 	}
 }

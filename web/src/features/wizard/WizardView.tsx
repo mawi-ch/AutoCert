@@ -18,7 +18,8 @@ import { ClientAccessView } from "../client-access/ClientAccessView";
 import { useMonitoringState } from "../monitoring/useMonitoringState";
 import { MonitoringContext } from "../monitoring/MonitoringContext";
 import { AlertsTab } from "../monitoring/tabs/AlertsTab";
-import { crlBaseConfigured, useOnboarding, type Step, type StepId, type TrackId } from "./useOnboarding";
+import { Field } from "../../components/Field";
+import { crlBaseConfigured, hostConfigured, modulesReviewedKey, useOnboarding, type Step, type StepId, type TrackId } from "./useOnboarding";
 
 const card = "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
@@ -56,22 +57,37 @@ function AlertingStep() {
   );
 }
 
-/** CRL-/OCSP-/AIA-Basis-URL: steht in jedem Zertifikat, deshalb vor der ersten CA setzen. Speichern nur als Superadmin. */
-function CrlBaseStep({ onSaved }: { onSaved: () => void }) {
+/** Grundeinrichtung: Server-Adresse, CRL-/OCSP-Basis-URL und Module. Speichert über die Systemeinstellungen (nur Superadmin). */
+function BasicStep({ id, onSaved }: { id: "address" | "crlBase" | "modules"; onSaved: () => void }) {
   const { t } = useI18n();
   const { sysSettings, setSysSettings, busy, setBusy, pushToast } = useApp();
-  const [url, setUrl] = useState(sysSettings?.public_crl_base_url ?? "");
+  const host = sysSettings && hostConfigured(sysSettings.base_domain) ? sysSettings.base_domain : "";
+  const [address, setAddress] = useState(host);
+  // Vorschlag aus der Server-Adresse, solange die CRL-Basis noch auf localhost zeigt.
+  const [url, setUrl] = useState(
+    sysSettings && crlBaseConfigured(sysSettings.public_crl_base_url) ? sysSettings.public_crl_base_url : host ? `http://${host}:8080` : ""
+  );
+  const [pkiOn, setPkiOn] = useState(sysSettings?.internal_pki_enabled ?? true);
+  const [acmeOn, setAcmeOn] = useState(sysSettings?.public_acme_enabled ?? true);
   if (!sysSettings) return <p className="text-sm">{t("wizard.crlBaseAskSuperadmin")}</p>;
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (!sysSettings) return;
+    const patch: Partial<SystemSettingsItem> =
+      id === "address"
+        ? { base_domain: address.trim() }
+        : id === "crlBase"
+          ? { public_crl_base_url: url.trim() }
+          : { internal_pki_enabled: pkiOn, public_acme_enabled: acmeOn };
     setBusy(true);
     try {
       const out = await apiRequest<{ settings: SystemSettingsItem }>("/api/v1/system/settings", {
         method: "PUT",
-        body: { ...sysSettings, public_crl_base_url: url.trim() },
+        body: { ...sysSettings, ...patch },
       });
       setSysSettings(out.settings);
-      pushToast("ok", t("wizard.crlBaseSaved"));
+      if (id === "modules") localStorage.setItem(modulesReviewedKey, "1");
+      pushToast("ok", t("wizard.settingsSaved"));
       onSaved();
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -79,20 +95,46 @@ function CrlBaseStep({ onSaved }: { onSaved: () => void }) {
       setBusy(false);
     }
   }
+  const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono";
+  const check = "flex items-start gap-2.5 text-sm cursor-pointer";
   return (
     <form onSubmit={save} className={`${card} space-y-3 max-w-2xl`}>
-      <label className="block text-xs font-medium">
-        <span className="block mb-1">{t("wizard.crlBaseLabel")}</span>
-        <input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          required
-          type="url"
-          placeholder={`http://pki.${sysSettings.base_domain || "example.com"}:8080`}
-          className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-        />
-      </label>
-      {!crlBaseConfigured(url) && <p className="text-xs text-amber-700 dark:text-amber-300">{t("wizard.crlBaseLocalhost")}</p>}
+      {id === "address" && (
+        <>
+          <Field label={t("wizard.addressLabel")} hint={t("wizard.addressHint")}>
+            <input value={address} onChange={(e) => setAddress(e.target.value)} required placeholder={t("wizard.addressPlaceholder")} className={input} />
+          </Field>
+          {!hostConfigured(address) && <p className="text-xs text-amber-700 dark:text-amber-300">{t("wizard.addressLocalhost")}</p>}
+        </>
+      )}
+      {id === "crlBase" && (
+        <>
+          <Field label={t("wizard.crlBaseLabel")}>
+            <input value={url} onChange={(e) => setUrl(e.target.value)} required type="url" placeholder={`http://${host || "pki.example.com"}:8080`} className={input} />
+          </Field>
+          {!crlBaseConfigured(url) && <p className="text-xs text-amber-700 dark:text-amber-300">{t("wizard.crlBaseLocalhost")}</p>}
+        </>
+      )}
+      {id === "modules" && (
+        <fieldset className="space-y-3">
+          <legend className="text-xs font-medium mb-1">{t("wizard.modulesLegend")}</legend>
+          <label className={check}>
+            <input type="checkbox" checked={pkiOn} onChange={(e) => setPkiOn(e.target.checked)} className="mt-1" />
+            <span>
+              <span className="font-semibold">{t("common.internalCa")}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">{t("wizard.moduleInternalHint")}</span>
+            </span>
+          </label>
+          <label className={check}>
+            <input type="checkbox" checked={acmeOn} onChange={(e) => setAcmeOn(e.target.checked)} className="mt-1" />
+            <span>
+              <span className="font-semibold">{t("common.publicSslDns")}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">{t("wizard.modulePublicHint")}</span>
+            </span>
+          </label>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("wizard.modulesGuard")}</p>
+        </fieldset>
+      )}
       <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
         {t("wizard.crlBaseSave")}
       </button>
@@ -116,7 +158,9 @@ export function WizardView() {
     dns: t("wizard.helpDns"),
     order: t("wizard.helpOrder"),
     deploy: t("wizard.helpDeploy"),
+    address: t("wizard.helpAddress"),
     crlBase: t("wizard.helpCrlBase"),
+    modules: t("wizard.helpModules"),
     root: t("wizard.helpRoot"),
     subCa: t("wizard.helpSubCa"),
     clientAccess: t("wizard.helpClientAccess"),
@@ -132,8 +176,10 @@ export function WizardView() {
         return <PublicAcmeStep><DnsProvidersTab /></PublicAcmeStep>;
       case "order":
         return <PublicAcmeStep><OrderCertificateTab /></PublicAcmeStep>;
+      case "address":
       case "crlBase":
-        return <CrlBaseStep onSaved={refresh} />;
+      case "modules":
+        return <BasicStep key={s.id} id={s.id} onSaved={refresh} />;
       case "root":
         return <PkiStep><PkiRootTab /></PkiStep>;
       case "subCa":

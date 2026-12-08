@@ -3,8 +3,10 @@ package api
 import (
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
@@ -19,7 +21,8 @@ func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, clai
 		stored.EnrollListenAddr != p.Cfg.EnrollListenAddr ||
 		stored.CRLListenAddr != p.Cfg.CRLListenAddr ||
 		stored.WinCAListenAddr != p.Cfg.WinCAListenAddr ||
-		stored.AgentListenAddr != p.defaultSystemSettings().AgentListenAddr
+		stored.AgentListenAddr != p.defaultSystemSettings().AgentListenAddr ||
+		stored.BaseDomain != p.Cfg.BaseDomain // ACME-URLs und TLS-Zertifikat werden beim Start gebildet
 	writeJSON(w, http.StatusOK, map[string]any{
 		"restart_required":      restartRequired,
 		"base_domain":           p.Cfg.BaseDomain,
@@ -92,6 +95,11 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
+	req.BaseDomain = strings.ToLower(strings.TrimSpace(req.BaseDomain))
+	if req.BaseDomain != "localhost" && !validHostname(req.BaseDomain, false) && net.ParseIP(req.BaseDomain) == nil {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.san_invalid", req.BaseDomain)
+		return
+	}
 	for _, addr := range []string{req.AdminListenAddr, req.EnrollListenAddr, req.CRLListenAddr, req.WinCAListenAddr, req.AgentListenAddr} {
 		if strings.TrimSpace(addr) == "" || !strings.Contains(addr, ":") {
 			p.fail(w, r, http.StatusBadRequest, "msg.api.listener_addr_invalid")
@@ -142,11 +150,29 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	req.RevokeReplacedAfterDays = min(max(req.RevokeReplacedAfterDays, 0), 365)
 
 	prev := p.Repo.GetSystemSettings(p.defaultSystemSettings())
+	// Ein Modul lässt sich nur ausschalten, solange es keine gültigen Zertifikate ausgestellt hat (sonst fehlen Erneuerung und Sperrung).
+	for _, m := range []struct {
+		off    bool
+		key    string
+		source func(string) bool
+	}{
+		{prev.InternalPKIEnabled && !req.InternalPKIEnabled, "msg.api.module_in_use_pki", func(s string) bool { return s == "internal_ca" || s == "ad_autoenroll" }},
+		{prev.PublicACMEEnabled && !req.PublicACMEEnabled, "msg.api.module_in_use_acme", func(s string) bool { return s == "public_acme" }},
+	} {
+		if !m.off {
+			continue
+		}
+		if n := p.validCertCount(m.source); n > 0 {
+			p.fail(w, r, http.StatusConflict, m.key, n)
+			return
+		}
+	}
 	restartRequired := prev.AdminListenAddr != req.AdminListenAddr ||
 		prev.EnrollListenAddr != req.EnrollListenAddr ||
 		prev.CRLListenAddr != req.CRLListenAddr ||
 		prev.WinCAListenAddr != req.WinCAListenAddr ||
-		prev.AgentListenAddr != req.AgentListenAddr
+		prev.AgentListenAddr != req.AgentListenAddr ||
+		prev.BaseDomain != req.BaseDomain
 
 	super := store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
 	if err := p.Repo.UpdateSystemSettings(super, req); err != nil {
@@ -154,7 +180,6 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 		return
 	}
 	p.Cfg.WinCAEnabled = req.WinCAEnabled
-	p.Cfg.BaseDomain = strings.TrimSpace(req.BaseDomain)
 	p.Cfg.PublicCRLBaseURL = strings.TrimSpace(req.PublicCRLBaseURL)
 	if p.PKI != nil {
 		p.PKI.SetPublicCRLBaseURL(p.Cfg.PublicCRLBaseURL)
@@ -182,6 +207,17 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 		"settings":         p.Repo.GetSystemSettings(p.defaultSystemSettings()),
 		"restart_required": restartRequired,
 	})
+}
+
+// validCertCount zählt mandantenübergreifend nicht gesperrte, nicht abgelaufene Zertifikate der passenden Quellen.
+func (p *Platform) validCertCount(source func(string) bool) int {
+	now, n := time.Now(), 0
+	for _, c := range p.Repo.ListCertificates(store.AccessScope{IsSuperAdmin: true}) {
+		if source(c.SourceType) && c.RevokedAt == nil && c.Status != "revoked" && c.NotAfter.After(now) {
+			n++
+		}
+	}
+	return n
 }
 
 func (p *Platform) handleSchedulerStatus(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {

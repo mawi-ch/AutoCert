@@ -72,10 +72,15 @@ func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Reposi
 	return nil
 }
 
+// ensureServerTLSCert erzeugt ein selbstsigniertes Serverzertifikat, wenn keines da ist oder das selbst erzeugte
+// den Servernamen nicht enthält (z. B. nach Änderung der Server-Adresse). Eigene Zertifikate bleiben unangetastet.
 func ensureServerTLSCert(certPath, keyPath, baseDomain string) error {
-	if _, err := os.Stat(certPath); err == nil {
-		if _, kErr := os.Stat(keyPath); kErr == nil {
-			return nil
+	if _, err := os.Stat(keyPath); err == nil {
+		if raw, cErr := os.ReadFile(certPath); cErr == nil {
+			if !bootstrapCertNeedsRenewal(raw, baseDomain) {
+				return nil
+			}
+			log.Printf("[TLS] Selbst erzeugtes Serverzertifikat enthält %q nicht – wird neu erzeugt", baseDomain)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(certPath), 0o700); err != nil {
@@ -85,8 +90,13 @@ func ensureServerTLSCert(certPath, keyPath, baseDomain string) error {
 	if err != nil {
 		return err
 	}
+	// Zufällige Seriennummer: Browser lehnen gleiche Aussteller/Seriennummer bei neu erzeugtem Zertifikat ab.
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 127))
+	if err != nil {
+		return err
+	}
 	tmpl := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
+		SerialNumber: serial,
 		Subject:      pkix.Name{CommonName: baseDomain, Organization: []string{"AutoCert Bootstrap TLS"}},
 		DNSNames:     []string{baseDomain, "localhost"},
 		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
@@ -107,4 +117,18 @@ func ensureServerTLSCert(certPath, keyPath, baseDomain string) error {
 		return err
 	}
 	return os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600)
+}
+
+// bootstrapCertNeedsRenewal: nur das von AutoCert selbst erzeugte Zertifikat (Organisation "AutoCert Bootstrap TLS")
+// wird ersetzt, wenn ihm der Servername fehlt; alles andere gilt als vom Betreiber hinterlegt.
+func bootstrapCertNeedsRenewal(certPEM []byte, baseDomain string) bool {
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		return false
+	}
+	c, err := x509.ParseCertificate(block.Bytes)
+	if err != nil || len(c.Subject.Organization) != 1 || c.Subject.Organization[0] != "AutoCert Bootstrap TLS" {
+		return false
+	}
+	return baseDomain != "" && c.VerifyHostname(baseDomain) != nil
 }

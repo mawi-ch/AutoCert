@@ -77,6 +77,8 @@ var en = map[string]string{
 	"msg.api.user_not_found":                    "User not found",
 	"msg.api.agent_binary_unknown":              "Unknown agent binary",
 	"msg.api.pki_module_disabled":               "The internal PKI module is disabled in the system settings",
+	"msg.api.module_in_use_pki":                 "The internal PKI cannot be switched off: it has issued %d valid certificates. Revoke them or let them expire.",
+	"msg.api.module_in_use_acme":                "Public ACME cannot be switched off: %d valid certificates would no longer be renewed. Revoke them or let them expire.",
 	"msg.api.acme_module_disabled":              "The public ACME / DNS-01 module is disabled in the system settings",
 	"msg.api.scheduler_unavailable":             "Scheduler not initialized",
 	"msg.api.login_locked":                      "Account or source IP temporarily locked due to too many failed attempts",

@@ -248,6 +248,9 @@ func (s *Server) source(caSlug string) (*acmeSource, *acmeErr) {
 		}
 		return &acmeSource{slug: caSlug, tenantID: dp.TenantID, id: dp.ID, proxy: true, open: dp.ACMEOpenAccess}, nil
 	}
+	if !s.repo.IsInternalPKIEnabled() {
+		return nil, newErr(http.StatusServiceUnavailable, "serverInternal", "Modul Interne PKI ist deaktiviert")
+	}
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
 	if err != nil || ca.Status != "active" {
 		return nil, newErr(http.StatusNotFound, "malformed", "Sub-CA nicht gefunden oder nicht aktiv")

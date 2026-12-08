@@ -3,6 +3,7 @@ import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { RestartHint } from "../../components/RestartHint";
 import { useOnboarding } from "../wizard/useOnboarding";
+import { LocalhostHint } from "../wizard/LocalhostHint";
 
 const card = "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
@@ -40,6 +41,7 @@ export function DashboardView() {
   return (
     <>
       <RestartHint />
+      <LocalhostHint />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight break-words">
@@ -88,7 +90,7 @@ export function DashboardView() {
           >
             <div className="h-full bg-sky-500 transition-all" style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
           </div>
-          <div className="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
             {tracks.map((tr) => {
               const next = tr.steps.find((s) => !s.done);
               return (

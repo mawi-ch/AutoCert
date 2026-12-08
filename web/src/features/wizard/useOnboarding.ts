@@ -5,6 +5,8 @@ import type { TabKey } from "../../app/types";
 import { useI18n } from "../../i18n";
 
 export type StepId =
+  | "address"
+  | "modules"
   | "account"
   | "dns"
   | "order"
@@ -16,7 +18,7 @@ export type StepId =
   | "testCert"
   | "mfa"
   | "alerting";
-export type TrackId = "public" | "internal" | "security";
+export type TrackId = "basic" | "public" | "internal" | "security";
 export interface Step {
   id: StepId;
   done: boolean;
@@ -33,11 +35,15 @@ export interface Track {
 
 /** Die CRL-Basis-URL ist eingerichtet, sobald sie nicht mehr auf localhost zeigt. */
 export const crlBaseConfigured = (url?: string) => !!url && !/\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url);
+/** Die Server-Adresse ist eingerichtet, sobald Clients sie auflösen können (nicht localhost). */
+export const hostConfigured = (host?: string) => !!host && !/^(localhost|127\.0\.0\.1|::1)$/i.test(host.trim());
+/** Den Modul-Schritt gibt es nicht als Einstellung; "erledigt" merkt sich der Browser nach dem Speichern. */
+export const modulesReviewedKey = "autocert.modulesReviewed";
 
 /** Schnellstart-Spuren mit Erledigt-Status; gemeinsam für Dashboard und Assistent. */
 export function useOnboarding(): { tracks: Track[]; refresh: () => void } {
   const { t } = useI18n();
-  const { me, sysSettings, selectedTenantId, cas, certs, targets } = useApp();
+  const { me, sys, sysSettings, selectedTenantId, cas, certs, targets } = useApp();
   // Mengen, die nur das Onboarding braucht; Fehler (z. B. fehlende Rechte) lassen den Schritt einfach offen.
   const [counts, setCounts] = useState({ accounts: 0, providers: 0, eab: 0, alerting: false });
   const refresh = useCallback(() => {
@@ -57,8 +63,19 @@ export function useOnboarding(): { tracks: Track[]; refresh: () => void } {
 
   const deployed = targets.length > 0;
   const subCaActive = cas.some((c) => c.ca_type !== "root" && c.status === "active");
-  const tracks: Track[] = [
-    {
+  const modules = sysSettings ?? sys?.modules;
+  const all: (Track | false)[] = [
+    // Nur Superadmins können die Grundeinrichtung speichern; andere sehen sie nicht.
+    !!sysSettings && {
+      id: "basic",
+      title: t("dashboard.trackBasic"),
+      steps: [
+        { id: "address", done: hostConfigured(sysSettings.base_domain), label: t("dashboard.stepAddress"), tab: "system" },
+        { id: "crlBase", done: crlBaseConfigured(sysSettings.public_crl_base_url), label: t("dashboard.stepCrlBase"), tab: "system" },
+        { id: "modules", done: localStorage.getItem(modulesReviewedKey) === "1", label: t("dashboard.stepModules"), tab: "system" },
+      ],
+    },
+    modules?.public_acme_enabled !== false && {
       id: "public",
       title: t("dashboard.trackPublic"),
       steps: [
@@ -68,11 +85,10 @@ export function useOnboarding(): { tracks: Track[]; refresh: () => void } {
         { id: "deploy", done: deployed, label: t("dashboard.stepDeploy"), tab: "targets" },
       ],
     },
-    {
+    modules?.internal_pki_enabled !== false && {
       id: "internal",
       title: t("dashboard.trackInternal"),
       steps: [
-        { id: "crlBase", done: crlBaseConfigured(sysSettings?.public_crl_base_url), label: t("dashboard.stepCrlBase"), tab: "system" },
         { id: "root", done: cas.some((c) => c.ca_type === "root"), label: t("dashboard.stepRoot"), tab: "pki", sub: "root" },
         { id: "subCa", done: subCaActive, label: t("dashboard.stepSubCa"), tab: "pki", sub: "sub" },
         {
@@ -94,5 +110,6 @@ export function useOnboarding(): { tracks: Track[]; refresh: () => void } {
       ],
     },
   ];
+  const tracks = all.filter((tr): tr is Track => !!tr);
   return { tracks, refresh };
 }

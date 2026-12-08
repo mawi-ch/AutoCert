@@ -38,6 +38,9 @@ const dashboard: Messages["dashboard"] = {
   stepCrlBase: "Set the public CRL base URL",
   stepTestCert: "Issue a test certificate",
   stepAlerting: "Set up alerting",
+  trackBasic: "Basic setup",
+  stepAddress: "Set the server address",
+  stepModules: "Choose modules",
 };
 
 export default dashboard;

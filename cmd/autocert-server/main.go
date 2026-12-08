@@ -102,10 +102,6 @@ func runServer(ctx context.Context) {
 		log.Fatalf("Bootstrap Fehler: %v", err)
 	}
 
-	if err := ensureServerTLSCert(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.BaseDomain); err != nil {
-		log.Fatalf("TLS-Bootstrap Fehler: %v", err)
-	}
-
 	if cfg.WinCAEnabled && !repo.IsWinCAEnabled() {
 		_ = repo.SetWinCAEnabled(store.AccessScope{IsSuperAdmin: true, Actor: "env"}, true)
 	}
@@ -135,6 +131,10 @@ func runServer(ctx context.Context) {
 	}
 	cfg.BaseDomain = persistedSys.BaseDomain
 	cfg.PublicCRLBaseURL = persistedSys.PublicCRLBaseURL
+	// Nach den gespeicherten Einstellungen: die in der GUI gesetzte Server-Adresse muss im TLS-Zertifikat stehen.
+	if err := ensureServerTLSCert(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.BaseDomain); err != nil {
+		log.Fatalf("TLS-Bootstrap Fehler: %v", err)
+	}
 	cfg.WinCAEnabled = persistedSys.WinCAEnabled
 	if persistedSys.RateLimitRPS > 0 {
 		cfg.RateLimitRPS = persistedSys.RateLimitRPS

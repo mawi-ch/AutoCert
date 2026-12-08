@@ -11,6 +11,7 @@ import { VaultContext } from "../vault/VaultContext";
 import { VaultEabTab } from "../vault/tabs/VaultEabTab";
 import { AcmeSourceRow } from "./AcmeSourceRow";
 import { acmeBaseUrl } from "../../lib/acmeUrl";
+import { LocalhostHint } from "../wizard/LocalhostHint";
 
 const card = "p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
@@ -50,6 +51,7 @@ export function ClientAccessView() {
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">{t("app.clientAccessHint")}</p>
           </div>
+          <LocalhostHint />
 
           <section className={card} aria-labelledby="internal-acme-title">
             <h3 id="internal-acme-title" className="text-base font-bold">

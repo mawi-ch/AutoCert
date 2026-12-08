@@ -77,6 +77,8 @@ var de = map[string]string{
 	"msg.api.user_not_found":                    "Benutzer nicht gefunden",
 	"msg.api.agent_binary_unknown":              "Unbekanntes Agent-Binary",
 	"msg.api.pki_module_disabled":               "Das Modul „Interne PKI“ ist in den Systemeinstellungen deaktiviert",
+	"msg.api.module_in_use_pki":                 "Die interne PKI kann nicht ausgeschaltet werden: %d gültige Zertifikate wurden von ihr ausgestellt. Sperre sie oder lass sie ablaufen.",
+	"msg.api.module_in_use_acme":                "Öffentliches ACME kann nicht ausgeschaltet werden: %d gültige Zertifikate würden nicht mehr erneuert. Sperre sie oder lass sie ablaufen.",
 	"msg.api.acme_module_disabled":              "Das Modul „Öffentliche ACME / DNS-01“ ist in den Systemeinstellungen deaktiviert",
 	"msg.api.scheduler_unavailable":             "Scheduler nicht initialisiert",
 	"msg.api.login_locked":                      "Konto oder Quell-IP vorübergehend wegen zu vieler Fehlversuche gesperrt",
