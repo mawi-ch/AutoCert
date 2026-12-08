@@ -36,6 +36,7 @@ var en = map[string]string{
 	"msg.api.pfx_base64_invalid":                "Invalid base64 PFX data",
 	"msg.api.listener_acl_invalid":              "Invalid listener IP ACL: %s",
 	"msg.api.invalid_json":                      "Invalid JSON format",
+	"msg.api.cert_metadata_too_long":            "Owner at most 200, notes at most 2000 characters",
 	"msg.api.crl_urls_invalid":                  "CRL URLs: at most 10 absolute http(s) URLs with a host or ldap URLs (max. 512 characters each)",
 	"msg.api.acme_open_access_invalid":          "ACME access without EAB needs at least one domain and a valid source network (CIDR); a selected account must belong to the tenant",
 	"msg.api.agent_cert_failed":                 "The mTLS client certificate could not be issued: %s",

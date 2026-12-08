@@ -91,6 +91,10 @@ const vault: Messages["vault"] = {
   sourceInternal: "Internal CA",
   sourceImported: "Imported",
   closeDetails: "Close details",
+  owner: "Owner",
+  notes: "Notes",
+  saveMeta: "Save notes",
+  metaSaved: "Notes saved",
 };
 
 export default vault;

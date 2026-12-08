@@ -98,6 +98,25 @@ func (r *Repository) SaveCertificate(scope AccessScope, cert *Certificate) error
 	return r.persistLocked()
 }
 
+// UpdateCertificateMetadata ändert nur Verantwortliche und Notiz – unter Lock, damit parallele Erneuerungen nicht überschrieben werden.
+func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner, notes string) (*Certificate, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, ok := r.state.Certificates[certID]
+	if !ok {
+		return nil, i18n.New("msg.store.cert_not_found")
+	}
+	if err := AssertScope(scope, c.TenantID); err != nil {
+		return nil, err
+	}
+	c.Owner, c.Notes = owner, notes
+	if err := r.persistLocked(); err != nil {
+		return nil, err
+	}
+	cp := *c
+	return &cp, nil
+}
+
 func (r *Repository) GetCertificate(scope AccessScope, certID string) (*Certificate, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

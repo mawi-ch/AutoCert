@@ -21,7 +21,9 @@ export function VaultCertificatesTab() {
       c.name.toLowerCase().includes(q) ||
       c.common_name.toLowerCase().includes(q) ||
       (c.serial_number || "").toLowerCase().includes(q) ||
-      c.profile.toLowerCase().includes(q)
+      c.profile.toLowerCase().includes(q) ||
+      (c.owner || "").toLowerCase().includes(q) ||
+      (c.notes || "").toLowerCase().includes(q)
     );
   });
   const openCertDetails = (id: string) => navigate("vault", id);
@@ -75,7 +77,14 @@ export function VaultCertificatesTab() {
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {filteredCerts.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="py-3 font-semibold">{c.name}</td>
+                    <td className="py-3 font-semibold max-w-[16rem]">
+                      {c.name}
+                      {(c.owner || c.notes) && (
+                        <span className="block text-[11px] font-normal text-slate-500 truncate" title={c.notes}>
+                          {[c.owner, c.notes].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-3 font-mono text-xs text-sky-600 dark:text-sky-400">{c.common_name}</td>
                     <td className="py-3 text-xs">
                       <span className="font-mono">{c.source_type || "internal_ca"}</span> · {c.profile}

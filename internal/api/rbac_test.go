@@ -213,6 +213,23 @@ func TestRBACPermissionMatrix(t *testing.T) {
 	}
 }
 
+func TestCertificateMetadata(t *testing.T) {
+	e := newRBACEnv(t)
+	path := "/api/v1/certificates/" + e.certID
+	body := map[string]string{"owner": "Team Netz", "notes": "läuft auf FW01"}
+	for role, want := range map[string]int{"tauditor": 403, "deploy": 200, "gauditor": 403, "pki": 200, "tadmin": 200, "super": 200} {
+		if code, out := e.do(role, "PATCH", path, body); code != want {
+			t.Errorf("PATCH als %s: erwartet %d, erhalten %d (%s)", role, want, code, out)
+		}
+	}
+	if code, _ := e.do("pki", "PATCH", path, map[string]string{"notes": strings.Repeat("x", 2001)}); code != 400 {
+		t.Errorf("zu lange Notiz: erwartet 400, erhalten %d", code)
+	}
+	if _, out := e.do("tauditor", "GET", path, nil); !strings.Contains(out, `"notes":"läuft auf FW01"`) || strings.Contains(out, e.certKey) {
+		t.Errorf("Detail ohne Notiz oder mit Schlüssel: %s", out)
+	}
+}
+
 func TestRBACACMEOpenAccess(t *testing.T) {
 	e := newRBACEnv(t)
 	path := "/api/v1/pki/cas/" + e.subID + "/acme-access"

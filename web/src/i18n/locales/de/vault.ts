@@ -89,4 +89,8 @@ export default {
   sourceInternal: "Interne CA",
   sourceImported: "Importiert",
   closeDetails: "Details schliessen",
+  owner: "Verantwortlich",
+  notes: "Notiz",
+  saveMeta: "Notiz speichern",
+  metaSaved: "Notiz gespeichert",
 } as const;

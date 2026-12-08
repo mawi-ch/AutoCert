@@ -124,6 +124,8 @@ export interface CertItem {
   cert_pem?: string;
   chain_pem?: string;
   has_private_key?: boolean;
+  owner?: string;
+  notes?: string;
 }
 
 export interface EABTokenItem {

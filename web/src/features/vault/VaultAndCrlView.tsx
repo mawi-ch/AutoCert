@@ -8,6 +8,7 @@ import { useCan } from "../../lib/permissions";
 import { Props, triggerDownloadFromBase64, useVaultState } from "./useVaultState";
 import { VaultCertificatesTab } from "./tabs/VaultCertificatesTab";
 import { VaultContext } from "./VaultContext";
+import { CertMetaForm } from "./CertMetaForm";
 
 export default function VaultAndCrlView(props: Props) {
   const { t } = useI18n();
@@ -205,6 +206,8 @@ export default function VaultAndCrlView(props: Props) {
                   </strong>
                 </div>
               </div>
+
+              <CertMetaForm key={selectedCert.id} cert={selectedCert} onSaved={setSelectedCert} />
 
               {/* Public PEM Downloads */}
               <div className="flex flex-wrap gap-2.5">

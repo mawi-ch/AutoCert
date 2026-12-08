@@ -135,6 +135,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/certificates", p.withAuth(auth.PermReadTenant, p.handleListCerts))
 	mux.HandleFunc("GET /api/v1/certificates/{id}", p.withAuth(auth.PermReadTenant, p.handleGetCertificateDetail))
+	mux.HandleFunc("PATCH /api/v1/certificates/{id}", p.withAuth(auth.PermIssueCert, p.handleUpdateCertificateMetadata))
 	mux.HandleFunc("POST /api/v1/certificates/public", p.withAuth(auth.PermIssueCert, p.handleOrderPublicCertificate))
 	mux.HandleFunc("POST /api/v1/certificates/internal", p.withAuth(auth.PermIssueCert, p.handleIssueInternalCert))
 	mux.HandleFunc("POST /api/v1/certificates/import", p.withAuth(auth.PermIssueCert, p.handleImportCertificate))

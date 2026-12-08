@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
@@ -65,7 +66,32 @@ func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Req
 		"cert_pem":          cert.CertPEM,
 		"chain_pem":         cert.ChainPEM,
 		"has_private_key":   cert.PrivateKeySealed != nil,
+		"owner":             cert.Owner,
+		"notes":             cert.Notes,
 	})
+}
+
+func (p *Platform) handleUpdateCertificateMetadata(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Owner string `json:"owner"`
+		Notes string `json:"notes"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+		return
+	}
+	req.Owner, req.Notes = strings.TrimSpace(req.Owner), strings.TrimSpace(req.Notes)
+	if utf8.RuneCountInString(req.Owner) > 200 || utf8.RuneCountInString(req.Notes) > 2000 {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.cert_metadata_too_long")
+		return
+	}
+	cert, err := p.Repo.UpdateCertificateMetadata(scope, r.PathValue("id"), req.Owner, req.Notes)
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	p.Audit.Record(cert.TenantID, claims.Username, r.RemoteAddr, "cert.metadata_updated", "certificate", cert.ID, map[string]string{"owner": cert.Owner})
+	writeJSON(w, http.StatusOK, scrubCert(cert))
 }
 
 func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
