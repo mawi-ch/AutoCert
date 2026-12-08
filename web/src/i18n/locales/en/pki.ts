@@ -122,6 +122,7 @@ const pki: Messages["pki"] = {
   fieldValidityDays: "Validity (days, 1–{max})",
   fieldSanIps: "IP addresses (SAN), optional",
   fieldSanEmails: "Email addresses (SAN), optional",
+  codeSigningHint: "For signed scripts and programs (Authenticode, PowerShell). Use the publisher as common name, e.g. “Company Ltd IT”. Windows only trusts the signature if the root CA is distributed to the devices (GPO/Intune); SmartScreen reputation requires a public code signing certificate.",
 };
 
 export default pki;

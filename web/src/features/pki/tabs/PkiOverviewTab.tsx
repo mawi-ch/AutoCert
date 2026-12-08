@@ -187,8 +187,10 @@ export function PkiOverviewTab() {
                 <option value="exchange_mail">Microsoft Exchange</option>
                 <option value="nps_radius">Windows NPS (RADIUS 802.1X)</option>
                 <option value="tls_client">TLS Client (Agent mTLS)</option>
+                <option value="code_signing">Code Signing (Authenticode)</option>
               </select>
             </Field>
+            {certProfile === "code_signing" && <p className="sm:col-span-2 text-[11px] text-slate-500 dark:text-slate-400">{t("pki.codeSigningHint")}</p>}
             <Field label={t("pki.fieldCommonName")}>
               <input placeholder={t("pki.commonNameFqdnE")} value={certCN} onChange={(e) => setCertCN(e.target.value)} required maxLength={64} className={`${pkiInput} font-mono`} />
             </Field>

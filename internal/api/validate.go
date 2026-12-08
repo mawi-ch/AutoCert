@@ -107,7 +107,7 @@ func validatePermittedDomains(in []string) *invalid {
 
 // profiles sind die Profile von pki.signEndEntity (leer = tls_server).
 var profiles = map[string]bool{"": true, "tls_server": true, "tls_client": true, "tls_server_client": true,
-	"domain_controller": true, "nps_radius": true, "exchange_mail": true}
+	"domain_controller": true, "nps_radius": true, "exchange_mail": true, "code_signing": true}
 
 // failInvalid antwortet 400 mit der übersetzten Meldung; true, wenn die Eingabe ungültig war.
 func (p *Platform) failInvalid(w http.ResponseWriter, r *http.Request, checks ...*invalid) bool {

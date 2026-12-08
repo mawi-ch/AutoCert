@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -55,6 +56,14 @@ func TestRateLimitMiddlewareReturns429WithRetryAfterAndIPv6Prefix(t *testing.T) 
 	}
 	if last.Code != http.StatusTooManyRequests || last.Header().Get("Retry-After") == "" {
 		t.Fatalf("erwartet 429 + Retry-After, erhalten %d", last.Code)
+	}
+	acme := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/acme/sub/new-order", nil)
+	req.RemoteAddr = "10.1.2.3:5555"
+	h.ServeHTTP(acme, req)
+	if acme.Code != http.StatusTooManyRequests || acme.Header().Get("Content-Type") != "application/problem+json" ||
+		!strings.Contains(acme.Body.String(), "urn:ietf:params:acme:error:rateLimited") {
+		t.Errorf("ACME: erwartet rateLimited-Problem, erhalten %d %s", acme.Code, acme.Body.String())
 	}
 
 	// Zwei Adressen im selben /64 teilen sich ein Kontingent (Angreifer rotiert sonst innerhalb seines Präfixes)

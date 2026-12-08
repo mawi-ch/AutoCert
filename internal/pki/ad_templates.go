@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
-	"math/big"
 	"strings"
 	"time"
 
@@ -104,7 +103,10 @@ func (e *Engine) SignADTemplateCSR(
 	if validityDays <= 0 {
 		validityDays = 365
 	}
-	serial, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120))
+	serial, err := randomSerial()
+	if err != nil {
+		return nil, nil, err
+	}
 	now := time.Now().UTC()
 	notAfter := now.AddDate(0, 0, validityDays)
 	if notAfter.After(caCert.NotAfter) {
@@ -153,7 +155,7 @@ func (e *Engine) SignADTemplateCSR(
 		IPAddresses:           csr.IPAddresses,
 		NotBefore:             now.Add(-2 * time.Minute),
 		NotAfter:              notAfter,
-		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		KeyUsage:              leafKeyUsage(csr.PublicKey),
 		ExtKeyUsage:           ekus,
 		UnknownExtKeyUsage:    unknownEKUs,
 		ExtraExtensions:       extraExts,

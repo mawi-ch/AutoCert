@@ -120,4 +120,5 @@ export default {
   fieldValidityDays: "Gültigkeit (Tage, 1–{max})",
   fieldSanIps: "IP-Adressen (SAN), optional",
   fieldSanEmails: "E-Mail-Adressen (SAN), optional",
+  codeSigningHint: "Für signierte Skripte und Programme (Authenticode, PowerShell). Als Common Name den Herausgeber angeben, z. B. „Firma AG IT“. Windows vertraut der Signatur nur, wenn die Root-CA auf den Geräten verteilt ist (GPO/Intune); SmartScreen-Reputation gibt es nur mit einem öffentlichen Code-Signing-Zertifikat.",
 } as const;

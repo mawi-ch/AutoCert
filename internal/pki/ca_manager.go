@@ -612,7 +612,8 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		return nil, nil, err
 	}
 
-	if len(sanDNS) == 0 && len(sanIPs) == 0 && cn != "" {
+	// Code-Signing-Zertifikate benennen einen Herausgeber, keinen Host.
+	if len(sanDNS) == 0 && len(sanIPs) == 0 && cn != "" && profile != "code_signing" {
 		sanDNS = []string{cn}
 	}
 
@@ -661,10 +662,13 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		CRLDistributionPoints: crlURLs,
 		OCSPServer:            ocspURLs,
 		IssuingCertificateURL: aiaURLs,
-		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		KeyUsage:              leafKeyUsage(pub),
 	}
 
 	switch profile {
+	case "code_signing":
+		tmpl.KeyUsage = x509.KeyUsageDigitalSignature
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning}
 	case "tls_client":
 		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
 	case "tls_server_client":
@@ -772,9 +776,22 @@ func ParseCertPEM(certPEM string) (*x509.Certificate, error) {
 	return x509.ParseCertificate(block.Bytes)
 }
 
+// randomSerial liefert eine positive Seriennummer aus [1, 2^159-1]: nie 0 und höchstens 20 Oktette (RFC 5280 §4.1.2.2).
 func randomSerial() (*big.Int, error) {
-	limit := new(big.Int).Lsh(big.NewInt(1), 159)
-	return rand.Int(rand.Reader, limit)
+	limit := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 159), big.NewInt(1))
+	n, err := rand.Int(rand.Reader, limit)
+	if err != nil {
+		return nil, err
+	}
+	return n.Add(n, big.NewInt(1)), nil
+}
+
+// leafKeyUsage: KeyEncipherment nur für RSA-Schlüssel (RSA-Schlüsseltransport); ECDSA signiert nur (RFC 5480 §3).
+func leafKeyUsage(pub crypto.PublicKey) x509.KeyUsage {
+	if _, ok := pub.(*rsa.PublicKey); ok {
+		return x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment
+	}
+	return x509.KeyUsageDigitalSignature
 }
 
 func computeSubjectKeyID(pub crypto.PublicKey) ([]byte, error) {

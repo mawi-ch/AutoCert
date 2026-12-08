@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto"
 	"crypto/rand"
+	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -231,12 +232,21 @@ var oidOCSPBasic = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 1}
 var oidSHA256WithECDSA = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 2}
 var oidSHA256WithRSA = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 11}
 
+var (
+	oidOCSPNonce = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 2}
+	oidSHA1      = asn1.ObjectIdentifier{1, 3, 14, 3, 2, 26}
+	oidSHA256    = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 1}
+)
+
 type ocspRequestASN1 struct {
 	TBSRequest struct {
-		Version     int `asn1:"optional,explicit,tag:0,default:0"`
-		RequestList []struct {
-			ReqCert ocspCertIDASN1
+		Version       int           `asn1:"optional,explicit,tag:0,default:0"`
+		RequestorName asn1.RawValue `asn1:"optional,explicit,tag:1"`
+		RequestList   []struct {
+			ReqCert    ocspCertIDASN1
+			Extensions []pkix.Extension `asn1:"optional,explicit,tag:0"`
 		}
+		Extensions []pkix.Extension `asn1:"optional,explicit,tag:2"`
 	}
 }
 
@@ -266,6 +276,33 @@ type responseDataASN1 struct {
 	ResponderID asn1.RawValue
 	ProducedAt  time.Time `asn1:"generalized"`
 	Responses   []singleResponseASN1
+	Extensions  []pkix.Extension `asn1:"optional,explicit,tag:1"`
+}
+
+// ocspUnauthorized: Antwortstatus 6 (RFC 6960 §2.3) – die Anfrage betrifft nicht diese CA.
+var ocspUnauthorized = []byte{0x30, 0x03, 0x0a, 0x01, 0x06}
+
+// issuedBy prüft Name- und Schlüssel-Hash der CertID gegen die CA (SHA-1 oder SHA-256, RFC 6960 §4.1.1).
+func issuedBy(id ocspCertIDASN1, caCert *x509.Certificate) bool {
+	var spki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	if _, err := asn1.Unmarshal(caCert.RawSubjectPublicKeyInfo, &spki); err != nil {
+		return false
+	}
+	var name, key []byte
+	switch {
+	case id.HashAlgorithm.Algorithm.Equal(oidSHA1):
+		n, k := sha1.Sum(caCert.RawSubject), sha1.Sum(spki.PublicKey.RightAlign())
+		name, key = n[:], k[:]
+	case id.HashAlgorithm.Algorithm.Equal(oidSHA256):
+		n, k := sha256.Sum256(caCert.RawSubject), sha256.Sum256(spki.PublicKey.RightAlign())
+		name, key = n[:], k[:]
+	default:
+		return false
+	}
+	return bytes.Equal(name, id.IssuerNameHash) && bytes.Equal(key, id.IssuerKeyHash)
 }
 
 type singleResponseASN1 struct {
@@ -313,6 +350,31 @@ func (s *Service) HandleOCSPRequest(caSlug string, reqDER []byte) ([]byte, error
 	return der, nil
 }
 
+// ocspStatus: [0] IMPLICIT NULL = good, [1] IMPLICIT RevokedInfo = revoked, [2] IMPLICIT NULL = unknown.
+func (s *Service) ocspStatus(caID string, serial *big.Int, now time.Time) asn1.RawValue {
+	if serial == nil {
+		return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 2}
+	}
+	rec, err := s.repo.FindCertBySerial(caID, strings.ToUpper(hex.EncodeToString(serial.Bytes())))
+	if err != nil {
+		return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 2}
+	}
+	if rec.Status != "revoked" {
+		return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0}
+	}
+	revAt := now
+	if rec.RevokedAt != nil {
+		revAt = rec.RevokedAt.UTC()
+	}
+	// RevokedInfo ::= SEQUENCE { revocationTime GeneralizedTime, revocationReason [0] EXPLICIT CRLReason OPTIONAL }
+	info, _ := asn1.MarshalWithParams(revAt, "generalized")
+	if rec.RevocationReason > 0 {
+		reason, _ := asn1.MarshalWithParams(asn1.Enumerated(rec.RevocationReason), "explicit,tag:0")
+		info = append(info, reason...)
+	}
+	return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: info}
+}
+
 func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byte, error) {
 	signer, caCert, err := s.pki.OpenSubCASigner(ca)
 	if err != nil {
@@ -324,41 +386,27 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byt
 		return nil, errors.New("ungültige RFC-6960 OCSP-Anfrage")
 	}
 
-	certID := parsedReq.TBSRequest.RequestList[0].ReqCert
-	serialHex := strings.ToUpper(hex.EncodeToString(certID.SerialNumber.Bytes()))
-
 	now := time.Now().UTC()
 	next := now.Add(6 * time.Hour)
-
-	// CertStatus: [0] IMPLICIT NULL = good, [1] IMPLICIT RevokedInfo = revoked, [2] IMPLICIT NULL = unknown
-	var statusRaw asn1.RawValue
-	certRecord, findErr := s.repo.FindCertBySerial(ca.ID, serialHex)
-	if findErr != nil {
-		statusRaw = asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 2, IsCompound: false, Bytes: []byte{}}
-	} else if certRecord.Status == "revoked" {
-		revAt := now
-		if certRecord.RevokedAt != nil {
-			revAt = certRecord.RevokedAt.UTC()
+	// Alle Einträge der Liste beantworten; gehört einer nicht zu dieser CA, ist die ganze Anfrage "unauthorized".
+	var responses []singleResponseASN1
+	for _, r := range parsedReq.TBSRequest.RequestList {
+		if !issuedBy(r.ReqCert, caCert) {
+			return ocspUnauthorized, nil
 		}
-		revTimeDER, _ := asn1.MarshalWithParams(revAt, "generalized")
-		statusRaw = asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: revTimeDER}
-	} else {
-		statusRaw = asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: false, Bytes: []byte{}}
+		responses = append(responses, singleResponseASN1{CertID: r.ReqCert, CertStatus: s.ocspStatus(ca.ID, r.ReqCert.SerialNumber, now), ThisUpdate: now, NextUpdate: next})
 	}
-
-	// ResponderID byName [1] EXPLICIT Name
-	respID := asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: caCert.RawSubject}
 	tbs := responseDataASN1{
-		ResponderID: respID,
+		// ResponderID byName [1] EXPLICIT Name
+		ResponderID: asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: caCert.RawSubject},
 		ProducedAt:  now,
-		Responses: []singleResponseASN1{
-			{
-				CertID:     certID,
-				CertStatus: statusRaw,
-				ThisUpdate: now,
-				NextUpdate: next,
-			},
-		},
+		Responses:   responses,
+	}
+	// Nonce unverändert zurückgeben (RFC 8954), damit Clients Replays erkennen.
+	for _, ext := range parsedReq.TBSRequest.Extensions {
+		if ext.Id.Equal(oidOCSPNonce) {
+			tbs.Extensions = []pkix.Extension{{Id: oidOCSPNonce, Value: ext.Value}}
+		}
 	}
 	tbsDER, err := asn1.Marshal(tbs)
 	if err != nil {

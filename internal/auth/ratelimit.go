@@ -3,6 +3,7 @@ package auth
 import (
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -113,6 +114,13 @@ func RateLimitMiddleware(l *RateLimiter, listener string, mult float64, next htt
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !l.Allow(listener+"|"+clientKey(r), mult) {
 			w.Header().Set("Retry-After", "1")
+			if strings.HasPrefix(r.URL.Path, "/acme/") {
+				// ACME-Clients erwarten ein Problem-Dokument und warten dann gemäss Retry-After (RFC 8555 §6.6/§6.7).
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusTooManyRequests)
+				_, _ = w.Write([]byte(`{"type":"urn:ietf:params:acme:error:rateLimited","detail":"too many requests","status":429}`))
+				return
+			}
 			writeLocalizedError(w, r, http.StatusTooManyRequests, "msg.auth.rate_limited")
 			return
 		}

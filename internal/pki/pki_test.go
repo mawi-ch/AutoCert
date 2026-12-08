@@ -175,3 +175,49 @@ func TestResolveRevocationURLs(t *testing.T) {
 		t.Fatalf("Ersetzen falsch: %v %v %v", crl, ocsp, aia)
 	}
 }
+
+// KeyEncipherment nur bei RSA, Code-Signing ohne SAN und nur mit DigitalSignature, Seriennummer positiv.
+func TestKeyUsagePerAlgorithmAndCodeSigning(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	tenant, err := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "ku-test", "KU", "ku@test.ch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := store.AccessScope{TenantID: tenant.ID, Actor: "t"}
+	engine := pki.NewEngine(repo, vault, "http://crl.test")
+	root, err := engine.CreateRootCA(scope, tenant.ID, "ku-root", "KU Root", "KU", "ECDSA-P256", "RootOfflinePass#2026!", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := engine.CreateIssuingSubCAFromRoot(scope, tenant.ID, root.ID, "RootOfflinePass#2026!", "ku-sub", "KU Sub", "KU", "ECDSA-P256", 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := func(profile, cn, alg string) *x509.Certificate {
+		c, err := engine.IssueCertificate(scope, tenant.ID, sub.ID, cn, profile, cn, nil, nil, alg, 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		leaf, err := pki.ParseCertPEM(c.CertPEM)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if leaf.SerialNumber.Sign() <= 0 || len(leaf.SerialNumber.Bytes()) > 20 {
+			t.Errorf("%s: Seriennummer %x ausserhalb von 1..2^159-1", cn, leaf.SerialNumber)
+		}
+		return leaf
+	}
+	if ku := issue("tls_server", "ec.test", "ECDSA-P256").KeyUsage; ku != x509.KeyUsageDigitalSignature {
+		t.Errorf("ECDSA: KeyUsage %b, erwartet nur DigitalSignature", ku)
+	}
+	if ku := issue("tls_server", "rsa.test", "RSA-2048").KeyUsage; ku != x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment {
+		t.Errorf("RSA: KeyUsage %b, erwartet DigitalSignature|KeyEncipherment", ku)
+	}
+	cs := issue("code_signing", "KU IT Publisher", "RSA-2048")
+	if cs.KeyUsage != x509.KeyUsageDigitalSignature || len(cs.ExtKeyUsage) != 1 || cs.ExtKeyUsage[0] != x509.ExtKeyUsageCodeSigning || len(cs.DNSNames) != 0 {
+		t.Errorf("Code-Signing: KU %b, EKU %v, SAN %v", cs.KeyUsage, cs.ExtKeyUsage, cs.DNSNames)
+	}
+}

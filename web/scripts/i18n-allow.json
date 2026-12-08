@@ -83,6 +83,7 @@
   "Site-Relay",
   "Slug:",
   "TLS Client (Agent mTLS)",
+  "Code Signing (Authenticode)",
   "TLS Server",
   "TLS Server + Client (mTLS)",
   "TenantAdmin",
