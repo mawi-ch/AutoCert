@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- **Traceable public orders:** orders run as a background job with a step log in the web UI and the server log, including the CA's reason when validation fails; history of recent orders. Before the challenge, AutoCert waits until all authoritative name servers return the TXT. Challenge zones without a dot (browser-filled values like `admin`), a missing alias CNAME and names already covered by a wildcard are reported before ordering. DNS providers can be edited and tested without a CA ("Test DNS-01"). **Breaking:** `POST /api/v1/certificates/public` answers `202 {"job_id"}`; the result is at `GET /api/v1/acme-jobs/{id}`.
 - **Basic setup first:** a dedicated onboarding track asks for the server address, CRL/OCSP base URL and modules before public or internal certificates are set up; dashboard and client access warn while the address is `localhost`. **Breaking:** a changed server address (`base_domain`) only takes effect after a restart (`restart_required`); the self-generated TLS certificate is then recreated for the new name.
 - **Switchable modules:** internal PKI and public ACME can be switched off – but only while no valid certificates from that source exist (otherwise 409). With the PKI switched off, the internal ACME server answers 503.
 - **Root CA and sub-CA on separate pages** (`#/pki/root`, `#/pki/sub`); all CA and issuance forms have visible labels, units and help texts.

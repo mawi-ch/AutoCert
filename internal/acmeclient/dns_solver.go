@@ -38,28 +38,6 @@ func ResolveChallengeRecordName(domain, challengeAliasDomain string) string {
 	return fmt.Sprintf("_acme-challenge.%s.%s", base, alias)
 }
 
-// WaitForDNSPropagation prüft ausgehend per DNS-Abfrage, ob der TXT-Wert sichtbar propagiert ist.
-func WaitForDNSPropagation(ctx context.Context, lookupRecordName, expectedTXT string, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-		txts, err := net.DefaultResolver.LookupTXT(ctx, lookupRecordName)
-		if err == nil {
-			for _, t := range txts {
-				if strings.TrimSpace(t) == expectedTXT {
-					return nil
-				}
-			}
-		}
-		time.Sleep(3 * time.Second)
-	}
-	return fmt.Errorf("DNS-01 TXT-Propagation für %s nach %s nicht bestätigt", lookupRecordName, timeout)
-}
-
 // NewSolver erstellt anhand des Provider-Codes und der entschlüsselten Credentials den passenden DNS-01-Treiber.
 func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver, error) {
 	switch strings.ToLower(strings.TrimSpace(providerCode)) {

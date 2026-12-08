@@ -76,11 +76,25 @@ check "OCSP: revoked" ocsp_is revoked
 ACC=$(api POST /acme/accounts -d '{"name":"pebble","preset":"custom","directory_url":"https://pebble:14000/dir","email":"e2e@e2e.test"}' | jq -r .id)
 DP=$(api POST /dns-providers -d "{\"name\":\"bind\",\"provider_code\":\"rfc2136\",\"propagation_timeout_seconds\":60,\"credentials\":{\"nameserver\":\"10.77.0.53:53\",\"zone\":\"e2e.test\",\"tsig_key_name\":\"autocert-e2e.\",\"tsig_secret_hex\":\"$(cat /certs/tsig.hex)\"}}" | jq -r .id)
 [ "$ACC" != null ] && [ "$DP" != null ] && ok "Öffentlich: ACME-Konto (Pebble) und DNS-Provider (BIND)" || bad "Öffentlich: Konto/Provider ($ACC/$DP)"
-order() {
-  api POST /certificates/public -d "{\"name\":\"www\",\"common_name\":\"www.e2e.test\",\"san_dns\":[\"www.e2e.test\"],\"key_algorithm\":\"ECDSA-P256\",\"acme_account_id\":\"$ACC\",\"dns_provider_id\":\"$DP\"}" >/tmp/order.json
-  jq -r .cert_pem /tmp/order.json | openssl x509 -noout -issuer | grep -qi pebble || { cat /tmp/order.json; return 1; }
+# wait_job <job_id>: wartet auf das Ende eines Bestell-/DNS-Test-Jobs, gibt ihn als JSON aus; Erfolg = status ok
+wait_job() {
+  for _ in $(seq 1 120); do
+    api GET "/acme-jobs/$1" >/tmp/job.json
+    [ "$(jq -r .status /tmp/job.json)" != running ] && break
+    sleep 2
+  done
+  cat /tmp/job.json; [ "$(jq -r .status /tmp/job.json)" = ok ]
 }
-check "Öffentlich: Bestellung über Pebble mit DNS-01" order
+dnstest() { wait_job "$(api POST "/dns-providers/$DP/test" -d '{"domain":"dnstest.e2e.test"}' | jq -r .job_id)" | jq -e '[.steps[].code] | index("propagation_ok")'; }
+check "Öffentlich: DNS-01-Testlauf gegen BIND" dnstest
+redundant() { [ "$(api POST /certificates/public -o /dev/null -w '%{http_code}' -d "{\"name\":\"r\",\"common_name\":\"*.e2e.test\",\"san_dns\":[\"*.e2e.test\",\"www.e2e.test\"],\"key_algorithm\":\"ECDSA-P256\",\"acme_account_id\":\"$ACC\",\"dns_provider_id\":\"$DP\"}")" = 400 ]; }
+check "Öffentlich: vom Wildcard abgedeckter Name -> 400" redundant
+order() {
+  JOB=$(api POST /certificates/public -d "{\"name\":\"www\",\"common_name\":\"www.e2e.test\",\"san_dns\":[\"www.e2e.test\"],\"key_algorithm\":\"ECDSA-P256\",\"acme_account_id\":\"$ACC\",\"dns_provider_id\":\"$DP\"}" | jq -r .job_id)
+  CID=$(wait_job "$JOB" | jq -r '.cert_id // empty'); [ -n "$CID" ] || { cat /tmp/job.json; return 1; }
+  api GET "/certificates/$CID" | jq -r .cert_pem | openssl x509 -noout -issuer | grep -qi pebble
+}
+check "Öffentlich: Bestellung über Pebble mit DNS-01 (Job bis ok)" order
 PEAB=$(api POST /acme/eab -d "{\"dns_provider_id\":\"$DP\",\"description\":\"proxy\",\"allowed_domains\":[\"proxy.e2e.test\"]}")
 proxy() {
   lego_run /tmp/l5 --server "https://autocert:8444/acme/public/$DP/directory" --eab --eab.kid "$(echo "$PEAB" | jq -r .kid)" --eab.hmac "$(echo "$PEAB" | jq -r .hmac_key)" -d proxy.e2e.test &&

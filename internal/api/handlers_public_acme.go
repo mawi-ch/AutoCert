@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -60,6 +62,11 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		p.fail(w, r, http.StatusBadRequest, "msg.api.provider_fields_required")
 		return
 	}
+	req.ChallengeAliasDomain = strings.Trim(strings.ToLower(strings.TrimSpace(req.ChallengeAliasDomain)), ".")
+	if !validAliasDomain(req.ChallengeAliasDomain) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.alias_domain_invalid", req.ChallengeAliasDomain)
+		return
+	}
 
 	// Vorab-Validierung aller Pflichtfelder des gewählten DNS-01-Treibers!
 	if _, err := acmeclient.NewSolver(req.ProviderCode, req.Credentials); err != nil {
@@ -88,7 +95,7 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		TenantID:                  scope.TenantID,
 		Name:                      req.Name,
 		ProviderCode:              strings.ToLower(strings.TrimSpace(req.ProviderCode)),
-		ChallengeAliasDomain:      strings.Trim(strings.ToLower(strings.TrimSpace(req.ChallengeAliasDomain)), "."),
+		ChallengeAliasDomain:      req.ChallengeAliasDomain,
 		CredentialsSealed:         sealedCreds,
 		PropagationTimeoutSeconds: req.PropagationTimeoutSeconds,
 	}
@@ -120,6 +127,76 @@ func (p *Platform) handleDeleteDNSProvider(w http.ResponseWriter, r *http.Reques
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "dns.provider_deleted", "dns_provider", id, nil)
 	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+// handleUpdateDNSProvider ändert Name, Challenge-Zone und Propagationszeit; Zugangsdaten bleiben unverändert.
+func (p *Platform) handleUpdateDNSProvider(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Name                      string `json:"name"`
+		ChallengeAliasDomain      string `json:"challenge_alias_domain"`
+		PropagationTimeoutSeconds int    `json:"propagation_timeout_seconds"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+		return
+	}
+	dp, err := p.Repo.GetDNSProvider(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.ChallengeAliasDomain = strings.Trim(strings.ToLower(strings.TrimSpace(req.ChallengeAliasDomain)), ".")
+	if req.Name == "" {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.provider_fields_required")
+		return
+	}
+	if !validAliasDomain(req.ChallengeAliasDomain) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.alias_domain_invalid", req.ChallengeAliasDomain)
+		return
+	}
+	if p.failInvalid(w, r, validateRange("propagation_timeout_seconds", req.PropagationTimeoutSeconds, 10, 600)) {
+		return
+	}
+	dp.Name, dp.ChallengeAliasDomain, dp.PropagationTimeoutSeconds = req.Name, req.ChallengeAliasDomain, req.PropagationTimeoutSeconds
+	if err := p.Repo.SaveDNSProvider(scope, dp); err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "dns.provider_updated", "dns_provider", dp.ID, map[string]string{
+		"name": dp.Name, "alias": dp.ChallengeAliasDomain, "propagation": fmt.Sprint(dp.PropagationTimeoutSeconds),
+	})
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, map[string]any{"id": dp.ID, "name": dp.Name, "challenge_alias_domain": dp.ChallengeAliasDomain, "propagation_timeout_seconds": dp.PropagationTimeoutSeconds})
+}
+
+// handleTestDNSProvider startet einen DNS-01-Test ohne CA (Test-TXT setzen, Propagation prüfen, löschen) als Job.
+func (p *Platform) handleTestDNSProvider(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Domain string `json:"domain"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil || !validHostname(strings.TrimSpace(req.Domain), true) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.domain_invalid")
+		return
+	}
+	dp, err := p.Repo.GetDNSProvider(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	domain := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(req.Domain)), "*.")
+	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
+	job := p.jobs.start(tenantID, "dns_test", domain, func(ctx context.Context) (string, error) {
+		err := p.ACMEClient.TestDNS01(ctx, scope, tenantID, domain, dp)
+		result := "ok"
+		if err != nil {
+			result = err.Error()
+		}
+		p.Audit.Record(tenantID, user, remote, "dns.provider_tested", "dns_provider", dp.ID, map[string]string{"domain": domain, "result": result})
+		p.Repo.SyncAudit()
+		return "", err
+	})
+	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": job.ID})
 }
 
 func (p *Platform) handleCheckCNAMEDelegation(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, _ store.AccessScope) {
@@ -275,6 +352,10 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		p.fail(w, r, http.StatusBadRequest, "msg.api.order_fields_required")
 		return
 	}
+	if wild, name := redundantWithWildcard(append([]string{req.CommonName}, req.SANDNS...)); wild != "" {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.order_redundant_wildcard", name, wild)
+		return
+	}
 	acc, err := p.Repo.GetACMEAccount(scope, req.ACMEAccountID)
 	if err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
@@ -286,18 +367,21 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	cert, err := p.ACMEClient.RequestOrRenewPublicCert(r.Context(), scope, scope.TenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp)
-	if err != nil {
-		p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.public_acme_failed", "certificate", req.CommonName, map[string]string{"error": err.Error()})
+	// Im Hintergrund: die Bestellung dauert (Propagation, Validierung) und darf nicht am Browser-Tab hängen.
+	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
+	job := p.jobs.start(tenantID, "order", req.CommonName, func(ctx context.Context) (string, error) {
+		cert, err := p.ACMEClient.RequestOrRenewPublicCert(ctx, scope, tenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp)
+		if err != nil {
+			p.Audit.Record(tenantID, user, remote, "cert.public_acme_failed", "certificate", req.CommonName, map[string]string{"error": err.Error()})
+			p.Repo.SyncAudit()
+			return "", err
+		}
+		p.Audit.Record(tenantID, user, remote, "cert.public_acme_issued", "certificate", cert.ID, map[string]string{
+			"cn":       cert.CommonName,
+			"provider": dp.ProviderCode,
+		})
 		p.Repo.SyncAudit()
-		p.fail(w, r, http.StatusBadGateway, "msg.api.acme_issue_failed", err)
-		return
-	}
-
-	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.public_acme_issued", "certificate", cert.ID, map[string]string{
-		"cn":       cert.CommonName,
-		"provider": dp.ProviderCode,
+		return cert.ID, nil
 	})
-	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, scrubCert(cert))
+	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": job.ID})
 }

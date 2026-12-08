@@ -9,6 +9,7 @@ import {
   Sparkles,
   ArrowRight,
   ShieldCheck,
+  Pencil,
 } from "lucide-react";
 import { apiRequest, type CNAMEDiagnostic } from "../../../api";
 import { useI18n } from "../../../i18n";
@@ -17,6 +18,8 @@ import { useCan } from "../../../lib/permissions";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
 import { useApp } from "../../../app/AppContext";
 import { acmeBaseUrl } from "../../../lib/acmeUrl";
+import { DnsProviderTools } from "../DnsProviderTools";
+import { plainInputProps, secretInputProps } from "../../../lib/noAutofill";
 
 export function DnsProvidersTab() {
   const { t } = useI18n();
@@ -33,6 +36,8 @@ export function DnsProvidersTab() {
   const [testDomain, setTestDomain] = useState<string>("kunde.ch");
   const [testAlias, setTestAlias] = useState<string>("acme-auth.example.com");
   const [cnameDiag, setCnameDiag] = useState<CNAMEDiagnostic | null>(null);
+  const [toolsId, setToolsId] = useState<string | null>(null);
+  const toolsProvider = providers.find((x) => x.id === toolsId);
   const activeTemplate = templates.find((t) => t.code === selectedCode) || templates[0];
   const chTemplates = templates.filter((t) => t.region === "CH");
   const otherTemplates = templates.filter((t) => t.region !== "CH");
@@ -157,12 +162,25 @@ export function DnsProvidersTab() {
                         <td className="py-3 text-xs">{p.storage_mode}</td>
                         <td className="py-3">
                           {can("manage_pki") && (
-                            <button
-                              onClick={() => handleDeleteProvider(p.id)}
-                              className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setToolsId(toolsId === p.id ? null : p.id)}
+                                aria-label={t("publicAcme.providerEditTest", { name: p.name })}
+                                aria-expanded={toolsId === p.id}
+                                className="p-1.5 rounded-lg hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProvider(p.id)}
+                                aria-label={t("publicAcme.deleteDnsProvider")}
+                                className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -171,6 +189,15 @@ export function DnsProvidersTab() {
                 </tbody>
               </table>
             </div>
+          )}
+          {toolsProvider && (
+            <DnsProviderTools
+              key={toolsProvider.id}
+              provider={toolsProvider}
+              onClose={() => setToolsId(null)}
+              onSaved={loadAll}
+              pushToast={pushToast}
+            />
           )}
         </div>
 
@@ -265,7 +292,7 @@ export function DnsProvidersTab() {
                 )}
 
                 {activeTemplate.mode === "native_api" ? (
-                  <form onSubmit={handleSaveProvider} className="space-y-3.5">
+                  <form onSubmit={handleSaveProvider} autoComplete="off" className="space-y-3.5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-medium mb-1">{t("publicAcme.displayNameAutocert")}</label>
@@ -273,6 +300,7 @@ export function DnsProvidersTab() {
                           value={provName}
                           onChange={(e) => setProvName(e.target.value)}
                           required
+                          {...plainInputProps}
                           placeholder={`${t("publicAcme.eG")} ${activeTemplate.name} Prod`}
                           className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                         />
@@ -285,6 +313,7 @@ export function DnsProvidersTab() {
                         <input
                           value={aliasDomain}
                           onChange={(e) => setAliasDomain(e.target.value)}
+                          {...plainInputProps}
                           placeholder="acme-auth.example.com"
                           className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                         />
@@ -298,6 +327,7 @@ export function DnsProvidersTab() {
                         </label>
                         <input
                           type={f.secret ? "password" : "text"}
+                          {...(f.secret ? secretInputProps : plainInputProps)}
                           value={fieldValues[f.key] || ""}
                           onChange={(e) => setFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
                           required={f.required}

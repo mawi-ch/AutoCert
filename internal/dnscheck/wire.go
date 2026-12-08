@@ -19,6 +19,7 @@ const (
 	typeNS    = 2
 	typeCNAME = 5
 	typeSOA   = 6
+	typeTXT   = 16
 	typeOPT   = 41
 	typeCAA   = 257
 	classIN   = 1

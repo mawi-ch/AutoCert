@@ -32,6 +32,7 @@ type rbacEnv struct {
 	caKey   string
 	dek     string
 	subID   string
+	plat    *Platform
 }
 
 func newRBACEnv(t *testing.T) *rbacEnv {
@@ -87,7 +88,7 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 		"tauditor": {Username: "tauditor", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAuditor"},
 	}
 	env := &rbacEnv{h: plat.BuildAdminHandler(), pub: plat.BuildPublicPKIHandler(), tokens: map[string]string{}, tenant: tn, certID: cert.ID,
-		certKey: cert.PrivateKeySealed.Ciphertext, caKey: sub.PrivateKeySealed.Ciphertext, dek: tn.WrappedDEK.Ciphertext, subID: sub.ID}
+		certKey: cert.PrivateKeySealed.Ciphertext, caKey: sub.PrivateKeySealed.Ciphertext, dek: tn.WrappedDEK.Ciphertext, subID: sub.ID, plat: plat}
 	for name, u := range users {
 		u.AuthSource = "local"
 		if err := repo.SaveUser(super, u); err != nil {

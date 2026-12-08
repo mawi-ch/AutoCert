@@ -100,6 +100,7 @@
   "_acme-challenge.app.example.org (CNAME)",
   "_acme-challenge.app.example.org → TXT",
   "acme-auth.example.com",
+  "www.firma.ch",
   "admin@example.com",
   "agent.crt",
   "agent.key",

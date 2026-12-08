@@ -9,7 +9,7 @@ import (
 )
 
 // fakeDNS beantwortet CAA-Fragen aus einer Tabelle (Name -> "flags tag value"-Einträge) per UDP.
-func fakeDNS(t *testing.T, caa map[string][]string, ad bool) string {
+func fakeDNS(t *testing.T, caa map[string][]string, txt map[string]string, ad bool) string {
 	t.Helper()
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
@@ -46,6 +46,14 @@ func fakeDNS(t *testing.T, caa map[string][]string, ad bool) string {
 					answers = append(answers, append(a, rd...))
 				}
 			}
+			if v, ok := txt[name]; ok && qtype == typeTXT {
+				rd := append([]byte{byte(len(v))}, v...)
+				a := []byte{0xc0, 12}
+				a = binary.BigEndian.AppendUint16(a, typeTXT)
+				a = append(a, 0, 1, 0, 0, 0, 60)
+				a = binary.BigEndian.AppendUint16(a, uint16(len(rd)))
+				answers = append(answers, append(a, rd...))
+			}
 			flags := uint16(0x8180)
 			if ad {
 				flags |= 0x20
@@ -72,7 +80,7 @@ func TestCAA(t *testing.T) {
 		"crit.test":       {`128 future x`},
 		"multi.test":      {`0 issue pki.goog`, `0 issue letsencrypt.org; accounturi=https://x`},
 		"only-iodef.test": {`0 iodef mailto:x@y`},
-	}, true)
+	}, map[string]string{"_acme-challenge.example.test": "token-123"}, true)
 	ctx := context.Background()
 	cases := []struct {
 		name, issuer string
@@ -97,6 +105,13 @@ func TestCAA(t *testing.T) {
 	}
 	if r := CheckDNSSEC(ctx, srv, "example.test"); r.Status != OK {
 		t.Errorf("AD-Bit nicht erkannt: %+v", r)
+	}
+	// Ohne auflösbare Nameserver (kein SOA/NS im Fake) entscheidet der rekursive Server.
+	if _, missing := TXTVisible(ctx, srv, "_acme-challenge.example.test", "token-123"); len(missing) != 0 {
+		t.Errorf("TXT nicht erkannt: fehlend %v", missing)
+	}
+	if _, missing := TXTVisible(ctx, srv, "_acme-challenge.example.test", "anders"); len(missing) != 1 {
+		t.Error("falscher TXT-Wert als sichtbar gemeldet")
 	}
 	if IssuerForDirectory("https://acme-staging-v02.api.letsencrypt.org/directory") != "letsencrypt.org" || IssuerForDirectory("https://pebble:14000/dir") != "" {
 		t.Error("IssuerForDirectory")

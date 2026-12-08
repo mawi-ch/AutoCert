@@ -5,6 +5,7 @@ import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { useApp } from "../../../app/AppContext";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
 import { DnsCheckPanel } from "../DnsCheckPanel";
+import { AcmeJobHistory, AcmeJobSteps, useAcmeJob, type AcmeJob } from "../AcmeJobLog";
 
 export function OrderCertificateTab() {
   const { t } = useI18n();
@@ -17,15 +18,32 @@ export function OrderCertificateTab() {
   const [ordCN, setOrdCN] = useState("");
   const [ordSANs, setOrdSANs] = useState("");
   const [ordKeyAlg, setOrdKeyAlg] = useState("ECDSA-P256");
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [historyKey, setHistoryKey] = useState(0);
+  // Die Bestellung läuft im Hintergrund; der Verlauf wird live gezeigt, auch ein Neuladen bricht sie nicht ab.
+  const job = useAcmeJob(jobId, (j: AcmeJob) => {
+    setHistoryKey((k) => k + 1);
+    if (j.status === "ok") {
+      setIssued(j.subject);
+      setOrdName("");
+      setOrdCN("");
+      setOrdSANs("");
+      pushToast("ok", t("publicAcme.publicCertificateIssuedSuccessfully"));
+      onChanged();
+    } else {
+      pushToast("err", j.error ?? t("publicAcme.jobFailed"));
+    }
+  });
   async function handleOrderPublicCert(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setIssued("");
     try {
       const sans = ordSANs
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      await apiRequest("/api/v1/certificates/public", {
+      const r = await apiRequest<{ job_id: string }>("/api/v1/certificates/public", {
         method: "POST",
         body: {
           name: ordName,
@@ -36,18 +54,15 @@ export function OrderCertificateTab() {
           dns_provider_id: ordDnsId,
         },
       });
-      setIssued(ordCN);
-      setOrdName("");
-      setOrdCN("");
-      setOrdSANs("");
-      pushToast("ok", t("publicAcme.publicCertificateIssuedSuccessfully"));
-      onChanged();
+      setJobId(r.job_id);
+      setHistoryKey((k) => k + 1);
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
       setBusy(false);
     }
   }
+  const running = busy || job?.status === "running";
   return (
     <>
       <div className="max-w-3xl p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
@@ -192,13 +207,24 @@ export function OrderCertificateTab() {
 
             <button
               type="submit"
-              disabled={busy}
+              disabled={running}
               className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
             >
-              {busy ? t("publicAcme.runningAcmeDns01") : t("publicAcme.obtainCertificateNowVia")}
+              {running ? t("publicAcme.runningAcmeDns01") : t("publicAcme.obtainCertificateNowVia")}
             </button>
           </form>
         )}
+
+        {job && (
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+            <h4 className="text-sm font-semibold break-all">{t("publicAcme.jobLogTitle", { subject: job.subject })}</h4>
+            <AcmeJobSteps job={job} />
+          </div>
+        )}
+      </div>
+
+      <div className="max-w-3xl mt-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <AcmeJobHistory kind="order" refreshKey={historyKey} />
       </div>
     </>
   );

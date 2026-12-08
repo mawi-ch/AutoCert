@@ -43,6 +43,30 @@ func validHostname(name string, wildcard bool) bool {
 	return true
 }
 
+// validAliasDomain: leer oder ein voller DNS-Name mit mindestens einem Punkt (fängt z. B. vom Browser eingefüllte
+// Benutzernamen wie "admin" ab, die den TXT an einen Ort schreiben, den die CA nie abfragt).
+func validAliasDomain(alias string) bool {
+	return alias == "" || (strings.Contains(alias, ".") && validHostname(alias, false))
+}
+
+// redundantWithWildcard liefert ein Namenspaar, bei dem ein Name schon vom Wildcard der Anfrage abgedeckt ist
+// (*.x deckt y.x ab); Let's Encrypt lehnt solche Orders ab.
+func redundantWithWildcard(names []string) (wild, name string) {
+	for _, w := range names {
+		w = strings.ToLower(strings.TrimSpace(w))
+		if !strings.HasPrefix(w, "*.") {
+			continue
+		}
+		for _, n := range names {
+			n = strings.ToLower(strings.TrimSpace(n))
+			if _, parent, ok := strings.Cut(n, "."); ok && !strings.HasPrefix(n, "*.") && parent == w[2:] {
+				return w, n
+			}
+		}
+	}
+	return "", ""
+}
+
 // validateCASubject prüft Slug (global eindeutig, weil er in der ACME-URL steht), Namen, Land und Algorithmus.
 func (p *Platform) validateCASubject(slug, cn, org, ou, country, locality, keyAlg string, orgRequired bool) *invalid {
 	switch {

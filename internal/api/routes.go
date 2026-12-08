@@ -43,6 +43,7 @@ type Platform struct {
 	Alerts     *monitor.AlertDispatcher
 	Scheduler  *scheduler.Service
 
+	jobs        acmeJobs // öffentliche ACME-Bestellungen und DNS-01-Tests im Hintergrund
 	limiterOnce sync.Once
 	limiter     *auth.RateLimiter
 }
@@ -129,6 +130,10 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/dns-providers", p.withAuth(auth.PermReadTenant, p.handleListDNSProviders))
 	mux.HandleFunc("POST /api/v1/dns-providers", p.withAuth(auth.PermManagePKI, p.handleCreateDNSProvider))
 	mux.HandleFunc("DELETE /api/v1/dns-providers/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteDNSProvider))
+	mux.HandleFunc("PUT /api/v1/dns-providers/{id}", p.withAuth(auth.PermManagePKI, p.handleUpdateDNSProvider))
+	mux.HandleFunc("POST /api/v1/dns-providers/{id}/test", p.withAuth(auth.PermManagePKI, p.handleTestDNSProvider))
+	mux.HandleFunc("GET /api/v1/acme-jobs", p.withAuth(auth.PermReadTenant, p.handleListACMEJobs))
+	mux.HandleFunc("GET /api/v1/acme-jobs/{id}", p.withAuth(auth.PermReadTenant, p.handleGetACMEJob))
 	mux.HandleFunc("PUT /api/v1/dns-providers/{id}/acme-access", p.withAuth(auth.PermManagePKI, p.handleUpdateDNSProviderACMEAccess))
 	mux.HandleFunc("POST /api/v1/dns-providers/check-cname", p.withAuth(auth.PermReadTenant, p.handleCheckCNAMEDelegation))
 	mux.HandleFunc("POST /api/v1/dns-check", p.withAuth(auth.PermReadTenant, p.handleDNSCheck))

@@ -5,6 +5,7 @@ import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
+import { secretInputProps } from "../../../lib/noAutofill";
 
 export function AcmeAccountsTab() {
   const { t } = useI18n();
@@ -140,7 +141,7 @@ export function AcmeAccountsTab() {
                 <div>
                   <label className="block text-xs font-medium mb-1">EAB HMAC Key</label>
                   <input
-                    type="password"
+                    type="password" {...secretInputProps}
                     value={accEabHMAC}
                     onChange={(e) => setAccEabHMAC(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"

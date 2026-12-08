@@ -202,19 +202,19 @@ func soaSerial(r rr) (uint32, bool) {
 	return binary.BigEndian.Uint32(r.msg[o:]), true
 }
 
-// CheckNameservers fragt jeden autoritativen Nameserver der Zone direkt nach der SOA-Seriennummer: Abweichungen
-// heissen, dass eine Änderung (z. B. der _acme-challenge-TXT) noch nicht überall angekommen ist.
-func CheckNameservers(ctx context.Context, server, name string) Result {
-	host := strings.TrimPrefix(strings.ToLower(name), "*.")
+type nameserver struct{ name, addr string }
+
+// authoritative liefert Zone und autoritative Nameserver (mit Adresse) von host; failed sind nicht auflösbare Server.
+func authoritative(ctx context.Context, server, host string) (string, []nameserver, []string, error) {
 	zone, err := zoneOf(ctx, server, host)
 	if err != nil {
-		return Result{Check: "ns", Status: Warn, Code: "dns_error", Args: map[string]string{"name": host, "error": err.Error()}}
+		return "", nil, nil, err
 	}
 	resp, err := query(ctx, server, zone, typeNS, true)
 	if err != nil {
-		return Result{Check: "ns", Status: Warn, Code: "dns_error", Args: map[string]string{"name": zone, "error": err.Error()}}
+		return zone, nil, nil, err
 	}
-	serials := map[string]uint32{}
+	var out []nameserver
 	var failed []string
 	for _, a := range resp.Answer {
 		if a.Type != typeNS {
@@ -229,13 +229,28 @@ func CheckNameservers(ctx context.Context, server, name string) Result {
 			failed = append(failed, ns)
 			continue
 		}
-		r, err := query(ctx, net.JoinHostPort(addrs[0], "53"), zone, typeSOA, false)
+		out = append(out, nameserver{ns, net.JoinHostPort(addrs[0], "53")})
+	}
+	return zone, out, failed, nil
+}
+
+// CheckNameservers fragt jeden autoritativen Nameserver der Zone direkt nach der SOA-Seriennummer: Abweichungen
+// heissen, dass eine Änderung (z. B. der _acme-challenge-TXT) noch nicht überall angekommen ist.
+func CheckNameservers(ctx context.Context, server, name string) Result {
+	host := strings.TrimPrefix(strings.ToLower(name), "*.")
+	zone, nss, failed, err := authoritative(ctx, server, host)
+	if err != nil {
+		return Result{Check: "ns", Status: Warn, Code: "dns_error", Args: map[string]string{"name": orDefault(zone, host), "error": err.Error()}}
+	}
+	serials := map[string]uint32{}
+	for _, ns := range nss {
+		r, err := query(ctx, ns.addr, zone, typeSOA, false)
 		if err != nil || len(r.Answer) == 0 {
-			failed = append(failed, ns)
+			failed = append(failed, ns.name)
 			continue
 		}
 		if s, ok := soaSerial(r.Answer[0]); ok {
-			serials[ns] = s
+			serials[ns.name] = s
 		}
 	}
 	if len(serials) == 0 {
@@ -255,6 +270,49 @@ func CheckNameservers(ctx context.Context, server, name string) Result {
 	}
 	args["count"] = fmt.Sprint(len(serials))
 	return Result{Check: "ns", Status: OK, Code: "ns_ok", Args: args}
+}
+
+// txtStrings fügt die Zeichenketten einer TXT-RDATA zusammen (RFC 1035 §3.3.14).
+func txtStrings(data []byte) string {
+	var b strings.Builder
+	for i := 0; i < len(data); {
+		l := int(data[i])
+		if i+1+l > len(data) {
+			break
+		}
+		b.Write(data[i+1 : i+1+l])
+		i += 1 + l
+	}
+	return b.String()
+}
+
+// TXTVisible fragt jeden autoritativen Nameserver der Zone von record direkt nach value – so sieht es auch die CA.
+// Lassen sich die Nameserver nicht ermitteln, entscheidet der rekursive server. Liefert gefragte und fehlende Server.
+func TXTVisible(ctx context.Context, server, record, value string) (servers, missing []string) {
+	record = strings.TrimSuffix(strings.ToLower(record), ".")
+	_, nss, failed, err := authoritative(ctx, server, record)
+	recursive := false
+	if err != nil || len(nss) == 0 {
+		nss, failed, recursive = []nameserver{{server, server}}, nil, true
+	}
+	missing = append(missing, failed...)
+	servers = append(servers, failed...)
+	for _, ns := range nss {
+		servers = append(servers, ns.name)
+		r, err := query(ctx, ns.addr, record, typeTXT, recursive)
+		found := false
+		if err == nil {
+			for _, a := range r.Answer {
+				if a.Type == typeTXT && txtStrings(a.Data) == value {
+					found = true
+				}
+			}
+		}
+		if !found {
+			missing = append(missing, ns.name)
+		}
+	}
+	return servers, missing
 }
 
 // Run führt alle Prüfungen für einen Namen aus.

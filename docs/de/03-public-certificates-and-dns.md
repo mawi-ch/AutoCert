@@ -57,3 +57,16 @@ Die Lösung ist ein **einmaliger CNAME-Eintrag** auf Ihrer Hauptdomain (`example
 - **Täglich** prüft der Scheduler die Namen aller öffentlichen Zertifikate. Verbietet CAA die CA, gibt es einen Alarm, der sich nach der Korrektur selbst auflöst.
 - Abgefragt wird über den DNS-Server aus *System* („DNS-Server für ACME-Prüfungen“), sonst über den des Systems.
 - **Tipps:** CAA mit `accounturi=<Konto-URL>` an das eigene ACME-Konto binden; `issuewild ";"` verbietet Wildcards; DNSSEC erst aktivieren, wenn der DNS-Provider es sauber unterstützt – ein kaputtes DNSSEC (SERVFAIL) blockiert jede Ausstellung.
+
+---
+
+## 5. Bestellung nachverfolgen, DNS-01-Testlauf, häufige Fehler
+
+- **Bestellung als Hintergrund-Job:** Eine Bestellung läuft unabhängig vom Browser weiter (`POST /api/v1/certificates/public` antwortet sofort mit `202 {"job_id": …}`). Das WebGUI zeigt jeden Schritt live: Verzeichnis, CAA, ACME-Konto, Order, TXT gesetzt, Warten auf die Nameserver, Challenge, Validierung, Ausstellung, Aufräumen. Schlägt die Validierung fehl, steht die **Begründung der CA** im Log (z. B. „No TXT record found at _acme-challenge.www.example.ch“). Dieselben Schritte stehen im Server-Log (`[ACME] …`). Status abfragen: `GET /api/v1/acme-jobs/{id}`.
+- **Verlauf:** Unter dem Bestellformular stehen die letzten 20 Bestellungen und DNS-Tests des Mandanten mit ihrem Schrittverlauf (bis zum Neustart des Servers; dauerhaft bleiben die Audit-Einträge).
+- **Propagation:** Vor dem Auslösen der Challenge fragt AutoCert **jeden autoritativen Nameserver** der Zone direkt nach dem TXT und wartet, bis alle ihn liefern (höchstens die Propagationszeit des Providers, Standard 90 s). Fehlt er danach noch, bricht AutoCert mit den fehlenden Nameservern ab, statt die CA scheitern zu lassen.
+- **DNS-Provider bearbeiten und testen:** Mit dem Stift neben einem Provider lassen sich Name, Challenge-Zone (Alias) und Propagationszeit ändern. **„DNS-01 testen“** setzt einen zufälligen TXT für einen Namen, wartet auf alle Nameserver und löscht ihn wieder – ohne CA. So fallen falsche API-Rechte, eine falsche Zone oder ein fehlender CNAME vor der Bestellung auf.
+- **Häufige Fehler:**
+  - *Challenge-Zone ohne Punkt* (z. B. `admin`): meist vom Browser eingefüllt. Der TXT landet dann unter `_acme-challenge.<name>.admin`, wo die CA nie nachsieht. AutoCert lehnt solche Werte jetzt ab; bestehende Provider über den Stift korrigieren (Feld leeren).
+  - *Challenge-Zone ohne CNAME:* Ist eine Zone gesetzt, prüft AutoCert vor der Bestellung, ob `_acme-challenge.<name>` per CNAME dorthin zeigt, und bricht sonst mit dem erwarteten Eintrag ab.
+  - *Wildcard und Name derselben Ebene* (`*.example.ch` + `www.example.ch`): Let's Encrypt lehnt die Order ab, weil der Wildcard den Namen schon abdeckt. AutoCert meldet das sofort (400); den Einzelnamen weglassen. Die Domain selbst (`example.ch`) deckt der Wildcard nicht ab.

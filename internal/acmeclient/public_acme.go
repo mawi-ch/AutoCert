@@ -143,15 +143,15 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, errors.New("ACME-Account-Schlüssel muss ECDSA P-256 sein")
 	}
 
-	dnsCreds, err := m.vault.OpenTenantSecret(tenantID, tenant.WrappedDEK, "dns_creds", dnsProv.ID, dnsProv.CredentialsSealed)
+	solver, err := m.solverFor(tenant, dnsProv)
 	if err != nil {
 		return nil, err
 	}
-	defer acrypto.ZeroBytes(dnsCreds)
 
-	solver, err := NewSolver(dnsProv.ProviderCode, dnsCreds)
-	if err != nil {
-		return nil, err
+	allDomains := uniqueDomains(commonName, sanDNS)
+	subject := commonName
+	if subject == "" && len(allDomains) > 0 {
+		subject = allDomains[0]
 	}
 
 	// 2. ACME Directory laden
@@ -159,6 +159,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	if err != nil {
 		return nil, err
 	}
+	step(ctx, subject, "directory", map[string]string{"url": acmeAcc.DirectoryURL})
 	nonce, err := m.fetchNonce(ctx, dir.NewNonce)
 	if err != nil {
 		return nil, err
@@ -169,6 +170,10 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		if bad := dnscheck.Forbidden(ctx, srv, dir.caaIssuer(acmeAcc.DirectoryURL), uniqueDomains(commonName, sanDNS)); bad != nil {
 			return nil, i18n.New("msg.dns.caa_forbidden", bad.Args["checked"], bad.Args["name"], dir.caaIssuer(acmeAcc.DirectoryURL))
 		}
+		step(ctx, subject, "caa_ok", map[string]string{"issuer": orDash(dir.caaIssuer(acmeAcc.DirectoryURL))})
+	}
+	if err := checkAlias(ctx, subject, allDomains, dnsProv.ChallengeAliasDomain); err != nil {
+		return nil, err
 	}
 
 	// 3. ACME Account registrieren/abrufen (inkl. EAB falls gesetzt)
@@ -197,9 +202,9 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		nonce = nextNonce
 		kidURL = loc
 	}
+	step(ctx, subject, "account", map[string]string{"email": acmeAcc.Email})
 
 	// 4. Neue Order für FQDN / Wildcard anlegen
-	allDomains := uniqueDomains(commonName, sanDNS)
 	identifiers := make([]map[string]string, 0, len(allDomains))
 	for _, d := range allDomains {
 		identifiers = append(identifiers, map[string]string{"type": "dns", "value": d})
@@ -221,6 +226,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	if err := json.Unmarshal(orderBody, &orderResp); err != nil {
 		return nil, err
 	}
+	step(ctx, subject, "order_created", map[string]string{"names": strings.Join(allDomains, ", ")})
 
 	// 5. Alle DNS-01 Authorizations lösen (inkl. sicherer CNAME-Delegation!)
 	type cleanupTask struct{ rec, val string }
@@ -228,6 +234,9 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	defer func() {
 		for _, c := range cleanups {
 			_ = solver.CleanUpTXT(context.Background(), c.rec, c.val)
+		}
+		if len(cleanups) > 0 {
+			step(ctx, subject, "cleanup", map[string]string{"count": fmt.Sprint(len(cleanups))})
 		}
 	}()
 
@@ -277,27 +286,31 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 			return nil, fmt.Errorf("DNS-01 TXT setzen fehlgeschlagen (%s): %w", effectiveRecord, err)
 		}
 		cleanups = append(cleanups, cleanupTask{rec: effectiveRecord, val: txtVal})
+		step(ctx, subject, "txt_set", map[string]string{"record": effectiveRecord, "name": authz.Identifier.Value})
 
-		propTimeout := time.Duration(dnsProv.PropagationTimeoutSeconds) * time.Second
-		if propTimeout <= 0 {
-			propTimeout = 60 * time.Second
+		// Erst auslösen, wenn alle autoritativen Nameserver den Wert liefern – sonst verbrennt die CA die Authorization.
+		if err := m.waitTXT(ctx, subject, effectiveRecord, txtVal, propagationTimeout(dnsProv)); err != nil {
+			return nil, err
 		}
-		_ = WaitForDNSPropagation(ctx, effectiveRecord, txtVal, propTimeout)
 
 		_, _, nNonce, err = m.signedPost(ctx, challURL, nonce, accPriv, kidURL, map[string]any{})
 		if err != nil {
 			return nil, err
 		}
 		nonce = nNonce
+		step(ctx, subject, "challenge_triggered", map[string]string{"name": authz.Identifier.Value})
 	}
 
 	// RFC 8555 §7.5.1: Die CA prüft asynchron – erst finalisieren, wenn die Order "ready" ist.
+	if orderResp.Status != "ready" {
+		step(ctx, subject, "validating", nil)
+	}
 	for i := 0; orderResp.Status != "ready"; i++ {
 		if orderResp.Status == "invalid" {
-			return nil, errors.New("ACME-Order ungültig: die CA konnte die DNS-01-Challenge nicht bestätigen (TXT-Eintrag, CNAME-Delegation, Propagation prüfen)")
+			return nil, m.authzFailure(ctx, orderResp.Authorizations, nonce, accPriv, kidURL)
 		}
 		if i >= 30 {
-			return nil, fmt.Errorf("ACME-Order nach 60 s noch nicht bereit (Status %s)", orderResp.Status)
+			return nil, i18n.New("msg.acme.order_not_ready", 60, orderResp.Status)
 		}
 		select {
 		case <-ctx.Done():
@@ -313,6 +326,8 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 			return nil, err
 		}
 	}
+
+	step(ctx, subject, "validated", nil)
 
 	// 6. CSR des Clients übernehmen oder Schlüsselpaar & CSR erzeugen, dann Order finalisieren
 	var certKeyPEM, csrDER []byte
@@ -341,6 +356,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	}
 	nonce = nextNonce
 	_ = json.Unmarshal(finRaw, &orderResp)
+	step(ctx, subject, "finalized", nil)
 
 	// Auf Ausstellung warten falls Status noch processing ist
 	for i := 0; i < 15 && orderResp.Certificate == ""; i++ {
@@ -406,7 +422,135 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	if err := m.repo.SaveCertificate(scope, record); err != nil {
 		return nil, err
 	}
+	step(ctx, subject, "issued", map[string]string{"serial": record.SerialNumber, "not_after": record.NotAfter.Format("2006-01-02")})
 	return record, nil
+}
+
+// solverFor entschlüsselt die Zugangsdaten des DNS-Providers und liefert den passenden DNS-01-Treiber.
+func (m *Manager) solverFor(tenant *store.Tenant, dnsProv *store.DNSProvider) (DNSChallengeSolver, error) {
+	dnsCreds, err := m.vault.OpenTenantSecret(tenant.ID, tenant.WrappedDEK, "dns_creds", dnsProv.ID, dnsProv.CredentialsSealed)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(dnsCreds)
+	return NewSolver(dnsProv.ProviderCode, dnsCreds)
+}
+
+func propagationTimeout(dnsProv *store.DNSProvider) time.Duration {
+	if dnsProv.PropagationTimeoutSeconds <= 0 {
+		return 90 * time.Second
+	}
+	return time.Duration(dnsProv.PropagationTimeoutSeconds) * time.Second
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
+// checkAlias prüft bei gesetzter Challenge-Zone, ob _acme-challenge.<name> per CNAME dorthin zeigt – sonst findet
+// die CA den TXT nicht, obwohl AutoCert ihn erfolgreich gesetzt hat.
+func checkAlias(ctx context.Context, subject string, names []string, alias string) error {
+	if alias == "" {
+		return nil
+	}
+	for _, d := range names {
+		if diag := CheckCNAMEDelegation(ctx, d, alias); !diag.DelegationReady {
+			return i18n.New("msg.dns.alias_cname_missing", diag.AcmeRecordFQDN, diag.ExpectedTargetFQDN)
+		}
+	}
+	step(ctx, subject, "cname_ok", map[string]string{"alias": alias})
+	return nil
+}
+
+// waitTXT wartet, bis alle autoritativen Nameserver den TXT-Wert liefern (so prüft auch die CA).
+func (m *Manager) waitTXT(ctx context.Context, subject, record, value string, timeout time.Duration) error {
+	srv, err := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).ACMEDNSResolver)
+	if err != nil {
+		return err
+	}
+	deadline := time.Now().Add(timeout)
+	for first := true; ; first = false {
+		servers, missing := dnscheck.TXTVisible(ctx, srv, record, value)
+		if first {
+			step(ctx, subject, "propagation_wait", map[string]string{"record": record, "servers": strings.Join(servers, ", "), "timeout": fmt.Sprint(int(timeout.Seconds()))})
+		}
+		if len(missing) == 0 {
+			step(ctx, subject, "propagation_ok", map[string]string{"record": record})
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return i18n.New("msg.dns.txt_not_propagated", record, strings.Join(missing, ", "), int(timeout.Seconds()))
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
+// authzFailure liefert den Grund der CA für eine gescheiterte Challenge (RFC 8555 §7.1.4: challenges[].error).
+func (m *Manager) authzFailure(ctx context.Context, authzURLs []string, nonce string, priv *ecdsa.PrivateKey, kid string) error {
+	for _, u := range authzURLs {
+		raw, _, next, err := m.signedPost(ctx, u, nonce, priv, kid, nil)
+		if err != nil {
+			break
+		}
+		nonce = next
+		var az struct {
+			Status     string `json:"status"`
+			Identifier struct {
+				Value string `json:"value"`
+			} `json:"identifier"`
+			Challenges []struct {
+				Error *struct {
+					Detail string `json:"detail"`
+				} `json:"error"`
+			} `json:"challenges"`
+		}
+		if json.Unmarshal(raw, &az) != nil || az.Status != "invalid" {
+			continue
+		}
+		for _, c := range az.Challenges {
+			if c.Error != nil && c.Error.Detail != "" {
+				return i18n.New("msg.acme.challenge_invalid", az.Identifier.Value, c.Error.Detail)
+			}
+		}
+		return i18n.New("msg.acme.challenge_invalid", az.Identifier.Value, "-")
+	}
+	return i18n.New("msg.acme.order_invalid")
+}
+
+// TestDNS01 prüft einen DNS-Provider ohne CA: CNAME-Delegation, Test-TXT setzen, Sichtbarkeit auf allen autoritativen
+// Nameservern abwarten, TXT wieder löschen. So fallen API-, Zonen- und Alias-Fehler vor einer Bestellung auf.
+func (m *Manager) TestDNS01(ctx context.Context, scope store.AccessScope, tenantID, domain string, dnsProv *store.DNSProvider) error {
+	tenant, err := m.repo.GetTenant(scope, tenantID)
+	if err != nil {
+		return err
+	}
+	solver, err := m.solverFor(tenant, dnsProv)
+	if err != nil {
+		return err
+	}
+	if err := checkAlias(ctx, domain, []string{domain}, dnsProv.ChallengeAliasDomain); err != nil {
+		return err
+	}
+	raw := make([]byte, 24)
+	_, _ = rand.Read(raw)
+	val := base64.RawURLEncoding.EncodeToString(raw)
+	rec := ResolveChallengeRecordName(domain, dnsProv.ChallengeAliasDomain)
+	if err := solver.PresentTXT(ctx, rec, val); err != nil {
+		return fmt.Errorf("DNS-01 TXT setzen fehlgeschlagen (%s): %w", rec, err)
+	}
+	step(ctx, domain, "txt_set", map[string]string{"record": rec, "name": domain})
+	defer func() {
+		_ = solver.CleanUpTXT(context.Background(), rec, val)
+		step(ctx, domain, "cleanup", map[string]string{"count": "1"})
+	}()
+	return m.waitTXT(ctx, domain, rec, val, propagationTimeout(dnsProv))
 }
 
 type acmeDirectory struct {
