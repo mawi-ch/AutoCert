@@ -19,7 +19,7 @@ export default {
   moduleOff: "Modul aus",
   listenerActive: "aktiv",
   firstSteps: "Erste Schritte",
-  firstStepsHint: "Diese Schritte richten AutoCert für diesen Mandanten ein.",
+  firstStepsHint: "Diese Schritte richten AutoCert für diesen Mandanten ein. Nicht benötigte Schritte kannst du überspringen.",
   stepsDone: "{done} von {total} erledigt",
   stepMfa: "Zwei-Faktor-Anmeldung (TOTP) aktivieren",
   stepOpen: "Öffnen",
@@ -42,4 +42,5 @@ export default {
   stepSkipped: "übersprungen",
   stepSkip: "{step} überspringen",
   stepResume: "{step} wieder aufnehmen",
+  stepsSkippedCount: "{count} übersprungen",
 } as const;

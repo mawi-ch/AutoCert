@@ -21,7 +21,7 @@ const dashboard: Messages["dashboard"] = {
   moduleOff: "Module off",
   listenerActive: "active",
   firstSteps: "Getting started",
-  firstStepsHint: "These steps set up AutoCert for this tenant.",
+  firstStepsHint: "These steps set up AutoCert for this tenant. You can skip steps you do not need.",
   stepsDone: "{done} of {total} done",
   stepMfa: "Enable two-factor sign-in (TOTP)",
   stepOpen: "Open",
@@ -44,6 +44,7 @@ const dashboard: Messages["dashboard"] = {
   stepSkipped: "skipped",
   stepSkip: "Skip {step}",
   stepResume: "Resume {step}",
+  stepsSkippedCount: "{count} skipped",
 };
 
 export default dashboard;

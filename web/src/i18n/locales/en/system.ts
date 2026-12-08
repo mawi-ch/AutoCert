@@ -155,6 +155,8 @@ const system: Messages["system"] = {
   modKeyRemoveTitle: "Remove key of {name}?",
   modKeyRemoveMessage: "Modules with this signature then count as unsigned; running modules stay active.",
   modKeyRemoved: "Key of {name} removed",
+  modActivateMessageField: "The module makes {count} HTTPS calls to the address entered per target or DNS provider. Afterwards it is available to all tenants.",
+  modUnused: "not used",
 };
 
 export default system;

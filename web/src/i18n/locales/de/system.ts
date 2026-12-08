@@ -153,4 +153,6 @@ export default {
   modKeyRemoveTitle: "Schlüssel von {name} entfernen?",
   modKeyRemoveMessage: "Module mit dieser Signatur gelten danach als nicht signiert; laufende Module bleiben aktiv.",
   modKeyRemoved: "Schlüssel von {name} entfernt",
+  modActivateMessageField: "Das Modul führt {count} HTTPS-Aufrufe gegen die Adresse aus, die pro Zielsystem bzw. DNS-Provider eingetragen wird. Danach steht es allen Mandanten zur Verfügung.",
+  modUnused: "nicht verwendet",
 } as const;

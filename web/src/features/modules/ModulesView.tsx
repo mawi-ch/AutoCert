@@ -140,10 +140,14 @@ export function ModulesView() {
       message: (
         <div className="space-y-2">
           <p>
-            {t("system.modActivateMessage", {
-              count: m.steps?.length ?? 0,
-              host: m.base_url || t("system.modHostFromField"),
-            })}
+            {m.base_url
+              ? t("system.modActivateMessage", {
+                  count: m.steps?.length ?? 0,
+                  host: m.base_url,
+                })
+              : t("system.modActivateMessageField", {
+                  count: m.steps?.length ?? 0,
+                })}
           </p>
           {m.needs_private_key && (
             <p className="font-semibold text-rose-700 dark:text-rose-300">
@@ -427,7 +431,7 @@ export function ModulesView() {
                   <dt className="text-slate-500 dark:text-slate-400">
                     {t("system.modUsage")}
                   </dt>
-                  <dd>{m.usage}</dd>
+                  <dd>{m.usage || t("system.modUnused")}</dd>
                 </dl>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left">

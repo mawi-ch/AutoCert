@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   Circle,
+  CircleSlash,
   RotateCcw,
   SkipForward,
   Sparkles,
@@ -367,7 +368,7 @@ export function WizardView() {
                   aria-hidden="true"
                 />
               ) : s.skipped ? (
-                <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+                <CircleSlash className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
                 <Circle className="w-3.5 h-3.5" aria-hidden="true" />
               )}

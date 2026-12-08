@@ -3,6 +3,7 @@ import {
   Award,
   Check,
   Circle,
+  CircleSlash,
   Plus,
   RotateCcw,
   SkipForward,
@@ -52,7 +53,8 @@ export function DashboardView() {
   const activeTenant = tenants.find((x) => x.id === selectedTenantId);
   const { tracks, setSkipped } = useOnboarding();
   const steps = tracks.flatMap((tr) => tr.steps);
-  const stepsDone = steps.filter((s) => s.done || s.skipped).length;
+  const stepsDone = steps.filter((s) => s.done || s.skipped).length; // Balken: erledigt + übersprungen
+  const stepsSkipped = steps.filter((s) => !s.done && s.skipped).length;
 
   const listeners: {
     label: string;
@@ -149,9 +151,11 @@ export function DashboardView() {
             </div>
             <span className="text-xs font-semibold text-sky-600 dark:text-sky-300">
               {t("dashboard.stepsDone", {
-                done: stepsDone,
+                done: stepsDone - stepsSkipped,
                 total: steps.length,
               })}
+              {stepsSkipped > 0 &&
+                ` · ${t("dashboard.stepsSkippedCount", { count: stepsSkipped })}`}
             </span>
           </div>
           <div
@@ -187,7 +191,7 @@ export function DashboardView() {
                               aria-hidden="true"
                             />
                           ) : s.skipped ? (
-                            <SkipForward
+                            <CircleSlash
                               className="w-4 h-4 text-slate-400 shrink-0"
                               aria-hidden="true"
                             />
