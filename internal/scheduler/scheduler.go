@@ -40,6 +40,8 @@ type Service struct {
 	acme     *acmeclient.Manager
 	audit    *audit.Logger
 	interval time.Duration
+	// lastCAACheck: nur im laufenden Zyklus benutzt (RunOnce läuft nie parallel).
+	lastCAACheck time.Time
 
 	mu     sync.RWMutex
 	status Status
@@ -124,6 +126,7 @@ func (s *Service) RunOnce(ctx context.Context) Status {
 	probes, errP := s.runEndpointProbes(ctx, super)
 	renewed, errR := s.runCertLifecycle(ctx, super)
 	crls, errC := s.runCRLRefresh(ctx, super)
+	s.runCAAChecks(ctx, super)
 
 	var errMsg string
 	for _, e := range []error{errP, errR, errC} {

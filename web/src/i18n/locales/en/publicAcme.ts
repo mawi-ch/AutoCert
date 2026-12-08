@@ -93,6 +93,23 @@ const publicAcme: Messages["publicAcme"] = {
   obtainCertificateNowVia: "Obtain certificate now via DNS-01 (outbound)",
   issuedNextStep: "Certificate for {cn} issued. Next step: deploy it to a target.",
   deployNow: "Deploy now",
+  dnsCheck: "Check DNS (CAA, DNSSEC, name servers)",
+  dnsChecking: "Checking DNS …",
+  dnsStatusOk: "OK",
+  dnsStatusWarn: "Note",
+  dnsStatusFail: "Problem",
+  dnsCaaAllowed: "CAA at {name} allows {issuer} ({tag}).",
+  dnsCaaForbidden: "CAA at {name} forbids {issuer} – the order would fail. Allowed: {values}. Add an {tag} record for {issuer} or choose another CA.",
+  dnsCaaMethod: "CAA at {name} only allows the validation methods {methods}; AutoCert uses dns-01. Add validationmethods=dns-01.",
+  dnsCaaCritical: "CAA at {name} contains the unknown critical property “{tag}” – no CA may issue then.",
+  dnsCaaNone: "No CAA record for {name}: any CA may issue certificates. Recommended – allow only your CA and only via DNS-01:",
+  dnsCaaIssuerUnknown: "CAA at {name} allows: {values}. The CAA identity of this CA is unknown – check yourself whether it is included.",
+  dnsLookupFailed: "DNS lookup for {name} failed: {error}",
+  dnsDnssecOk: "DNSSEC: answers for {name} are signed and were validated by the resolver.",
+  dnsDnssecNone: "DNSSEC: answers for {name} are not validated (unsigned zone or non-validating resolver). With DNSSEC, CAA and challenge records cannot be forged.",
+  dnsNsOk: "All {count} name servers of {zone} return the same serial ({serials}).",
+  dnsNsMismatch: "Name servers of {zone} are out of sync ({serials}) {servers} – challenge records then arrive late.",
+  dnsNsUnreachable: "Name servers of {zone} unreachable: {servers}. Check outbound DNS (port 53) from the AutoCert server.",
 };
 
 export default publicAcme;

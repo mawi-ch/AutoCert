@@ -89,6 +89,7 @@ var en = map[string]string{
 	"msg.api.session_expired_relogin":           "Session expired – please sign in again",
 	"msg.api.current_password_wrong":            "The current password is wrong",
 	"msg.api.backup_password_short":             "The backup password must be at least 12 characters long",
+	"msg.dns.caa_forbidden":                     "CAA forbids issuance for %s: the record at %s does not allow %q. Adjust the CAA record in DNS or choose another CA.",
 	"msg.api.mfa_disable_password_wrong":        "The current password for disabling MFA is wrong",
 	"msg.api.password_changed":                  "Password changed successfully (all other sessions were signed out)",
 	"msg.api.ad_bind_ok":                        "Active Directory LDAPS bind successful!",

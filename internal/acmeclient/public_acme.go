@@ -23,6 +23,8 @@ import (
 	"time"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/dnscheck"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -160,6 +162,13 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	nonce, err := m.fetchNonce(ctx, dir.NewNonce)
 	if err != nil {
 		return nil, err
+	}
+
+	// CAA vorab prüfen: verbietet der DNS die CA, früh mit verständlicher Meldung abbrechen statt mit einem CA-Fehler.
+	if srv, sErr := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).ACMEDNSResolver); sErr == nil {
+		if bad := dnscheck.Forbidden(ctx, srv, dir.caaIssuer(acmeAcc.DirectoryURL), uniqueDomains(commonName, sanDNS)); bad != nil {
+			return nil, i18n.New("msg.dns.caa_forbidden", bad.Args["checked"], bad.Args["name"], dir.caaIssuer(acmeAcc.DirectoryURL))
+		}
 	}
 
 	// 3. ACME Account registrieren/abrufen (inkl. EAB falls gesetzt)
@@ -404,6 +413,26 @@ type acmeDirectory struct {
 	NewNonce   string `json:"newNonce"`
 	NewAccount string `json:"newAccount"`
 	NewOrder   string `json:"newOrder"`
+	Meta       struct {
+		CAAIdentities []string `json:"caaIdentities"`
+	} `json:"meta"`
+}
+
+// caaIssuer: die CAA-Kennung aus dem Verzeichnis (RFC 8555 §7.1.1), sonst aus der bekannten Liste.
+func (d *acmeDirectory) caaIssuer(dirURL string) string {
+	if len(d.Meta.CAAIdentities) > 0 {
+		return strings.ToLower(d.Meta.CAAIdentities[0])
+	}
+	return dnscheck.IssuerForDirectory(dirURL)
+}
+
+// CAAIssuer lädt das Verzeichnis und liefert die CAA-Kennung der CA ("" = unbekannt).
+func (m *Manager) CAAIssuer(ctx context.Context, dirURL string) string {
+	dir, err := m.fetchDirectory(ctx, dirURL)
+	if err != nil {
+		return dnscheck.IssuerForDirectory(dirURL)
+	}
+	return dir.caaIssuer(dirURL)
 }
 
 func (m *Manager) fetchDirectory(ctx context.Context, dirURL string) (*acmeDirectory, error) {

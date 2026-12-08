@@ -1,0 +1,104 @@
+package dnscheck
+
+import (
+	"context"
+	"encoding/binary"
+	"net"
+	"strings"
+	"testing"
+)
+
+// fakeDNS beantwortet CAA-Fragen aus einer Tabelle (Name -> "flags tag value"-Einträge) per UDP.
+func fakeDNS(t *testing.T, caa map[string][]string, ad bool) string {
+	t.Helper()
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pc.Close() })
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, addr, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			q := buf[:n]
+			name, off, err := readName(q, 12)
+			if err != nil {
+				continue
+			}
+			qtype := binary.BigEndian.Uint16(q[off:])
+			var answers [][]byte
+			if qtype == typeCAA {
+				for _, rec := range caa[name] {
+					f := strings.SplitN(rec, " ", 3)
+					flags := byte(0)
+					if f[0] == "128" {
+						flags = 128
+					}
+					rd := append([]byte{flags, byte(len(f[1]))}, f[1]...)
+					rd = append(rd, f[2]...)
+					a := []byte{0xc0, 12}
+					a = binary.BigEndian.AppendUint16(a, typeCAA)
+					a = append(a, 0, 1, 0, 0, 0, 60)
+					a = binary.BigEndian.AppendUint16(a, uint16(len(rd)))
+					answers = append(answers, append(a, rd...))
+				}
+			}
+			flags := uint16(0x8180)
+			if ad {
+				flags |= 0x20
+			}
+			resp := binary.BigEndian.AppendUint16(nil, binary.BigEndian.Uint16(q))
+			resp = binary.BigEndian.AppendUint16(resp, flags)
+			resp = append(resp, 0, 1)
+			resp = binary.BigEndian.AppendUint16(resp, uint16(len(answers)))
+			resp = append(resp, 0, 0, 0, 0)
+			resp = append(resp, q[12:off+4]...)
+			for _, a := range answers {
+				resp = append(resp, a...)
+			}
+			_, _ = pc.WriteTo(resp, addr)
+		}
+	}()
+	return pc.LocalAddr().String()
+}
+
+func TestCAA(t *testing.T) {
+	srv := fakeDNS(t, map[string][]string{
+		"example.test":    {`0 issue letsencrypt.org`, `0 issuewild ;`, `0 iodef mailto:sec@example.test`},
+		"methods.test":    {`0 issue letsencrypt.org; validationmethods=http-01`},
+		"crit.test":       {`128 future x`},
+		"multi.test":      {`0 issue pki.goog`, `0 issue letsencrypt.org; accounturi=https://x`},
+		"only-iodef.test": {`0 iodef mailto:x@y`},
+	}, true)
+	ctx := context.Background()
+	cases := []struct {
+		name, issuer string
+		status       Status
+		code         string
+	}{
+		{"www.sub.example.test", "letsencrypt.org", OK, "caa_allowed"}, // Baumsuche bis example.test
+		{"www.example.test", "pki.goog", Fail, "caa_forbidden"},
+		{"*.example.test", "letsencrypt.org", Fail, "caa_forbidden"}, // issuewild ";" verbietet Wildcards
+		{"a.methods.test", "letsencrypt.org", Fail, "caa_method"},
+		{"crit.test", "letsencrypt.org", Fail, "caa_critical"},
+		{"multi.test", "letsencrypt.org", OK, "caa_allowed"},
+		{"none.test", "letsencrypt.org", Warn, "caa_none"},
+		{"only-iodef.test", "letsencrypt.org", Warn, "caa_none"},
+		{"www.example.test", "", Warn, "caa_issuer_unknown"},
+	}
+	for _, c := range cases {
+		r := CheckCAA(ctx, srv, c.name, c.issuer)
+		if r.Status != c.status || r.Code != c.code {
+			t.Errorf("%s/%s: erhalten %s/%s %v, erwartet %s/%s", c.name, c.issuer, r.Status, r.Code, r.Args, c.status, c.code)
+		}
+	}
+	if r := CheckDNSSEC(ctx, srv, "example.test"); r.Status != OK {
+		t.Errorf("AD-Bit nicht erkannt: %+v", r)
+	}
+	if IssuerForDirectory("https://acme-staging-v02.api.letsencrypt.org/directory") != "letsencrypt.org" || IssuerForDirectory("https://pebble:14000/dir") != "" {
+		t.Error("IssuerForDirectory")
+	}
+}

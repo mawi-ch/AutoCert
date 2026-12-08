@@ -4,6 +4,7 @@ import { useI18n } from "../../../i18n";
 import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { useApp } from "../../../app/AppContext";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
+import { DnsCheckPanel } from "../DnsCheckPanel";
 
 export function OrderCertificateTab() {
   const { t } = useI18n();
@@ -183,6 +184,11 @@ export function OrderCertificateTab() {
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
               />
             </div>
+
+            <DnsCheckPanel
+              accountId={ordAccId}
+              domains={[ordCN, ...ordSANs.split(",")].map((s) => s.trim()).filter((s, i, all) => s && all.indexOf(s) === i)}
+            />
 
             <button
               type="submit"

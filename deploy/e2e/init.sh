@@ -29,6 +29,7 @@ ns      A   10.77.0.53
 client  A   10.77.0.20
 open    A   10.77.0.20
 foreign A   10.77.0.20
+caa-blocked CAA 0 issue "other.ca"
 ZONE
 chmod 644 ./*.pem ./*.key ./*.json tsig.hex tsig.b64
 chmod -R a+rwX bind

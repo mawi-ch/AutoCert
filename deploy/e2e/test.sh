@@ -50,6 +50,13 @@ dns01() {
 }
 check "Intern: dns-01 (RFC 2136) -> Wildcard-Zertifikat" dns01
 
+# DNS-Prüfung: CAA-Baumsuche findet den Eintrag der Elternebene (RFC 8659)
+caacheck() {
+  api POST /dns-check -d '{"domain":"www.caa-blocked.e2e.test"}' | tee /dev/stderr |
+    jq -e '.results[] | select(.check=="caa") | .code=="caa_issuer_unknown" and .args.name=="caa-blocked.e2e.test" and (.args.values|contains("other.ca"))'
+}
+check "DNS: CAA-Eintrag der Elternebene gefunden" caacheck
+
 # --- CDP/OCSP/AIA, Sperrung ---
 leaf /tmp/l1 client.e2e.test /tmp/leaf.pem
 fetch_ca() { curl -sf "$PUB/ca/e2e-sub.crt" | openssl x509 -inform DER -out /tmp/sub.pem && curl -sf "$PUB/ca/e2e-root.pem" -o /tmp/root.pem && openssl x509 -in /tmp/root.pem -noout; }

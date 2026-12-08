@@ -89,6 +89,7 @@ var de = map[string]string{
 	"msg.api.session_expired_relogin":           "Sitzung abgelaufen – bitte erneut anmelden",
 	"msg.api.current_password_wrong":            "Aktuelles Passwort ist falsch",
 	"msg.api.backup_password_short":             "Das Backup-Passwort muss mindestens 12 Zeichen lang sein",
+	"msg.dns.caa_forbidden":                     "CAA verbietet die Ausstellung für %s: der Eintrag bei %s erlaubt %q nicht. CAA-Eintrag im DNS anpassen oder eine andere CA wählen.",
 	"msg.api.mfa_disable_password_wrong":        "Aktuelles Passwort zur MFA-Deaktivierung ist falsch",
 	"msg.api.password_changed":                  "Passwort erfolgreich geändert (alle anderen Sitzungen wurden abgemeldet)",
 	"msg.api.ad_bind_ok":                        "Active Directory LDAPS Bind erfolgreich!",

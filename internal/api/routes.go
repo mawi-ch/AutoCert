@@ -131,6 +131,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/dns-providers/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteDNSProvider))
 	mux.HandleFunc("PUT /api/v1/dns-providers/{id}/acme-access", p.withAuth(auth.PermManagePKI, p.handleUpdateDNSProviderACMEAccess))
 	mux.HandleFunc("POST /api/v1/dns-providers/check-cname", p.withAuth(auth.PermReadTenant, p.handleCheckCNAMEDelegation))
+	mux.HandleFunc("POST /api/v1/dns-check", p.withAuth(auth.PermReadTenant, p.handleDNSCheck))
 
 	mux.HandleFunc("GET /api/v1/acme/accounts", p.withAuth(auth.PermReadTenant, p.handleListACMEAccounts))
 	mux.HandleFunc("POST /api/v1/acme/accounts", p.withAuth(auth.PermManagePKI, p.handleCreateACMEAccount))
