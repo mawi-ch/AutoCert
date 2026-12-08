@@ -8,6 +8,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Geändert
+- **Grundeinrichtung zuerst:** Eine eigene Onboarding-Spur fragt Server-Adresse, CRL-/OCSP-Basis-URL und Module ab, bevor öffentliche oder interne Zertifikate eingerichtet werden; Dashboard und Client-Zugang warnen, solange die Adresse `localhost` ist. **Breaking:** Eine geänderte Server-Adresse (`base_domain`) gilt erst nach einem Neustart (`restart_required`); das selbst erzeugte TLS-Zertifikat wird dann für den neuen Namen neu erstellt.
+- **Module schaltbar:** Interne PKI und öffentliches ACME lassen sich abschalten – aber nur, solange keine gültigen Zertifikate aus der Quelle existieren (sonst 409). Bei abgeschalteter PKI antwortet der interne ACME-Server mit 503.
+- **Root-CA und Sub-CA auf eigenen Seiten** (`#/pki/root`, `#/pki/sub`), alle CA- und Ausstell-Formulare mit sichtbaren Labels, Einheiten und Hilfetexten.
+- **Alarmierung:** Übersicht der aktiven Kanäle, Kanäle einklappbar. Die Versionsnummer in der Seitenleiste öffnet den Changelog; die Bezeichnung „Zero-Inbound PKI Suite“ und die Listener-Zeile sind entfernt.
 - **GUI nach Ziel geordnet:** Seitenleiste in Zertifikate, Quellen (öffentliche CAs, interne CA), Client-Zugang (neue Seite „ACME für Clients“ mit allen EAB-Tokens und den Public-Proxy-URLs; Windows AD/GPO), Verteilung, Überwachung und Administration (SSO jetzt eigene Seite). Externe Sub-CA-Aktivierung und CRL-Publisher liegen bei der internen CA. Ein Onboarding im Dashboard mit Spuren für öffentliche Zertifikate, interne PKI und Sicherheit ersetzt den Quickstart-Dialog. Adressen `#/<seite>/<reiter>` machen Zurück-Taste und Direktlinks möglich; nach einer Bestellung führt „Jetzt verteilen“ weiter, fehlende Schritte sind verlinkt.
 - **SBOM wird erzeugt statt gepflegt:** `make sbom` (Syft per Docker) schreibt `SBOM.cdx.json` mit exakten Versionen; der Release-Workflow hängt sie zusätzlich ans Release. Wird ein Release über die GitHub-Oberfläche angelegt, lädt der Workflow die Dateien jetzt hoch statt abzubrechen.
 - **Datenbank: nur noch eingebettetes SQLite.** Docker Compose startet nur noch den Server; Daten liegen im Volume `autocert_data`. Ein weiteres Backend lässt sich später über das Interface `StateBackend` anbinden. `autocert-update.sh` sichert vor dem Update `/data` verschlüsselt.
@@ -21,11 +25,21 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Firewall-Matrix:** Der Windows-CA-Port kommt aus der Konfiguration statt fest 8445. Der Listener-Schlüssel `enroll_acme_mtls` in `/api/v1/system/info` heisst jetzt `enroll_acme` (Port 8444 ist kein mTLS).
 
 ### Sicherheit
+- **Breaking – EAB-Domain-Muster präzise:** `nas*` war ein reiner Präfixvergleich und erlaubte auch `nas.evil.com`. Erlaubt sind jetzt exakte Namen, `*.example.com` (Subdomains, nicht die Domain selbst), ein Platzhalter nur im ersten Label (`nas*.example.com`) und `*`; andere Muster werden beim Speichern abgelehnt. Gespeicherte Muster wie `nas*` passen nur noch auf einstufige Namen.
+- **Eingabevalidierung:** Slug, CN/O/OU, Land, Algorithmus, Laufzeiten und SANs beim Anlegen von CAs und beim Ausstellen werden geprüft (400 statt stiller Korrektur, z. B. unbekannter Algorithmus → P-256 oder verworfene IP-SANs).
+- **Normen:** KeyUsage `KeyEncipherment` nur bei RSA; Seriennummern nie 0; OCSP gibt die Nonce zurück (RFC 8954), setzt den Sperrgrund, prüft den Aussteller-Hash (sonst `unauthorized`) und beantwortet alle Anfragen einer Liste; ACME-Rate-Limits antworten mit `urn:ietf:params:acme:error:rateLimited`.
 - **ACME-Server nach RFC 8555 gehärtet:** JWS-Signaturen und Nonces werden geprüft (bisher nur dekodiert – wer eine Konto-ID kannte, konnte als dieses Konto bestellen). Konten sind an ihre Sub-CA bzw. ihren Proxy gebunden, Order, Authz, Challenge, Finalize und Zertifikatsdownload gehören dem bestellenden Konto. CSRs müssen genau die Namen der Order enthalten (keine IP-/E-Mail-SANs), abgelaufene EAB-Tokens werden abgelehnt, Widerruf wirkt sofort. Neu sind die von Clients wie certbot/lego benötigten Ressourcen `acct`, `order` und `chall` mit echter `http-01`-Prüfung.
 - **Public-ACME-Proxy mandantensicher:** Ein EAB-Token gilt nur für den DNS-Provider, für den es ausgestellt wurde, und der Provider muss zum Mandanten des Tokens gehören.
 - **Breaking:** Interne Sub-CAs verlangen jetzt standardmässig EAB (bisher waren Konten ohne EAB ohne Einschränkung erlaubt). Proxy-EAB-Tokens werden neu für einen DNS-Provider statt für eine Sub-CA erstellt.
 
 ### Neu
+- **Interner ACME mit `dns-01`:** Authorizations bieten `http-01` und `dns-01` an, Wildcards per `dns-01` ohne Vorautorisierung. DNS-Server für die Prüfung in *System* einstellbar. `http-01` folgt Weiterleitungen nur auf Port 80/443, höchstens 10.
+- **ACME-Konten des internen Servers überstehen Neustarts.**
+- **Erneuern mit gleichen Werten** (`POST /api/v1/certificates/{id}/renew`): neues Zertifikat mit gleicher CA, Profil, Namen und Laufzeit, Ziele werden umgehängt und neu verteilt; das alte lässt sich nach n Tagen sperren (`superseded`).
+- **Alarme** für ablaufende Zertifikate, fehlgeschlagene Erneuerungen und Verteilungen; sie lösen sich bei Erfolg selbst auf.
+- **Backup-Download mit Passwort** (*System › Sicherheit*, Superadmin): eine `.acbk`-Datei mit Zustand, Audit-Kette und Master-Key (Argon2id + AES-256-GCM). Wiederherstellen offline mit `autocert-cli backup-restore` (Kapitel 02).
+- **DNS-Prüfung:** CAA (RFC 8659), DNSSEC und Nameserver-Konsistenz auf Knopfdruck beim Bestellen, CAA zusätzlich vor jeder öffentlichen Bestellung und täglich mit Alarm (Kapitel 03).
+- **Code Signing:** neues Zertifikatsprofil und optionale Authenticode-Signatur der Windows-Binaries (`make dist-windows SIGN_PFX=…`, Release-Secrets `WINDOWS_SIGN_PFX_B64`/`WINDOWS_SIGN_PASSWORD`).
 - **EAB optional pro Quelle:** Sub-CAs und Public-Proxy-Provider können Konten ohne EAB zulassen – begrenzt auf Domains und Quell-Netze (`PUT /api/v1/pki/cas/{id}/acme-access`, `PUT /api/v1/dns-providers/{id}/acme-access`).
 - **ACME-Konto für den Proxy wählbar:** pro DNS-Provider statt „erstes Konto des Mandanten“.
 - **Anmeldung per AD (LDAPS) und Entra ID:** In *Benutzer & RBAC* wird pro Konto die Quelle gewählt (lokal, AD, Entra); AD-Konten melden sich mit dem Domänenpasswort an (LDAPS-Bind), Entra-Konten über „Mit Microsoft anmelden“ (Authorization Code mit PKCE, ID-Token per JWKS, Audience, Ablauf und Nonce geprüft). Das Sitzungs-Token wird über einen Einmal-Code übergeben und steht nie in der URL. Konten werden vorab angelegt; eine Gruppen-zu-Rollen-Zuordnung gibt es noch nicht.
@@ -34,6 +48,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **`make e2e`:** End-to-End-Tests mit Docker – AutoCert mit lego, Pebble und BIND: interner ACME mit/ohne EAB, CDP/OCSP/AIA, Sperrung über CRL und OCSP, öffentliche Bestellung per DNS-01 und Public-Proxy.
 
 ### Behoben
+- **Automatische Erneuerung lief nie:** Der Scheduler erneuerte nur Status `active`, ausgestellt wird aber `issued`; öffentliche Zertifikate wurden gar nicht automatisch erneuert. Beides funktioniert jetzt.
+- **Public-ACME-Proxy:** bestellte mit eigenem Schlüssel statt mit dem CSR des Clients – der Client erhielt ein Zertifikat für einen Schlüssel, den er nicht besass.
+- **CRL-Aktualisierung im Scheduler** verwendete die Mandanten- statt der CA-ID.
+- **Öffentliche Bestellung:** Finalize wurde vor `ready` gesendet und schlug je nach Timing mit `orderNotReady` fehl.
 - **OCSP:** Antworten enthielten das CA-Zertifikat ohne Delegation; Go-Clients (`x/crypto/ocsp`) lehnten sie mit „bad OCSP signature“ ab.
 - **RFC 2136:** Die TSIG-Signatur der DNS-Updates entsprach nicht RFC 8945 und wurde von BIND abgelehnt.
 - **Test-Alarm:** meldete immer Erfolg; Fehler des Kanals (auch HTTP-Statuscodes ≠ 2xx) werden jetzt angezeigt.

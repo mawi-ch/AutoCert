@@ -35,6 +35,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
    docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
    ```
 4. On first start a super admin is created (`AUTOCERT_BOOTSTRAP_ADMIN_*`) and must change the password on first login. If no password is set, a one-time password is written to `<data dir>/initial-admin-password.txt` (0600, deleted after the first change) – **change it immediately; TOTP MFA is recommended** (`AUTOCERT_REQUIRE_ADMIN_MFA=true` enforces it for administrators).
+5. **Basic setup on the dashboard:** server address (the DNS name clients resolve – it replaces `localhost` in ACME, EAB and CRL URLs), public CRL/OCSP base URL and modules (internal PKI, public ACME). A new server address takes effect after a restart; the self-generated TLS certificate is then recreated for the new name (your own certificates are left alone). A module can only be switched off while no valid (unexpired, unrevoked) certificates from that source exist.
 
 ---
 
@@ -58,6 +59,25 @@ AutoCert stores all data transactionally in embedded SQLite and supports two sel
 3. **Agent auto-updates:** Every `autocert-agent` must verify the **SHA-256 digest** and the **Ed25519 signature** before updating and tests the new binary with `--self-test`.
 4. **Scheduled backups:** `AUTOCERT_BACKUP_SCHEDULE_HOURS` / `AUTOCERT_BACKUP_RETENTION_DAYS` control interval and retention. Backups are always AES-256-GCM encrypted (independent of field encryption), verified after writing; failures are logged and audited. Check or extract offline: `autocert-cli backup-verify <file.enc>` / `backup-extract <file.enc> <out.json>` (master key from `AUTOCERT_MASTER_KEY_FILE`).
 5. **Agent reload commands:** the agent only runs allow-listed reload commands (`systemctl reload/restart <unit>`, `nginx -s reload`, …); further exact commands via `AUTOCERT_AGENT_ALLOWED_RELOAD` (`;`-separated) on the agent.
+6. **Download a backup** (*System › Security*, superadmins only, after re-entering their password): one file `autocert-backup-<time>.acbk` with state, audit chain and master key, encrypted with its own password (at least 12 characters, Argon2id + AES-256-GCM). **Without this password the backup is worthless** – nobody can reset it. A scheduled export via SFTP/SCP is planned as a later extension.
+7. **Restore** – offline and only into an empty data directory; the command never overwrites existing data or an existing master key:
+   - Native: stop the service, move the data directory and master key file aside, then `autocert-cli backup-restore autocert-backup.acbk <data-dir>`. The password is read from `AUTOCERT_BACKUP_PASSWORD_FILE` or stdin, the master key is written to `AUTOCERT_MASTER_KEY_FILE`.
+   - Docker Compose (the CLI ships in the server image):
+   ```bash
+   C="docker compose -f deploy/docker/docker-compose.yml --env-file .env"
+   $C stop autocert-server
+   # move the old data aside inside the volume (nothing is deleted)
+   docker run --rm -v autocert_autocert_data:/data busybox sh -c 'mkdir /data/pre-restore && mv /data/autocert.db* /data/autocert_state.json /data/pre-restore/'
+   # restore; the master key is written into the volume first
+   $C run --rm --no-deps --entrypoint /usr/local/bin/autocert-cli -e AUTOCERT_MASTER_KEY_FILE=/data/restored-master.key \
+     -v "$PWD/autocert-backup.acbk:/restore/backup.acbk:ro" autocert-server backup-restore /restore/backup.acbk /data
+   # take the master key over as the secret, keep the old one
+   mv secrets/autocert_master_key secrets/autocert_master_key.pre-restore
+   docker run --rm -v autocert_autocert_data:/data busybox sh -c 'cat /data/restored-master.key && rm /data/restored-master.key' > secrets/autocert_master_key
+   chmod 600 secrets/autocert_master_key
+   $C up -d autocert-server
+   ```
+   Sign-in, CAs, certificates and the audit chain then match the state of the backup.
 
 ---
 
@@ -74,7 +94,8 @@ For single-server deployments AutoCert needs **no Docker and no external databas
    `sudo cp deploy/systemd/autocert.service /etc/systemd/system/ && sudo systemctl enable --now autocert`
 
 ### Windows Server (native Windows service)
-0. Get the binaries: build them with `make dist-windows` (needs Docker and `make`, i.e. Linux, macOS or WSL; result in `dist/` with `SHA256SUMS.txt`) or take them from the GitHub release of a version tag (built by `.github/workflows/release.yml`, unsigned – verify the checksum; Windows SmartScreen will warn).
+0. Get the binaries: build them with `make dist-windows` (needs Docker and `make`, i.e. Linux, macOS or WSL; result in `dist/` with `SHA256SUMS.txt`) or take them from the GitHub release of a version tag (built by `.github/workflows/release.yml`; unsigned without a signing certificate – verify the checksum; Windows SmartScreen will warn).
+   - **Signing (optional):** `make dist-windows SIGN_PFX=codesign.pfx SIGN_PASS_FILE=codesign.pass` signs with Authenticode (osslsigncode in a container); add `SIGN_TIMESTAMP_URL=http://timestamp.digicert.com` for an RFC 3161 timestamp (the signature then stays valid after the certificate expires). In the release workflow use the secrets `WINDOWS_SIGN_PFX_B64` (PFX, base64) and `WINDOWS_SIGN_PASSWORD` and the variable `SIGN_TIMESTAMP_URL`. A certificate from the internal CA (profile "Code Signing") only helps on machines that trust its root (e.g. distributed via GPO); SmartScreen reputation requires a public OV/EV code signing certificate.
 1. Put `autocert-server.exe` (rename the release file `autocert-server-windows-amd64.exe` to this) and `.env` into a protected folder (e.g. `C:\Program Files\AutoCert\`).
 2. Install and start as administrator:
    - `autocert-server.exe --service install`

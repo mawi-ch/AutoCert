@@ -44,3 +44,16 @@ The solution is a **one-time CNAME record** on your main domain (`example.org`):
 | **ZeroSSL** | `https://acme.zerossl.com/v2/DV90` | Yes (`KID` + `HMAC`) |
 | **Google Trust Services** | `https://dv.acme-v02.api.pki.goog/directory` | Yes (`KID` + `HMAC`) |
 | **DigiCert / Sectigo / SwissSign** | Freely configurable enterprise directory URL | Yes (`HS256` EAB) |
+
+---
+
+## 4. Checking DNS: CAA, DNSSEC and name servers
+
+- **When ordering**, "Check DNS" below the names shows a traffic light (`POST /api/v1/dns-check`):
+  - **CAA (RFC 8659):** AutoCert finds the relevant CAA RRset (the name first, then its parents) and checks whether the CA of the selected ACME account may issue – `issue`, `issuewild` for wildcards, plus the `validationmethods` parameter. Without CAA, AutoCert suggests a record, e.g. `example.com. CAA 0 issue "letsencrypt.org; validationmethods=dns-01"`. The CA identifier comes from the ACME directory (`caaIdentities`) or a list of known CAs.
+  - **DNSSEC:** whether the resolver validated the answer (AD bit). This is only meaningful with a validating resolver, so it is a warning at most.
+  - **Name servers:** AutoCert asks every authoritative name server for the SOA serial. If they differ, a change (including the `_acme-challenge` TXT) has not reached all of them yet.
+- **Before every public order** AutoCert checks CAA and stops with a clear message if the record forbids the CA – instead of an error from the CA.
+- **Daily** the scheduler checks the names of all public certificates. If CAA forbids the CA, an alert is raised that resolves itself once fixed.
+- Lookups use the DNS server from *System* ("DNS server for ACME checks"), otherwise the system's.
+- **Tips:** bind CAA to your ACME account with `accounturi=<account URL>`; `issuewild ";"` forbids wildcards; only enable DNSSEC when your DNS provider supports it properly – broken DNSSEC (SERVFAIL) blocks every issuance.

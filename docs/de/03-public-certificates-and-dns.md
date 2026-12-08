@@ -44,3 +44,16 @@ Die Lösung ist ein **einmaliger CNAME-Eintrag** auf Ihrer Hauptdomain (`example
 | **ZeroSSL** | `https://acme.zerossl.com/v2/DV90` | Ja (`KID` + `HMAC`) |
 | **Google Trust Services** | `https://dv.acme-v02.api.pki.goog/directory` | Ja (`KID` + `HMAC`) |
 | **DigiCert / Sectigo / SwissSign** | Frei konfigurierbare Enterprise-Directory-URL | Ja (`HS256` EAB) |
+
+---
+
+## 4. DNS prüfen: CAA, DNSSEC und Nameserver
+
+- **Beim Bestellen** zeigt „DNS prüfen“ unter den Namen eine Ampel (`POST /api/v1/dns-check`):
+  - **CAA (RFC 8659):** AutoCert sucht das massgebliche CAA-RRset (erst der Name, dann die Elternebenen) und prüft, ob die CA des gewählten ACME-Kontos ausstellen darf – `issue`, bei Wildcards `issuewild`, dazu der Parameter `validationmethods`. Fehlt CAA, schlägt AutoCert einen Eintrag vor, z. B. `example.com. CAA 0 issue "letsencrypt.org; validationmethods=dns-01"`. Die CA-Kennung kommt aus dem ACME-Verzeichnis (`caaIdentities`) oder einer Liste bekannter CAs.
+  - **DNSSEC:** ob der Resolver die Antwort validiert hat (AD-Bit). Das sagt nur mit einem validierenden Resolver etwas aus und ist deshalb höchstens eine Warnung.
+  - **Nameserver:** AutoCert fragt jeden autoritativen Nameserver nach der SOA-Seriennummer. Weichen sie ab, ist eine Änderung (auch der `_acme-challenge`-TXT) noch nicht überall angekommen.
+- **Vor jeder öffentlichen Bestellung** prüft AutoCert CAA und bricht mit einer verständlichen Meldung ab, wenn der Eintrag die CA verbietet – statt mit einem Fehler der CA.
+- **Täglich** prüft der Scheduler die Namen aller öffentlichen Zertifikate. Verbietet CAA die CA, gibt es einen Alarm, der sich nach der Korrektur selbst auflöst.
+- Abgefragt wird über den DNS-Server aus *System* („DNS-Server für ACME-Prüfungen“), sonst über den des Systems.
+- **Tipps:** CAA mit `accounturi=<Konto-URL>` an das eigene ACME-Konto binden; `issuewild ";"` verbietet Wildcards; DNSSEC erst aktivieren, wenn der DNS-Provider es sauber unterstützt – ein kaputtes DNSSEC (SERVFAIL) blockiert jede Ausstellung.
