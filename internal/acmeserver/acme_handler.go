@@ -2,6 +2,7 @@ package acmeserver
 
 import (
 	"context"
+	"crypto"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -14,7 +15,7 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -26,43 +27,54 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Server implementiert einen RFC-8555-konformen internen ACME-Server für Synology DSM,
-// Windows (win-acme), Linux (certbot/lego/acme.sh) inkl. FQDN- und IP-gebundener EAB-Policies.
+// Server implementiert einen RFC-8555-konformen internen ACME-Server (certbot, lego, acme.sh, win-acme, Synology)
+// und den Public-ACME-Proxy. Konten sind per JWS an ihren Schlüssel gebunden. Zugang entweder per EAB-Token
+// oder – falls die Quelle es erlaubt – ohne EAB über eine Richtlinie aus Domains und Quell-Netzen.
 type Server struct {
 	baseURL       string
 	repo          *store.Repository
 	vault         *acrypto.EnvelopeVault
 	pki           *pki.Engine
 	audit         *audit.Logger
-	deniedDomains []string
 	publicProxyFn func(ctx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error)
+	// fetchHTTP01 liefert den Inhalt von http://<domain>/.well-known/acme-challenge/<token>; in Tests ersetzbar.
+	fetchHTTP01 func(ctx context.Context, domain, token string) (string, error)
+	now         func() time.Time
 
 	mu       sync.Mutex
 	nonces   map[string]time.Time
 	accounts map[string]*acmeAccountSession
 	orders   map[string]*acmeOrderSession
+	authzs   map[string]*acmeAuthz
 }
 
+// acmeAccountSession lebt nur im Speicher; nach einem Neustart registrieren Clients ihr Konto neu.
 type acmeAccountSession struct {
-	ID                 string
-	TenantID           string
-	CASlug             string
-	EABTokenID         string
-	AllowedDomains     []string
-	AllowPreauthorized bool
+	ID         string
+	TenantID   string
+	CASlug     string
+	EABKID     string // leer = Konto ohne EAB (Richtlinie der Quelle)
+	Key        crypto.PublicKey
+	Thumbprint string
 }
 
 type acmeOrderSession struct {
 	ID          string
 	AccountID   string
-	TenantID    string
-	SubCAID     string
 	CASlug      string
-	Status      string // pending, ready, valid, invalid
+	Status      string // pending, ready, valid
 	Identifiers []acmeIdentifier
 	AuthzIDs    []string
 	CertPEM     string
 	Expires     time.Time
+}
+
+type acmeAuthz struct {
+	ID         string
+	OrderID    string
+	Identifier acmeIdentifier
+	Token      string
+	Status     string // pending, valid, invalid
 }
 
 type acmeIdentifier struct {
@@ -70,17 +82,35 @@ type acmeIdentifier struct {
 	Value string `json:"value"`
 }
 
+// acmeSource ist das Ziel einer ACME-URL: eine aktive Sub-CA oder ein DNS-Provider des Public-Proxys.
+type acmeSource struct {
+	slug     string
+	tenantID string
+	id       string // Sub-CA- bzw. DNS-Provider-ID
+	proxy    bool
+	open     *store.ACMEOpenAccess
+}
+
+// accountPolicy ist, was ein Konto gerade darf – immer frisch aus Token bzw. Quelle, damit Widerruf sofort greift.
+type accountPolicy struct {
+	domains []string
+	cidrs   []string
+	preauth bool
+}
+
 func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVault, pkiEngine *pki.Engine, auditLog *audit.Logger) *Server {
 	return &Server{
-		baseURL:       strings.TrimRight(baseURL, "/"),
-		repo:          repo,
-		vault:         vault,
-		pki:           pkiEngine,
-		audit:         auditLog,
-		deniedDomains: []string{"dc*", "*.ad.*", "krbtgt*"},
-		nonces:        make(map[string]time.Time),
-		accounts:      make(map[string]*acmeAccountSession),
-		orders:        make(map[string]*acmeOrderSession),
+		baseURL:     strings.TrimRight(baseURL, "/"),
+		repo:        repo,
+		vault:       vault,
+		pki:         pkiEngine,
+		audit:       auditLog,
+		fetchHTTP01: fetchHTTP01,
+		now:         time.Now,
+		nonces:      make(map[string]time.Time),
+		accounts:    make(map[string]*acmeAccountSession),
+		orders:      make(map[string]*acmeOrderSession),
+		authzs:      make(map[string]*acmeAuthz),
 	}
 }
 
@@ -91,15 +121,18 @@ func (s *Server) SetPublicProxyFunc(fn func(ctx context.Context, tenantID, dnsPr
 	s.publicProxyFn = fn
 }
 
-// CreateEABProvisionerToken erzeugt ein neues External Account Binding Token (KID + Base64URL HMAC)
-// mit strikter Bindung an erlaubte FQDNs/Wildcards, Quell-IPs und Pre-Authorization-Option.
-func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, subCAID, description string, allowedDomains, allowedCIDRs []string, allowPreauth bool) (*store.EABToken, string, error) {
+// CreateEABProvisionerToken erzeugt ein EAB-Token (KID + Base64URL-HMAC) für genau eine Quelle: eine Sub-CA
+// (subCAID) oder den Public-Proxy eines DNS-Providers (dnsProviderID), gebunden an Domains und Quell-Netze.
+func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, subCAID, dnsProviderID, description string, allowedDomains, allowedCIDRs []string, allowPreauth bool) (*store.EABToken, string, error) {
 	tenant, err := s.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, "", err
 	}
 	if len(allowedDomains) == 0 {
 		return nil, "", errors.New("EAB-Policy erfordert mindestens eine erlaubte Domain oder Wildcard")
+	}
+	if (subCAID == "") == (dnsProviderID == "") {
+		return nil, "", errors.New("EAB-Token braucht genau ein Ziel: Sub-CA oder DNS-Provider")
 	}
 
 	rawHMAC := make([]byte, 32)
@@ -123,6 +156,7 @@ func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, su
 		ID:                 tokID,
 		TenantID:           tenantID,
 		IssuingCAID:        subCAID,
+		DNSProviderID:      dnsProviderID,
 		Description:        description,
 		KID:                kid,
 		HMACSecretSealed:   sealedHMAC,
@@ -136,13 +170,12 @@ func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, su
 	return tok, hmacB64, nil
 }
 
-// ServeHTTP bedient alle RFC-8555 ACME-Routen unter /acme/{caSlug}/...
+// ServeHTTP bedient alle RFC-8555 ACME-Routen unter /acme/{caSlug}/... und /acme/public/{dnsProviderID}/...
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Replay-Nonce", s.issueNonce())
 	w.Header().Set("Cache-Control", "no-store")
 
-	trimmed := strings.TrimPrefix(r.URL.Path, "/acme/")
-	parts := strings.Split(strings.Trim(trimmed, "/"), "/")
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/acme/"), "/"), "/")
 	if len(parts) < 2 {
 		writeACMEError(w, http.StatusNotFound, "malformed", "ungültiger ACME-Endpunktpfad")
 		return
@@ -156,330 +189,437 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		caSlug = "public:" + parts[1]
 		parts = parts[1:]
 	}
-	action := parts[1]
+	action, id := parts[1], ""
+	if len(parts) >= 3 {
+		id = parts[2]
+	}
 
+	src, e := s.source(caSlug)
+	if e != nil {
+		fail(w, e)
+		return
+	}
 	switch action {
 	case "directory":
-		s.handleDirectory(w, caSlug)
+		s.handleDirectory(w, src)
 	case "new-nonce":
-		w.WriteHeader(http.StatusNoContent)
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusOK)
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
 	case "new-account":
-		s.handleNewAccount(w, r, caSlug)
+		s.handleNewAccount(w, r, src)
 	case "new-order":
-		s.handleNewOrder(w, r, caSlug)
-	case "authz":
-		if len(parts) >= 3 {
-			s.handleAuthz(w, caSlug, parts[2])
+		s.handleNewOrder(w, r, src)
+	case "acct", "order", "authz", "chall", "finalize", "cert":
+		if id == "" {
+			writeACMEError(w, http.StatusNotFound, "malformed", "Ressourcen-ID fehlt")
+			return
 		}
-	case "finalize":
-		if len(parts) >= 3 {
-			s.handleFinalize(w, r, caSlug, parts[2])
-		}
-	case "cert":
-		if len(parts) >= 3 {
-			s.handleCertDownload(w, parts[2])
-		}
+		s.handleResource(w, r, src, action, id)
 	default:
 		writeACMEError(w, http.StatusNotFound, "malformed", "unbekannte ACME-Ressource")
 	}
 }
 
-func (s *Server) handleDirectory(w http.ResponseWriter, caSlug string) {
-	prefix := fmt.Sprintf("%s/acme/%s", s.baseURL, caSlug)
-	extReq := false
-	if strings.HasPrefix(caSlug, "public:") {
-		providerID := strings.TrimPrefix(caSlug, "public:")
-		prefix = fmt.Sprintf("%s/acme/public/%s", s.baseURL, providerID)
-		extReq = true
+// source löst eine ACME-URL in ihre Quelle auf; nur aktive Sub-CAs bzw. existierende DNS-Provider bei aktivem Modul.
+func (s *Server) source(caSlug string) (*acmeSource, *acmeErr) {
+	if dpID, ok := strings.CutPrefix(caSlug, "public:"); ok {
+		if !s.repo.IsPublicACMEEnabled() {
+			return nil, newErr(http.StatusServiceUnavailable, "serverInternal", "Public ACME Modul ist deaktiviert")
+		}
+		dp, err := s.repo.GetDNSProvider(store.AccessScope{IsSuperAdmin: true}, dpID)
+		if err != nil {
+			return nil, newErr(http.StatusNotFound, "malformed", "DNS-Provider nicht gefunden")
+		}
+		return &acmeSource{slug: caSlug, tenantID: dp.TenantID, id: dp.ID, proxy: true, open: dp.ACMEOpenAccess}, nil
 	}
+	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
+	if err != nil || ca.Status != "active" {
+		return nil, newErr(http.StatusNotFound, "malformed", "Sub-CA nicht gefunden oder nicht aktiv")
+	}
+	return &acmeSource{slug: caSlug, tenantID: ca.TenantID, id: ca.ID, open: ca.ACMEOpenAccess}, nil
+}
+
+func (s *Server) handleDirectory(w http.ResponseWriter, src *acmeSource) {
+	prefix := s.base(src.slug)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"newNonce":   prefix + "/new-nonce",
 		"newAccount": prefix + "/new-account",
 		"newOrder":   prefix + "/new-order",
 		"meta": map[string]any{
-			"externalAccountRequired": extReq,
+			"externalAccountRequired": src.open == nil,
 			"website":                 s.baseURL,
 		},
 	})
 }
 
-func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, caSlug string) {
-	isPublicProxy := strings.HasPrefix(caSlug, "public:")
-	var tenantID, caID string
-	if !isPublicProxy {
-		ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
-		if err != nil || ca.Status != "active" {
-			writeACMEError(w, http.StatusBadRequest, "badCSR", "angegebene Issuing Sub-CA ist nicht aktiv")
-			return
-		}
-		tenantID = ca.TenantID
-		caID = ca.ID
-	}
-	payloadBytes, _, err := unwrapJWS(r)
-	if err != nil {
-		writeACMEError(w, http.StatusBadRequest, "malformed", err.Error())
+type eabJWS struct {
+	Protected string `json:"protected"`
+	Payload   string `json:"payload"`
+	Signature string `json:"signature"`
+}
+
+func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *acmeSource) {
+	req, e := s.readJWS(r, src.slug, true)
+	if e != nil {
+		fail(w, e)
 		return
 	}
-	var req struct {
-		Contact                []string `json:"contact"`
-		TermsOfServiceAgreed   bool     `json:"termsOfServiceAgreed"`
-		ExternalAccountBinding *struct {
-			Protected string `json:"protected"`
-			Payload   string `json:"payload"`
-			Signature string `json:"signature"`
-		} `json:"externalAccountBinding"`
+	var body struct {
+		OnlyReturnExisting     bool    `json:"onlyReturnExisting"`
+		ExternalAccountBinding *eabJWS `json:"externalAccountBinding"`
 	}
-	if err := json.Unmarshal(payloadBytes, &req); err != nil {
+	if err := json.Unmarshal(req.payload, &body); err != nil {
 		writeACMEError(w, http.StatusBadRequest, "malformed", "ungültiges Account-JSON")
 		return
 	}
 
-	acc := &acmeAccountSession{
-		ID:       store.NewUUID(),
-		TenantID: tenantID,
-		CASlug:   caSlug,
+	// RFC 8555 §7.3.1: gleicher Schlüssel unter gleicher Quelle → bestehendes Konto.
+	s.mu.Lock()
+	var existing *acmeAccountSession
+	for _, a := range s.accounts {
+		if a.CASlug == src.slug && a.Thumbprint == req.thumbprint {
+			existing = a
+			break
+		}
 	}
-	if isPublicProxy && req.ExternalAccountBinding == nil {
-		writeACMEError(w, http.StatusUnauthorized, "externalAccountRequired", "Public-ACME-Proxy erfordert ein EAB-Token")
+	s.mu.Unlock()
+	if existing != nil {
+		w.Header().Set("Location", s.base(src.slug)+"/acct/"+existing.ID)
+		writeJSON(w, http.StatusOK, s.accountJSON(existing))
+		return
+	}
+	if body.OnlyReturnExisting {
+		writeACMEError(w, http.StatusBadRequest, "accountDoesNotExist", "kein Konto für diesen Schlüssel")
 		return
 	}
 
-	// Falls EAB mitgeliefert wurde: KID, Quell-IP und HMAC-SHA256 kryptografisch prüfen!
-	if req.ExternalAccountBinding != nil {
-		protRaw, decErr := base64.RawURLEncoding.DecodeString(req.ExternalAccountBinding.Protected)
-		if decErr != nil {
-			writeACMEError(w, http.StatusUnauthorized, "unauthorized", "ungültiger EAB-Header")
+	acc := &acmeAccountSession{ID: store.NewUUID(), TenantID: src.tenantID, CASlug: src.slug, Key: req.key, Thumbprint: req.thumbprint}
+	if body.ExternalAccountBinding != nil {
+		tok, e := s.verifyEAB(r, src, req, body.ExternalAccountBinding)
+		if e != nil {
+			fail(w, e)
 			return
 		}
-		var eabHeader struct {
-			KID string `json:"kid"`
-		}
-		_ = json.Unmarshal(protRaw, &eabHeader)
-		tok, err := s.repo.FindEABByKID(eabHeader.KID)
-		if err != nil || (!isPublicProxy && tok.IssuingCAID != caID) {
-			writeACMEError(w, http.StatusUnauthorized, "externalAccountRequired", "EAB-Token unbekannt oder falscher Sub-CA zugeordnet")
-			return
-		}
-		if isPublicProxy && acc.TenantID == "" {
-			acc.TenantID = tok.TenantID
-		}
-
-		// Quell-IP gegen EAB-CIDRs prüfen
-		if len(tok.AllowedSourceCIDRs) > 0 {
-			clientIP := auth.ExtractRemoteIP(r)
-			if !matchCIDRStrings(clientIP, tok.AllowedSourceCIDRs) {
-				writeACMEError(w, http.StatusForbidden, "unauthorized", "Quell-IP ist für dieses EAB-Token nicht freigeschaltet")
-				return
-			}
-		}
-
-		// HMAC-SHA256 Signatur über Protected.Payload verifizieren
-		tenant, err := s.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, tok.TenantID)
-		if err != nil {
-			writeACMEError(w, http.StatusInternalServerError, "serverInternal", "Mandantenkontext fehlerhaft")
-			return
-		}
-		rawHMAC, err := s.vault.OpenTenantSecret(tok.TenantID, tenant.WrappedDEK, "acme_eab", tok.ID, tok.HMACSecretSealed)
-		if err != nil {
-			writeACMEError(w, http.StatusInternalServerError, "serverInternal", "EAB-Schlüsselprüfung fehlgeschlagen")
-			return
-		}
-		signingInput := req.ExternalAccountBinding.Protected + "." + req.ExternalAccountBinding.Payload
-		mac := hmac.New(sha256.New, rawHMAC)
-		mac.Write([]byte(signingInput))
-		acrypto.ZeroBytes(rawHMAC)
-		expectedSig := mac.Sum(nil)
-		gotSig, sigErr := base64.RawURLEncoding.DecodeString(req.ExternalAccountBinding.Signature)
-		if sigErr != nil || !hmac.Equal(expectedSig, gotSig) {
-			writeACMEError(w, http.StatusUnauthorized, "unauthorized", "ungültige EAB-HMAC-Signatur")
-			return
-		}
-
-		acc.EABTokenID = tok.ID
-		if acc.TenantID == "" {
-			acc.TenantID = tok.TenantID
-		}
-		acc.AllowedDomains = tok.AllowedDomains
-		acc.AllowPreauthorized = tok.AllowPreauthorized
+		acc.EABKID = tok.KID
+	} else if src.open == nil {
+		writeACMEError(w, http.StatusUnauthorized, "externalAccountRequired", "diese Quelle erfordert ein EAB-Token")
+		return
+	}
+	if _, e := s.policy(acc, src, r); e != nil {
+		fail(w, e)
+		return
 	}
 
 	s.mu.Lock()
 	s.accounts[acc.ID] = acc
 	s.mu.Unlock()
-
 	s.audit.Record(acc.TenantID, "acme-client", r.RemoteAddr, "acme.account_created", "acme_account", acc.ID, map[string]any{
-		"eab_used": acc.EABTokenID != "",
-		"ca":       caSlug,
+		"eab_used": acc.EABKID != "",
+		"ca":       src.slug,
 	})
-
-	routeBase := fmt.Sprintf("%s/acme/%s", s.baseURL, caSlug)
-	if isPublicProxy {
-		routeBase = fmt.Sprintf("%s/acme/public/%s", s.baseURL, strings.TrimPrefix(caSlug, "public:"))
-	}
-	w.Header().Set("Location", fmt.Sprintf("%s/acct/%s", routeBase, acc.ID))
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"status": "valid",
-		"orders": fmt.Sprintf("%s/acct/%s/orders", routeBase, acc.ID),
-	})
+	w.Header().Set("Location", s.base(src.slug)+"/acct/"+acc.ID)
+	writeJSON(w, http.StatusCreated, s.accountJSON(acc))
 }
 
-func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, caSlug string) {
-	isPublicProxy := strings.HasPrefix(caSlug, "public:")
-	var (
-		subCAID  string
-		tenantID string
-	)
-	if isPublicProxy {
-		if !s.repo.IsPublicACMEEnabled() {
-			writeACMEError(w, http.StatusServiceUnavailable, "serverInternal", "Public ACME Modul ist deaktiviert")
-			return
-		}
-		subCAID = strings.TrimPrefix(caSlug, "public:")
-	} else {
-		ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
-		if err != nil {
-			writeACMEError(w, http.StatusNotFound, "malformed", "Sub-CA nicht gefunden")
-			return
-		}
-		subCAID = ca.ID
-		tenantID = ca.TenantID
-	}
-	payloadBytes, kidURL, err := unwrapJWS(r)
+// verifyEAB prüft das EAB nach RFC 8555 §7.3.4: Token gehört zur Quelle, ist gültig, HMAC stimmt
+// und der eingebettete Schlüssel ist der Kontoschlüssel.
+func (s *Server) verifyEAB(r *http.Request, src *acmeSource, req *jwsRequest, eab *eabJWS) (*store.EABToken, *acmeErr) {
+	unauth := func(msg string) *acmeErr { return newErr(http.StatusUnauthorized, "unauthorized", msg) }
+	protRaw, err := base64.RawURLEncoding.DecodeString(eab.Protected)
 	if err != nil {
-		writeACMEError(w, http.StatusBadRequest, "malformed", err.Error())
+		return nil, unauth("ungültiger EAB-Header")
+	}
+	var h struct{ Alg, KID, URL string }
+	if json.Unmarshal(protRaw, &h) != nil || h.Alg != "HS256" || h.URL != s.baseURL+r.URL.Path {
+		return nil, unauth("EAB-Header unvollständig (alg HS256, kid, url)")
+	}
+	tok, err := s.repo.FindEABByKID(h.KID)
+	if err != nil || tok.TenantID != src.tenantID || !tokenTargets(tok, src) {
+		return nil, newErr(http.StatusUnauthorized, "unauthorized", "EAB-Token unbekannt oder für eine andere Quelle ausgestellt")
+	}
+	if tok.ExpiresAt != nil && s.now().After(*tok.ExpiresAt) {
+		return nil, unauth("EAB-Token ist abgelaufen")
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(eab.Payload)
+	if err != nil {
+		return nil, unauth("ungültiger EAB-Payload")
+	}
+	if _, thumb, err := parseJWK(payload); err != nil || thumb != req.thumbprint {
+		return nil, unauth("EAB bindet einen anderen Schlüssel als das Konto")
+	}
+	tenant, err := s.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, tok.TenantID)
+	if err != nil {
+		return nil, newErr(http.StatusInternalServerError, "serverInternal", "Mandantenkontext fehlerhaft")
+	}
+	rawHMAC, err := s.vault.OpenTenantSecret(tok.TenantID, tenant.WrappedDEK, "acme_eab", tok.ID, tok.HMACSecretSealed)
+	if err != nil {
+		return nil, newErr(http.StatusInternalServerError, "serverInternal", "EAB-Schlüsselprüfung fehlgeschlagen")
+	}
+	mac := hmac.New(sha256.New, rawHMAC)
+	mac.Write([]byte(eab.Protected + "." + eab.Payload))
+	acrypto.ZeroBytes(rawHMAC)
+	gotSig, sigErr := base64.RawURLEncoding.DecodeString(eab.Signature)
+	if sigErr != nil || !hmac.Equal(mac.Sum(nil), gotSig) {
+		return nil, unauth("ungültige EAB-HMAC-Signatur")
+	}
+	return tok, nil
+}
+
+func tokenTargets(tok *store.EABToken, src *acmeSource) bool {
+	if src.proxy {
+		return tok.DNSProviderID == src.id
+	}
+	return tok.DNSProviderID == "" && tok.IssuingCAID == src.id
+}
+
+// policy liefert die aktuellen Rechte eines Kontos und prüft die Quell-IP der Anfrage.
+func (s *Server) policy(acc *acmeAccountSession, src *acmeSource, r *http.Request) (*accountPolicy, *acmeErr) {
+	var p accountPolicy
+	if acc.EABKID != "" {
+		tok, err := s.repo.FindEABByKID(acc.EABKID)
+		if err != nil || (tok.ExpiresAt != nil && s.now().After(*tok.ExpiresAt)) {
+			return nil, newErr(http.StatusUnauthorized, "unauthorized", "EAB-Token des Kontos wurde widerrufen oder ist abgelaufen")
+		}
+		p = accountPolicy{domains: tok.AllowedDomains, cidrs: tok.AllowedSourceCIDRs, preauth: tok.AllowPreauthorized}
+	} else {
+		if src.open == nil {
+			return nil, newErr(http.StatusUnauthorized, "externalAccountRequired", "Zugang ohne EAB ist für diese Quelle deaktiviert")
+		}
+		p = accountPolicy{domains: src.open.AllowedDomains, cidrs: src.open.AllowedCIDRs}
+	}
+	// Beim Proxy validiert die öffentliche CA per DNS-01 – intern gibt es keine Vorab-Freigabe ohne EAB-Erlaubnis.
+	p.preauth = p.preauth || src.proxy
+	if len(p.domains) == 0 {
+		return nil, newErr(http.StatusForbidden, "unauthorized", "keine erlaubten Domains konfiguriert")
+	}
+	if len(p.cidrs) > 0 && !matchCIDRStrings(auth.ExtractRemoteIP(r), p.cidrs) {
+		return nil, newErr(http.StatusForbidden, "unauthorized", "Quell-IP ist für dieses Konto nicht freigeschaltet")
+	}
+	return &p, nil
+}
+
+func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acmeSource) {
+	req, e := s.readJWS(r, src.slug, false)
+	if e != nil {
+		fail(w, e)
 		return
 	}
-	accID := path.Base(kidURL)
-
-	s.mu.Lock()
-	acc, ok := s.accounts[accID]
-	s.mu.Unlock()
-	if !ok {
-		writeACMEError(w, http.StatusUnauthorized, "accountDoesNotExist", "unbekanntes ACME-Konto")
+	pol, e := s.policy(req.acc, src, r)
+	if e != nil {
+		fail(w, e)
 		return
 	}
-
-	var req struct {
+	var body struct {
 		Identifiers []acmeIdentifier `json:"identifiers"`
 	}
-	if err := json.Unmarshal(payloadBytes, &req); err != nil || len(req.Identifiers) == 0 {
+	if err := json.Unmarshal(req.payload, &body); err != nil || len(body.Identifiers) == 0 {
 		writeACMEError(w, http.StatusBadRequest, "malformed", "keine Identifiers in Order angegeben")
 		return
 	}
-
-	for _, ident := range req.Identifiers {
+	for i, ident := range body.Identifiers {
 		fqdn := strings.ToLower(strings.TrimSpace(ident.Value))
-		if acc.EABTokenID != "" {
-			if !MatchesDomainPolicy(fqdn, acc.AllowedDomains) {
-				writeACMEError(w, http.StatusForbidden, "rejectedIdentifier",
-					fmt.Sprintf("Domain %q ist durch die EAB-Policy nicht freigegeben", fqdn))
-				return
-			}
-		} else {
-			if MatchesDomainPolicy(fqdn, s.deniedDomains) {
-				writeACMEError(w, http.StatusForbidden, "rejectedIdentifier",
-					fmt.Sprintf("kritischer Infrastruktur-Name %q erfordert zwingend ein autorisiertes EAB-Token", fqdn))
-				return
-			}
+		body.Identifiers[i].Value = fqdn
+		if ident.Type != "dns" {
+			writeACMEError(w, http.StatusBadRequest, "unsupportedIdentifier", "nur DNS-Identifier werden unterstützt")
+			return
+		}
+		if !MatchesDomainPolicy(fqdn, pol.domains) {
+			writeACMEError(w, http.StatusForbidden, "rejectedIdentifier", fmt.Sprintf("Domain %q ist durch die Richtlinie nicht freigegeben", fqdn))
+			return
+		}
+		if strings.HasPrefix(fqdn, "*.") && !pol.preauth {
+			writeACMEError(w, http.StatusForbidden, "rejectedIdentifier", "Wildcards brauchen ein EAB-Token mit Vorab-Freigabe (http-01 kann sie nicht prüfen)")
+			return
 		}
 	}
 
-	orderStatus := "pending"
-	if acc.EABTokenID != "" && acc.AllowPreauthorized {
-		// Pre-Authorized via EAB: Kein Port 80 auf Synology/Windows-Server nötig!
-		orderStatus = "ready"
-	}
-
-	if tenantID == "" {
-		tenantID = acc.TenantID
-	}
+	now := s.now().UTC()
 	order := &acmeOrderSession{
 		ID:          store.NewUUID(),
-		AccountID:   acc.ID,
-		TenantID:    tenantID,
-		SubCAID:     subCAID,
-		CASlug:      caSlug,
-		Status:      orderStatus,
-		Identifiers: req.Identifiers,
-		AuthzIDs:    []string{store.NewUUID()},
-		Expires:     time.Now().UTC().Add(24 * time.Hour),
+		AccountID:   req.acc.ID,
+		CASlug:      src.slug,
+		Status:      "pending",
+		Identifiers: body.Identifiers,
+		Expires:     now.Add(24 * time.Hour),
 	}
-
+	authzStatus := "pending"
+	if pol.preauth {
+		authzStatus, order.Status = "valid", "ready"
+	}
+	tokenBytes := make([]byte, 32)
 	s.mu.Lock()
+	s.pruneLocked(now)
+	for _, ident := range body.Identifiers {
+		_, _ = rand.Read(tokenBytes)
+		a := &acmeAuthz{ID: store.NewUUID(), OrderID: order.ID, Identifier: ident, Token: base64.RawURLEncoding.EncodeToString(tokenBytes), Status: authzStatus}
+		s.authzs[a.ID] = a
+		order.AuthzIDs = append(order.AuthzIDs, a.ID)
+	}
 	s.orders[order.ID] = order
+	out := s.orderJSONLocked(order)
 	s.mu.Unlock()
 
-	authzURLs := []string{fmt.Sprintf("%s/acme/%s/authz/%s", s.baseURL, caSlug, order.AuthzIDs[0])}
-	w.Header().Set("Location", fmt.Sprintf("%s/acme/%s/order/%s", s.baseURL, caSlug, order.ID))
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"status":         order.Status,
-		"expires":        order.Expires.Format(time.RFC3339),
-		"identifiers":    order.Identifiers,
-		"authorizations": authzURLs,
-		"finalize":       fmt.Sprintf("%s/acme/%s/finalize/%s", s.baseURL, caSlug, order.ID),
-	})
+	w.Header().Set("Location", s.base(src.slug)+"/order/"+order.ID)
+	writeJSON(w, http.StatusCreated, out)
 }
 
-func (s *Server) handleAuthz(w http.ResponseWriter, caSlug, authzID string) {
-	writeJSON(w, http.StatusOK, map[string]any{
-		"status": "valid",
-		"challenges": []map[string]any{
-			{
-				"type":   "http-01",
-				"status": "valid",
-				"url":    fmt.Sprintf("%s/acme/%s/chall/%s", s.baseURL, caSlug, authzID),
-				"token":  authzID,
-			},
-		},
-	})
-}
+// handleResource bedient alle POST-as-GET- und Aktions-Ressourcen; jede gehört genau einem Konto.
+func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acmeSource, action, id string) {
+	req, e := s.readJWS(r, src.slug, false)
+	if e != nil {
+		fail(w, e)
+		return
+	}
+	notFound := func() { writeACMEError(w, http.StatusNotFound, "malformed", "Ressource existiert nicht") }
 
-func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, caSlug, orderID string) {
+	if action == "acct" {
+		if id != req.acc.ID {
+			writeACMEError(w, http.StatusUnauthorized, "unauthorized", "fremdes Konto")
+			return
+		}
+		writeJSON(w, http.StatusOK, s.accountJSON(req.acc))
+		return
+	}
+
 	s.mu.Lock()
-	order, ok := s.orders[orderID]
+	var order *acmeOrderSession
+	var az *acmeAuthz
+	if action == "authz" || action == "chall" {
+		if az = s.authzs[id]; az != nil {
+			order = s.orders[az.OrderID]
+		}
+	} else {
+		order = s.orders[id]
+	}
 	s.mu.Unlock()
-	if !ok {
-		writeACMEError(w, http.StatusNotFound, "malformed", "Order existiert nicht")
+	if order == nil || order.AccountID != req.acc.ID {
+		notFound()
 		return
 	}
 
-	payloadBytes, _, err := unwrapJWS(r)
-	if err != nil {
-		writeACMEError(w, http.StatusBadRequest, "malformed", err.Error())
+	switch action {
+	case "order":
+		s.mu.Lock()
+		out := s.orderJSONLocked(order)
+		s.mu.Unlock()
+		writeJSON(w, http.StatusOK, out)
+	case "authz":
+		s.mu.Lock()
+		out := s.authzJSONLocked(az)
+		s.mu.Unlock()
+		writeJSON(w, http.StatusOK, out)
+	case "chall":
+		s.validateChallenge(r.Context(), req, order, az)
+		s.mu.Lock()
+		out := s.challengeJSONLocked(az)
+		s.mu.Unlock()
+		w.Header().Set("Link", fmt.Sprintf("<%s/authz/%s>;rel=\"up\"", s.base(src.slug), az.ID))
+		writeJSON(w, http.StatusOK, out)
+	case "finalize":
+		s.handleFinalize(w, r, src, req, order)
+	case "cert":
+		s.mu.Lock()
+		pem := order.CertPEM
+		s.mu.Unlock()
+		if pem == "" {
+			notFound()
+			return
+		}
+		w.Header().Set("Content-Type", "application/pem-certificate-chain")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(pem))
+	}
+}
+
+// validateChallenge prüft http-01 (RFC 8555 §8.3) synchron; der Client fragt danach die Authz ab.
+func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *acmeOrderSession, az *acmeAuthz) {
+	s.mu.Lock()
+	pending := az.Status == "pending"
+	s.mu.Unlock()
+	if !pending {
 		return
 	}
-	var req struct {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	got, err := s.fetchHTTP01(ctx, az.Identifier.Value, az.Token)
+	status := "valid"
+	if err != nil || strings.TrimSpace(got) != az.Token+"."+req.thumbprint {
+		status = "invalid"
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	az.Status = status
+	if status == "invalid" {
+		order.Status = "invalid"
+		return
+	}
+	for _, id := range order.AuthzIDs {
+		if a := s.authzs[id]; a == nil || a.Status != "valid" {
+			return
+		}
+	}
+	order.Status = "ready"
+}
+
+func fetchHTTP01(ctx context.Context, domain, token string) (string, error) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+domain+"/.well-known/acme-challenge/"+token, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("http-01: Status %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	return string(b), err
+}
+
+func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acmeSource, req *jwsRequest, order *acmeOrderSession) {
+	if _, e := s.policy(req.acc, src, r); e != nil {
+		fail(w, e)
+		return
+	}
+	s.mu.Lock()
+	status := order.Status
+	s.mu.Unlock()
+	if status != "ready" {
+		writeACMEError(w, http.StatusForbidden, "orderNotReady", "Order ist nicht bereit (Status "+status+")")
+		return
+	}
+	var body struct {
 		CSR string `json:"csr"`
 	}
-	if err := json.Unmarshal(payloadBytes, &req); err != nil || req.CSR == "" {
+	if err := json.Unmarshal(req.payload, &body); err != nil || body.CSR == "" {
 		writeACMEError(w, http.StatusBadRequest, "badCSR", "CSR fehlt")
 		return
 	}
-	csrDER, err := base64.RawURLEncoding.DecodeString(req.CSR)
+	csrDER, err := base64.RawURLEncoding.DecodeString(body.CSR)
 	if err != nil {
 		writeACMEError(w, http.StatusBadRequest, "badCSR", "ungültiges Base64URL-CSR")
 		return
 	}
-	parsedCSR, err := x509.ParseCertificateRequest(csrDER)
+	csr, err := x509.ParseCertificateRequest(csrDER)
+	if err == nil {
+		err = csr.CheckSignature()
+	}
 	if err != nil {
 		writeACMEError(w, http.StatusBadRequest, "badCSR", err.Error())
 		return
 	}
-
-	// Sicherstellen, dass CSR keine anderen Domains anfordert als in der autorisierten Order!
-	allowedInOrder := make([]string, 0, len(order.Identifiers))
-	for _, id := range order.Identifiers {
-		allowedInOrder = append(allowedInOrder, id.Value)
-	}
-	for _, dnsName := range parsedCSR.DNSNames {
-		if !MatchesDomainPolicy(dnsName, allowedInOrder) {
-			writeACMEError(w, http.StatusForbidden, "badCSR", "CSR enthält nicht autorisierte SAN-Einträge")
-			return
-		}
+	if msg := csrMatchesOrder(csr, order.Identifiers); msg != "" {
+		writeACMEError(w, http.StatusForbidden, "badCSR", msg)
+		return
 	}
 
-	var certFullChain, auditEntityID, auditCN, auditSerial string
-	if strings.HasPrefix(order.CASlug, "public:") {
+	var chain, auditEntityID, auditCN, auditSerial string
+	if src.proxy {
 		s.mu.Lock()
 		proxyFn := s.publicProxyFn
 		s.mu.Unlock()
@@ -487,55 +627,113 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, caSlug, 
 			writeACMEError(w, http.StatusServiceUnavailable, "serverInternal", "Public-ACME-Proxy Handler nicht konfiguriert")
 			return
 		}
-		chain, pErr := proxyFn(r.Context(), order.TenantID, order.SubCAID, parsedCSR)
+		c, pErr := proxyFn(r.Context(), req.acc.TenantID, src.id, csr)
 		if pErr != nil {
 			writeACMEError(w, http.StatusBadGateway, "serverInternal", pErr.Error())
 			return
 		}
-		certFullChain = chain
-		auditEntityID = order.ID
-		auditCN = parsedCSR.Subject.CommonName
-		auditSerial = "public-acme"
+		chain, auditEntityID, auditCN, auditSerial = c, order.ID, csr.Subject.CommonName, "public-acme"
 	} else {
-		issued, err := s.pki.SignACMECSR(order.TenantID, order.SubCAID, parsedCSR, 90)
+		issued, err := s.pki.SignACMECSR(req.acc.TenantID, src.id, csr, 90)
 		if err != nil {
 			writeACMEError(w, http.StatusInternalServerError, "serverInternal", err.Error())
 			return
 		}
-		certFullChain = issued.CertPEM + issued.ChainPEM
-		auditEntityID = issued.ID
-		auditCN = issued.CommonName
-		auditSerial = issued.SerialNumber
+		chain, auditEntityID, auditCN, auditSerial = issued.CertPEM+issued.ChainPEM, issued.ID, issued.CommonName, issued.SerialNumber
 	}
 
 	s.mu.Lock()
 	order.Status = "valid"
-	order.CertPEM = certFullChain
+	order.CertPEM = chain
+	out := s.orderJSONLocked(order)
 	s.mu.Unlock()
-
-	s.audit.Record(order.TenantID, "acme-client", r.RemoteAddr, "acme.cert_issued", "certificate", auditEntityID, map[string]any{
+	s.audit.Record(req.acc.TenantID, "acme-client", r.RemoteAddr, "acme.cert_issued", "certificate", auditEntityID, map[string]any{
 		"cn":     auditCN,
 		"serial": auditSerial,
 	})
-
-	writeJSON(w, http.StatusOK, map[string]any{
-		"status":      "valid",
-		"identifiers": order.Identifiers,
-		"certificate": fmt.Sprintf("%s/acme/%s/cert/%s", s.baseURL, caSlug, order.ID),
-	})
+	w.Header().Set("Location", s.base(src.slug)+"/order/"+order.ID)
+	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) handleCertDownload(w http.ResponseWriter, orderID string) {
-	s.mu.Lock()
-	order, ok := s.orders[orderID]
-	s.mu.Unlock()
-	if !ok || order.CertPEM == "" {
-		http.Error(w, "certificate not ready", http.StatusNotFound)
-		return
+// csrMatchesOrder verlangt, dass das CSR genau die Namen der Order enthält (RFC 8555 §7.4) und sonst nichts.
+func csrMatchesOrder(csr *x509.CertificateRequest, idents []acmeIdentifier) string {
+	if len(csr.IPAddresses)+len(csr.EmailAddresses)+len(csr.URIs) > 0 {
+		return "CSR darf nur DNS-Namen enthalten"
 	}
-	w.Header().Set("Content-Type", "application/pem-certificate-chain")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(order.CertPEM))
+	want := make([]string, 0, len(idents))
+	for _, id := range idents {
+		want = append(want, id.Value)
+	}
+	got := make([]string, 0, len(csr.DNSNames))
+	for _, n := range csr.DNSNames {
+		got = append(got, strings.ToLower(n))
+	}
+	if cn := strings.ToLower(csr.Subject.CommonName); cn != "" && !slices.Contains(got, cn) {
+		got = append(got, cn)
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(slices.Compact(want), slices.Compact(got)) {
+		return "CSR-Namen stimmen nicht mit der Order überein"
+	}
+	return ""
+}
+
+func (s *Server) accountJSON(acc *acmeAccountSession) map[string]any {
+	return map[string]any{"status": "valid", "orders": s.base(acc.CASlug) + "/acct/" + acc.ID + "/orders"}
+}
+
+func (s *Server) orderJSONLocked(o *acmeOrderSession) map[string]any {
+	base := s.base(o.CASlug)
+	authz := make([]string, 0, len(o.AuthzIDs))
+	for _, id := range o.AuthzIDs {
+		authz = append(authz, base+"/authz/"+id)
+	}
+	out := map[string]any{
+		"status":         o.Status,
+		"expires":        o.Expires.Format(time.RFC3339),
+		"identifiers":    o.Identifiers,
+		"authorizations": authz,
+		"finalize":       base + "/finalize/" + o.ID,
+	}
+	if o.CertPEM != "" {
+		out["certificate"] = base + "/cert/" + o.ID
+	}
+	return out
+}
+
+func (s *Server) authzJSONLocked(a *acmeAuthz) map[string]any {
+	ident := a.Identifier
+	wildcard := strings.HasPrefix(ident.Value, "*.")
+	ident.Value = strings.TrimPrefix(ident.Value, "*.")
+	return map[string]any{
+		"status":     a.Status,
+		"identifier": ident,
+		"wildcard":   wildcard,
+		"expires":    s.orders[a.OrderID].Expires.Format(time.RFC3339),
+		"challenges": []map[string]any{s.challengeJSONLocked(a)},
+	}
+}
+
+func (s *Server) challengeJSONLocked(a *acmeAuthz) map[string]any {
+	return map[string]any{
+		"type":   "http-01",
+		"status": a.Status,
+		"url":    s.base(s.orders[a.OrderID].CASlug) + "/chall/" + a.ID,
+		"token":  a.Token,
+	}
+}
+
+// pruneLocked entfernt abgelaufene Orders samt Authz, damit die Maps nicht unbegrenzt wachsen.
+func (s *Server) pruneLocked(now time.Time) {
+	for id, o := range s.orders {
+		if now.After(o.Expires) {
+			for _, a := range o.AuthzIDs {
+				delete(s.authzs, a)
+			}
+			delete(s.orders, id)
+		}
+	}
 }
 
 // MatchesDomainPolicy prüft FQDNs gegen exakte Namen und Wildcard-Muster (z. B. *.app.intern.lan oder dc*).
@@ -566,38 +764,18 @@ func (s *Server) issueNonce() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	n := base64.RawURLEncoding.EncodeToString(b)
+	now := s.now()
 	s.mu.Lock()
-	s.nonces[n] = time.Now().Add(15 * time.Minute)
+	if len(s.nonces) >= 10000 {
+		for k, exp := range s.nonces {
+			if now.After(exp) {
+				delete(s.nonces, k)
+			}
+		}
+	}
+	s.nonces[n] = now.Add(15 * time.Minute)
 	s.mu.Unlock()
 	return n
-}
-
-func unwrapJWS(r *http.Request) (payload []byte, kid string, err error) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, 128*1024))
-	if err != nil {
-		return nil, "", err
-	}
-	var jws struct {
-		Protected string `json:"protected"`
-		Payload   string `json:"payload"`
-		Signature string `json:"signature"`
-	}
-	if err := json.Unmarshal(body, &jws); err != nil {
-		return nil, "", errors.New("ungültiger JWS-Body")
-	}
-	protBytes, err := base64.RawURLEncoding.DecodeString(jws.Protected)
-	if err != nil {
-		return nil, "", errors.New("ungültiges JWS-Protected-Feld")
-	}
-	var header struct {
-		KID string `json:"kid"`
-	}
-	_ = json.Unmarshal(protBytes, &header)
-	if jws.Payload == "" {
-		return []byte("{}"), header.KID, nil // POST-as-GET
-	}
-	pl, err := base64.RawURLEncoding.DecodeString(jws.Payload)
-	return pl, header.KID, err
 }
 
 func matchCIDRStrings(ip net.IP, cidrs []string) bool {
@@ -618,6 +796,8 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+func fail(w http.ResponseWriter, e *acmeErr) { writeACMEError(w, e.code, e.typ, e.detail) }
 
 func writeACMEError(w http.ResponseWriter, code int, errType, detail string) {
 	w.Header().Set("Content-Type", "application/problem+json")

@@ -26,6 +26,7 @@ type rbacEnv struct {
 	certKey string // Ciphertext des versiegelten Private Keys
 	caKey   string
 	dek     string
+	subID   string
 }
 
 func newRBACEnv(t *testing.T) *rbacEnv {
@@ -79,7 +80,7 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 		"tauditor": {Username: "tauditor", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAuditor"},
 	}
 	env := &rbacEnv{h: plat.BuildAdminHandler(), tokens: map[string]string{}, tenant: tn, certID: cert.ID,
-		certKey: cert.PrivateKeySealed.Ciphertext, caKey: sub.PrivateKeySealed.Ciphertext, dek: tn.WrappedDEK.Ciphertext}
+		certKey: cert.PrivateKeySealed.Ciphertext, caKey: sub.PrivateKeySealed.Ciphertext, dek: tn.WrappedDEK.Ciphertext, subID: sub.ID}
 	for name, u := range users {
 		u.AuthSource = "local"
 		if err := repo.SaveUser(super, u); err != nil {
@@ -209,5 +210,24 @@ func TestRBACPermissionMatrix(t *testing.T) {
 		if got := r.claims.HasPermission("t1", r.perm); got != r.want {
 			t.Errorf("Zeile %d: %s/%s %s: erwartet %v, erhalten %v", i, r.claims.GlobalRole, r.claims.TenantRole, r.perm, r.want, got)
 		}
+	}
+}
+
+func TestRBACACMEOpenAccess(t *testing.T) {
+	e := newRBACEnv(t)
+	path := "/api/v1/pki/cas/" + e.subID + "/acme-access"
+	open := map[string]any{"open_access": map[string]any{"allowed_domains": []string{"*.test.intern"}, "allowed_cidrs": []string{"10.0.0.0/8"}}}
+	for role, want := range map[string]int{"tauditor": 403, "deploy": 403, "gauditor": 403, "pki": 200, "tadmin": 200, "super": 200} {
+		if code, body := e.do(role, "PUT", path, open); code != want {
+			t.Errorf("acme-access als %s: erwartet %d, erhalten %d (%s)", role, want, code, body)
+		}
+	}
+	// Ohne Quell-Netz wäre jeder im Listener-ACL zugelassen – muss abgelehnt werden.
+	noCIDR := map[string]any{"open_access": map[string]any{"allowed_domains": []string{"*.test.intern"}}}
+	if code, _ := e.do("pki", "PUT", path, noCIDR); code != 400 {
+		t.Errorf("open_access ohne CIDR: erwartet 400, erhalten %d", code)
+	}
+	if code, body := e.do("pki", "PUT", path, map[string]any{"open_access": nil}); code != 200 || strings.Contains(body, "acme_open_access") {
+		t.Errorf("EAB-Pflicht zurücksetzen: %d %s", code, body)
 	}
 }

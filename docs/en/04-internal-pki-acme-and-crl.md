@@ -30,6 +30,8 @@ In the menu **Certificate Vault (.pfx) & Revocation Lists** the following functi
 ## 3. Internal ACME Server (`:8444`) & Revocation Lists (`:8080` + 5 CRL Publishers)
 
 - **Internal ACME with EAB policies:** Lets Synology DSM, Windows (`win-acme`) and Linux (`certbot`) obtain internal certificates automatically – thanks to `allow_preauthorized` even without an open port 80 on the target. EAB tokens can be viewed and revoked at any time in the *EAB tokens* tab.
+- **Access without EAB (optional, per source):** Under *Client access*, "Require EAB" can be switched off per sub-CA and per public proxy (DNS provider). Accounts without EAB are then allowed – but only from the given source networks (CIDR) and only for the given domains; both are required. Internally such accounts must prove every name via `http-01` (port 80 on the target); wildcards and systems without port 80 still need an EAB token with `allow_preauthorized`. For the public proxy the public CA validates via DNS-01. The default stays "Require EAB".
+- **Account security:** Every ACME request is JWS-signed with the account key (ES256/ES384/RS256), every nonce is single-use, and an account is only valid for the sub-CA or proxy it was created under. Revoking or expiring an EAB token and switching off access without EAB take effect immediately for existing accounts. Accounts are kept in memory only; clients re-register after a restart.
 - **Local delivery on port `8080` (plain HTTP according to RFC 5280):**
   - `/crl/<subca-slug>.crl` (binary DER for Windows/AD/FortiGate/NetScaler)
   - `/crl/<subca-slug>.crl.pem`, `.crl.json`, `.crl.csv` and `/ocsp/<subca-slug>`

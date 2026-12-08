@@ -36,6 +36,7 @@ var de = map[string]string{
 	"msg.api.pfx_base64_invalid":                "Ungültige Base64-PFX-Daten",
 	"msg.api.listener_acl_invalid":              "Ungültige Listener IP-ACL: %s",
 	"msg.api.invalid_json":                      "Ungültiges JSON-Format",
+	"msg.api.acme_open_access_invalid":          "ACME-Zugang ohne EAB braucht mindestens eine Domain und ein gültiges Quell-Netz (CIDR); ein gewähltes Konto muss zum Mandanten gehören",
 	"msg.api.agent_cert_failed":                 "mTLS Client-Zertifikat konnte nicht ausgestellt werden: %s",
 	"msg.api.self_lockout":                      "Ausschluss-Schutz: Deine aktuelle IP (%s) wäre durch diese Admin-IP-ACL blockiert",
 	"msg.api.cannot_delete_self":                "Du kannst deinen eigenen aktuell angemeldeten Benutzer nicht löschen",

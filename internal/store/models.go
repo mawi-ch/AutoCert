@@ -61,6 +61,7 @@ type CertificateAuthority struct {
 	CRLValidityHours   int                `json:"crl_validity_hours"`
 	CustomCRLURLs      []string           `json:"custom_crl_urls,omitempty"`
 	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
+	ACMEOpenAccess     *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME nur mit EAB
 	NotBefore          time.Time          `json:"not_before"`
 	NotAfter           time.Time          `json:"not_after"`
 	CreatedAt          time.Time          `json:"created_at"`
@@ -74,6 +75,8 @@ type DNSProvider struct {
 	ChallengeAliasDomain      string             `json:"challenge_alias_domain,omitempty"`
 	CredentialsSealed         *crypto.SealedBlob `json:"credentials_sealed"`
 	PropagationTimeoutSeconds int                `json:"propagation_timeout_seconds"`
+	ACMEAccountID             string             `json:"acme_account_id,omitempty"`  // öffentliches Konto für den ACME-Proxy
+	ACMEOpenAccess            *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = Proxy nur mit EAB
 	CreatedAt                 time.Time          `json:"created_at"`
 }
 
@@ -131,6 +134,7 @@ type EABToken struct {
 	ID                     string             `json:"id"`
 	TenantID               string             `json:"tenant_id"`
 	IssuingCAID            string             `json:"issuing_ca_id"`
+	DNSProviderID          string             `json:"dns_provider_id,omitempty"` // gesetzt = Token gilt für den Public-ACME-Proxy dieses Providers
 	Description            string             `json:"description"`
 	KID                    string             `json:"kid"`
 	HMACSecretSealed       *crypto.SealedBlob `json:"hmac_secret_sealed"`
@@ -312,4 +316,10 @@ type SystemRuntimeSettings struct {
 	BackupScheduleHours      int       `json:"backup_schedule_hours"`
 	BackupRetentionDays      int       `json:"backup_retention_days"`
 	UpdatedAt                time.Time `json:"updated_at"`
+}
+
+// ACMEOpenAccess erlaubt ACME-Konten ohne EAB – nur aus AllowedCIDRs und nur für AllowedDomains (beides Pflicht).
+type ACMEOpenAccess struct {
+	AllowedDomains []string `json:"allowed_domains"`
+	AllowedCIDRs   []string `json:"allowed_cidrs"`
 }

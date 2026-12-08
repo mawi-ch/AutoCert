@@ -116,6 +116,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/pki/root-ca", p.withAuth(auth.PermManagePKI, p.handleCreateRootCA))
 	mux.HandleFunc("POST /api/v1/pki/sub-ca", p.withAuth(auth.PermManagePKI, p.handleCreateSubCA))
 	mux.HandleFunc("PUT /api/v1/pki/cas/{id}/crl-urls", p.withAuth(auth.PermManagePKI, p.handleUpdateCACRLURLs))
+	mux.HandleFunc("PUT /api/v1/pki/cas/{id}/acme-access", p.withAuth(auth.PermManagePKI, p.handleUpdateCAACMEAccess))
 	mux.HandleFunc("POST /api/v1/pki/cas/{id}/activate", p.withAuth(auth.PermManagePKI, p.handleActivateExternalSubCA))
 
 	// Öffentliche ACME-Accounts & Schweizer/DACH DNS-01 Provider (0.3.0-alpha)
@@ -123,6 +124,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/dns-providers", p.withAuth(auth.PermReadTenant, p.handleListDNSProviders))
 	mux.HandleFunc("POST /api/v1/dns-providers", p.withAuth(auth.PermManagePKI, p.handleCreateDNSProvider))
 	mux.HandleFunc("DELETE /api/v1/dns-providers/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteDNSProvider))
+	mux.HandleFunc("PUT /api/v1/dns-providers/{id}/acme-access", p.withAuth(auth.PermManagePKI, p.handleUpdateDNSProviderACMEAccess))
 	mux.HandleFunc("POST /api/v1/dns-providers/check-cname", p.withAuth(auth.PermReadTenant, p.handleCheckCNAMEDelegation))
 
 	mux.HandleFunc("GET /api/v1/acme/accounts", p.withAuth(auth.PermReadTenant, p.handleListACMEAccounts))

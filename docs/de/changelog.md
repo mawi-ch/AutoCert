@@ -13,6 +13,15 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Datenbank: nur noch eingebettetes SQLite.** Docker Compose startet nur noch den Server; Daten liegen im Volume `autocert_data`. Ein weiteres Backend lässt sich später über das Interface `StateBackend` anbinden. `autocert-update.sh` sichert vor dem Update `/data` verschlüsselt.
 - **Neue Passwörter werden bestätigt:** Passwort ändern (auch der erzwungene Wechsel), Benutzer anlegen und die Root-Passphrase verlangen eine Wiederholung und lassen sich ein- und ausblenden; bei Abweichung sendet das Formular nicht ab.
 
+### Sicherheit
+- **ACME-Server nach RFC 8555 gehärtet:** JWS-Signaturen und Nonces werden geprüft (bisher nur dekodiert – wer eine Konto-ID kannte, konnte als dieses Konto bestellen). Konten sind an ihre Sub-CA bzw. ihren Proxy gebunden, Order, Authz, Challenge, Finalize und Zertifikatsdownload gehören dem bestellenden Konto. CSRs müssen genau die Namen der Order enthalten (keine IP-/E-Mail-SANs), abgelaufene EAB-Tokens werden abgelehnt, Widerruf wirkt sofort. Neu sind die von Clients wie certbot/lego benötigten Ressourcen `acct`, `order` und `chall` mit echter `http-01`-Prüfung.
+- **Public-ACME-Proxy mandantensicher:** Ein EAB-Token gilt nur für den DNS-Provider, für den es ausgestellt wurde, und der Provider muss zum Mandanten des Tokens gehören.
+- **Breaking:** Interne Sub-CAs verlangen jetzt standardmässig EAB (bisher waren Konten ohne EAB ohne Einschränkung erlaubt). Proxy-EAB-Tokens werden neu für einen DNS-Provider statt für eine Sub-CA erstellt.
+
+### Neu
+- **EAB optional pro Quelle:** Sub-CAs und Public-Proxy-Provider können Konten ohne EAB zulassen – begrenzt auf Domains und Quell-Netze (`PUT /api/v1/pki/cas/{id}/acme-access`, `PUT /api/v1/dns-providers/{id}/acme-access`).
+- **ACME-Konto für den Proxy wählbar:** pro DNS-Provider statt „erstes Konto des Mandanten“.
+
 ---
 
 ## [0.9.5-alpha] – 2026-12-08

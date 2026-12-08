@@ -35,6 +35,8 @@ func (p *Platform) handleListDNSProviders(w http.ResponseWriter, _ *http.Request
 			"challenge_alias_domain":      item.ChallengeAliasDomain,
 			"propagation_timeout_seconds": item.PropagationTimeoutSeconds,
 			"storage_mode":                encMode,
+			"acme_account_id":             item.ACMEAccountID,
+			"acme_open_access":            item.ACMEOpenAccess,
 			"created_at":                  item.CreatedAt,
 		})
 	}

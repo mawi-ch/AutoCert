@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 
@@ -318,6 +319,7 @@ func (p *Platform) handleDeleteCRLPublisher(w http.ResponseWriter, r *http.Reque
 func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
 		SubCAID            string   `json:"sub_ca_id"`
+		DNSProviderID      string   `json:"dns_provider_id"`
 		Description        string   `json:"description"`
 		AllowedDomains     []string `json:"allowed_domains"`
 		AllowedCIDRs       []string `json:"allowed_cidrs"`
@@ -327,12 +329,28 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
-	ca, err := p.Repo.GetCA(scope, req.SubCAID)
-	if err != nil {
-		p.failErr(w, r, http.StatusBadRequest, err)
+	if !validCIDRs(req.AllowedCIDRs) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_open_access_invalid")
 		return
 	}
-	tok, hmacB64, err := p.ACMEServer.CreateEABProvisionerToken(scope, scope.TenantID, ca.ID, req.Description, req.AllowedDomains, req.AllowedCIDRs, req.AllowPreauthorized)
+	// Ziel ist entweder eine Sub-CA (interner ACME) oder ein DNS-Provider (Public-ACME-Proxy).
+	var tenantID, subCAID, dirPath string
+	if req.DNSProviderID != "" {
+		dp, err := p.Repo.GetDNSProvider(scope, req.DNSProviderID)
+		if err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+		tenantID, dirPath = dp.TenantID, "public/"+dp.ID
+	} else {
+		ca, err := p.Repo.GetCA(scope, req.SubCAID)
+		if err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+		tenantID, subCAID, dirPath = ca.TenantID, ca.ID, ca.Slug
+	}
+	tok, hmacB64, err := p.ACMEServer.CreateEABProvisionerToken(scope, tenantID, subCAID, req.DNSProviderID, req.Description, req.AllowedDomains, req.AllowedCIDRs, req.AllowPreauthorized)
 	if err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
@@ -343,6 +361,96 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		"kid":             tok.KID,
 		"hmac_key":        hmacB64,
 		"allowed_domains": tok.AllowedDomains,
-		"directory_url":   fmt.Sprintf("https://%s%s/acme/%s/directory", p.Cfg.BaseDomain, p.Cfg.EnrollListenAddr, ca.Slug),
+		"directory_url":   fmt.Sprintf("https://%s%s/acme/%s/directory", p.Cfg.BaseDomain, p.Cfg.EnrollListenAddr, dirPath),
 	})
+}
+
+func validCIDRs(cidrs []string) bool {
+	for _, c := range cidrs {
+		if _, _, err := net.ParseCIDR(strings.TrimSpace(c)); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// decodeOpenAccess liest {"open_access": null | {"allowed_domains": [...], "allowed_cidrs": [...]}}.
+// Ohne EAB sind Domains UND Quell-Netze Pflicht – sonst dürfte jeder im Listener-ACL beliebige Namen anfordern.
+func decodeOpenAccess(r *http.Request) (*store.ACMEOpenAccess, string, bool) {
+	var req struct {
+		OpenAccess    *store.ACMEOpenAccess `json:"open_access"`
+		ACMEAccountID string                `json:"acme_account_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+		return nil, "", false
+	}
+	oa := req.OpenAccess
+	if oa != nil {
+		oa.AllowedDomains = trimNonEmpty(oa.AllowedDomains)
+		oa.AllowedCIDRs = trimNonEmpty(oa.AllowedCIDRs)
+		if len(oa.AllowedDomains) == 0 || len(oa.AllowedCIDRs) == 0 || !validCIDRs(oa.AllowedCIDRs) {
+			return nil, "", false
+		}
+	}
+	return oa, req.ACMEAccountID, true
+}
+
+func trimNonEmpty(in []string) []string {
+	var out []string
+	for _, s := range in {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (p *Platform) handleUpdateCAACMEAccess(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	ca, err := p.Repo.GetCA(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	oa, _, ok := decodeOpenAccess(r)
+	if !ok {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_open_access_invalid")
+		return
+	}
+	ca.ACMEOpenAccess = oa
+	if err := p.Repo.SaveCA(scope, ca); err != nil {
+		p.failErr(w, r, http.StatusInternalServerError, err)
+		return
+	}
+	p.Audit.Record(ca.TenantID, claims.Username, r.RemoteAddr, "acme.open_access_updated", "ca", ca.ID, map[string]any{"open_access": oa})
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, scrubCA(ca))
+}
+
+func (p *Platform) handleUpdateDNSProviderACMEAccess(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	dp, err := p.Repo.GetDNSProvider(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	oa, accountID, ok := decodeOpenAccess(r)
+	if !ok {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_open_access_invalid")
+		return
+	}
+	if accountID != "" {
+		acc, err := p.Repo.GetACMEAccount(scope, accountID)
+		if err != nil || acc.TenantID != dp.TenantID {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.acme_open_access_invalid")
+			return
+		}
+	}
+	dp.ACMEOpenAccess, dp.ACMEAccountID = oa, accountID
+	if err := p.Repo.SaveDNSProvider(scope, dp); err != nil {
+		p.failErr(w, r, http.StatusInternalServerError, err)
+		return
+	}
+	p.Audit.Record(dp.TenantID, claims.Username, r.RemoteAddr, "acme.open_access_updated", "dns_provider", dp.ID, map[string]any{"open_access": oa, "acme_account_id": accountID})
+	p.Repo.SyncAudit()
+	dp.CredentialsSealed = nil
+	writeJSON(w, http.StatusOK, dp)
 }

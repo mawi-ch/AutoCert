@@ -1,0 +1,315 @@
+package acmeserver
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/audit"
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/pki"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+var b64 = base64.RawURLEncoding
+
+type testClient struct {
+	t    *testing.T
+	ts   *httptest.Server
+	dir  string // z. B. ts.URL+"/acme/alpha-subca"
+	key  *ecdsa.PrivateKey
+	kid  string
+	last string // Typ des letzten Fehlers
+}
+
+func newClient(t *testing.T, ts *httptest.Server, slug string) *testClient {
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	return &testClient{t: t, ts: ts, dir: ts.URL + "/acme/" + slug, key: k}
+}
+
+func (c *testClient) jwk() map[string]string {
+	raw, _ := c.key.PublicKey.Bytes() // 0x04 || X || Y
+	return map[string]string{"crv": "P-256", "kty": "EC", "x": b64.EncodeToString(raw[1:33]), "y": b64.EncodeToString(raw[33:])}
+}
+
+func (c *testClient) nonce() string {
+	resp, err := http.Head(c.dir + "/new-nonce")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.Header.Get("Replay-Nonce")
+}
+
+// signed baut einen JWS; nonce="" holt eine frische.
+func (c *testClient) signed(url string, payload any, nonce string) []byte {
+	if nonce == "" {
+		nonce = c.nonce()
+	}
+	h := map[string]any{"alg": "ES256", "nonce": nonce, "url": url}
+	if c.kid == "" {
+		h["jwk"] = c.jwk()
+	} else {
+		h["kid"] = c.kid
+	}
+	hb, _ := json.Marshal(h)
+	pl := ""
+	if payload != nil {
+		pb, _ := json.Marshal(payload)
+		pl = b64.EncodeToString(pb)
+	}
+	prot := b64.EncodeToString(hb)
+	d := sha256.Sum256([]byte(prot + "." + pl))
+	r, s, _ := ecdsa.Sign(rand.Reader, c.key, d[:])
+	sig := make([]byte, 64)
+	r.FillBytes(sig[:32])
+	s.FillBytes(sig[32:])
+	body, _ := json.Marshal(map[string]string{"protected": prot, "payload": pl, "signature": b64.EncodeToString(sig)})
+	return body
+}
+
+func (c *testClient) send(url string, body []byte) (int, http.Header, []byte) {
+	resp, err := http.Post(url, "application/jose+json", bytes.NewReader(body))
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	var prob struct{ Type string }
+	_ = json.Unmarshal(out, &prob)
+	c.last = strings.TrimPrefix(prob.Type, "urn:ietf:params:acme:error:")
+	return resp.StatusCode, resp.Header, out
+}
+
+func (c *testClient) post(url string, payload any) (int, map[string]any) {
+	code, _, out := c.send(url, c.signed(url, payload, ""))
+	var m map[string]any
+	_ = json.Unmarshal(out, &m)
+	return code, m
+}
+
+func (c *testClient) eab(kid, hmacB64 string) map[string]string {
+	key, _ := b64.DecodeString(hmacB64)
+	prot := b64.EncodeToString([]byte(`{"alg":"HS256","kid":"` + kid + `","url":"` + c.dir + `/new-account"}`))
+	jb, _ := json.Marshal(c.jwk())
+	pl := b64.EncodeToString(jb)
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte(prot + "." + pl))
+	return map[string]string{"protected": prot, "payload": pl, "signature": b64.EncodeToString(m.Sum(nil))}
+}
+
+func (c *testClient) register(eab map[string]string) int {
+	payload := map[string]any{"termsOfServiceAgreed": true}
+	if eab != nil {
+		payload["externalAccountBinding"] = eab
+	}
+	url := c.dir + "/new-account"
+	code, h, _ := c.send(url, c.signed(url, payload, ""))
+	if code == http.StatusCreated || code == http.StatusOK {
+		c.kid = h.Get("Location")
+	}
+	return code
+}
+
+func (c *testClient) order(names ...string) (int, map[string]any) {
+	ids := make([]map[string]string, 0, len(names))
+	for _, n := range names {
+		ids = append(ids, map[string]string{"type": "dns", "value": n})
+	}
+	return c.post(c.dir+"/new-order", map[string]any{"identifiers": ids})
+}
+
+func (c *testClient) finalize(order map[string]any, names ...string) (int, map[string]any) {
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	der, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: names[0]}, DNSNames: names}, k)
+	return c.post(order["finalize"].(string), map[string]string{"csr": b64.EncodeToString(der)})
+}
+
+func TestACMEServerFlows(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	tenant, err := repo.CreateTenant(super, "alpha", "Alpha AG", "pki@alpha.ch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts0 := store.AccessScope{TenantID: tenant.ID, Actor: "admin"}
+	engine := pki.NewEngine(repo, vault, "http://crl.alpha.intern:8080")
+	root, err := engine.CreateRootCA(ts0, tenant.ID, "alpha-root", "Alpha Root", "Alpha AG", "ECDSA-P256", "RootOfflinePass#2026!", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subA, err := engine.CreateIssuingSubCAFromRoot(ts0, tenant.ID, root.ID, "RootOfflinePass#2026!", "alpha-subca", "Alpha Sub A", "Alpha AG", "ECDSA-P256", 5, []string{"alpha.intern"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.CreateIssuingSubCAFromRoot(ts0, tenant.ID, root.ID, "RootOfflinePass#2026!", "beta-subca", "Alpha Sub B", "Alpha AG", "ECDSA-P256", 5, []string{"alpha.intern"}); err != nil {
+		t.Fatal(err)
+	}
+
+	s := NewServer("", repo, vault, engine, audit.NewLogger("", "cef"))
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	s.baseURL = ts.URL
+	challenges := map[string]string{} // Token → Antwort des simulierten Webservers
+	s.fetchHTTP01 = func(_ context.Context, _ string, token string) (string, error) { return challenges[token], nil }
+
+	setOpen := func(oa *store.ACMEOpenAccess) {
+		ca, _ := repo.GetCA(ts0, subA.ID)
+		ca.ACMEOpenAccess = oa
+		if err := repo.SaveCA(ts0, ca); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("ohne EAB und ohne Richtlinie abgelehnt", func(t *testing.T) {
+		c := newClient(t, ts, "alpha-subca")
+		if code := c.register(nil); code != http.StatusUnauthorized || c.last != "externalAccountRequired" {
+			t.Fatalf("erwartet externalAccountRequired, erhalten %d %s", code, c.last)
+		}
+	})
+
+	t.Run("falsche Signatur und wiederverwendete Nonce", func(t *testing.T) {
+		c := newClient(t, ts, "alpha-subca")
+		url := c.dir + "/new-account"
+		body := c.signed(url, map[string]any{}, "")
+		bad := bytes.Replace(body, []byte(`"signature":"`), []byte(`"signature":"AA`), 1)
+		if code, _, _ := c.send(url, bad); code != http.StatusUnauthorized && code != http.StatusBadRequest {
+			t.Fatalf("manipulierte Signatur akzeptiert: %d", code)
+		}
+		n := c.nonce()
+		c.send(url, c.signed(url, map[string]any{}, n))
+		if code, _, _ := c.send(url, c.signed(url, map[string]any{}, n)); code != http.StatusBadRequest || c.last != "badNonce" {
+			t.Fatalf("Nonce-Wiederverwendung nicht erkannt: %d %s", code, c.last)
+		}
+	})
+
+	tok, hmacKey, err := s.CreateEABProvisionerToken(ts0, tenant.ID, subA.ID, "", "test", []string{"*.alpha.intern"}, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var owner *testClient
+	var issued map[string]any
+	t.Run("EAB: Konto, Order, Finalize, Download", func(t *testing.T) {
+		c := newClient(t, ts, "alpha-subca")
+		other := newClient(t, ts, "alpha-subca")
+		if code := c.register(other.eab(tok.KID, hmacKey)); code != http.StatusUnauthorized {
+			t.Fatalf("EAB mit fremdem Schlüssel akzeptiert: %d", code)
+		}
+		if code := c.register(c.eab(tok.KID, hmacKey)); code != http.StatusCreated {
+			t.Fatalf("Registrierung mit EAB: %d %s", code, c.last)
+		}
+		if code, _ := c.order("evil.example"); code != http.StatusForbidden {
+			t.Fatalf("fremde Domain akzeptiert: %d", code)
+		}
+		code, o := c.order("www.alpha.intern")
+		if code != http.StatusCreated || o["status"] != "ready" {
+			t.Fatalf("Order: %d %v", code, o)
+		}
+		if code, _ := c.finalize(o, "www.alpha.intern", "extra.alpha.intern"); code != http.StatusForbidden {
+			t.Fatalf("CSR mit Zusatznamen akzeptiert: %d", code)
+		}
+		code, o = c.finalize(o, "www.alpha.intern")
+		if code != http.StatusOK || o["status"] != "valid" {
+			t.Fatalf("Finalize: %d %v", code, o)
+		}
+		if code, _, pem := c.send(o["certificate"].(string), c.signed(o["certificate"].(string), nil, "")); code != http.StatusOK || !strings.Contains(string(pem), "BEGIN CERTIFICATE") {
+			t.Fatalf("Download: %d", code)
+		}
+		owner, issued = c, o
+	})
+
+	t.Run("fremdes Konto sieht weder Zertifikat noch andere CA", func(t *testing.T) {
+		if owner == nil {
+			t.Skip("vorheriger Test fehlgeschlagen")
+		}
+		tok2, key2, _ := s.CreateEABProvisionerToken(ts0, tenant.ID, subA.ID, "", "t2", []string{"*.alpha.intern"}, nil, true)
+		c := newClient(t, ts, "alpha-subca")
+		if c.register(c.eab(tok2.KID, key2)) != http.StatusCreated {
+			t.Fatal("Registrierung")
+		}
+		u := issued["certificate"].(string)
+		if code, _, _ := c.send(u, c.signed(u, nil, "")); code != http.StatusNotFound {
+			t.Fatalf("fremder Download erlaubt: %d", code)
+		}
+		owner.dir = ts.URL + "/acme/beta-subca"
+		if code, _ := owner.order("www.alpha.intern"); code != http.StatusUnauthorized {
+			t.Fatalf("Konto von CA A bestellt bei CA B: %d", code)
+		}
+		owner.dir = ts.URL + "/acme/alpha-subca"
+	})
+
+	t.Run("abgelaufenes Token", func(t *testing.T) {
+		past := time.Now().Add(-time.Hour)
+		tok.ExpiresAt = &past
+		if err := repo.SaveEABToken(ts0, tok); err != nil {
+			t.Fatal(err)
+		}
+		c := newClient(t, ts, "alpha-subca")
+		if code := c.register(c.eab(tok.KID, hmacKey)); code != http.StatusUnauthorized {
+			t.Fatalf("abgelaufenes Token akzeptiert: %d", code)
+		}
+		if owner != nil {
+			if code, _ := owner.order("www.alpha.intern"); code != http.StatusUnauthorized {
+				t.Fatalf("Konto mit abgelaufenem Token bestellt weiter: %d", code)
+			}
+		}
+	})
+
+	t.Run("ohne EAB mit Richtlinie: Netz, Domain, http-01", func(t *testing.T) {
+		setOpen(&store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"10.0.0.0/8"}})
+		c := newClient(t, ts, "alpha-subca")
+		if code := c.register(nil); code != http.StatusForbidden {
+			t.Fatalf("Quell-IP ausserhalb CIDR akzeptiert: %d", code)
+		}
+		setOpen(&store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"127.0.0.0/8", "::1/128"}})
+		if code := c.register(nil); code != http.StatusCreated {
+			t.Fatalf("Registrierung ohne EAB: %d %s", code, c.last)
+		}
+		if code, _ := c.order("evil.example"); code != http.StatusForbidden {
+			t.Fatalf("fremde Domain akzeptiert: %d", code)
+		}
+		if code, _ := c.order("*.alpha.intern"); code != http.StatusForbidden {
+			t.Fatalf("Wildcard ohne Vorab-Freigabe akzeptiert: %d", code)
+		}
+		code, o := c.order("app.alpha.intern")
+		if code != http.StatusCreated || o["status"] != "pending" {
+			t.Fatalf("Order: %d %v", code, o)
+		}
+		if code, _ := c.finalize(o, "app.alpha.intern"); code != http.StatusForbidden {
+			t.Fatalf("Finalize vor Challenge erlaubt: %d", code)
+		}
+		_, az := c.post(o["authorizations"].([]any)[0].(string), nil)
+		ch := az["challenges"].([]any)[0].(map[string]any)
+		thumbJSON, _ := json.Marshal(c.jwk())
+		_, thumb, _ := parseJWK(thumbJSON)
+		challenges[ch["token"].(string)] = ch["token"].(string) + "." + thumb
+		if code, res := c.post(ch["url"].(string), map[string]any{}); code != http.StatusOK || res["status"] != "valid" {
+			t.Fatalf("Challenge: %d %v", code, res)
+		}
+		if code, res := c.finalize(o, "app.alpha.intern"); code != http.StatusOK || res["status"] != "valid" {
+			t.Fatalf("Finalize nach Challenge: %d %v", code, res)
+		}
+		setOpen(nil)
+		if code, _ := c.order("app.alpha.intern"); code != http.StatusUnauthorized {
+			t.Fatalf("Konto ohne EAB bestellt nach Abschalten weiter: %d", code)
+		}
+	})
+}

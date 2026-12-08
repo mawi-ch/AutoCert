@@ -30,6 +30,8 @@ Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifika
 ## 3. Interner ACME-Server (`:8444`) & Sperrlisten (`:8080` + 5 CRL-Publisher)
 
 - **Interner ACME mit EAB-Policies:** Erlaubt Synology DSM, Windows (`win-acme`) und Linux (`certbot`) den automatischen Bezug interner Zertifikate – dank `allow_preauthorized` auch ohne geöffneten Port 80 auf dem Zielsystem. EAB-Tokens lassen sich jederzeit im Reiter *EAB-Tokens* einsehen und sperren.
+- **Zugang ohne EAB (optional, pro Quelle):** Unter *Client-Zugang* lässt sich pro Sub-CA und pro Public-Proxy (DNS-Provider) „EAB verlangen“ abschalten. Dann sind Konten ohne EAB erlaubt – aber nur aus den angegebenen Quell-Netzen (CIDR) und nur für die angegebenen Domains; beides ist Pflicht. Intern müssen solche Konten jeden Namen per `http-01` (Port 80 auf dem Ziel) beweisen; Wildcards und Systeme ohne Port 80 brauchen weiterhin ein EAB-Token mit `allow_preauthorized`. Beim Public-Proxy prüft die öffentliche CA per DNS-01. Standard bleibt „EAB verlangen“.
+- **Sicherheit der Konten:** Jede ACME-Anfrage ist per JWS mit dem Kontoschlüssel signiert (ES256/ES384/RS256), jede Nonce gilt einmal, ein Konto gilt nur für die Sub-CA bzw. den Proxy, unter dem es angelegt wurde. Widerruf oder Ablauf eines EAB-Tokens und das Abschalten des EAB-losen Zugangs wirken sofort auf bestehende Konten. Konten liegen nur im Speicher; nach einem Neustart registrieren Clients sich neu.
 - **Lokale Bereitstellung auf Port `8080` (Plain HTTP gemäss RFC 5280):**
   - `/crl/<subca-slug>.crl` (DER binär für Windows/AD/FortiGate/NetScaler)
   - `/crl/<subca-slug>.crl.pem`, `.crl.json`, `.crl.csv` sowie `/ocsp/<subca-slug>`

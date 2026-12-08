@@ -165,18 +165,24 @@ func runServer(ctx context.Context) {
 	intACME.SetPublicProxyFunc(func(pCtx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error) {
 		super := store.AccessScope{IsSuperAdmin: true, TenantID: tenantID, Actor: "public-acme-proxy"}
 		dp, err := repo.GetDNSProvider(super, dnsProviderID)
-		if err != nil {
-			return "", fmt.Errorf("DNS-01 Provider %q nicht gefunden: %w", dnsProviderID, err)
+		if err != nil || dp.TenantID != tenantID { // Superadmin-Scope prüft den Mandanten nicht selbst
+			return "", fmt.Errorf("DNS-01 Provider %q im Mandanten nicht gefunden", dnsProviderID)
 		}
-		accs := repo.ListACMEAccounts(super)
-		if len(accs) == 0 {
-			return "", errors.New("kein öffentlicher ACME-Account im Mandanten konfiguriert")
+		var acc *store.ACMEAccount
+		if dp.ACMEAccountID != "" {
+			if acc, err = repo.GetACMEAccount(super, dp.ACMEAccountID); err != nil || acc.TenantID != tenantID {
+				return "", errors.New("das für den Proxy gewählte ACME-Konto existiert nicht mehr")
+			}
+		} else if accs := repo.ListACMEAccounts(super); len(accs) == 1 {
+			acc = accs[0]
+		} else {
+			return "", errors.New("für den Public-ACME-Proxy dieses DNS-Providers ist kein eindeutiges ACME-Konto gewählt")
 		}
 		cn := csr.Subject.CommonName
 		if cn == "" && len(csr.DNSNames) > 0 {
 			cn = csr.DNSNames[0]
 		}
-		cert, err := pubACME.RequestOrRenewPublicCert(pCtx, super, tenantID, "acme-proxy-"+cn, cn, csr.DNSNames, "ECDSA-P256", accs[0], dp)
+		cert, err := pubACME.RequestOrRenewPublicCert(pCtx, super, tenantID, "acme-proxy-"+cn, cn, csr.DNSNames, "ECDSA-P256", acc, dp)
 		if err != nil {
 			return "", err
 		}

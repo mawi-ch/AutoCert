@@ -13,6 +13,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Database: embedded SQLite only.** Docker Compose starts only the server; data lives in the `autocert_data` volume. Another backend can be added later through the `StateBackend` interface. `autocert-update.sh` backs up `/data` encrypted before updating.
 - **New passwords are confirmed:** changing the password (including the forced change), creating a user and the root passphrase ask for a repeat and can be shown or hidden; on a mismatch the form does not submit.
 
+### Security
+- **ACME server hardened according to RFC 8555:** JWS signatures and nonces are verified (previously only decoded – anyone who knew an account ID could order as that account). Accounts are bound to their sub-CA or proxy; order, authz, challenge, finalize and certificate download belong to the ordering account. CSRs must contain exactly the order's names (no IP/e-mail SANs), expired EAB tokens are rejected, revocation takes effect immediately. New are the resources `acct`, `order` and `chall` that clients such as certbot/lego need, with real `http-01` validation.
+- **Public ACME proxy tenant-safe:** an EAB token is only valid for the DNS provider it was issued for, and the provider must belong to the token's tenant.
+- **Breaking:** internal sub-CAs now require EAB by default (previously accounts without EAB were allowed without restriction). Proxy EAB tokens are now created for a DNS provider instead of a sub-CA.
+
+### Added
+- **Optional EAB per source:** sub-CAs and public proxy providers can allow accounts without EAB – limited to domains and source networks (`PUT /api/v1/pki/cas/{id}/acme-access`, `PUT /api/v1/dns-providers/{id}/acme-access`).
+- **Selectable ACME account for the proxy:** per DNS provider instead of "first account of the tenant".
+
 ---
 
 ## [0.9.5-alpha] – 2026-12-08
