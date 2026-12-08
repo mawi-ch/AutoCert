@@ -423,19 +423,49 @@ func buildRFC2136Packet(zone, fqdn, txt string, remove bool, tsigName, tsigHex s
 	buf.Write(rdata)
 
 	if adCount == 1 {
-		secret, _ := hex.DecodeString(tsigHex)
-		mac := hmac.New(sha256.New, secret)
-		mac.Write(buf.Bytes())
-		sig := mac.Sum(nil)
-		// Vereinfachter TSIG RR (TYPE 250, CLASS ANY 255)
-		buf.Write(encodeDNSName(tsigName))
-		_ = binary.Write(&buf, binary.BigEndian, uint16(250))
-		_ = binary.Write(&buf, binary.BigEndian, uint16(255))
-		_ = binary.Write(&buf, binary.BigEndian, uint32(0))
-		_ = binary.Write(&buf, binary.BigEndian, uint16(len(sig)))
-		buf.Write(sig)
+		return appendTSIG(buf.Bytes(), tsigName, tsigHex, time.Now())
 	}
 	return buf.Bytes()
+}
+
+// appendTSIG signiert die Nachricht nach RFC 8945 (hmac-sha256): MAC über die Nachricht ohne TSIG (ARCOUNT 0)
+// plus TSIG-Variablen, danach wird der TSIG-RR angehängt und ARCOUNT auf 1 gesetzt.
+func appendTSIG(msg []byte, keyName, secretHex string, now time.Time) []byte {
+	secret, _ := hex.DecodeString(secretHex)
+	name := encodeDNSName(strings.ToLower(keyName))
+	alg := encodeDNSName("hmac-sha256")
+	signed := uint64(now.Unix())
+	timeFudge := []byte{byte(signed >> 40), byte(signed >> 32), byte(signed >> 24), byte(signed >> 16), byte(signed >> 8), byte(signed), 0x01, 0x2c} // Fudge 300 s
+
+	unsigned := append([]byte{}, msg...)
+	unsigned[10], unsigned[11] = 0, 0
+	mac := hmac.New(sha256.New, secret)
+	mac.Write(unsigned)
+	mac.Write(name)
+	mac.Write([]byte{0x00, 0xff, 0, 0, 0, 0}) // CLASS ANY, TTL 0
+	mac.Write(alg)
+	mac.Write(timeFudge)
+	mac.Write([]byte{0, 0, 0, 0}) // Error 0, Other Len 0
+	sum := mac.Sum(nil)
+
+	var rdata bytes.Buffer
+	rdata.Write(alg)
+	rdata.Write(timeFudge)
+	_ = binary.Write(&rdata, binary.BigEndian, uint16(len(sum)))
+	rdata.Write(sum)
+	rdata.Write(msg[0:2])           // Original ID
+	rdata.Write([]byte{0, 0, 0, 0}) // Error, Other Len
+
+	out := bytes.NewBuffer(append([]byte{}, msg...))
+	out.Write(name)
+	_ = binary.Write(out, binary.BigEndian, uint16(250)) // TYPE TSIG
+	_ = binary.Write(out, binary.BigEndian, uint16(255)) // CLASS ANY
+	_ = binary.Write(out, binary.BigEndian, uint32(0))
+	_ = binary.Write(out, binary.BigEndian, uint16(rdata.Len()))
+	out.Write(rdata.Bytes())
+	b := out.Bytes()
+	b[10], b[11] = 0, 1
+	return b
 }
 
 func encodeDNSName(name string) []byte {
