@@ -9,6 +9,7 @@ import { Props, triggerDownloadFromBase64, useVaultState } from "./useVaultState
 import { VaultCertificatesTab } from "./tabs/VaultCertificatesTab";
 import { VaultContext } from "./VaultContext";
 import { CertMetaForm } from "./CertMetaForm";
+import { CertRenewForm } from "./CertRenewForm";
 
 export default function VaultAndCrlView(props: Props) {
   const { t } = useI18n();
@@ -208,6 +209,8 @@ export default function VaultAndCrlView(props: Props) {
               </div>
 
               <CertMetaForm key={selectedCert.id} cert={selectedCert} onSaved={setSelectedCert} />
+
+              <CertRenewForm key={`renew-${selectedCert.id}`} cert={selectedCert} />
 
               {/* Public PEM Downloads */}
               <div className="flex flex-wrap gap-2.5">

@@ -13,6 +13,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/pki"
+	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -68,7 +69,36 @@ func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Req
 		"has_private_key":   cert.PrivateKeySealed != nil,
 		"owner":             cert.Owner,
 		"notes":             cert.Notes,
+		"renewable":         scheduler.Renewable(cert),
+		"renewed_by_id":     cert.RenewedByID,
+		"revoke_at":         cert.RevokeAt,
 	})
+}
+
+// handleRenewCertificate stellt mit denselben Werten neu aus; das alte Zertifikat wird optional verzögert gesperrt.
+func (p *Platform) handleRenewCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		RevokeAfterDays *int `json:"revoke_after_days"` // null = nicht sperren, 0 = sofort
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4*1024)).Decode(&req); err != nil && err != io.EOF {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+		return
+	}
+	if req.RevokeAfterDays != nil && (*req.RevokeAfterDays < 0 || *req.RevokeAfterDays > 365) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.revoke_after_days_range")
+		return
+	}
+	if p.Scheduler == nil {
+		p.fail(w, r, http.StatusServiceUnavailable, "msg.api.cert_not_renewable")
+		return
+	}
+	scope.Actor = claims.Username
+	cert, err := p.Scheduler.RenewCertificate(r.Context(), scope, r.PathValue("id"), req.RevokeAfterDays)
+	if err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, scrubCert(cert))
 }
 
 func (p *Platform) handleUpdateCertificateMetadata(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {

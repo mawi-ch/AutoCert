@@ -75,4 +75,6 @@ export default {
   resource: "Ressource",
   encryptionEnabledToast: "Feldverschlüsselung EINGESCHALTET ({count} Objekte nach AES-256-GCM migriert).",
   encryptionDisabledToast: "Feldverschlüsselung AUSGESCHALTET ({count} Objekte in lesbaren Klartext migriert).",
+  revokeReplacedAfterDays: "Ersetzte Zertifikate sperren nach (Tagen)",
+  revokeReplacedHelp: "Gilt für automatische Erneuerungen interner Zertifikate. 0 = nicht sperren.",
 } as const;

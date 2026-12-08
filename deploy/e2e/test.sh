@@ -70,6 +70,18 @@ proxy() {
     leaf /tmp/l5 proxy.e2e.test /tmp/proxy.pem && openssl x509 -in /tmp/proxy.pem -noout -issuer | grep -qi pebble
 }
 check "Proxy: lego über AutoCert -> Pebble" proxy
+samekey() { k=$(find /tmp/l5 -name "proxy.e2e.test.key" | head -1); [ "$(openssl pkey -in "$k" -pubout)" = "$(openssl x509 -in /tmp/proxy.pem -noout -pubkey)" ]; }
+check "Proxy: Zertifikat passt zum Schlüssel des Clients" samekey
+
+# --- Erneuern mit denselben Werten, altes Zertifikat sofort gesperrt ---
+renew() {
+  IID=$(api POST /certificates/internal -d "{\"name\":\"ren\",\"sub_ca_id\":\"$SUB\",\"profile\":\"tls_server\",\"common_name\":\"ren.e2e.test\",\"san_dns\":[\"ren.e2e.test\"],\"key_algorithm\":\"ECDSA-P256\",\"validity_days\":30,\"owner\":\"ops\"}" | jq -r .id)
+  NID=$(api POST "/certificates/$IID/renew" -d '{"revoke_after_days":0}' | jq -r .id)
+  [ "$NID" != null ] && [ "$NID" != "$IID" ] &&
+    [ "$(api GET "/certificates/$IID" | jq -r .status)" = revoked ] &&
+    [ "$(api GET "/certificates/$NID" | jq -r '.common_name + "|" + .owner')" = "ren.e2e.test|ops" ]
+}
+check "Erneuern: gleiche Werte, altes Zertifikat gesperrt" renew
 
 [ "$fail" -eq 0 ] && echo "E2E: alle Schritte bestanden" || echo "E2E: FEHLGESCHLAGEN"
 exit "$fail"

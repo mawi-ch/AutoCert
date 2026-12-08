@@ -130,6 +130,9 @@ type Certificate struct {
 	LastRenewedAt    *time.Time         `json:"last_renewed_at,omitempty"`
 	LastError        string             `json:"last_error,omitempty"`
 	CreatedAt        time.Time          `json:"created_at"`
+	// RenewedByID zeigt auf das Nachfolgezertifikat; RevokeAt sperrt das ersetzte Zertifikat zu diesem Zeitpunkt (superseded).
+	RenewedByID string     `json:"renewed_by_id,omitempty"`
+	RevokeAt    *time.Time `json:"revoke_at,omitempty"`
 }
 
 type EABToken struct {
@@ -297,27 +300,29 @@ type ADEnrollmentConfig struct {
 
 // SystemRuntimeSettings speichert schaltbare PKI-Module, Listener-Ports und Betriebsparameter in der Datenbank.
 type SystemRuntimeSettings struct {
-	PublicACMEEnabled        bool      `json:"public_acme_enabled"`
-	InternalPKIEnabled       bool      `json:"internal_pki_enabled"`
-	WinCAEnabled             bool      `json:"win_ca_enabled"`
-	AdminListenAddr          string    `json:"admin_listen_addr"`
-	EnrollListenAddr         string    `json:"enroll_listen_addr"`
-	CRLListenAddr            string    `json:"crl_listen_addr"`
-	WinCAListenAddr          string    `json:"win_ca_listen_addr"`
-	AgentListenAddr          string    `json:"agent_listen_addr"`
-	AdminIPAllowlistCSV      string    `json:"admin_ip_allowlist_csv"`
-	ACMEIPAllowlistCSV       string    `json:"acme_ip_allowlist_csv"`
-	WinCAIPAllowlistCSV      string    `json:"win_ca_ip_allowlist_csv"`
-	AgentIPAllowlistCSV      string    `json:"agent_ip_allowlist_csv"`
-	CRLIPAllowlistCSV        string    `json:"crl_ip_allowlist_csv"`
-	BaseDomain               string    `json:"base_domain"`
-	PublicCRLBaseURL         string    `json:"public_crl_base_url"`
-	RateLimitRPS             int       `json:"rate_limit_rps"`
-	BruteforceMaxAttempts    int       `json:"bruteforce_max_attempts"`
-	BruteforceLockoutMinutes int       `json:"bruteforce_lockout_minutes"`
-	BackupScheduleHours      int       `json:"backup_schedule_hours"`
-	BackupRetentionDays      int       `json:"backup_retention_days"`
-	UpdatedAt                time.Time `json:"updated_at"`
+	PublicACMEEnabled        bool   `json:"public_acme_enabled"`
+	InternalPKIEnabled       bool   `json:"internal_pki_enabled"`
+	WinCAEnabled             bool   `json:"win_ca_enabled"`
+	AdminListenAddr          string `json:"admin_listen_addr"`
+	EnrollListenAddr         string `json:"enroll_listen_addr"`
+	CRLListenAddr            string `json:"crl_listen_addr"`
+	WinCAListenAddr          string `json:"win_ca_listen_addr"`
+	AgentListenAddr          string `json:"agent_listen_addr"`
+	AdminIPAllowlistCSV      string `json:"admin_ip_allowlist_csv"`
+	ACMEIPAllowlistCSV       string `json:"acme_ip_allowlist_csv"`
+	WinCAIPAllowlistCSV      string `json:"win_ca_ip_allowlist_csv"`
+	AgentIPAllowlistCSV      string `json:"agent_ip_allowlist_csv"`
+	CRLIPAllowlistCSV        string `json:"crl_ip_allowlist_csv"`
+	BaseDomain               string `json:"base_domain"`
+	PublicCRLBaseURL         string `json:"public_crl_base_url"`
+	RateLimitRPS             int    `json:"rate_limit_rps"`
+	BruteforceMaxAttempts    int    `json:"bruteforce_max_attempts"`
+	BruteforceLockoutMinutes int    `json:"bruteforce_lockout_minutes"`
+	BackupScheduleHours      int    `json:"backup_schedule_hours"`
+	BackupRetentionDays      int    `json:"backup_retention_days"`
+	// RevokeReplacedAfterDays: automatisch ersetzte Zertifikate nach so vielen Tagen sperren (0 = nicht sperren).
+	RevokeReplacedAfterDays int       `json:"revoke_replaced_after_days"`
+	UpdatedAt               time.Time `json:"updated_at"`
 }
 
 // ACMEOpenAccess erlaubt ACME-Konten ohne EAB – nur aus AllowedCIDRs und nur für AllowedDomains (beides Pflicht).

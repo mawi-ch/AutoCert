@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/monitor"
@@ -28,7 +29,7 @@ type Status struct {
 	LastError        string    `json:"last_error,omitempty"`
 }
 
-// Service orchestriert periodische TLS-Endpunkt-Probes, Auto-Renewals (inkl. Target-Redeploy) und CRL-Refreshes.
+// Service orchestriert periodische TLS-Endpunkt-Probes, Erneuerungen samt Alarmen (inkl. Target-Redeploy) und CRL-Refreshes.
 type Service struct {
 	repo     *store.Repository
 	pki      *pki.Engine
@@ -36,6 +37,7 @@ type Service struct {
 	pubs     *revocation.PublisherDispatcher
 	deploy   *deploy.Engine
 	alerts   *monitor.AlertDispatcher
+	acme     *acmeclient.Manager
 	audit    *audit.Logger
 	interval time.Duration
 
@@ -120,7 +122,7 @@ func (s *Service) RunOnce(ctx context.Context) Status {
 
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "scheduler"}
 	probes, errP := s.runEndpointProbes(ctx, super)
-	renewed, errR := s.runCertAutoRenewal(ctx, super)
+	renewed, errR := s.runCertLifecycle(ctx, super)
 	crls, errC := s.runCRLRefresh(ctx, super)
 
 	var errMsg string
@@ -203,52 +205,6 @@ func (s *Service) runEndpointProbes(ctx context.Context, super store.AccessScope
 	return count, nil
 }
 
-func (s *Service) runCertAutoRenewal(ctx context.Context, super store.AccessScope) (int, error) {
-	if s.pki == nil || !s.repo.IsInternalPKIEnabled() {
-		return 0, nil
-	}
-	now := time.Now().UTC()
-	certs := s.repo.ListCertificates(super)
-	targets := s.repo.ListTargets(super)
-	renewed := 0
-
-	for _, c := range certs {
-		if c.Status != "active" || c.IssuingCAID == "" {
-			continue
-		}
-		if c.SourceType != "" && c.SourceType != "internal_ca" {
-			continue
-		}
-		totalLife := c.NotAfter.Sub(c.NotBefore)
-		remaining := c.NotAfter.Sub(now)
-		if totalLife <= 0 || remaining > 14*24*time.Hour && float64(remaining)/float64(totalLife) > 0.30 {
-			continue
-		}
-		days := int(totalLife.Hours() / 24)
-		if days < 1 {
-			days = 90
-		}
-		newCert, err := s.pki.IssueCertificate(super, c.TenantID, c.IssuingCAID, c.Name, c.Profile, c.CommonName, c.SANDNS, c.SANIPs, c.KeyAlgorithm, days)
-		if err != nil {
-			continue
-		}
-		c.Status = "renewed"
-		_ = s.repo.SaveCertificate(super, c)
-		renewed++
-
-		for _, tg := range targets {
-			if tg.AssignedCertID == c.ID {
-				tg.AssignedCertID = newCert.ID
-				_ = s.repo.SaveTarget(super, tg)
-				if s.deploy != nil {
-					_, _ = s.deploy.DeployToTarget(ctx, super, tg.ID)
-				}
-			}
-		}
-	}
-	return renewed, nil
-}
-
 func (s *Service) runCRLRefresh(ctx context.Context, super store.AccessScope) (int, error) {
 	if s.rev == nil || !s.repo.IsInternalPKIEnabled() {
 		return 0, nil
@@ -265,7 +221,7 @@ func (s *Service) runCRLRefresh(ctx context.Context, super store.AccessScope) (i
 		}
 		count++
 		if s.pubs != nil {
-			s.pubs.PublishAll(ctx, super, ca.TenantID, bundle)
+			s.pubs.PublishAll(ctx, super, ca.ID, bundle)
 		}
 	}
 	return count, nil

@@ -66,6 +66,9 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 func (p *Platform) handleDeployTarget(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	res, err := p.Deploy.DeployToTarget(r.Context(), scope, r.PathValue("id"))
 	p.Repo.SyncAudit()
+	if p.Scheduler != nil {
+		p.Scheduler.ReportDeploy(r.Context(), scope, r.PathValue("id"), err)
+	}
 	if err != nil {
 		p.failErr(w, r, http.StatusBadGateway, err)
 		return

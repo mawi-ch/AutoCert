@@ -106,6 +106,20 @@ func BuildEABJWS(eabKID string, eabHMAC []byte, accountPub *ecdsa.PublicKey, new
 
 // RequestOrRenewPublicCert führt den kompletten ausgehenden ACME DNS-01 Ablauf (inkl. CNAME-Delegation) aus.
 func (m *Manager) RequestOrRenewPublicCert(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider) (*store.Certificate, error) {
+	return m.order(ctx, scope, tenantID, name, commonName, sanDNS, keyAlg, acmeAcc, dnsProv, nil)
+}
+
+// RequestPublicCertForCSR bestellt für den CSR eines Clients (Public-ACME-Proxy): Der Schlüssel bleibt beim Client,
+// AutoCert speichert nur das Zertifikat und erneuert es nicht selbst.
+func (m *Manager) RequestPublicCertForCSR(ctx context.Context, scope store.AccessScope, tenantID, name string, csr *x509.CertificateRequest, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider) (*store.Certificate, error) {
+	cn := csr.Subject.CommonName
+	if cn == "" && len(csr.DNSNames) > 0 {
+		cn = csr.DNSNames[0]
+	}
+	return m.order(ctx, scope, tenantID, name, cn, csr.DNSNames, "", acmeAcc, dnsProv, csr)
+}
+
+func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider, clientCSR *x509.CertificateRequest) (*store.Certificate, error) {
 	tenant, err := m.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, err
@@ -268,19 +282,23 @@ func (m *Manager) RequestOrRenewPublicCert(ctx context.Context, scope store.Acce
 		nonce = nNonce
 	}
 
-	// 6. Schlüsselpaar & CSR für das Zertifikat erzeugen und Order finalisieren
-	certPriv, certKeyPEM, err := pki.GenerateKeyPair(keyAlg)
-	if err != nil {
-		return nil, err
-	}
-	defer acrypto.ZeroBytes(certKeyPEM)
-
-	csrDER, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
-		Subject:  pkix.Name{CommonName: commonName},
-		DNSNames: allDomains,
-	}, certPriv)
-	if err != nil {
-		return nil, err
+	// 6. CSR des Clients übernehmen oder Schlüsselpaar & CSR erzeugen, dann Order finalisieren
+	var certKeyPEM, csrDER []byte
+	if clientCSR != nil {
+		csrDER = clientCSR.Raw
+	} else {
+		certPriv, keyPEM, kErr := pki.GenerateKeyPair(keyAlg)
+		if kErr != nil {
+			return nil, kErr
+		}
+		certKeyPEM = keyPEM
+		defer acrypto.ZeroBytes(certKeyPEM)
+		if csrDER, err = x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+			Subject:  pkix.Name{CommonName: commonName},
+			DNSNames: allDomains,
+		}, certPriv); err != nil {
+			return nil, err
+		}
 	}
 
 	finRaw, _, nextNonce, err := m.signedPost(ctx, orderResp.Finalize, nonce, accPriv, kidURL, map[string]string{
@@ -317,9 +335,14 @@ func (m *Manager) RequestOrRenewPublicCert(ctx context.Context, scope store.Acce
 	}
 
 	certID := store.NewUUID()
-	sealedKey, err := m.vault.SealTenantSecret(tenantID, tenant.WrappedDEK, "cert_key", certID, certKeyPEM)
-	if err != nil {
-		return nil, err
+	var sealedKey *acrypto.SealedBlob
+	if certKeyPEM != nil {
+		if sealedKey, err = m.vault.SealTenantSecret(tenantID, tenant.WrappedDEK, "cert_key", certID, certKeyPEM); err != nil {
+			return nil, err
+		}
+	}
+	if keyAlg == "" {
+		keyAlg = pki.KeyAlgorithmOf(leafX509.PublicKey)
 	}
 	sha256Sum := sha256.Sum256(leafX509.Raw)
 	sha1Sum := sha1.Sum(leafX509.Raw)

@@ -331,6 +331,18 @@ export function SystemAccessTab() {
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
               />
             </div>
+            <label className="block text-xs font-medium">
+              <span className="block mb-1">{t("system.revokeReplacedAfterDays")}</span>
+              <input
+                type="number"
+                min={0}
+                max={365}
+                value={sysSettings.revoke_replaced_after_days ?? 0}
+                onChange={(e) => setSysSettings({ ...sysSettings, revoke_replaced_after_days: Number(e.target.value) })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              />
+              <span className="block mt-1 font-normal text-slate-500">{t("system.revokeReplacedHelp")}</span>
+            </label>
           </div>
 
           <div className="flex justify-end">

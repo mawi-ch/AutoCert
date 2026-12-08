@@ -139,6 +139,7 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	if req.BackupRetentionDays < 1 {
 		req.BackupRetentionDays = 30
 	}
+	req.RevokeReplacedAfterDays = min(max(req.RevokeReplacedAfterDays, 0), 365)
 
 	prev := p.Repo.GetSystemSettings(p.defaultSystemSettings())
 	restartRequired := prev.AdminListenAddr != req.AdminListenAddr ||

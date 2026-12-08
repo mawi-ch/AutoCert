@@ -178,11 +178,11 @@ func runServer(ctx context.Context) {
 		} else {
 			return "", errors.New("für den Public-ACME-Proxy dieses DNS-Providers ist kein eindeutiges ACME-Konto gewählt")
 		}
-		cn := csr.Subject.CommonName
-		if cn == "" && len(csr.DNSNames) > 0 {
-			cn = csr.DNSNames[0]
+		name := csr.Subject.CommonName
+		if name == "" && len(csr.DNSNames) > 0 {
+			name = csr.DNSNames[0]
 		}
-		cert, err := pubACME.RequestOrRenewPublicCert(pCtx, super, tenantID, "acme-proxy-"+cn, cn, csr.DNSNames, "ECDSA-P256", acc, dp)
+		cert, err := pubACME.RequestPublicCertForCSR(pCtx, super, tenantID, "acme-proxy-"+name, csr, acc, dp)
 		if err != nil {
 			return "", err
 		}
@@ -211,6 +211,7 @@ func runServer(ctx context.Context) {
 
 	alerts := monitor.NewAlertDispatcher(repo)
 	sched := scheduler.NewService(repo, pkiEngine, revSvc, pubDisp, deployEngine, alerts, auditLog, 15*time.Minute)
+	sched.SetPublicACME(pubACME)
 
 	platform := &api.Platform{
 		Cfg:        cfg,

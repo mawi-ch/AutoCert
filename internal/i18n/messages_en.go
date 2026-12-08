@@ -37,6 +37,8 @@ var en = map[string]string{
 	"msg.api.listener_acl_invalid":              "Invalid listener IP ACL: %s",
 	"msg.api.invalid_json":                      "Invalid JSON format",
 	"msg.api.cert_metadata_too_long":            "Owner at most 200, notes at most 2000 characters",
+	"msg.api.cert_not_renewable":                "AutoCert cannot renew this certificate itself (no key in the vault, imported, obtained by an ACME client or no longer valid)",
+	"msg.api.revoke_after_days_range":           "Revocation delay must be between 0 and 365 days",
 	"msg.api.alert_channel_not_configured":      "Channel is not configured – save it first",
 	"msg.api.alert_test_failed":                 "Test failed: %s",
 	"msg.api.crl_urls_invalid":                  "CRL URLs: at most 10 absolute http(s) URLs with a host or ldap URLs (max. 512 characters each)",

@@ -95,6 +95,18 @@ const vault: Messages["vault"] = {
   notes: "Notes",
   saveMeta: "Save notes",
   metaSaved: "Notes saved",
+  renew: "Renew",
+  renewTitle: "Renew certificate",
+  renewConfirmKeep: "{cn} is reissued with the same values and its targets are redeployed. The old certificate stays valid until it expires.",
+  renewConfirmRevoke: "{cn} is reissued with the same values and its targets are redeployed. The old certificate is revoked after {days} days (reason: superseded).",
+  renewed: "Certificate renewed",
+  renewedBy: "This certificate has been renewed.",
+  openSuccessor: "Open successor",
+  revokeScheduled: "revocation on {date}",
+  revokeOldAfterDays: "Revoke old certificate after (days)",
+  revokeNever: "empty = do not revoke",
+  renewHelpInternal: "Same CA, same names, same lifetime, new key. 0 days = revoke immediately; a few days of grace give systems without automatic deployment time to switch.",
+  renewHelpPublic: "Reorders from the same CA with the same account and DNS provider. The old certificate stays valid until it expires.",
 };
 
 export default vault;

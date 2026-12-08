@@ -161,6 +161,7 @@ export function AlertsTab() {
         <ul className="mt-2 text-xs text-slate-600 dark:text-slate-400 list-disc pl-5 space-y-1">
           <li>{t("monitoring.alertWhenExpiry")}</li>
           <li>{t("monitoring.alertWhenEndpoint")}</li>
+          <li>{t("monitoring.alertWhenInventory")}</li>
           <li>{t("monitoring.alertWhenFailure")}</li>
         </ul>
         <p className="mt-2 text-xs text-slate-500">{t("monitoring.expiryWarningsUnreachableEndpoints")}</p>

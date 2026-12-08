@@ -77,6 +77,8 @@ const system: Messages["system"] = {
   resource: "Resource",
   encryptionEnabledToast: "Field encryption ENABLED ({count} objects migrated to AES-256-GCM).",
   encryptionDisabledToast: "Field encryption DISABLED ({count} objects migrated to readable plaintext).",
+  revokeReplacedAfterDays: "Revoke replaced certificates after (days)",
+  revokeReplacedHelp: "Applies to automatic renewals of internal certificates. 0 = do not revoke.",
 };
 
 export default system;

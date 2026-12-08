@@ -734,6 +734,17 @@ func GenerateKeyPair(alg string) (crypto.Signer, []byte, error) {
 	}
 }
 
+// KeyAlgorithmOf benennt den Algorithmus eines öffentlichen Schlüssels wie GenerateKeyPair (z. B. für Client-CSRs).
+func KeyAlgorithmOf(pub any) string {
+	switch k := pub.(type) {
+	case *rsa.PublicKey:
+		return fmt.Sprintf("RSA-%d", k.N.BitLen())
+	case *ecdsa.PublicKey:
+		return "ECDSA-" + strings.ReplaceAll(k.Curve.Params().Name, "-", "")
+	}
+	return "unknown"
+}
+
 func ParsePrivateKeyPEM(keyPEM []byte) (crypto.Signer, error) {
 	block, _ := pem.Decode(keyPEM)
 	if block == nil {

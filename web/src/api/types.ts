@@ -91,6 +91,7 @@ export interface SystemSettingsItem {
   bruteforce_lockout_minutes: number;
   backup_schedule_hours: number;
   backup_retention_days: number;
+  revoke_replaced_after_days?: number;
 }
 
 export interface CAItem {
@@ -128,6 +129,9 @@ export interface CertItem {
   has_private_key?: boolean;
   owner?: string;
   notes?: string;
+  renewable?: boolean;
+  renewed_by_id?: string;
+  revoke_at?: string;
 }
 
 export interface EABTokenItem {
