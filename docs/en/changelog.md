@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.9.6-alpha] – 2026-12-08
+
 ### Changed
 - **UI focused on daily operations:** the certificate list shows the remaining lifetime in colour and sorts by expiry; states and types are translated; cards on phones. "New certificate" leads to internal issuance, public order or import from one place. Warning before issuing while the revocation-list URL points to localhost. Dashboard: key figures on top and clickable, "Expiring next" instead of the port overview, collapsible "First steps". Page titles match the menu, uniform headers, shorter subtitles; target and monitoring forms on demand, monitoring form with visible labels.
 - **Extension modules:** targets and DNS-01 providers can be added without a release as a declarative module (`module.json`, no code) – by ZIP upload or from a GitHub release. Strict checks (fields, placeholders, paths, one host, size and time limits), optional Ed25519 signature with trusted publisher keys, a review page with every call; active only after a superadmin approves it, new versions only after another approval. CLI: `module-check`, `module-keygen`, `module-sign`. Ready-made modules in `docs/examples/`: deSEC, DigitalOcean (DNS) and Palo Alto PAN-OS (target). See the manual chapter "Extension modules".

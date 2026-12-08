@@ -7,6 +7,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+---
+
+## [0.9.6-alpha] – 2026-12-08
+
 ### Geändert
 - **Oberfläche auf den Betrieb ausgerichtet:** Zertifikatsliste zeigt die Restlaufzeit farbig und sortiert nach Ablauf; Status und Typen sind übersetzt; auf dem Handy als Karten. „Neues Zertifikat“ führt zentral zu interner Ausstellung, öffentlicher Bestellung oder Import. Warnung vor dem Ausstellen, solange die Sperrlisten-URL auf localhost zeigt. Dashboard: Kennzahlen zuoberst und anklickbar, „Läuft als Nächstes ab“ statt Port-Übersicht, „Erste Schritte“ zuklappbar. Seitentitel wie im Menü, einheitliche Kopfzeilen, kürzere Untertitel; Formulare für Zielsysteme und Monitoring-Endpunkte auf Abruf, Monitoring-Formular mit sichtbaren Beschriftungen.
 - **Erweiterungsmodule:** Zielsysteme und DNS-01-Provider lassen sich ohne Release als deklaratives Modul (`module.json`, kein Code) nachrüsten – per ZIP-Upload oder aus einem GitHub-Release. Strenge Prüfung (Felder, Platzhalter, Pfade, ein Host, Grenzen für Grösse und Zeit), optionale Ed25519-Signatur mit vertrauenswürdigen Herausgeber-Schlüsseln, Prüfseite mit allen Aufrufen; aktiv erst nach Freigabe durch einen Superadmin, neue Versionen erst nach erneuter Freigabe. CLI: `module-check`, `module-keygen`, `module-sign`. Fertige Module unter `docs/examples/`: deSEC, DigitalOcean (DNS) und Palo Alto PAN-OS (Zielsystem). Siehe Handbuch-Kapitel „Erweiterungsmodule“.
