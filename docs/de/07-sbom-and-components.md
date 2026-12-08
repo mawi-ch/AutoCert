@@ -4,7 +4,7 @@ AutoCert ist bewusst nach dem Prinzip **minimaler externer Abhängigkeiten (Supp
 - Nahezu sämtliche Sicherheits-, X.509-, TLS-, CRL-, OCSP-, ACME-JWS-, TOTP- und Netzwerk-Funktionen basieren direkt auf der geprüften **Go Standard Library (`crypto/*`, `net/http`, `encoding/asn1`)**.
 - Im produktiven Distroless-Container (`gcr.io/distroless/static-debian12:nonroot`) befinden sich **weder Node.js noch npm, Shell oder Paketmanager** – das React-Frontend liegt ausschliesslich als statisch kompiliertes Asset-Bundle (`HTML/CSS/JS`) innerhalb des Go-Binaries vor.
 
-Die maschinenlesbare **CycloneDX 1.5 SBOM** für Vulnerability-Scanner (z. B. Dependency-Track, Trivy, Grype, GitHub Dependency Graph) liegt im Projektstamm unter [`../../SBOM.cdx.json`](../../SBOM.cdx.json).
+Die maschinenlesbare **CycloneDX-SBOM** (mit exakten Versionen, erzeugt durch `make sbom` und bei jedem Release angehängt) für Vulnerability-Scanner (z. B. Dependency-Track, Trivy, Grype, GitHub Dependency Graph) liegt im Projektstamm unter [`../../SBOM.cdx.json`](../../SBOM.cdx.json).
 
 ---
 
@@ -43,7 +43,7 @@ Die maschinenlesbare **CycloneDX 1.5 SBOM** für Vulnerability-Scanner (z. B. De
 
 ## 4. SBOM automatisiert prüfen / neu generieren (Trivy / Syft / Cyclonedx-gomod)
 
-Mit **Trivy** oder **Syft** lässt sich das gebaute Produktiv-Image jederzeit auf Schwachstellen (CVEs) prüfen und eine tagesaktuelle Container-SBOM ableiten:
+`make sbom` erzeugt `SBOM.cdx.json` per Syft (Docker) aus `go.mod` und `web/package-lock.json` (nur Laufzeitpakete); der Release-Workflow macht dasselbe. Zusätzlich lässt sich mit **Trivy** oder **Syft** das gebaute Produktiv-Image jederzeit auf Schwachstellen (CVEs) prüfen und eine tagesaktuelle Container-SBOM ableiten:
 
 ```bash
 # 1. CycloneDX SBOM direkt aus dem fertigen Container-Image erzeugen

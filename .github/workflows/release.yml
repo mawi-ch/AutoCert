@@ -48,8 +48,16 @@ jobs:
               GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/autocert-$c-$os-$arch$ext" "./cmd/autocert-$c"
             done
           done
+          docker run --rm -v "$PWD:/src:ro" anchore/syft:v1.57.2 scan dir:/src \
+            --exclude './dist/**' --exclude './.github/**' --exclude './web/node_modules/**' --exclude './internal/ui/dist/**' \
+            --source-name AutoCert --source-version "${GITHUB_REF_NAME#v}" -o cyclonedx-json -q > dist/SBOM.cdx.json
           cd dist && sha256sum * > SHA256SUMS.txt
-      - name: Release erstellen und Dateien anhängen
+      - name: Release erstellen oder (bei Anlage über die GitHub-Oberfläche) Dateien anhängen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --prerelease
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --prerelease
+          fi

@@ -8,6 +8,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Geändert
+- **SBOM wird erzeugt statt gepflegt:** `make sbom` (Syft per Docker) schreibt `SBOM.cdx.json` mit exakten Versionen; der Release-Workflow hängt sie zusätzlich ans Release. Wird ein Release über die GitHub-Oberfläche angelegt, lädt der Workflow die Dateien jetzt hoch statt abzubrechen.
 - **Datenbank: nur noch eingebettetes SQLite.** Docker Compose startet nur noch den Server; Daten liegen im Volume `autocert_data`. Ein weiteres Backend lässt sich später über das Interface `StateBackend` anbinden. `autocert-update.sh` sichert vor dem Update `/data` verschlüsselt.
 
 ---
