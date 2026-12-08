@@ -182,7 +182,7 @@ export interface TargetFieldSpec {
 export interface TargetTemplate {
   type: string;
   name: string;
-  category: "appliance" | "webserver_cloud" | "agent_local";
+  category: "appliance" | "webserver_cloud" | "agent_local" | "module";
   default_mode: "direct" | "site_relay" | "agent_local";
   supports_site_relay: boolean;
   description: string;
@@ -332,7 +332,7 @@ export interface ProviderField {
 export interface ProviderTemplate {
   code: string;
   name: string;
-  region: "CH" | "DACH" | "GLOBAL";
+  region: "CH" | "DACH" | "GLOBAL" | "MODULE";
   mode: "native_api" | "cname_guide";
   summary: string;
   panel_steps?: string[];

@@ -21,7 +21,7 @@ services:
       dockerfile_inline: |
         FROM goacme/lego:v5.9.0 AS lego
         FROM alpine:3.20
-        RUN apk add --no-cache curl openssl jq
+        RUN apk add --no-cache curl openssl jq zip
         COPY --from=lego /lego /usr/local/bin/lego
     volumes: [certs:/certs, ./init.sh:/e2e/init.sh:ro]
     command: ["sh", "/e2e/init.sh"]
@@ -58,11 +58,24 @@ services:
     depends_on: { init: { condition: service_completed_successfully } }
     networks: { e2e: { ipv4_address: 10.77.0.10 } }
 
+  # Test-API für Erweiterungsmodule: DNS-Records per nsupdate, Zertifikats-Upload (HTTPS, selbstsigniert)
+  modapi:
+    image: autocert-e2e-modapi
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.13-alpine
+        RUN apk add --no-cache bind-tools openssl
+    entrypoint: ["sh", "-c", "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=modapi -keyout /tmp/modapi.key -out /tmp/modapi.crt 2>/dev/null && exec python /e2e/modapi.py"]
+    volumes: [certs:/certs:ro, ./modapi.py:/e2e/modapi.py:ro]
+    depends_on: { init: { condition: service_completed_successfully } }
+    networks: { e2e: { ipv4_address: 10.77.0.30 } }
+
   tools:
     image: autocert-e2e-tools
     pull_policy: never
     profiles: [test]
     dns: [10.77.0.53]
-    volumes: [data:/data:ro, certs:/certs:ro, ./test.sh:/e2e/test.sh:ro]
+    volumes: [data:/data:ro, certs:/certs:ro, ./test.sh:/e2e/test.sh:ro, ../../docs/examples:/examples:ro]
     command: ["sh", "/e2e/test.sh"]
     networks: { e2e: { ipv4_address: 10.77.0.20 } } # Ziel der http-01-Prüfung (client/open/foreign.e2e.test)

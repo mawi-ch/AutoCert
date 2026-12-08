@@ -68,6 +68,7 @@ const app: Messages["app"] = {
   proxyAccountAuto: "Automatic (only if exactly one account exists)",
   saveAccess: "Save access",
   versionChangelog: "Changelog for version {version}",
+  modulesNav: "Extension modules",
 };
 
 export default app;

@@ -12,12 +12,13 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-func (p *Platform) handleListDNSTemplates(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
-	writeJSON(w, http.StatusOK, acmeclient.GetProviderTemplates())
+func (p *Platform) handleListDNSTemplates(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
+	writeJSON(w, http.StatusOK, append(acmeclient.GetProviderTemplates(), moduleDNSTemplates(string(i18n.FromRequest(r)))...))
 }
 
 func (p *Platform) handleListDNSProviders(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {

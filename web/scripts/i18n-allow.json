@@ -101,6 +101,8 @@
   "_acme-challenge.app.example.org → TXT",
   "acme-auth.example.com",
   "www.firma.ch",
+  "SHA-256",
+  "owner/autocert-module-x",
   "admin@example.com",
   "agent.crt",
   "agent.key",

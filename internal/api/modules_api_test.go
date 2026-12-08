@@ -1,0 +1,106 @@
+package api
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/hex"
+	"strings"
+	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/modules"
+)
+
+const testDNSModule = `{
+  "schema": 1, "kind": "dns", "id": "test.rest-dns", "version": "1.0.0", "name": "REST DNS", "publisher": "Test",
+  "base_url": "https://dns-api.example.ch",
+  "fields": [{"key": "zone", "label": {"de": "Zone", "en": "Zone"}, "required": true},
+             {"key": "token", "label": {"de": "Token"}, "secret": true, "required": true}],
+  "actions": {
+    "present": [{"name": "create", "method": "POST", "path": "/records", "headers": {"X-Token": "{{cred.token|raw}}"},
+                 "body": "{\"name\":{{rec.name|json}},\"value\":{{rec.value|json}}}", "extract": {"id": "json:id"}}],
+    "cleanup": [{"name": "delete", "method": "DELETE", "path": "/records/{{var.id|url}}", "headers": {"X-Token": "{{cred.token|raw}}"}}]
+  }
+}`
+
+func moduleZip(t *testing.T, manifest, sig string) map[string]string {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	files := map[string]string{"module.json": manifest}
+	if sig != "" {
+		files["module.json.sig"] = sig
+	}
+	for n, c := range files {
+		w, _ := zw.Create(n)
+		_, _ = w.Write([]byte(c))
+	}
+	_ = zw.Close()
+	return map[string]string{"zip_base64": base64.StdEncoding.EncodeToString(buf.Bytes())}
+}
+
+func TestModulesLifecycle(t *testing.T) {
+	e := newRBACEnv(t)
+	t.Cleanup(func() { modules.SetActive(nil) })
+
+	for _, role := range []string{"tadmin", "pki", "gauditor"} {
+		if code, _ := e.do(role, "POST", "/api/v1/modules/upload", moduleZip(t, testDNSModule, "")); code != 403 {
+			t.Errorf("Upload als %s: erwartet 403, erhalten %d", role, code)
+		}
+		if code, _ := e.do(role, "GET", "/api/v1/modules", nil); code != 403 {
+			t.Errorf("Liste als %s: erwartet 403, erhalten %d", role, code)
+		}
+	}
+	if code, body := e.do("super", "POST", "/api/v1/modules/upload", moduleZip(t, strings.Replace(testDNSModule, `"schema": 1`, `"schema": 1, "run": "x"`, 1), "")); code != 400 {
+		t.Errorf("ungültiges Modul: erwartet 400, erhalten %d %s", code, body)
+	}
+	if code, body := e.do("super", "POST", "/api/v1/modules/upload", moduleZip(t, testDNSModule, "")); code != 201 || !strings.Contains(body, `"status":"inactive"`) {
+		t.Fatalf("Upload: %d %s", code, body)
+	}
+	// Inaktiv: nicht in den Vorlagen, Provider lässt sich nicht anlegen.
+	if _, body := e.do("pki", "GET", "/api/v1/dns-providers/templates", nil); strings.Contains(body, "module:test.rest-dns") {
+		t.Error("inaktives Modul in den Vorlagen")
+	}
+	if code, body := e.do("super", "POST", "/api/v1/modules/test.rest-dns/activate", map[string]any{}); code != 400 || !strings.Contains(body, "module_unsigned_confirm") {
+		t.Errorf("unsigniert ohne Bestätigung: %d %s", code, body)
+	}
+	if code, body := e.do("super", "POST", "/api/v1/modules/test.rest-dns/activate", map[string]any{"confirm_unsigned": true}); code != 200 || !strings.Contains(body, `"status":"active"`) {
+		t.Fatalf("Aktivieren: %d %s", code, body)
+	}
+	if _, body := e.do("pki", "GET", "/api/v1/dns-providers/templates", nil); !strings.Contains(body, "module:test.rest-dns") {
+		t.Error("aktives Modul fehlt in den Vorlagen")
+	}
+	prov := map[string]any{"name": "mod", "provider_code": "module:test.rest-dns", "credentials": map[string]string{"zone": "example.ch", "token": "geheim-token-1"}}
+	if code, body := e.do("pki", "POST", "/api/v1/dns-providers", prov); code != 201 {
+		t.Fatalf("Provider mit Modul: %d %s", code, body)
+	}
+	if code, _ := e.do("super", "POST", "/api/v1/modules/test.rest-dns/deactivate", nil); code != 409 {
+		t.Errorf("Deaktivieren trotz Nutzung: erwartet 409, erhalten %d", code)
+	}
+	if code, _ := e.do("super", "DELETE", "/api/v1/modules/test.rest-dns", nil); code != 409 {
+		t.Errorf("Entfernen trotz Nutzung: erwartet 409, erhalten %d", code)
+	}
+
+	// Neue, signierte Version: bis zur Freigabe läuft die alte weiter; mit vertrauenswürdigem Schlüssel keine Bestätigung nötig.
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	if code, body := e.do("super", "POST", "/api/v1/modules/keys", map[string]string{"name": "Test AG", "public_key_hex": hex.EncodeToString(pub)}); code != 201 {
+		t.Fatalf("Schlüssel: %d %s", code, body)
+	}
+	v2 := strings.Replace(testDNSModule, `"1.0.0"`, `"1.1.0"`, 1)
+	if code, body := e.do("super", "POST", "/api/v1/modules/upload", moduleZip(t, v2, modules.Sign(priv, []byte(v2)))); code != 201 || !strings.Contains(body, `"status":"update_pending"`) || !strings.Contains(body, `"signed_by":"Test AG"`) {
+		t.Fatalf("Update: %d %s", code, body)
+	}
+	if m, _ := modules.Lookup(modules.KindDNS, "test.rest-dns"); m == nil || m.Version != "1.0.0" {
+		t.Error("vor der Freigabe muss die alte Version aktiv bleiben")
+	}
+	if code, body := e.do("super", "POST", "/api/v1/modules/test.rest-dns/activate", nil); code != 200 {
+		t.Fatalf("signiert aktivieren: %d %s", code, body)
+	}
+	if m, _ := modules.Lookup(modules.KindDNS, "test.rest-dns"); m == nil || m.Version != "1.1.0" {
+		t.Error("neue Version nach Freigabe nicht aktiv")
+	}
+	if code, _ := e.do("super", "POST", "/api/v1/modules/import", map[string]string{"repo": "../evil", "tag": "v1"}); code != 400 && code != 502 {
+		t.Errorf("ungültiges Repository: erwartet Fehler, erhalten %d", code)
+	}
+}

@@ -2,11 +2,13 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/modules"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -27,6 +29,27 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
+	}
+	if id, ok := modules.IDFromCode(req.ConnectorType); ok {
+		m, active := modules.Lookup(modules.KindTarget, id)
+		if !active {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.module_not_active", id)
+			return
+		}
+		if req.ExecutionMode != "direct" {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.module_direct_only")
+			return
+		}
+		cfg, err1 := modules.Values(req.Config)
+		cred, err2 := modules.Values(req.Credentials)
+		if err := errors.Join(err1, err2); err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+		if err := m.CheckRequired(cred, cfg); err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
 	}
 	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
 	if err != nil {

@@ -52,6 +52,8 @@ type persistedState struct {
 	WinCAEnabled       bool                             `json:"win_ca_enabled"`
 	ADEnrollCfg        *ADEnrollmentConfig              `json:"ad_enroll_cfg,omitempty"`
 	SystemSettings     *SystemRuntimeSettings           `json:"system_settings,omitempty"`
+	Modules            map[string]*Module               `json:"modules,omitempty"`
+	TrustedModuleKeys  map[string]*TrustedModuleKey     `json:"trusted_module_keys,omitempty"`
 }
 
 func newEmptyState() persistedState {
@@ -71,6 +73,8 @@ func newEmptyState() persistedState {
 		Endpoints:          make(map[string]*MonitoredEndpoint),
 		Incidents:          make(map[string]*Incident),
 		AlertConfigs:       make(map[string]*AlertChannelConfig),
+		Modules:            make(map[string]*Module),
+		TrustedModuleKeys:  make(map[string]*TrustedModuleKey),
 	}
 }
 
@@ -119,6 +123,12 @@ func (s *persistedState) ensureMaps() {
 	}
 	if s.AlertConfigs == nil {
 		s.AlertConfigs = make(map[string]*AlertChannelConfig)
+	}
+	if s.Modules == nil {
+		s.Modules = make(map[string]*Module)
+	}
+	if s.TrustedModuleKeys == nil {
+		s.TrustedModuleKeys = make(map[string]*TrustedModuleKey)
 	}
 }
 

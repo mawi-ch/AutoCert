@@ -5,8 +5,8 @@ set -u
 cd "$(dirname "$0")"
 c="docker compose -f docker-compose.yml"
 trap '$c --profile test down -v --remove-orphans >/dev/null 2>&1' EXIT
-$c up -d --build autocert bind pebble || exit 1
+$c up -d --build autocert bind pebble modapi || exit 1
 $c --profile test run --rm tools
 rc=$?
-[ "$rc" -eq 0 ] || $c logs --tail 60 autocert pebble bind
+[ "$rc" -eq 0 ] || $c logs --tail 60 autocert pebble bind modapi
 exit "$rc"

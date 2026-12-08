@@ -66,4 +66,5 @@ export default {
   proxyAccountAuto: "Automatisch (nur wenn genau ein Konto existiert)",
   saveAccess: "Zugang speichern",
   versionChangelog: "Changelog zu Version {version}",
+  modulesNav: "Erweiterungsmodule",
 } as const;

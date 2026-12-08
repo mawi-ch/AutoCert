@@ -1,6 +1,17 @@
 package acmeclient
 
-import "testing"
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/modules"
+)
 
 // Eine Order mit mehreren Namen legt mehrere TXT an; jeder muss mit seiner eigenen ID gelöscht werden.
 func TestRecordIDsPerRecord(t *testing.T) {
@@ -17,5 +28,52 @@ func TestRecordIDsPerRecord(t *testing.T) {
 		if got := r.take(c.fqdn, c.val); got != c.want {
 			t.Errorf("take(%s, %s) = %q, erwartet %q", c.fqdn, c.val, got, c.want)
 		}
+	}
+}
+
+func TestModuleSolverCleansUpEveryRecord(t *testing.T) {
+	var mu sync.Mutex
+	created, deleted := map[string]string{}, []string{}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method == http.MethodPost {
+			var in map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			id := fmt.Sprintf("rec-%d", len(created)+1)
+			created[id] = in["name"] + "=" + in["value"]
+			fmt.Fprintf(w, `{"id":%q}`, id)
+			return
+		}
+		deleted = append(deleted, strings.TrimPrefix(r.URL.Path, "/records/"))
+	}))
+	defer srv.Close()
+	m, err := modules.Parse([]byte(`{"schema":1,"kind":"dns","id":"test.dns","version":"1.0.0","name":"T","publisher":"T",
+	  "fields":[{"key":"base_url","label":{"de":"U"}},{"key":"insecure_skip_tls","label":{"de":"I"},"type":"checkbox"},{"key":"zone","label":{"de":"Z"}}],
+	  "actions":{"present":[{"name":"c","method":"POST","path":"/records","body":"{\"name\":{{rec.name|json}},\"value\":{{rec.value|json}}}","extract":{"id":"json:id"}}],
+	             "cleanup":[{"name":"d","method":"DELETE","path":"/records/{{var.id|url}}"}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	modules.SetActive([]*modules.Manifest{m})
+	t.Cleanup(func() { modules.SetActive(nil) })
+	s, err := NewSolver("module:test.dns", []byte(fmt.Sprintf(`{"base_url":%q,"insecure_skip_tls":true,"zone":"example.ch"}`, srv.URL)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for _, v := range []string{"a", "b"} { // Wildcard + Apex: gleicher Name, zwei Werte
+		if err := s.PresentTXT(ctx, "_acme-challenge.example.ch", v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if created["rec-1"] != "_acme-challenge=a" {
+		t.Errorf("relativer Name: %v", created)
+	}
+	for _, v := range []string{"a", "b"} {
+		_ = s.CleanUpTXT(ctx, "_acme-challenge.example.ch", v)
+	}
+	if strings.Join(deleted, ",") != "rec-1,rec-2" {
+		t.Errorf("gelöscht: %v, erwartet rec-1,rec-2", deleted)
 	}
 }

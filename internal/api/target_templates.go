@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 type targetFieldSpec struct {
@@ -416,6 +417,6 @@ func buildTargetTemplates() []targetTemplate {
 	}
 }
 
-func (p *Platform) handleListTargetTemplates(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
-	writeJSON(w, http.StatusOK, buildTargetTemplates())
+func (p *Platform) handleListTargetTemplates(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
+	writeJSON(w, http.StatusOK, append(buildTargetTemplates(), moduleTargetTemplates(string(i18n.FromRequest(r)))...))
 }

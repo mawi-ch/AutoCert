@@ -12,6 +12,7 @@ export const TAB_KEYS = [
   "tenants",
   "users",
   "sso",
+  "modules",
   "system",
   "account",
   "wizard",

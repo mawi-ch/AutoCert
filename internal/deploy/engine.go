@@ -49,6 +49,8 @@ type Engine struct {
 	repo       *store.Repository
 	vault      *acrypto.EnvelopeVault
 	audit      *audit.Logger
+	// Fallback liefert Connectoren, die nicht fest registriert sind (aktivierte Module, module:<id>).
+	Fallback func(connectorType string) (TargetConnector, bool)
 }
 
 func NewEngine(repo *store.Repository, vault *acrypto.EnvelopeVault, auditLog *audit.Logger) *Engine {
@@ -70,6 +72,9 @@ func (e *Engine) GetConnector(connectorType string) (TargetConnector, bool) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	c, ok := e.connectors[connectorType]
+	if !ok && e.Fallback != nil {
+		return e.Fallback(connectorType)
+	}
 	return c, ok
 }
 

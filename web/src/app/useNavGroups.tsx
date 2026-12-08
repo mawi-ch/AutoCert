@@ -10,6 +10,7 @@ import {
   Laptop,
   Network,
   PlugZap,
+  Puzzle,
   ServerCog,
   UserCheck,
   Users,
@@ -105,6 +106,7 @@ export function useNavGroups(): NavGroup[] {
         { id: "tenants", label: t("app.tenants"), icon: <Building2 className={icon} />, badge: String(tenants.length) },
         ...(can("manage_users") ? [{ id: "users" as const, label: t("app.usersRbac"), icon: <Users className={icon} /> }] : []),
         ...(isSuperAdmin ? [{ id: "sso" as const, label: t("app.ssoNav"), icon: <KeyRound className={icon} /> }] : []),
+        ...(isSuperAdmin ? [{ id: "modules" as const, label: t("app.modulesNav"), icon: <Puzzle className={icon} /> }] : []),
         { id: "system", label: t("app.systemAudit"), icon: <Database className={icon} /> },
         {
           id: "account",

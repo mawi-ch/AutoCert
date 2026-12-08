@@ -15,6 +15,7 @@ import { UsersAndRbacView } from "../features/users/UsersAndRbacView";
 import { ClientAccessView } from "../features/client-access/ClientAccessView";
 import { SsoView } from "../features/monitoring/SsoView";
 import { WizardView } from "../features/wizard/WizardView";
+import { ModulesView } from "../features/modules/ModulesView";
 
 /** Wählt anhand des aktiven Tabs die passende Fachansicht. */
 export function AppRoutes() {
@@ -90,6 +91,8 @@ export function AppRoutes() {
       );
     case "client_access":
       return <ClientAccessView />;
+    case "modules":
+      return isSuperAdmin ? <ModulesView /> : null;
     case "sso":
       return (
         <SsoView

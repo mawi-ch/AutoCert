@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
 // DNSChallengeSolver definiert die modulare Schnittstelle für alle DNS-01 Provider.
@@ -103,6 +105,9 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 		}
 		return &w, nil
 	default:
+		if id, ok := modules.IDFromCode(strings.TrimSpace(providerCode)); ok {
+			return newModuleSolver(id, credentialsJSON)
+		}
 		return nil, fmt.Errorf("nicht unterstützter DNS-01 Provider: %s", providerCode)
 	}
 }

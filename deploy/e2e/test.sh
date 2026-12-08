@@ -114,5 +114,28 @@ renew() {
 }
 check "Erneuern: gleiche Werte, altes Zertifikat gesperrt" renew
 
+# --- Erweiterungsmodule: Beispiel-Module aus docs/examples gegen die Test-API (modapi) ---
+modzip() { rm -rf /tmp/m && mkdir /tmp/m && cp "/examples/$1/module.json" /tmp/m/ && (cd /tmp/m && zip -q autocert-module.zip module.json) && printf '{"zip_base64":"%s"}' "$(base64 -w0 /tmp/m/autocert-module.zip)"; }
+modinstall() {
+  api POST /modules/upload -d "$(modzip "$1")" | jq -e '.status=="inactive"' >/dev/null &&
+    [ "$(api POST "/modules/$2/activate" -o /dev/null -w '%{http_code}')" = 400 ] && # unsigniert ohne Bestätigung
+    api POST "/modules/$2/activate" -d '{"confirm_unsigned":true}' | jq -e '.status=="active"'
+}
+check "Module: DNS-Beispielmodul hochladen und freigeben" modinstall module-dns-generic-rest autocert-examples.generic-rest-dns
+check "Module: Zielsystem-Beispielmodul hochladen und freigeben" modinstall module-target-generic-rest autocert-examples.generic-rest-target
+moddns() {
+  MDP=$(api POST /dns-providers -d '{"name":"modul","provider_code":"module:autocert-examples.generic-rest-dns","propagation_timeout_seconds":60,"credentials":{"base_url":"https://10.77.0.30:8443","api_key":"e2e-dns-key","insecure_skip_tls":"true"}}' | jq -r .id)
+  wait_job "$(api POST "/dns-providers/$MDP/test" -d '{"domain":"modtest.e2e.test"}' | jq -r .job_id)" | jq -e '[.steps[].code] | index("propagation_ok") and index("cleanup")'
+}
+check "Module: DNS-01-Testlauf über das DNS-Modul" moddns
+modtarget() {
+  TID=$(api POST /targets -d "{\"name\":\"modul\",\"connector_type\":\"module:autocert-examples.generic-rest-target\",\"execution_mode\":\"direct\",\"assigned_cert_id\":\"$NID\",\"config\":{\"base_url\":\"https://10.77.0.30:8443\",\"insecure_skip_tls\":true},\"credentials\":{\"username\":\"deployer\",\"password\":\"e2e-target-pass\"}}" | jq -r .id)
+  api POST "/targets/$TID/deploy" | tee /dev/stderr | jq -e '.object_name' >/dev/null &&
+    curl -sk "https://10.77.0.30:8443/api/certificates/$(api GET "/certificates/$NID" | jq -r .name)" | jq -e '.has_cert and .has_key'
+}
+check "Module: Zertifikat über das Zielsystem-Modul ausgerollt" modtarget
+inuse() { [ "$(api DELETE /modules/autocert-examples.generic-rest-dns -o /dev/null -w '%{http_code}')" = 409 ]; }
+check "Module: genutztes Modul lässt sich nicht entfernen (409)" inuse
+
 [ "$fail" -eq 0 ] && echo "E2E: alle Schritte bestanden" || echo "E2E: FEHLGESCHLAGEN"
 exit "$fail"

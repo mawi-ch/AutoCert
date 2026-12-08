@@ -67,4 +67,5 @@ export default {
   deploymentTriggered: "Deployment erfolgreich ausgelöst.",
   firewallHintTarget: "Zielsystem {name}",
   firewallHintAgent: "Agent {name}",
+  modulesCategory: "Module",
 } as const;

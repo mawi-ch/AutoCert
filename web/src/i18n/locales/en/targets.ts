@@ -69,6 +69,7 @@ const targets: Messages["targets"] = {
   deploymentTriggered: "Deployment triggered successfully.",
   firewallHintTarget: "Target {name}",
   firewallHintAgent: "Agent {name}",
+  modulesCategory: "Modules",
 };
 
 export default targets;

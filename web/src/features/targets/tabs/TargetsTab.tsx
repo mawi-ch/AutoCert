@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Play, Plus, Trash2 } from "lucide-react";
-import { apiRequest } from "../../../api";
+import { apiRequest, type TargetTemplate } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
@@ -31,16 +31,18 @@ export function TargetsTab() {
     applyTemplateDefaults,
   } = useTargetsCtx();
   // Zielsystem-Formular
-  const [selectedCategory, setSelectedCategory] = useState<"appliance" | "webserver_cloud" | "agent_local">(
-    "appliance"
-  );
+  const [selectedCategory, setSelectedCategory] =
+    useState<TargetTemplate["category"]>("appliance");
   const [targetName, setTargetName] = useState("");
   const [selectedAgentId, setSelectedAgentId] = useState("");
   const [assignedCertId, setAssignedCertId] = useState("");
   const activeCerts = certs.filter((c) => c.status !== "revoked");
-  const filteredTemplates = templates.filter((t) => t.category === selectedCategory);
-  const currentTpl = templates.find((t) => t.type === selectedType) || filteredTemplates[0];
-  function handleCategoryChange(cat: "appliance" | "webserver_cloud" | "agent_local") {
+  const filteredTemplates = templates.filter(
+    (t) => t.category === selectedCategory,
+  );
+  const currentTpl =
+    templates.find((t) => t.type === selectedType) || filteredTemplates[0];
+  function handleCategoryChange(cat: TargetTemplate["category"]) {
     setSelectedCategory(cat);
     const first = templates.find((t) => t.category === cat);
     if (first) applyTemplateDefaults(first);
@@ -76,9 +78,12 @@ export function TargetsTab() {
   async function handleDeployTarget(id: string) {
     setBusy(true);
     try {
-      const res = await apiRequest<{ message: string; object_name: string }>(`/api/v1/targets/${id}/deploy`, {
-        method: "POST",
-      });
+      const res = await apiRequest<{ message: string; object_name: string }>(
+        `/api/v1/targets/${id}/deploy`,
+        {
+          method: "POST",
+        },
+      );
       pushToast("ok", res.message || t("targets.deploymentTriggered"));
       await onRefresh();
     } catch (err) {
@@ -127,7 +132,8 @@ export function TargetsTab() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <Plus className="w-4 h-4 text-sky-500" /> {t("targets.connectNewTargetSystem")}
+            <Plus className="w-4 h-4 text-sky-500" />{" "}
+            {t("targets.connectNewTargetSystem")}
           </h3>
 
           {/* Kategorie-Wahl */}
@@ -137,6 +143,9 @@ export function TargetsTab() {
                 ["appliance", t("targets.firewallsHypervisors")],
                 ["webserver_cloud", t("targets.webCloud")],
                 ["agent_local", "Windows/Linux"],
+                ...(templates.some((x) => x.category === "module")
+                  ? ([["module", t("targets.modulesCategory")]] as const)
+                  : []),
               ] as const
             ).map(([cat, label]) => (
               <button
@@ -156,11 +165,15 @@ export function TargetsTab() {
 
           <form onSubmit={handleCreateTarget} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium mb-1">{t("targets.systemTemplate")}</label>
+              <label className="block text-xs font-medium mb-1">
+                {t("targets.systemTemplate")}
+              </label>
               <select
                 value={currentTpl?.type || ""}
                 onChange={(e) => {
-                  const found = templates.find((t) => t.type === e.target.value);
+                  const found = templates.find(
+                    (t) => t.type === e.target.value,
+                  );
                   if (found) applyTemplateDefaults(found);
                 }}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
@@ -172,12 +185,16 @@ export function TargetsTab() {
                 ))}
               </select>
               {currentTpl && (
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">{currentTpl.description}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
+                  {currentTpl.description}
+                </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-medium mb-1">{t("common.name2")}</label>
+              <label className="block text-xs font-medium mb-1">
+                {t("common.name2")}
+              </label>
               <input
                 value={targetName}
                 onChange={(e) => setTargetName(e.target.value)}
@@ -195,7 +212,12 @@ export function TargetsTab() {
                     <input
                       type="checkbox"
                       checked={Boolean(cfgValues[f.key])}
-                      onChange={(e) => setCfgValues({ ...cfgValues, [f.key]: e.target.checked })}
+                      onChange={(e) =>
+                        setCfgValues({
+                          ...cfgValues,
+                          [f.key]: e.target.checked,
+                        })
+                      }
                     />
                     {f.label}
                   </label>
@@ -212,7 +234,10 @@ export function TargetsTab() {
                       onChange={(e) =>
                         setCfgValues({
                           ...cfgValues,
-                          [f.key]: f.input_type === "number" ? Number(e.target.value) : e.target.value,
+                          [f.key]:
+                            f.input_type === "number"
+                              ? Number(e.target.value)
+                              : e.target.value,
                         })
                       }
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
@@ -234,17 +259,23 @@ export function TargetsTab() {
                     required={f.required}
                     placeholder={f.placeholder || ""}
                     value={credValues[f.key] || ""}
-                    onChange={(e) => setCredValues({ ...credValues, [f.key]: e.target.value })}
+                    onChange={(e) =>
+                      setCredValues({ ...credValues, [f.key]: e.target.value })
+                    }
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
                   />
                 ) : (
                   <input
                     type={f.input_type === "password" ? "password" : "text"}
-                    {...(f.input_type === "password" ? secretInputProps : plainInputProps)}
+                    {...(f.input_type === "password"
+                      ? secretInputProps
+                      : plainInputProps)}
                     required={f.required}
                     placeholder={f.placeholder || ""}
                     value={credValues[f.key] || ""}
-                    onChange={(e) => setCredValues({ ...credValues, [f.key]: e.target.value })}
+                    onChange={(e) =>
+                      setCredValues({ ...credValues, [f.key]: e.target.value })
+                    }
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                   />
                 )}
@@ -254,21 +285,31 @@ export function TargetsTab() {
             {/* Ausführungsmodus (Direkt vs. Site-Relay vs. Agent-Local) */}
             {currentTpl?.supports_site_relay && (
               <div>
-                <label className="block text-xs font-medium mb-1">{t("targets.connectionPath")}</label>
+                <label className="block text-xs font-medium mb-1">
+                  {t("targets.connectionPath")}
+                </label>
                 <select
                   value={execMode}
-                  onChange={(e) => setExecMode(e.target.value as "direct" | "site_relay")}
+                  onChange={(e) =>
+                    setExecMode(e.target.value as "direct" | "site_relay")
+                  }
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 >
-                  <option value="direct">{t("targets.directlyAutocertServerDirect")}</option>
-                  <option value="site_relay">{t("targets.viaSiteRelayAgent")}</option>
+                  <option value="direct">
+                    {t("targets.directlyAutocertServerDirect")}
+                  </option>
+                  <option value="site_relay">
+                    {t("targets.viaSiteRelayAgent")}
+                  </option>
                 </select>
               </div>
             )}
 
             {(execMode === "site_relay" || execMode === "agent_local") && (
               <div>
-                <label className="block text-xs font-medium mb-1">{t("targets.executingAgent")}</label>
+                <label className="block text-xs font-medium mb-1">
+                  {t("targets.executingAgent")}
+                </label>
                 <select
                   value={selectedAgentId}
                   onChange={(e) => setSelectedAgentId(e.target.value)}
@@ -278,7 +319,8 @@ export function TargetsTab() {
                   <option value="">{t("targets.selectRegisteredAgent")}</option>
                   {agents.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name} ({a.os_arch} {a.is_site_relay ? "· Site-Relay" : ""})
+                      {a.name} ({a.os_arch}{" "}
+                      {a.is_site_relay ? "· Site-Relay" : ""})
                     </option>
                   ))}
                 </select>
@@ -286,7 +328,9 @@ export function TargetsTab() {
             )}
 
             <div>
-              <label className="block text-xs font-medium mb-1">{t("targets.assignedCertificateOptional")}</label>
+              <label className="block text-xs font-medium mb-1">
+                {t("targets.assignedCertificateOptional")}
+              </label>
               <select
                 value={assignedCertId}
                 onChange={(e) => setAssignedCertId(e.target.value)}
@@ -316,7 +360,9 @@ export function TargetsTab() {
             {t("targets.configuredTargetSystems")} ({targets.length})
           </h3>
           {targets.length === 0 ? (
-            <p className="text-sm text-slate-500">{t("targets.targetSystemConfiguredYet")}</p>
+            <p className="text-sm text-slate-500">
+              {t("targets.targetSystemConfiguredYet")}
+            </p>
           ) : (
             <div className="space-y-3">
               {targets.map((tg) => (
@@ -337,7 +383,10 @@ export function TargetsTab() {
                       </div>
                       <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                         {t("common.status2")}{" "}
-                        <span className="font-mono">{tg.last_deploy_status || t("targets.readyDeployedYet")}</span>
+                        <span className="font-mono">
+                          {tg.last_deploy_status ||
+                            t("targets.readyDeployedYet")}
+                        </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -346,7 +395,8 @@ export function TargetsTab() {
                         disabled={busy || !tg.assigned_cert_id}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5" /> {t("targets.deployNow")}
+                        <Play className="w-3.5 h-3.5" />{" "}
+                        {t("targets.deployNow")}
                       </button>
                       {can("deploy_target") && (
                         <button
@@ -361,7 +411,9 @@ export function TargetsTab() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500">{t("targets.certificate")}</span>
+                    <span className="text-xs text-slate-500">
+                      {t("targets.certificate")}
+                    </span>
                     <select
                       value={tg.assigned_cert_id || ""}
                       onChange={(e) => handleAssignCert(tg.id, e.target.value)}

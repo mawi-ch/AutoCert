@@ -208,6 +208,8 @@ func runServer(ctx context.Context) {
 	deployEngine.Register(&connectors.SophosConnector{})
 	deployEngine.Register(&connectors.SynologyConnector{})
 	deployEngine.Register(&connectors.F5Connector{})
+	deployEngine.Fallback = connectors.ModuleLookup
+	api.LoadActiveModules(repo)
 
 	alerts := monitor.NewAlertDispatcher(repo)
 	sched := scheduler.NewService(repo, pkiEngine, revSvc, pubDisp, deployEngine, alerts, auditLog, 15*time.Minute)
