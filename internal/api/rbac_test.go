@@ -3,7 +3,10 @@ package api
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,6 +23,7 @@ import (
 
 type rbacEnv struct {
 	h       http.Handler
+	pub     http.Handler      // :8080 CRL/OCSP/AIA
 	tokens  map[string]string // Rolle -> Bearer-Token
 	tenant  *store.Tenant
 	certID  string
@@ -79,7 +83,7 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 		"deploy":   {Username: "deploy", PasswordHash: hash, TenantID: tn.ID, TenantRole: "DeployOperator"},
 		"tauditor": {Username: "tauditor", PasswordHash: hash, TenantID: tn.ID, TenantRole: "TenantAuditor"},
 	}
-	env := &rbacEnv{h: plat.BuildAdminHandler(), tokens: map[string]string{}, tenant: tn, certID: cert.ID,
+	env := &rbacEnv{h: plat.BuildAdminHandler(), pub: plat.BuildPublicPKIHandler(), tokens: map[string]string{}, tenant: tn, certID: cert.ID,
 		certKey: cert.PrivateKeySealed.Ciphertext, caKey: sub.PrivateKeySealed.Ciphertext, dek: tn.WrappedDEK.Ciphertext, subID: sub.ID}
 	for name, u := range users {
 		u.AuthSource = "local"
@@ -260,5 +264,41 @@ func TestCRLURLValidation(t *testing.T) {
 	ok := []string{"http://crl.test.intern/sub.crl", "ldap:///CN=sub,CN=CDP?certificateRevocationList", " https://pki.example/sub.crl "}
 	if code, body := e.do("pki", "PUT", path, map[string]any{"custom_crl_urls": ok}); code != 200 {
 		t.Errorf("gültige URLs abgelehnt: %d %s", code, body)
+	}
+	if code, _ := e.do("pki", "PUT", path, map[string]any{"custom_ocsp_urls": []string{"ldap:///CN=x"}}); code != 400 {
+		t.Errorf("OCSP als ldap: erwartet 400, erhalten %d", code)
+	}
+
+	// Eigene CRL- und AIA-URLs ersetzen den Standard, OCSP bleibt beim Standard der Basis-URL.
+	urls := map[string]any{"custom_crl_urls": []string{"http://cdp.intern/s.crl"}, "custom_aia_urls": []string{"http://aia.intern/s.crt"}}
+	if code, body := e.do("pki", "PUT", path, urls); code != 200 {
+		t.Fatalf("URLs speichern: %d %s", code, body)
+	}
+	code, body := e.do("pki", "POST", "/api/v1/certificates/internal", map[string]any{
+		"name": "aia", "sub_ca_id": e.subID, "profile": "tls_server", "common_name": "aia.test.intern", "key_algorithm": "ECDSA-P256", "validity_days": 10,
+	})
+	var out struct {
+		CertPEM string `json:"cert_pem"`
+	}
+	_ = json.Unmarshal([]byte(body), &out)
+	block, _ := pem.Decode([]byte(out.CertPEM))
+	if code != 201 && code != 200 || block == nil {
+		t.Fatalf("Ausstellen: %d %s", code, body)
+	}
+	c, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(c.CRLDistributionPoints, c.OCSPServer, c.IssuingCertificateURL) != "[http://cdp.intern/s.crl] [http://crl.test/ocsp/s] [http://aia.intern/s.crt]" {
+		t.Errorf("URLs im Zertifikat: CDP=%v OCSP=%v AIA=%v", c.CRLDistributionPoints, c.OCSPServer, c.IssuingCertificateURL)
+	}
+
+	// AIA-Standardroute liefert das CA-Zertifikat als DER.
+	req := httptest.NewRequest("GET", "/ca/s.crt", nil)
+	req.RemoteAddr = "10.0.0.7:4444"
+	rec := httptest.NewRecorder()
+	e.pub.ServeHTTP(rec, req)
+	if caCert, err := x509.ParseCertificate(rec.Body.Bytes()); rec.Code != 200 || err != nil || caCert.Subject.CommonName != "Sub" {
+		t.Errorf("/ca/s.crt: %d %v", rec.Code, err)
 	}
 }

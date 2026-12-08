@@ -214,6 +214,7 @@ func (p *Platform) BuildAgentHandler() http.Handler {
 func (p *Platform) BuildPublicPKIHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /crl/{file}", p.handleServeCRL)
+	mux.HandleFunc("GET /ca/{file}", p.handleServeCACert)
 	mux.HandleFunc("POST /ocsp/{caSlug}", p.handleServeOCSPPost)
 	mux.HandleFunc("GET /ocsp/{caSlug}/{reqB64}", p.handleServeOCSPGet)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {

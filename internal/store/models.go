@@ -59,7 +59,9 @@ type CertificateAuthority struct {
 	PrivateKeySealed   *crypto.SealedBlob `json:"private_key_sealed"`
 	CRLNumber          int64              `json:"crl_number"`
 	CRLValidityHours   int                `json:"crl_validity_hours"`
-	CustomCRLURLs      []string           `json:"custom_crl_urls,omitempty"`
+	CustomCRLURLs      []string           `json:"custom_crl_urls,omitempty"` // ersetzt die Standard-CDP der ausgestellten Zertifikate
+	CustomOCSPURLs     []string           `json:"custom_ocsp_urls,omitempty"`
+	CustomAIAURLs      []string           `json:"custom_aia_urls,omitempty"`
 	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
 	ACMEOpenAccess     *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME nur mit EAB
 	NotBefore          time.Time          `json:"not_before"`

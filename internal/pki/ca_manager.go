@@ -57,38 +57,31 @@ func (e *Engine) getCRLBaseURL() string {
 	return e.publicCRLBaseURL
 }
 
-// ResolveCRLAndOCSPURLs unterstützt mehrere kommagetrennte Basis-URLs sowie pro-CA CustomCRLURLs.
-func ResolveCRLAndOCSPURLs(baseCSV string, ca *store.CertificateAuthority) (crlURLs, ocspURLs []string) {
-	seenCRL := make(map[string]bool)
-	seenOCSP := make(map[string]bool)
-	slug := ""
-	if ca != nil {
-		slug = ca.Slug
-		for _, u := range ca.CustomCRLURLs {
-			u = strings.TrimSpace(u)
-			if u != "" && !seenCRL[u] {
-				seenCRL[u] = true
-				crlURLs = append(crlURLs, u)
-			}
-		}
+// ResolveRevocationURLs liefert CDP-, OCSP- und AIA-URLs für Zertifikate, die von ca ausgestellt werden.
+// Eigene URLs der CA ersetzen je Liste den Standard aus den (kommagetrennten) Basis-URLs.
+func ResolveRevocationURLs(baseCSV string, ca *store.CertificateAuthority) (crlURLs, ocspURLs, aiaURLs []string) {
+	if ca == nil || ca.Slug == "" {
+		return nil, nil, nil
 	}
+	var defCRL, defOCSP, defAIA []string
+	seen := make(map[string]bool)
 	for _, raw := range strings.FieldsFunc(baseCSV, func(r rune) bool { return r == ',' || r == '\n' || r == ';' }) {
 		base := strings.TrimRight(strings.TrimSpace(raw), "/")
-		if base == "" || slug == "" {
+		if base == "" || seen[base] {
 			continue
 		}
-		cURL := fmt.Sprintf("%s/crl/%s.crl", base, slug)
-		if !seenCRL[cURL] {
-			seenCRL[cURL] = true
-			crlURLs = append(crlURLs, cURL)
-		}
-		oURL := fmt.Sprintf("%s/ocsp/%s", base, slug)
-		if !seenOCSP[oURL] {
-			seenOCSP[oURL] = true
-			ocspURLs = append(ocspURLs, oURL)
-		}
+		seen[base] = true
+		defCRL = append(defCRL, fmt.Sprintf("%s/crl/%s.crl", base, ca.Slug))
+		defOCSP = append(defOCSP, fmt.Sprintf("%s/ocsp/%s", base, ca.Slug))
+		defAIA = append(defAIA, fmt.Sprintf("%s/ca/%s.crt", base, ca.Slug))
 	}
-	return crlURLs, ocspURLs
+	pick := func(custom, def []string) []string {
+		if len(custom) > 0 {
+			return custom
+		}
+		return def
+	}
+	return pick(ca.CustomCRLURLs, defCRL), pick(ca.CustomOCSPURLs, defOCSP), pick(ca.CustomAIAURLs, defAIA)
 }
 
 // CASubjectOptions erweitert Root- und Sub-CA-Zertifikate um optionale Subject- und CRL-Felder.
@@ -251,13 +244,9 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 		return nil, err
 	}
 
-	crlURLs, _ := ResolveCRLAndOCSPURLs(e.getCRLBaseURL(), rootCA)
-	for _, u := range opts.CustomCRLURLs {
-		u = strings.TrimSpace(u)
-		if u != "" {
-			crlURLs = append(crlURLs, u)
-		}
-	}
+	// Die Sperr-/AIA-Angaben im Sub-CA-Zertifikat stammen von der Root. OCSP nur mit eigenen URLs der Root:
+	// der eingebaute Responder kann für die passphrase-geschützte Root nicht signieren.
+	crlURLs, _, aiaURLs := ResolveRevocationURLs(e.getCRLBaseURL(), rootCA)
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               buildCASubject(commonName, org, opts),
@@ -271,6 +260,8 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 		SubjectKeyId:          ski,
 		AuthorityKeyId:        rootCert.SubjectKeyId,
 		CRLDistributionPoints: crlURLs,
+		OCSPServer:            rootCA.CustomOCSPURLs,
+		IssuingCertificateURL: aiaURLs,
 	}
 	if len(permittedDomains) > 0 {
 		tmpl.PermittedDNSDomainsCritical = true
@@ -631,7 +622,7 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		notAfter = caCert.NotAfter
 	}
 
-	crlURLs, ocspURLs := ResolveCRLAndOCSPURLs(e.getCRLBaseURL(), subCA)
+	crlURLs, ocspURLs, aiaURLs := ResolveRevocationURLs(e.getCRLBaseURL(), subCA)
 
 	subj := pkix.Name{CommonName: cn}
 	if strings.TrimSpace(opts.SubjectOrg) != "" {
@@ -669,6 +660,7 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		AuthorityKeyId:        caCert.SubjectKeyId,
 		CRLDistributionPoints: crlURLs,
 		OCSPServer:            ocspURLs,
+		IssuingCertificateURL: aiaURLs,
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
 	}
 

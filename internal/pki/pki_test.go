@@ -161,19 +161,17 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	}
 }
 
-func TestResolveCRLAndOCSPURLs(t *testing.T) {
-	ca := &store.CertificateAuthority{
-		Slug:          "issuing-01",
-		CustomCRLURLs: []string{"http://ca-custom.intern/issuing-01.crl", "http://pki1.intern:8080/crl/issuing-01.crl"},
+func TestResolveRevocationURLs(t *testing.T) {
+	ca := &store.CertificateAuthority{Slug: "issuing-01"}
+	crl, ocsp, aia := pki.ResolveRevocationURLs("http://pki1.intern:8080/, http://pki2.intern:8080", ca)
+	if len(crl) != 2 || len(ocsp) != 2 || aia[1] != "http://pki2.intern:8080/ca/issuing-01.crt" {
+		t.Fatalf("Standard aus Basis-URLs falsch: %v %v %v", crl, ocsp, aia)
 	}
-	crlURLs, ocspURLs := pki.ResolveCRLAndOCSPURLs("http://pki1.intern:8080/, http://pki2.intern:8080", ca)
-	if len(crlURLs) != 3 {
-		t.Fatalf("erwartete 3 deduplizierte CRL URLs, erhalten: %v", crlURLs)
-	}
-	if len(ocspURLs) != 2 {
-		t.Fatalf("erwartete 2 OCSP URLs, erhalten: %v", ocspURLs)
-	}
-	if crlURLs[0] != "http://ca-custom.intern/issuing-01.crl" {
-		t.Fatalf("CustomCRLURL fehlt oder falsche Reihenfolge: %v", crlURLs)
+	// Eigene URLs ersetzen je Liste den Standard; leere Listen behalten ihn.
+	ca.CustomCRLURLs = []string{"ldap:///CN=issuing-01,CN=CDP"}
+	ca.CustomAIAURLs = []string{"http://aia.intern/issuing-01.crt"}
+	crl, ocsp, aia = pki.ResolveRevocationURLs("http://pki1.intern:8080", ca)
+	if len(crl) != 1 || crl[0] != ca.CustomCRLURLs[0] || aia[0] != ca.CustomAIAURLs[0] || ocsp[0] != "http://pki1.intern:8080/ocsp/issuing-01" {
+		t.Fatalf("Ersetzen falsch: %v %v %v", crl, ocsp, aia)
 	}
 }

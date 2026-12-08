@@ -105,6 +105,8 @@ export interface CAItem {
   csr_pem?: string;
   not_after?: string;
   custom_crl_urls?: string[];
+  custom_ocsp_urls?: string[];
+  custom_aia_urls?: string[];
   acme_open_access?: ACMEOpenAccess | null;
 }
 

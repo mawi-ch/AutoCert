@@ -72,11 +72,16 @@ func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, cla
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
+	crl, ok := validRevocationURLs(req.CustomCRLURLs, true)
+	if !ok {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.crl_urls_invalid")
+		return
+	}
 	opts := pki.CASubjectOptions{
 		Country:       req.Country,
 		OrgUnit:       req.OrgUnit,
 		Locality:      req.Locality,
-		CustomCRLURLs: req.CustomCRLURLs,
+		CustomCRLURLs: crl,
 	}
 	var (
 		ca  *store.CertificateAuthority
@@ -103,34 +108,48 @@ func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	var req struct {
-		CustomCRLURLs []string `json:"custom_crl_urls"`
+		CustomCRLURLs  []string `json:"custom_crl_urls"`
+		CustomOCSPURLs []string `json:"custom_ocsp_urls"`
+		CustomAIAURLs  []string `json:"custom_aia_urls"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
-	cleaned := trimNonEmpty(req.CustomCRLURLs)
-	// Die URLs landen in jedem neuen Zertifikat (CDP) – nur absolute http(s)/ldap-URLs, begrenzt.
-	if len(cleaned) > 10 {
+	// Die URLs landen in jedem neuen Zertifikat – nur absolute URLs, begrenzt. CDP darf auch ldap sein (AD: ldap:///CN=… ohne Host).
+	crl, ok1 := validRevocationURLs(req.CustomCRLURLs, true)
+	ocsp, ok2 := validRevocationURLs(req.CustomOCSPURLs, false)
+	aia, ok3 := validRevocationURLs(req.CustomAIAURLs, true)
+	if !ok1 || !ok2 || !ok3 {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.crl_urls_invalid")
 		return
 	}
-	for _, u := range cleaned {
-		parsed, err := url.Parse(u)
-		web := parsed != nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
-		if err != nil || len(u) > 512 || !(web || parsed.Scheme == "ldap") { // AD-CDP: ldap:///CN=… ohne Host
-			p.fail(w, r, http.StatusBadRequest, "msg.api.crl_urls_invalid")
-			return
-		}
-	}
-	ca.CustomCRLURLs = cleaned
+	ca.CustomCRLURLs, ca.CustomOCSPURLs, ca.CustomAIAURLs = crl, ocsp, aia
 	if err := p.Repo.SaveCA(scope, ca); err != nil {
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.ca_crl_urls_updated", "ca", ca.ID, map[string]any{"custom_crl_urls": cleaned})
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "pki.ca_crl_urls_updated", "ca", ca.ID, map[string]any{"crl": crl, "ocsp": ocsp, "aia": aia})
 	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, scrubCA(ca))
+}
+
+func validRevocationURLs(in []string, allowLDAP bool) ([]string, bool) {
+	cleaned := trimNonEmpty(in)
+	if len(cleaned) > 10 {
+		return nil, false
+	}
+	for _, u := range cleaned {
+		parsed, err := url.Parse(u)
+		if err != nil || len(u) > 512 {
+			return nil, false
+		}
+		web := (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
+		if !web && !(allowLDAP && parsed.Scheme == "ldap") {
+			return nil, false
+		}
+	}
+	return cleaned, true
 }
 
 func (p *Platform) handleListCerts(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {

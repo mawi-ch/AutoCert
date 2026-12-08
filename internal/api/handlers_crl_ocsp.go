@@ -2,10 +2,42 @@ package api
 
 import (
 	"encoding/base64"
+	"encoding/pem"
 	"io"
 	"net/http"
 	"strings"
 )
+
+// handleServeCACert liefert das CA-Zertifikat für AIA (caIssuers): <slug>.crt als DER, <slug>.pem als PEM.
+func (p *Platform) handleServeCACert(w http.ResponseWriter, r *http.Request) {
+	file := r.PathValue("file")
+	slug, isPEM := strings.CutSuffix(file, ".pem")
+	if !isPEM {
+		var ok bool
+		if slug, ok = strings.CutSuffix(file, ".crt"); !ok {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	ca, err := p.Repo.GetCABySlugUnauthenticated(slug)
+	if err != nil || ca.CertPEM == "" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	if isPEM {
+		w.Header().Set("Content-Type", "application/x-pem-file")
+		_, _ = w.Write([]byte(ca.CertPEM))
+		return
+	}
+	block, _ := pem.Decode([]byte(ca.CertPEM))
+	if block == nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pkix-cert")
+	_, _ = w.Write(block.Bytes)
+}
 
 func (p *Platform) handleServeCRL(w http.ResponseWriter, r *http.Request) {
 	file := r.PathValue("file")
