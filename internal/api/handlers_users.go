@@ -39,9 +39,18 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		TenantID   string `json:"tenant_id"`
 		TenantRole string `json:"tenant_role"`
 		Disabled   bool   `json:"disabled"`
+		AuthSource string `json:"auth_source"` // local (Standard), ad_ldaps, entra_oidc – SSO-Konten ohne Passwort, Benutzername = UPN
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+		return
+	}
+	if req.AuthSource == "" {
+		req.AuthSource = "local"
+	}
+	sso := req.AuthSource != "local"
+	if sso && req.AuthSource != "ad_ldaps" && req.AuthSource != "entra_oidc" {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_request")
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
@@ -50,11 +59,11 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 	req.TenantID = strings.TrimSpace(req.TenantID)
 	req.TenantRole = strings.TrimSpace(req.TenantRole)
 
-	if req.Username == "" || len(req.Password) < 10 {
+	if req.Username == "" || (!sso && len(req.Password) < 10) {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.user_credentials_required")
 		return
 	}
-	if err := acrypto.ValidatePassword(req.Password, req.Username); err != nil {
+	if err := acrypto.ValidatePassword(req.Password, req.Username); !sso && err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
@@ -72,21 +81,25 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		req.TenantRole = "TenantAuditor"
 	}
 
-	hash, err := acrypto.HashPassword(req.Password)
-	if err != nil {
-		p.failErr(w, r, http.StatusInternalServerError, err)
-		return
+	var hash string
+	if !sso {
+		h, err := acrypto.HashPassword(req.Password)
+		if err != nil {
+			p.failErr(w, r, http.StatusInternalServerError, err)
+			return
+		}
+		hash = h
 	}
 	u := &store.User{
 		Username:     req.Username,
 		Email:        req.Email,
 		PasswordHash: hash,
 		// Vom Administrator gesetzte Passwörter sind dem Admin bekannt: der Benutzer muss sie beim ersten Login ändern.
-		MustChangePassword: true,
+		MustChangePassword: !sso,
 		GlobalRole:         req.GlobalRole,
 		TenantID:           req.TenantID,
 		TenantRole:         req.TenantRole,
-		AuthSource:         "local",
+		AuthSource:         req.AuthSource,
 		Disabled:           req.Disabled,
 	}
 	if err := p.Repo.SaveUser(scope, u); err != nil {

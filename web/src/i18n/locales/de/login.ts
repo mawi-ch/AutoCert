@@ -9,4 +9,7 @@ export default {
   signSecurely: "Sicher anmelden",
   isolatedListeners8443: "5 isolierte Listener",
   securityFeatures: "Argon2id · MFA · Audit-Kette",
+  adHint: "Active-Directory-Konten: Benutzername oder UPN (Suffix @{suffix} wird ergänzt) und Domänen-Passwort.",
+  signInMicrosoft: "Mit Microsoft anmelden",
+  ssoFailed: "Anmeldung mit Microsoft fehlgeschlagen. Ist für dein Konto ein AutoCert-Benutzer angelegt?",
 } as const;

@@ -18,4 +18,9 @@ export default {
   you: "Du",
   active: "Aktiv",
   disabled: "Gesperrt",
+  authSource: "Anmeldung über",
+  authLocal: "Lokales Konto (Passwort)",
+  authAd: "Active Directory (LDAPS)",
+  authEntra: "Microsoft Entra ID",
+  authSsoHint: "Benutzername = UPN (z. B. max@firma.ch). Kein Passwort in AutoCert; die Rolle legst du hier fest. AD bzw. Entra muss unter System › SSO eingerichtet sein.",
 } as const;

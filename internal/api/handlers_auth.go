@@ -30,7 +30,7 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims, token, err := p.Auth.AuthenticateLocal(req.Username, req.Password, req.TOTPCode)
+	claims, token, err := p.Auth.AuthenticatePassword(r.Context(), req.Username, req.Password, req.TOTPCode)
 	if err != nil {
 		p.Bruteforce.RecordFailure(ip, req.Username)
 		p.Audit.Record("", req.Username, ip, "auth.login_failed", "user", req.Username, map[string]string{"reason": err.Error()})

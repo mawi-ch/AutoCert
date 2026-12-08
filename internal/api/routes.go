@@ -67,6 +67,8 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", p.handleLogin)
 	mux.HandleFunc("GET /api/v1/auth/sso/providers", p.handlePublicSSOProviders)
 	mux.HandleFunc("GET /api/v1/auth/entra/login", p.handleEntraLoginURL)
+	mux.HandleFunc("GET /api/v1/auth/entra/callback", p.handleEntraCallback)
+	mux.HandleFunc("POST /api/v1/auth/sso/exchange", p.handleSSOExchange)
 	mux.HandleFunc("GET /api/v1/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "admin-8443", "version": version.Version})
 	})

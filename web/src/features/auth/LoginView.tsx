@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AlertTriangle, Shield } from "lucide-react";
 import { apiRequest } from "../../api";
 import { useApp } from "../../app/AppContext";
@@ -14,6 +14,42 @@ export function LoginView() {
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
+  const [sso, setSso] = useState<{ ad_enabled: boolean; ad_domain_suffix: string; entra_enabled: boolean } | null>(null);
+
+  function finishLogin(token: string) {
+    sessionStorage.setItem("autocert_token", token);
+    setPassword("");
+    setTotp("");
+    setToken(token);
+    pushToast("ok", t("login.successfullySignedAutocert"));
+  }
+
+  useEffect(() => {
+    apiRequest<{ ad_enabled: boolean; ad_domain_suffix: string; entra_enabled: boolean }>("/api/v1/auth/sso/providers")
+      .then(setSso)
+      .catch(() => setSso(null));
+    // Rückkehr von Microsoft: #/sso/<einmal-code> gegen das Sitzungs-Token tauschen (das Token steht nie in der URL).
+    const m = window.location.hash.match(/^#\/sso\/([^/]+)$/);
+    if (!m) return;
+    history.replaceState(null, "", "#/");
+    if (m[1] === "error") {
+      setLoginError(t("login.ssoFailed"));
+      return;
+    }
+    apiRequest<{ token: string }>("/api/v1/auth/sso/exchange", { method: "POST", body: { code: m[1] } })
+      .then((res) => finishLogin(res.token))
+      .catch((err) => setLoginError((err as Error).message));
+  }, []);
+
+  async function loginWithMicrosoft() {
+    setLoginError("");
+    try {
+      const res = await apiRequest<{ auth_url: string }>("/api/v1/auth/entra/login");
+      window.location.href = res.auth_url;
+    } catch (err) {
+      setLoginError((err as Error).message);
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -24,11 +60,7 @@ export function LoginView() {
         method: "POST",
         body: { username, password, totp_code: totp },
       });
-      sessionStorage.setItem("autocert_token", res.token);
-      setPassword("");
-      setTotp("");
-      setToken(res.token);
-      pushToast("ok", t("login.successfullySignedAutocert"));
+      finishLogin(res.token);
     } catch (err) {
       setLoginError((err as Error).message);
     } finally {
@@ -87,8 +119,14 @@ export function LoginView() {
               autoComplete="username"
               required
               autoFocus
+              aria-describedby={sso?.ad_enabled ? "login-ad-hint" : undefined}
               className={inputClass}
             />
+            {sso?.ad_enabled && (
+              <p id="login-ad-hint" className="mt-1 text-[11px] text-slate-400">
+                {t("login.adHint", { suffix: sso.ad_domain_suffix || "…" })}
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor="login-pass" className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -128,6 +166,16 @@ export function LoginView() {
             {busy ? t("login.signingIn") : t("login.signSecurely")}
           </button>
         </form>
+
+        {sso?.entra_enabled && (
+          <button
+            type="button"
+            onClick={loginWithMicrosoft}
+            className="mt-3 w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-semibold text-sm cursor-pointer"
+          >
+            {t("login.signInMicrosoft")}
+          </button>
+        )}
 
         <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
           <span>{t("login.isolatedListeners8443")}</span>

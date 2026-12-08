@@ -21,6 +21,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [authSource, setAuthSource] = useState("local");
   const [globalRole, setGlobalRole] = useState("");
   const [tenantId, setTenantId] = useState(tenants[0]?.id || "");
   const [tenantRole, setTenantRole] = useState("TenantAdmin");
@@ -48,7 +49,8 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
         body: {
           username,
           email,
-          password,
+          password: authSource === "local" ? password : "",
+          auth_source: authSource,
           global_role: globalRole,
           tenant_id: globalRole ? "" : tenantId,
           tenant_role: globalRole ? "" : tenantRole,
@@ -123,6 +125,19 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
             <Plus className="w-4 h-4 text-sky-500" /> {t("users.createUserAdmin")}
           </h3>
           <form onSubmit={handleCreateUser} className="space-y-3">
+            <label className="block text-xs font-medium">
+              {t("users.authSource")}
+              <select
+                value={authSource}
+                onChange={(e) => setAuthSource(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-normal"
+              >
+                <option value="local">{t("users.authLocal")}</option>
+                <option value="ad_ldaps">{t("users.authAd")}</option>
+                <option value="entra_oidc">{t("users.authEntra")}</option>
+              </select>
+              {authSource !== "local" && <span className="block mt-1 font-normal text-slate-500">{t("users.authSsoHint")}</span>}
+            </label>
             <div className="grid grid-cols-2 gap-3">
               <input
                 value={username}
@@ -139,13 +154,15 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                 className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
               />
             </div>
-            <PasswordConfirmFields
-              minLength={10}
-              value={password}
-              onChange={setPassword}
-              placeholder={t("users.passwordMin10Chars")}
-              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-            />
+            {authSource === "local" && (
+              <PasswordConfirmFields
+                minLength={10}
+                value={password}
+                onChange={setPassword}
+                placeholder={t("users.passwordMin10Chars")}
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              />
+            )}
             {isSuperAdmin && (
               <div>
                 <label className="block text-xs font-medium mb-1">{t("users.globalRole")}</label>

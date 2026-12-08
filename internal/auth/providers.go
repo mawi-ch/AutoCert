@@ -8,12 +8,8 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -135,6 +131,9 @@ type Manager struct {
 	pendingMu       sync.Mutex
 	pending         map[string]pendingTOTP // userID -> noch nicht bestätigtes TOTP-Geheimnis
 	requireAdminMFA bool
+
+	entraOnce sync.Once
+	entraSt   *entraState
 }
 
 func NewManager(masterKey []byte, repo *store.Repository, vault *crypto.EnvelopeVault) *Manager {
@@ -267,10 +266,10 @@ func (m *Manager) SetRequireAdminMFA(v bool) { m.requireAdminMFA = v }
 
 // restrictionFor leitet die Zugriffsbeschränkung eines Kontos ab (leer = uneingeschränkt).
 func (m *Manager) restrictionFor(u *store.User) string {
-	if u.AuthSource != "local" {
+	if u.AuthSource == "entra_oidc" { // MFA liefert der Identitätsanbieter
 		return ""
 	}
-	if u.MustChangePassword {
+	if u.AuthSource == "local" && u.MustChangePassword {
 		return "password_change"
 	}
 	isAdmin := u.GlobalRole == "GlobalSuperAdmin" || u.TenantRole == "TenantAdmin"
@@ -330,94 +329,6 @@ func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUP
 		return i18n.New("msg.auth.ad_rejected")
 	}
 	return nil
-}
-
-// EntraOIDCConfig beschreibt die Microsoft Entra ID OpenID Connect Parameter (inkl. PKCE S256).
-type EntraOIDCConfig struct {
-	EntraTenantID string `json:"entra_tenant_id"`
-	ClientID      string `json:"client_id"`
-	RedirectURL   string `json:"redirect_url"`
-}
-
-// BuildEntraAuthURL erzeugt die Microsoft Entra ID OIDC Authorization URL mit PKCE (S256).
-func BuildEntraAuthURL(cfg EntraOIDCConfig) (authURL, state, codeVerifier string, err error) {
-	verifierBytes := make([]byte, 32)
-	stateBytes := make([]byte, 16)
-	if _, err := rand.Read(verifierBytes); err != nil {
-		return "", "", "", err
-	}
-	if _, err := rand.Read(stateBytes); err != nil {
-		return "", "", "", err
-	}
-	codeVerifier = base64.RawURLEncoding.EncodeToString(verifierBytes)
-	state = base64.RawURLEncoding.EncodeToString(stateBytes)
-	challengeHash := sha256.Sum256([]byte(codeVerifier))
-	codeChallenge := base64.RawURLEncoding.EncodeToString(challengeHash[:])
-
-	q := url.Values{}
-	q.Set("client_id", cfg.ClientID)
-	q.Set("response_type", "code")
-	q.Set("redirect_uri", cfg.RedirectURL)
-	q.Set("response_mode", "query")
-	q.Set("scope", "openid profile email")
-	q.Set("state", state)
-	q.Set("code_challenge", codeChallenge)
-	q.Set("code_challenge_method", "S256")
-
-	endpoint := fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/authorize?%s",
-		url.PathEscape(cfg.EntraTenantID), q.Encode())
-	return endpoint, state, codeVerifier, nil
-}
-
-// ExchangeEntraCode tauscht den Authorization Code gegen Entra ID Tokens ein.
-func ExchangeEntraCode(ctx context.Context, cfg EntraOIDCConfig, clientSecret, code, codeVerifier string) (map[string]any, error) {
-	tokenURL := fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/token", url.PathEscape(cfg.EntraTenantID))
-	form := url.Values{}
-	form.Set("client_id", cfg.ClientID)
-	form.Set("grant_type", "authorization_code")
-	form.Set("code", code)
-	form.Set("redirect_uri", cfg.RedirectURL)
-	form.Set("code_verifier", codeVerifier)
-	if clientSecret != "" {
-		form.Set("client_secret", clientSecret)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("entra token exchange fehlgeschlagen (HTTP %d)", resp.StatusCode)
-	}
-
-	var tokenResp struct {
-		IDToken string `json:"id_token"`
-	}
-	if err := json.Unmarshal(body, &tokenResp); err != nil || tokenResp.IDToken == "" {
-		return nil, errors.New("ungültiges ID-Token von Entra ID")
-	}
-	parts := strings.Split(tokenResp.IDToken, ".")
-	if len(parts) != 3 {
-		return nil, errors.New("ungültiges JWT-Format")
-	}
-	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, err
-	}
-	var claims map[string]any
-	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
-		return nil, err
-	}
-	return claims, nil
 }
 
 // SignToken signiert SessionClaims als kompaktes HMAC-SHA256-Token.
