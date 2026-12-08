@@ -22,7 +22,7 @@ export default {
   runSchedulerNow: "Scheduler jetzt ausführen",
   modularPkiFeaturesEndpoints: "Modulare PKI-Funktionen, Zugangspunkte & Parameter",
   togglePkiModulesGlobally: "Schalte PKI-Module global ein/aus und konfiguriere jeden Zugangspunkt direkt zusammen mit seiner IP-ACL.",
-  portChangeServerRestart: "Port-Änderung: Neustart erforderlich",
+  restartDockerHint: "Geänderte Ports sind gespeichert, werden aber erst nach einem Neustart des Servers aktiv. In Docker zusätzlich die Port-Zuordnung in docker-compose.yml anpassen.",
   modulesEndpointsIpAccess: "Module, Zugangspunkte & IP-Zugriffskontrolle (CIDR Allowlists)",
   toggleModulesCentrallyReflected: "Module zentral ein-/ausschalten (wirkt auch direkt in der Firewall-Matrix) und pro Zugangspunkt Port & IP-ACL festlegen.",
   resetRfc1918Loopback: "Alle auf RFC 1918 + Loopback",

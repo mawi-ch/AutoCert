@@ -13,7 +13,16 @@ import (
 )
 
 func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
+	stored := p.Repo.GetSystemSettings(p.defaultSystemSettings())
+	// Gespeicherte Listener-Ports werden erst beim nächsten Start gebunden.
+	restartRequired := stored.AdminListenAddr != p.Cfg.AdminListenAddr ||
+		stored.EnrollListenAddr != p.Cfg.EnrollListenAddr ||
+		stored.CRLListenAddr != p.Cfg.CRLListenAddr ||
+		stored.WinCAListenAddr != p.Cfg.WinCAListenAddr ||
+		stored.AgentListenAddr != p.defaultSystemSettings().AgentListenAddr
 	writeJSON(w, http.StatusOK, map[string]any{
+		"restart_required":      restartRequired,
+		"base_domain":           p.Cfg.BaseDomain,
 		"version":               version.Version,
 		"stage":                 version.Stage,
 		"db_encryption_enabled": p.Vault.IsEncryptionEnabled(),

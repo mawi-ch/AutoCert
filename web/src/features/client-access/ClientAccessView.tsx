@@ -10,13 +10,14 @@ import { useVaultState } from "../vault/useVaultState";
 import { VaultContext } from "../vault/VaultContext";
 import { VaultEabTab } from "../vault/tabs/VaultEabTab";
 import { AcmeSourceRow } from "./AcmeSourceRow";
+import { acmeBaseUrl } from "../../lib/acmeUrl";
 
 const card = "p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
 /** Alles, womit sich Clients verbinden: ACME-Quellen (interne Sub-CAs, Public-Proxy je DNS-Provider) mit Zugangsregeln und EAB-Tokens. */
 export function ClientAccessView() {
   const { t } = useI18n();
-  const { selectedTenantId, token, cas, certs, pushToast, loadTenantScopedData, navigate } = useApp();
+  const { selectedTenantId, token, cas, certs, pushToast, loadTenantScopedData, navigate, sys } = useApp();
   const pki = usePkiState();
   const vault = useVaultState({
     tenantId: selectedTenantId,
@@ -38,7 +39,7 @@ export function ClientAccessView() {
   }, [selectedTenantId]);
   useEffect(loadProviders, [loadProviders]);
 
-  const acmeBase = `https://${window.location.hostname}:8444/acme`;
+  const acmeBase = acmeBaseUrl(sys);
   return (
     <PkiContext.Provider value={pki}>
       <VaultContext.Provider value={vault}>

@@ -58,6 +58,7 @@ func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, _ *http.Request
 func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope store.AccessScope, winCAEnabled bool) FirewallMatrix {
 	publicACMEEnabled := true
 	internalPKIEnabled := true
+	var stored store.SystemRuntimeSettings
 	if repo != nil {
 		sys := repo.GetSystemSettings(store.SystemRuntimeSettings{
 			PublicACMEEnabled:  true,
@@ -66,6 +67,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		})
 		publicACMEEnabled = sys.PublicACMEEnabled
 		internalPKIEnabled = sys.InternalPKIEnabled
+		stored = sys
 	}
 	host := "autocert-server"
 	adminPort := ":8443"
@@ -94,6 +96,34 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		adminSrc = strings.Join(allowlist, ", ")
 	}
 
+	agentPort := ":8446"
+	winCAPort := ":8445"
+	if cfg != nil && cfg.AgentListenAddr != "" {
+		agentPort = cfg.AgentListenAddr
+	}
+	if cfg != nil && cfg.WinCAListenAddr != "" {
+		winCAPort = cfg.WinCAListenAddr
+	}
+	// Gespeicherte Ports gelten erst nach einem Neustart: die Matrix zeigt den künftigen Port als "restart_pending".
+	pending := func(running *string, storedAddr string) bool {
+		if storedAddr == "" || storedAddr == *running {
+			return false
+		}
+		*running = storedAddr
+		return true
+	}
+	adminPending := pending(&adminPort, stored.AdminListenAddr)
+	enrollPending := pending(&enrollPort, stored.EnrollListenAddr)
+	crlPending := pending(&crlPort, stored.CRLListenAddr)
+	agentPending := pending(&agentPort, stored.AgentListenAddr)
+	winCAPending := pending(&winCAPort, stored.WinCAListenAddr)
+	status := func(base string, isPending bool) string {
+		if isPending && base == "active" {
+			return "restart_pending"
+		}
+		return base
+	}
+
 	rules := make([]FirewallRule, 0)
 	add := func(r FirewallRule) {
 		r.ID = fmt.Sprintf("fw-%03d", len(rules)+1)
@@ -108,7 +138,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PortProto:   strings.TrimPrefix(adminPort, ":") + "/TCP (HTTPS)",
 		Category:    "Admin WebGUI & CLI",
 		Purpose:     "Verwaltungsoberfläche & REST-API (durch IP-Allowlist & MFA geschützt)",
-		Status:      "active",
+		Status:      status("active", adminPending),
 	})
 	acmeStatus := "disabled"
 	if publicACMEEnabled || internalPKIEnabled {
@@ -130,12 +160,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS)",
 		Category:    "ACME Server (Intern & Public-Proxy)",
 		Purpose:     "RFC-8555 ACME-Server (Synology/win-acme/Certbot) ohne Internet-Freigabe",
-		Status:      acmeStatus,
+		Status:      status(acmeStatus, enrollPending),
 	})
-	agentPort := ":8446"
-	if cfg != nil && cfg.AgentListenAddr != "" {
-		agentPort = cfg.AgentListenAddr
-	}
 	add(FirewallRule{
 		Direction:   "inbound",
 		Source:      "AutoCert-Agenten & Site-Relays (LAN/VPN)",
@@ -143,7 +169,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PortProto:   strings.TrimPrefix(agentPort, ":") + "/TCP (HTTPS/mTLS)",
 		Category:    "Agent & Site-Relay mTLS",
 		Purpose:     "Ausgehendes Agent-Polling & Site-Relay Job-Abruf (getrennt vom ACME-Port)",
-		Status:      "active",
+		Status:      status("active", agentPending),
 	})
 	add(FirewallRule{
 		Direction:   "inbound",
@@ -152,16 +178,12 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PortProto:   strings.TrimPrefix(crlPort, ":") + "/TCP (HTTP)",
 		Category:    "CRL & OCSP (Read-Only)",
 		Purpose:     "RFC-5280 Sperrlisten (.crl/.pem/.json/.csv) & RFC-6960 OCSP",
-		Status:      crlStatus,
+		Status:      status(crlStatus, crlPending),
 	})
 
 	winCAStatus := "disabled"
 	if winCAEnabled {
 		winCAStatus = "active"
-	}
-	winCAPort := ":8445"
-	if cfg != nil && cfg.WinCAListenAddr != "" {
-		winCAPort = cfg.WinCAListenAddr
 	}
 	add(FirewallRule{
 		Direction:   "inbound",
@@ -170,7 +192,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		PortProto:   strings.TrimPrefix(winCAPort, ":") + "/TCP (HTTPS)",
 		Category:    "Windows CA / AD Auto-Enrollment",
 		Purpose:     "Modulares CEP/CES (MS-XCEP/MS-WSTEP) & GPO Auto-Enrollment (nur bei aktivem Modul)",
-		Status:      winCAStatus,
+		Status:      status(winCAStatus, winCAPending),
 	})
 
 	if repo != nil {

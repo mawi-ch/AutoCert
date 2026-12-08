@@ -4,6 +4,7 @@ import { apiRequest, asArray } from "../../api";
 import { useApp } from "../../app/AppContext";
 import type { TabKey } from "../../app/types";
 import { useI18n } from "../../i18n";
+import { RestartHint } from "../../components/RestartHint";
 
 const card = "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
@@ -80,6 +81,7 @@ export function DashboardView() {
 
   return (
     <>
+      <RestartHint />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight break-words">

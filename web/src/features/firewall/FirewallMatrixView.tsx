@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Download, Network, RefreshCw, ShieldCheck } from "lucide-react";
 import { FirewallMatrix, FirewallRule, apiRequest, asArray } from "../../api";
 import { useI18n } from "../../i18n";
+import { useApp } from "../../app/AppContext";
+import { RestartHint } from "../../components/RestartHint";
 
 interface Props {
   tenantId: string;
@@ -10,6 +12,7 @@ interface Props {
 
 export function FirewallMatrixView({ tenantId, pushToast }: Props) {
   const { t } = useI18n();
+  const { sys } = useApp();
   const [matrix, setMatrix] = useState<FirewallMatrix | null>(null);
   const [filterDir, setFilterDir] = useState<"all" | "inbound" | "outbound" | "site_relay">("all");
   const [busy, setBusy] = useState(false);
@@ -61,6 +64,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
 
   return (
     <div className="space-y-6">
+      <RestartHint />
       {/* KPI & Export Leiste */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -171,11 +175,11 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
 
             <rect x="366" y="100" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
             <text x="378" y="121" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-mono">
-              :8443 Admin · :8444 ACME {matrix?.public_acme_enabled === false && matrix?.internal_pki_enabled === false ? "(AUS)" : ""}
+              {`${sys?.listeners.admin_https || ":8443"} Admin · ${sys?.listeners.enroll_acme || ":8444"} ACME `}{matrix?.public_acme_enabled === false && matrix?.internal_pki_enabled === false ? "(AUS)" : ""}
             </text>
 
             <rect x="366" y="144" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
-            <text x="378" y="165" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-mono">:8446 Agent · :8445 Win-CA · :8080 CRL</text>
+            <text x="378" y="165" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-mono">{`${(sys?.listeners.agent_mtls || ":8446")} Agent · ${(sys?.listeners.win_ca_https || ":8445")} Win-CA · ${(sys?.listeners.crl_ocsp_http || ":8080")} CRL`}</text>
 
             <rect x="366" y="192" width="228" height="54" rx="10" className="fill-emerald-500/10 stroke-emerald-500/50" />
             <text x="378" y="214" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-semibold">SQLite + Envelope Vault</text>
@@ -289,10 +293,12 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                       className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         r.status === "active"
                           ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                          : r.status === "restart_pending"
+                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                            : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                       }`}
                     >
-                      {r.status === "active" ? "Erforderlich" : t("firewall.moduleOff")}
+                      {r.status === "active" ? t("firewall.required") : r.status === "restart_pending" ? t("firewall.restartPending") : t("firewall.moduleOff")}
                     </span>
                   </td>
                 </tr>

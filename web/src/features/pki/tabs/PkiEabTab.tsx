@@ -43,7 +43,7 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
         },
       });
       setEabSnippet(
-        `# ACME Directory URL (Port 8444):\n${out.directory_url}\n\n` +
+        `# ACME Directory URL:\n${out.directory_url}\n\n` +
           `# EAB Key ID:   ${out.kid}\n# EAB HMAC Key: ${out.hmac_key}\n\n` +
           `# Synology / Linux (certbot):\ncertbot certonly --standalone --server "${out.directory_url}" \\\n  --eab-kid "${out.kid}" --eab-hmac-key "${out.hmac_key}" -d ${out.allowed_domains[0]}\n\n` +
           `# Windows (win-acme):\nwacs.exe --baseuri "${out.directory_url}" --eab-key-identifier "${out.kid}" --eab-key "${out.hmac_key}" --target manual --host ${out.allowed_domains[0]}`

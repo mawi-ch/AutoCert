@@ -24,7 +24,7 @@ const system: Messages["system"] = {
   runSchedulerNow: "Run Scheduler Now",
   modularPkiFeaturesEndpoints: "Modular PKI Features, Endpoints & Parameters",
   togglePkiModulesGlobally: "Toggle PKI modules globally and configure each listener endpoint together with its IP ACL.",
-  portChangeServerRestart: "Port Change: Server Restart Required",
+  restartDockerHint: "Changed ports are saved but only take effect after the server restarts. In Docker, also adjust the port mapping in docker-compose.yml.",
   modulesEndpointsIpAccess: "Modules, Endpoints & IP Access Control (CIDR Allowlists)",
   toggleModulesCentrallyReflected: "Toggle modules centrally (reflected directly in the Firewall Matrix) and configure port & IP ACL per endpoint.",
   resetRfc1918Loopback: "Reset All to RFC 1918 + Loopback",

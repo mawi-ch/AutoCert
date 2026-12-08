@@ -33,4 +33,6 @@ export default {
   inbound: "Eingehend",
   outbound: "Ausgehend",
   moduleOff: "Modul AUS",
+  required: "Erforderlich",
+  restartPending: "Nach Neustart",
 } as const;

@@ -35,6 +35,8 @@ const firewall: Messages["firewall"] = {
   inbound: "Inbound",
   outbound: "Outbound",
   moduleOff: "Module OFF",
+  required: "Required",
+  restartPending: "After restart",
 };
 
 export default firewall;

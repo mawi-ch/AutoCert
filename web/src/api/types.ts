@@ -50,6 +50,8 @@ export interface SchedulerStatusItem {
 
 export interface SystemInfo {
   version: string;
+  restart_required?: boolean;
+  base_domain?: string;
   stage: string;
   db_encryption_enabled: boolean;
   storage_backend?: string;
@@ -272,7 +274,7 @@ export interface FirewallRule {
   port_proto: string;
   category: string;
   purpose: string;
-  status: "active" | "disabled";
+  status: "active" | "disabled" | "restart_pending";
 }
 
 export interface FirewallMatrix {

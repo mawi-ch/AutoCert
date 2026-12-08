@@ -15,12 +15,15 @@ import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
+import { useApp } from "../../../app/AppContext";
+import { acmeBaseUrl } from "../../../lib/acmeUrl";
 
 export function DnsProvidersTab() {
   const { t } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
   const { pushToast, busy, setBusy, templates, providers, loadAll } = usePublicAcmeCtx();
+  const { sys } = useApp();
   // Selected template & dynamic credential form
   const [selectedCode, setSelectedCode] = useState<string>("infomaniak");
   const [provName, setProvName] = useState<string>("");
@@ -129,7 +132,7 @@ export function DnsProvidersTab() {
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {providers.map((p) => {
-                    const proxyUrl = `https://${window.location.hostname}:8444/acme/public/${p.id}/directory`;
+                    const proxyUrl = `${acmeBaseUrl(sys)}/public/${p.id}/directory`;
                     return (
                       <tr key={p.id}>
                         <td className="py-3 font-semibold">{p.name}</td>
@@ -148,7 +151,7 @@ export function DnsProvidersTab() {
                             }}
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-600 hover:text-white text-[11px] font-mono cursor-pointer"
                           >
-                            <Copy className="w-3 h-3" /> :8444/acme/public/…
+                            <Copy className="w-3 h-3" aria-hidden="true" /> {`/acme/public/…`}
                           </button>
                         </td>
                         <td className="py-3 text-xs">{p.storage_mode}</td>

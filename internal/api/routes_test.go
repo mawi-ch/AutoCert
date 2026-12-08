@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
@@ -101,5 +102,25 @@ func TestFirewallRuleGeneration(t *testing.T) {
 	mOn := BuildFirewallMatrix(cfg, repo, scope, true)
 	if mOn.InboundCount != 6 {
 		t.Fatalf("erwartet 6 aktive Inbound-Regeln bei winCA=true + 1 Agent (5-Port-Isolation), erhalten: %d", mOn.InboundCount)
+	}
+	// Gespeicherter, noch nicht gebundener Port erscheint mit restart_pending.
+	if err := repo.UpdateSystemSettings(store.AccessScope{IsSuperAdmin: true, Actor: "test"}, store.SystemRuntimeSettings{
+		PublicACMEEnabled: true, InternalPKIEnabled: true, EnrollListenAddr: ":9444",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, r := range BuildFirewallMatrix(cfg, repo, scope, false).Rules {
+		if r.Direction != "inbound" {
+			continue
+		}
+		pending := r.Status == "restart_pending"
+		if strings.HasPrefix(r.PortProto, "9444/") != pending {
+			t.Fatalf("Regel %s %s: status=%s", r.ID, r.PortProto, r.Status)
+		}
+		found = found || pending
+	}
+	if !found {
+		t.Fatal("Port 9444 fehlt in der Matrix")
 	}
 }

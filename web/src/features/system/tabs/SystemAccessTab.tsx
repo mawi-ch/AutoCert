@@ -1,14 +1,14 @@
-import React, { useState } from "react";
+import React from "react";
 import { useI18n } from "../../../i18n";
 import { apiRequest, type SystemInfo, type SystemSettingsItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { useSystemCtx } from "../SystemContext";
+import { RestartHint } from "../../../components/RestartHint";
 
 export function SystemAccessTab() {
   const { t } = useI18n();
   const { sys, setSys, notifyFirewallChange, busy, setBusy, sysSettings, setSysSettings, pushToast } = useApp();
   const { initialCRLBaseURL, setInitialCRLBaseURL } = useSystemCtx();
-  const [restartPending, setRestartPending] = useState<boolean>(false);
   async function handleSaveSystemSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!sysSettings) return;
@@ -23,7 +23,6 @@ export function SystemAccessTab() {
       );
       setSysSettings(out.settings);
       setInitialCRLBaseURL(out.settings.public_crl_base_url || "");
-      setRestartPending(out.restart_required);
       const sysResp = await apiRequest<SystemInfo>("/api/v1/system/info");
       setSys(sysResp);
       notifyFirewallChange(t("system.modulesListenerPorts"));
@@ -49,12 +48,8 @@ export function SystemAccessTab() {
               <h3 className="text-lg font-bold">{t("system.modularPkiFeaturesEndpoints")}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">{t("system.togglePkiModulesGlobally")}</p>
             </div>
-            {restartPending && (
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200 border border-amber-400/50">
-                {t("system.portChangeServerRestart")}
-              </span>
-            )}
           </div>
+          <RestartHint />
 
           {/* Kombinierte Module, Zugangspunkte & IP-ACLs */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden">
