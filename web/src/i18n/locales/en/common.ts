@@ -1,6 +1,10 @@
 import type { Messages } from "../../types";
 
 const common: Messages["common"] = {
+  passwordRepeat: "Repeat password",
+  passwordMismatch: "The passwords do not match.",
+  showPassword: "Show password",
+  hidePassword: "Hide password",
   active: "ACTIVE",
   selectActiveIssuingSub: "— Select Active Issuing Sub-CA —",
   revokeCertificate: "Revoke certificate?",

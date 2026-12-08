@@ -1,4 +1,8 @@
 export default {
+  passwordRepeat: "Passwort wiederholen",
+  passwordMismatch: "Die Passwörter stimmen nicht überein.",
+  showPassword: "Passwort anzeigen",
+  hidePassword: "Passwort verbergen",
   active: "AKTIV",
   selectActiveIssuingSub: "— Aktive Issuing Sub-CA wählen —",
   revokeCertificate: "Zertifikat widerrufen?",

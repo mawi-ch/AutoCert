@@ -4,6 +4,7 @@ import { Award } from "lucide-react";
 import { apiRequest, previewSlug, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
+import { PasswordConfirmFields } from "../../../components/PasswordConfirmFields";
 
 export function PkiSetupTab() {
   const { t } = useI18n();
@@ -273,14 +274,12 @@ export function PkiSetupTab() {
               onChange={(e) => setRcaLocality(e.target.value)}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
             />
-            <input
-              type="password"
+            <PasswordConfirmFields
               minLength={12}
               placeholder={t("pki.rootOfflinePassphraseMin")}
               value={rcaPass}
-              onChange={(e) => setRcaPass(e.target.value)}
-              required
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              onChange={setRcaPass}
+              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
             />
             <button
               type="submit"

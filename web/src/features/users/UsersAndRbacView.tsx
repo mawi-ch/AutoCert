@@ -3,6 +3,7 @@ import { Plus, ShieldAlert, Trash2, UserCheck, Users } from "lucide-react";
 import { Tenant, UserAccountItem, apiRequest, asArray } from "../../api";
 import { useI18n } from "../../i18n";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 
 interface Props {
   isSuperAdmin: boolean;
@@ -138,14 +139,12 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                 className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
               />
             </div>
-            <input
-              type="password"
+            <PasswordConfirmFields
               minLength={10}
-              required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
               placeholder={t("users.passwordMin10Chars")}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
             />
             {isSuperAdmin && (
               <div>

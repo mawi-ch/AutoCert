@@ -4,6 +4,7 @@ import { useI18n } from "../../i18n";
 import { KeyRound } from "lucide-react";
 import { apiRequest, adoptSessionToken } from "../../api";
 import { useApp } from "../../app/AppContext";
+import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 
 export function AccountView() {
   const { t } = useI18n();
@@ -144,14 +145,12 @@ export function AccountView() {
             required
             className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
           />
-          <input
-            type="password"
+          <PasswordConfirmFields
             minLength={10}
             placeholder={t("account.newPasswordMin10")}
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-            className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+            onChange={setNewPassword}
+            className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
           />
           <button
             type="submit"
