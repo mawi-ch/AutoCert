@@ -10,8 +10,7 @@ const targets: Messages["targets"] = {
   deleteAgent: "Delete agent?",
   agentLongerSignTargets: "The agent \"{name}\" can no longer sign in; targets using it will no longer be deployed. It must be recreated and reinstalled.",
   agentRemoved: "Agent removed.",
-  rolloutAgentsLiveScanner: "Rollout, Agents & Live Scanner",
-  targetConnectorsZeroInbound: "Target connectors, agents without inbound ports in the target network (:8446), and network TLS discovery.",
+  targetConnectorsZeroInbound: "Deploy certificates to firewalls, servers and services – directly or through agents.",
   targetsRollout: "Targets & Rollout",
   agentsSiteRelay: "Agents & Site-Relay",
   liveTlsScanner: "Live TLS Scanner",
@@ -70,6 +69,7 @@ const targets: Messages["targets"] = {
   firewallHintTarget: "Target {name}",
   firewallHintAgent: "Agent {name}",
   modulesCategory: "Modules",
+  addTarget: "Add target",
 };
 
 export default targets;

@@ -18,10 +18,10 @@ export default function PublicAcmeView(props: Props) {
     <PublicAcmeContext.Provider value={state}>
       <div className="space-y-6">
         {/* Header & Sub-Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-4">
           <div>
             <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <Globe className="w-6 h-6 text-sky-400" /> {t("publicAcme.publicCertificatesDns01")}
+              <Globe className="w-6 h-6 text-sky-400" /> {t("common.publicSslDns")}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">{t("publicAcme.n100OutboundOnlyInbound")}</p>
           </div>

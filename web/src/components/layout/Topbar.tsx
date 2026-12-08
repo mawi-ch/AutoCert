@@ -1,4 +1,4 @@
-import { Database, HelpCircle, LogOut, Lock, Menu, Moon, RefreshCw, Sun, Unlock } from "lucide-react";
+import { HelpCircle, LogOut, Menu, Moon, RefreshCw, Sun, Unlock } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 
@@ -51,23 +51,14 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }
           </select>
         </label>
 
-        <div className="hidden xl:flex items-center gap-2">
-          {sys?.storage_backend === "sqlite" && (
-            <span className={`${chip} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30`}>
-              <Database className="w-3.5 h-3.5" aria-hidden="true" />
-              SQLite
-            </span>
-          )}
-          {sys?.db_encryption_enabled ? (
-            <span className={`${chip} bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30`}>
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" /> AES-256-GCM
-            </span>
-          ) : (
+        {/* Nur der Warnzustand gehört in die Kopfleiste; Speicher und Verschlüsselung stehen unter System. */}
+        {sys && !sys.db_encryption_enabled && (
+          <span className="hidden xl:block">
             <span className={`${chip} font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border-amber-400/50`}>
               <Unlock className="w-3.5 h-3.5" aria-hidden="true" /> {t("app.dbPlaintextV0")}
             </span>
-          )}
-        </div>
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

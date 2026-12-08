@@ -17,7 +17,7 @@ const vault: Messages["vault"] = {
   revoke: "Revoke",
   eabTokenRevoked: "EAB token revoked.",
   certificatesTitle: "Certificates & export",
-  centralManagementPublicInternal: "Central management of all public, internal and imported certificates including audited .pfx export & CRL distribution.",
+  centralManagementPublicInternal: "All public, internal and imported certificates – the ones expiring soonest first.",
   crlPublishersAdCdp: "CRL Publishers & AD CDP",
   offlineRootAdCs: "Offline Root / AD-CS CSR",
   searchFqdnNameSerial: "Search by FQDN, name, serial number, profile...",
@@ -107,6 +107,12 @@ const vault: Messages["vault"] = {
   revokeNever: "empty = do not revoke",
   renewHelpInternal: "Same CA, same names, same lifetime, new key. 0 days = revoke immediately; a few days of grace give systems without automatic deployment time to switch.",
   renewHelpPublic: "Reorders from the same CA with the same account and DNS provider. The old certificate stays valid until it expires.",
+  newCertificate: "New certificate",
+  newInternal: "Issue internally",
+  newInternalHint: "From your own sub-CA, for internal servers and devices",
+  newPublic: "Order publicly",
+  newPublicHint: "Let's Encrypt or another ACME CA, via DNS-01",
+  newImportHint: "Take over an existing certificate (.pfx or PEM)",
 };
 
 export default vault;

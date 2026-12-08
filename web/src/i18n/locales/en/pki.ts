@@ -6,8 +6,7 @@ const pki: Messages["pki"] = {
   issuingSubCaActivated: "Issuing sub-CA “{common_name}” activated.",
   certificateSignedStoredSuccessfully: "Certificate signed and stored successfully.",
   acmeEabProvisionerToken: "ACME EAB provisioner token created.",
-  internalCaCertificates: "Internal CA & Certificates",
-  n2TierPkiManagement: "2-tier PKI management, certificate issuance, and internal ACME server (:8444) with EAB tokens.",
+  n2TierPkiManagement: "Manage root and sub-CA, issue internal certificates, publish revocation lists.",
   casIssueCert: "CAs & Issue Cert",
   n2TierPkiArchitecture: "2-Tier PKI Architecture (Offline Root → Sub-CA → Endpoints)",
   supportsInternalRootCa: "Supports Internal Root CA, XCA, OpenSSL & AD CS",
@@ -123,6 +122,8 @@ const pki: Messages["pki"] = {
   fieldSanIps: "IP addresses (SAN), optional",
   fieldSanEmails: "Email addresses (SAN), optional",
   codeSigningHint: "For signed scripts and programs (Authenticode, PowerShell). Use the publisher as common name, e.g. “Company Ltd IT”. Windows only trusts the signature if the root CA is distributed to the devices (GPO/Intune); SmartScreen reputation requires a public code signing certificate.",
+  crlBaseLocalhostWarning: "The base URL for revocation lists still points to localhost. It is written into every new CA and server certificate, so clients could not check revocation. Set it before issuing.",
+  crlBaseSetNow: "Set base URL",
 };
 
 export default pki;

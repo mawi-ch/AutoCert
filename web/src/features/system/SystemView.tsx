@@ -19,10 +19,12 @@ export function SystemView() {
   return (
     <SystemContext.Provider value={state}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-4">
           <div>
-            <h2 className="text-lg font-bold">{t("system.systemEndpointsAudit")}</h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">{t("system.centralManagement5Listener")}</p>
+            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
+              <Database className="w-6 h-6 text-sky-500" /> {t("app.systemAudit")}
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("system.centralManagement5Listener")}</p>
           </div>
           <SubTabBar
             activeId={sysSubTab}
@@ -30,17 +32,17 @@ export function SystemView() {
             tabs={[
               {
                 id: "endpoints",
-                label: `1. ${t("system.endpointsParameters")}`,
+                label: t("system.endpointsParameters"),
                 icon: <Network className="w-3.5 h-3.5" />,
               },
               {
                 id: "security",
-                label: `2. ${t("system.securityScheduler")}`,
+                label: t("system.securityScheduler"),
                 icon: <Lock className="w-3.5 h-3.5" />,
               },
               {
                 id: "audit",
-                label: `3. ${t("system.auditLog")}`,
+                label: t("system.auditLog"),
                 count: audits.length,
                 icon: <Database className="w-3.5 h-3.5" />,
               },

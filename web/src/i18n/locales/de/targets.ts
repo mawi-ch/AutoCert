@@ -8,8 +8,7 @@ export default {
   deleteAgent: "Agent löschen?",
   agentLongerSignTargets: "Der Agent „{name}“ kann sich danach nicht mehr anmelden; Targets, die über ihn laufen, werden nicht mehr ausgerollt. Der Agent muss neu angelegt und neu installiert werden.",
   agentRemoved: "Agent entfernt.",
-  rolloutAgentsLiveScanner: "Rollout, Agenten & Live-Scanner",
-  targetConnectorsZeroInbound: "Zielsystem-Connectoren, Agents ohne eingehende Ports im Zielnetz (:8446) und Netzwerk-TLS-Discovery.",
+  targetConnectorsZeroInbound: "Zertifikate auf Firewalls, Server und Dienste verteilen – direkt oder über Agenten.",
   targetsRollout: "Zielsysteme & Rollout",
   agentsSiteRelay: "Agenten & Site-Relay",
   liveTlsScanner: "Live-TLS Scanner",
@@ -68,4 +67,5 @@ export default {
   firewallHintTarget: "Zielsystem {name}",
   firewallHintAgent: "Agent {name}",
   modulesCategory: "Module",
+  addTarget: "Zielsystem hinzufügen",
 } as const;

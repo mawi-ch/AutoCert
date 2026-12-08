@@ -5,6 +5,8 @@ import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { useMonitoringCtx } from "../MonitoringContext";
+import { Field } from "../../../components/Field";
+import { statusLabel } from "../../../lib/labels";
 
 export function EndpointsTab() {
   const { t } = useI18n();
@@ -18,6 +20,9 @@ export function EndpointsTab() {
   const [epPort, setEpPort] = useState(443);
   const [epProto, setEpProto] = useState("https");
   const [epExpectedCert, setEpExpectedCert] = useState("");
+  // Formular nur auf Abruf; ohne Endpunkte ist es der leere Zustand.
+  const [showForm, setShowForm] = useState(false);
+  const formOpen = showForm || endpoints.length === 0;
   async function handleAddEndpoint(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -34,6 +39,7 @@ export function EndpointsTab() {
       });
       setEpName("");
       setEpHost("");
+      setShowForm(false);
       pushToast("ok", t("monitoring.monitoringEndpointSavedChecked"));
       onFirewallChange?.(t("monitoring.firewallHintEndpoint", { host: epHost, port: epPort }));
       await loadAll();
@@ -104,33 +110,43 @@ export function EndpointsTab() {
     <>
       <div className="space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {formOpen && (
           <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <h3 className="text-base font-bold flex items-center gap-2">
               <Plus className="w-4 h-4 text-sky-500" /> {t("monitoring.monitorTlsEndpointContinuously")}
             </h3>
             <form onSubmit={handleAddEndpoint} className="space-y-3">
-              <input
-                value={epName}
-                onChange={(e) => setEpName(e.target.value)}
-                placeholder={t("monitoring.nameEGExchange")}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-              />
+              <Field label={t("monitoring.epName")}>
+                <input
+                  value={epName}
+                  onChange={(e) => setEpName(e.target.value)}
+                  placeholder={t("monitoring.nameEGExchange")}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                />
+              </Field>
               <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2">
+                <Field label={t("monitoring.epHost")}>
                 <input
                   value={epHost}
                   onChange={(e) => setEpHost(e.target.value)}
                   required
                   placeholder="mail.example.com"
-                  className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
+                </Field>
+                </div>
+                <Field label={t("monitoring.epPort")}>
                 <input
                   type="number"
                   value={epPort}
                   onChange={(e) => setEpPort(Number(e.target.value))}
                   required
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 />
+                </Field>
               </div>
+              <Field label={t("monitoring.epProtocol")}>
               <select
                 value={epProto}
                 onChange={(e) => setEpProto(e.target.value)}
@@ -142,6 +158,8 @@ export function EndpointsTab() {
                 <option value="imaps">IMAPS (993)</option>
                 <option value="rdp_tls">Microsoft RDP TLS (3389)</option>
               </select>
+              </Field>
+              <Field label={t("monitoring.epExpectedCert")} hint={t("monitoring.epExpectedCertHint")}>
               <select
                 value={epExpectedCert}
                 onChange={(e) => setEpExpectedCert(e.target.value)}
@@ -154,6 +172,7 @@ export function EndpointsTab() {
                   </option>
                 ))}
               </select>
+              </Field>
               <button
                 type="submit"
                 disabled={busy}
@@ -171,12 +190,25 @@ export function EndpointsTab() {
               <div className="font-mono text-sky-600 dark:text-sky-400">GET /api/v1/metrics (Prometheus / Checkmk)</div>
             </div>
           </div>
+          )}
 
-          <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <h3 className="text-base font-bold mb-3">
-              {t("monitoring.monitoredTlsEndpoints")}
-              {endpoints.length})
-            </h3>
+          <div className={`${formOpen ? "lg:col-span-7" : "lg:col-span-12"} p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-base font-bold">
+                {t("monitoring.monitoredTlsEndpoints")}
+                {endpoints.length})
+              </h3>
+              {endpoints.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowForm(!showForm)}
+                  aria-expanded={showForm}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {showForm ? t("monitoring.closeForm") : t("monitoring.addEndpoint")}
+                </button>
+              )}
+            </div>
             {endpoints.length === 0 ? (
               <p className="text-sm text-slate-500">{t("monitoring.permanentEndpointsConfiguredYet")}</p>
             ) : (
@@ -192,7 +224,7 @@ export function EndpointsTab() {
                         <span
                           className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${healthBadge(ep.health_state)}`}
                         >
-                          {ep.health_state}
+                          {statusLabel(t, ep.health_state)}
                         </span>
                       </div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-0.5">

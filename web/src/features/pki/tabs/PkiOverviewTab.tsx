@@ -7,6 +7,7 @@ import { usePkiCtx } from "../PkiContext";
 import { CaCrlUrls } from "./CaCrlUrls";
 import { Field } from "../../../components/Field";
 import { pkiInput, countryPattern } from "./PkiRootTab";
+import { statusLabel } from "../../../lib/labels";
 
 export function PkiOverviewTab() {
   const { t } = useI18n();
@@ -105,10 +106,10 @@ export function PkiOverviewTab() {
                     <td className="py-3 font-medium">
                       {ca.common_name} <code className="text-xs text-sky-400 ml-1">({ca.slug})</code>
                     </td>
-                    <td className="py-3 text-xs font-mono">{ca.ca_type}</td>
+                    <td className="py-3 text-xs">{statusLabel(t, ca.ca_type)}</td>
                     <td className="py-3">
                       <span className="px-2 py-0.5 text-xs rounded-full bg-emerald-500/15 text-emerald-400">
-                        {ca.status}
+                        {statusLabel(t, ca.status)}
                       </span>
                     </td>
                     <td className="py-3 text-xs font-mono text-slate-400 min-w-0">

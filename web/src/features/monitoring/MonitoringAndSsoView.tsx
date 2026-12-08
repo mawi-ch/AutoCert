@@ -16,10 +16,12 @@ export function MonitoringAndSsoView(props: Props) {
   return (
     <MonitoringContext.Provider value={state}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-4">
           <div>
-            <h2 className="text-lg font-bold">{t("monitoring.monitoringAlerting")}</h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">{t("monitoring.liveTlsChecksIncident")}</p>
+            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
+              <Activity className="w-6 h-6 text-sky-500" /> {t("monitoring.monitoringAlerting")}
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("monitoring.liveTlsChecksIncident")}</p>
           </div>
           <SubTabBar
             activeId={subTab}

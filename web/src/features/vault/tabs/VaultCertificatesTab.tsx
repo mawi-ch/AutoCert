@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Download, Upload, Search } from "lucide-react";
+import { Award, ChevronDown, Download, Globe, Plus, Search, Upload } from "lucide-react";
 import { useApp } from "../../../app/AppContext";
 import { useI18n } from "../../../i18n";
 import { useVaultCtx } from "../VaultContext";
+import { expiry, expiryClass, expiryText, statusLabel } from "../../../lib/labels";
 
 const SOURCES = ["public_acme", "internal_ca", "imported"] as const;
 
@@ -13,7 +14,8 @@ export function VaultCertificatesTab() {
   const [search, setSearch] = useState("");
   // #/vault/<quelle> filtert, #/vault/<zertifikats-id> öffnet die Detailansicht (VaultAndCrlView).
   const source = (SOURCES as readonly string[]).includes(subTab) ? subTab : "";
-  const filteredCerts = certs.filter((c) => {
+  const filteredCerts = certs
+    .filter((c) => {
     if (source && (c.source_type || "internal_ca") !== source) return false;
     const q = search.toLowerCase().trim();
     if (!q) return true;
@@ -25,7 +27,9 @@ export function VaultCertificatesTab() {
       (c.owner || "").toLowerCase().includes(q) ||
       (c.notes || "").toLowerCase().includes(q)
     );
-  });
+    })
+    // Was zuerst abläuft, steht oben; gesperrte und ersetzte ans Ende.
+    .sort((a, b) => Number(a.status === "revoked" || a.status === "renewed") - Number(b.status === "revoked" || b.status === "renewed") || (a.not_after || "").localeCompare(b.not_after || ""));
   const openCertDetails = (id: string) => navigate("vault", id);
   return (
     <>
@@ -51,20 +55,44 @@ export function VaultCertificatesTab() {
             <option value="internal_ca">{t("vault.sourceInternal")}</option>
             <option value="imported">{t("vault.sourceImported")}</option>
           </select>
-          <button
-            onClick={() => setShowImport(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
-          >
-            <Upload className="w-4 h-4" /> {t("vault.importExistingCertificatePfx")}
-          </button>
+          {/* Ein Einstieg für alle Wege zu einem Zertifikat; die Formulare bleiben in ihren Bereichen. */}
+          <details className="relative">
+            <summary className="list-none inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer [&::-webkit-details-marker]:hidden">
+              <Plus className="w-4 h-4" aria-hidden="true" /> {t("vault.newCertificate")}
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            </summary>
+            <div className="absolute right-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg">
+              {[
+                { icon: <Award className="w-4 h-4" />, label: t("vault.newInternal"), hint: t("vault.newInternalHint"), go: () => navigate("pki", "overview") },
+                { icon: <Globe className="w-4 h-4" />, label: t("vault.newPublic"), hint: t("vault.newPublicHint"), go: () => navigate("public_acme", "order") },
+                { icon: <Upload className="w-4 h-4" />, label: t("vault.importExistingCertificatePfx"), hint: t("vault.newImportHint"), go: () => setShowImport(true) },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.closest("details")?.removeAttribute("open");
+                    o.go();
+                  }}
+                  className="w-full flex items-start gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <span className="mt-0.5 text-sky-600 dark:text-sky-400" aria-hidden="true">{o.icon}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{o.label}</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">{o.hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </details>
         </div>
 
         {filteredCerts.length === 0 ? (
           <p className="text-sm text-slate-500 py-6 text-center">{t("vault.matchingCertificatesFoundVault")}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
+          <div className="sm:overflow-x-auto">
+            <table className="block sm:table w-full text-sm">
+              <thead className="hidden sm:table-header-group">
                 <tr className="text-left text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <th className="py-2.5">{t("vault.name")}</th>
                   <th className="py-2.5">{t("common.commonName")}</th>
@@ -74,10 +102,10 @@ export function VaultCertificatesTab() {
                   <th className="py-2.5">{t("vault.detailsExport")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="block sm:table-row-group divide-y divide-slate-200 dark:divide-slate-800">
                 {filteredCerts.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="py-3 font-semibold max-w-[16rem]">
+                  <tr key={c.id} className="block sm:table-row py-3 sm:py-0 space-y-1 sm:space-y-0 hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td className="block sm:table-cell sm:py-3 font-semibold sm:max-w-[16rem] break-words">
                       {c.name}
                       {(c.owner || c.notes) && (
                         <span className="block text-[11px] font-normal text-slate-500 truncate" title={c.notes}>
@@ -85,23 +113,32 @@ export function VaultCertificatesTab() {
                         </span>
                       )}
                     </td>
-                    <td className="py-3 font-mono text-xs text-sky-600 dark:text-sky-400">{c.common_name}</td>
-                    <td className="py-3 text-xs">
-                      <span className="font-mono">{c.source_type || "internal_ca"}</span> · {c.profile}
+                    <td className="block sm:table-cell sm:py-3 font-mono text-xs text-sky-600 dark:text-sky-400 [overflow-wrap:anywhere]">{c.common_name}</td>
+                    <td className="block sm:table-cell sm:py-3 text-xs">
+                      {statusLabel(t, c.source_type || "internal_ca")} · {c.profile}
                     </td>
-                    <td className="py-3 text-xs font-mono">{(c.not_after || "").slice(0, 10)}</td>
-                    <td className="py-3">
+                    <td className="block sm:table-cell sm:py-3 text-xs">
+                      <span className="font-mono">{(c.not_after || "").slice(0, 10)}</span>
+                      {c.status !== "revoked" && c.status !== "renewed" && (
+                        <span className={`ml-2 sm:ml-0 sm:block ${expiryClass[expiry(c.not_after).level]}`}>
+                          {expiryText(t, expiry(c.not_after).days)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="inline-block sm:table-cell sm:py-3 mr-2 sm:mr-0">
                       <span
                         className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
-                          c.status === "revoked"
+                          c.status === "revoked" || c.status === "expired" || c.status === "error"
                             ? "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300"
+                            : c.status === "renewed" || c.status === "pending"
+                            ? "bg-slate-200 text-slate-700 dark:bg-slate-700/50 dark:text-slate-300"
                             : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
                         }`}
                       >
-                        {c.status}
+                        {statusLabel(t, c.status)}
                       </span>
                     </td>
-                    <td className="py-3">
+                    <td className="inline-block sm:table-cell sm:py-3">
                       <button
                         onClick={() => openCertDetails(c.id)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-sky-600 hover:text-white text-xs font-semibold transition cursor-pointer"

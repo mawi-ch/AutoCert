@@ -47,6 +47,9 @@ export function TargetsTab() {
     const first = templates.find((t) => t.category === cat);
     if (first) applyTemplateDefaults(first);
   }
+  // Formular nur auf Abruf; ohne Zielsysteme ist es der leere Zustand.
+  const [showForm, setShowForm] = useState(false);
+  const formOpen = showForm || targets.length === 0;
   async function handleCreateTarget(e: React.FormEvent) {
     e.preventDefault();
     if (!currentTpl) return;
@@ -66,6 +69,7 @@ export function TargetsTab() {
       });
       setTargetName("");
       setCredValues({});
+      setShowForm(false);
       pushToast("ok", t("targets.targetSavedSecurely", { targetName }));
       onFirewallChange?.(t("targets.firewallHintTarget", { name: targetName }));
       await onRefresh();
@@ -130,6 +134,7 @@ export function TargetsTab() {
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {formOpen && (
         <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">
             <Plus className="w-4 h-4 text-sky-500" />{" "}
@@ -354,11 +359,24 @@ export function TargetsTab() {
             </button>
           </form>
         </div>
+        )}
 
-        <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <h3 className="text-base font-bold mb-3">
-            {t("targets.configuredTargetSystems")} ({targets.length})
-          </h3>
+        <div className={`${formOpen ? "lg:col-span-7" : "lg:col-span-12"} p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 className="text-base font-bold">
+              {t("targets.configuredTargetSystems")} ({targets.length})
+            </h3>
+            {targets.length > 0 && can("deploy_target") && (
+              <button
+                type="button"
+                onClick={() => setShowForm(!showForm)}
+                aria-expanded={showForm}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {showForm ? t("monitoring.closeForm") : t("targets.addTarget")}
+              </button>
+            )}
+          </div>
           {targets.length === 0 ? (
             <p className="text-sm text-slate-500">
               {t("targets.targetSystemConfiguredYet")}

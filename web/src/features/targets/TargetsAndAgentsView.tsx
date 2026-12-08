@@ -1,5 +1,5 @@
 import { useSubTab } from "../../app/useSubTab";
-import { Bot, Search, Server } from "lucide-react";
+import { Bot, Search, Server, ServerCog } from "lucide-react";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
@@ -20,10 +20,12 @@ export function TargetsAndAgentsView(props: Props) {
     <TargetsContext.Provider value={state}>
       <div className="space-y-6">
         {/* Unter-Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-4">
           <div>
-            <h2 className="text-lg font-bold">{t("targets.rolloutAgentsLiveScanner")}</h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">{t("targets.targetConnectorsZeroInbound")}</p>
+            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
+              <ServerCog className="w-6 h-6 text-sky-500" /> {t("common.rolloutAgents")}
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("targets.targetConnectorsZeroInbound")}</p>
           </div>
           <SubTabBar
             activeId={subTab}

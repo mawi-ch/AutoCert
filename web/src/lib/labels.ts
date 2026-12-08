@@ -1,0 +1,50 @@
+import type { TFunction } from "../i18n";
+
+/** Übersetzt Status- und Typwerte aus der API (Zertifikate, CAs); unbekannte Werte bleiben roh. */
+export function statusLabel(t: TFunction, value: string): string {
+  const labels: Record<string, string> = {
+    pending: t("common.stPending"),
+    issued: t("common.stIssued"),
+    expiring_soon: t("common.stExpiringSoon"),
+    expired: t("common.stExpired"),
+    revoked: t("common.stRevoked"),
+    renewed: t("common.stRenewed"),
+    error: t("common.stError"),
+    active: t("common.stActive"),
+    pending_csr: t("common.stPendingCsr"),
+    locked_offline: t("common.stLockedOffline"),
+    root: t("common.caRoot"),
+    issuing_subca: t("common.caIssuingSub"),
+    external_csr_subca: t("common.caExternalSub"),
+    healthy: t("common.stHealthy"),
+    warning: t("common.stWarning"),
+    critical: t("common.stCritical"),
+    unreachable: t("common.stUnreachable"),
+    unknown: t("common.stUnknown"),
+    public_acme: t("vault.sourcePublic"),
+    internal_ca: t("vault.sourceInternal"),
+    imported: t("vault.sourceImported"),
+  };
+  return labels[value] ?? value;
+}
+
+/** Restlaufzeit in ganzen Tagen (negativ = abgelaufen) und passende Warnstufe (wie Dashboard: ≤21 Tage). */
+export function expiry(notAfter: string | undefined, now = Date.now()) {
+  if (!notAfter) return { days: Infinity, level: "ok" as const };
+  const days = Math.floor((Date.parse(notAfter) - now) / 86_400_000);
+  const level = days < 0 ? "expired" : days <= 7 ? "critical" : days <= 21 ? "warn" : "ok";
+  return { days, level } as const;
+}
+
+export const expiryClass = {
+  expired: "text-rose-600 dark:text-rose-400 font-semibold",
+  critical: "text-rose-600 dark:text-rose-400 font-semibold",
+  warn: "text-amber-600 dark:text-amber-400 font-semibold",
+  ok: "text-slate-500 dark:text-slate-400",
+} as const;
+
+/** "noch 10 Tage" / "abgelaufen". */
+export function expiryText(t: TFunction, days: number): string {
+  if (!Number.isFinite(days)) return "";
+  return days < 0 ? t("common.expiredShort") : t("common.daysLeft", { days });
+}

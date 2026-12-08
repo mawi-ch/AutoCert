@@ -4,8 +4,7 @@ export default {
   issuingSubCaActivated: "Issuing Sub-CA \"{common_name}\" aktiv in Betrieb genommen.",
   certificateSignedStoredSuccessfully: "Zertifikat erfolgreich signiert und gespeichert.",
   acmeEabProvisionerToken: "ACME EAB-Provisioner-Token erstellt.",
-  internalCaCertificates: "Interne CA & Zertifikate",
-  n2TierPkiManagement: "2-Tier-PKI-Verwaltung, Zertifikatsausstellung und interner ACME-Server (:8444) inkl. EAB-Tokens.",
+  n2TierPkiManagement: "Root- und Sub-CA verwalten, interne Zertifikate ausstellen, Sperrlisten veröffentlichen.",
   casIssueCert: "CAs & Zertifikat ausstellen",
   n2TierPkiArchitecture: "2-Tier PKI-Architektur (Offline-Root → Sub-CA → Endgeräte)",
   supportsInternalRootCa: "Unterstützt interne Root-CA, XCA, OpenSSL & AD CS",
@@ -121,4 +120,6 @@ export default {
   fieldSanIps: "IP-Adressen (SAN), optional",
   fieldSanEmails: "E-Mail-Adressen (SAN), optional",
   codeSigningHint: "Für signierte Skripte und Programme (Authenticode, PowerShell). Als Common Name den Herausgeber angeben, z. B. „Firma AG IT“. Windows vertraut der Signatur nur, wenn die Root-CA auf den Geräten verteilt ist (GPO/Intune); SmartScreen-Reputation gibt es nur mit einem öffentlichen Code-Signing-Zertifikat.",
+  crlBaseLocalhostWarning: "Die Basis-URL für Sperrlisten zeigt noch auf localhost. Sie wird fest in jedes neue CA- und Server-Zertifikat geschrieben – Clients könnten die Sperrung dann nicht prüfen. Lege sie vor dem Ausstellen fest.",
+  crlBaseSetNow: "Basis-URL festlegen",
 } as const;

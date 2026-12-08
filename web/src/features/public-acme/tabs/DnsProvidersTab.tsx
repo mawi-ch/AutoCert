@@ -439,17 +439,17 @@ export function DnsProvidersTab() {
           )}
         </div>
 
-        {/* Grafische Erklärung: Direkt-API vs. CNAME-Delegation */}
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold flex items-center gap-2">
+        {/* Grafische Erklärung: Direkt-API vs. CNAME-Delegation – zugeklappt, sie ist Nachschlagewissen */}
+        <details className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
+            <h3 className="text-sm font-bold inline-flex items-center gap-2">
               <Globe className="w-4 h-4 text-sky-500" />
               {t("publicAcme.howDoesDns01")}
             </h3>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
               {t("publicAcme.inboundPort80443")}
             </span>
-          </div>
+          </summary>
           <div className="overflow-x-auto">
             <svg viewBox="0 0 920 155" className="w-full min-w-[680px] h-auto select-none">
               <defs>
@@ -545,7 +545,7 @@ export function DnsProvidersTab() {
               <line x1="600" y1="112" x2="676" y2="90" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#dnsArr)" />
             </svg>
           </div>
-        </div>
+        </details>
       </div>
     </>
   );

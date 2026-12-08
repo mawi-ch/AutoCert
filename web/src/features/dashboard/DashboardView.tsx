@@ -1,6 +1,7 @@
+import { useState } from "react";
 import {
-  Activity,
   Award,
+  ChevronDown,
   Check,
   Circle,
   CircleSlash,
@@ -13,6 +14,7 @@ import { useI18n } from "../../i18n";
 import { RestartHint } from "../../components/RestartHint";
 import { useOnboarding } from "../wizard/useOnboarding";
 import { LocalhostHint } from "../wizard/LocalhostHint";
+import { expiry, expiryClass, expiryText } from "../../lib/labels";
 
 const card =
   "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
@@ -21,86 +23,57 @@ function Stat({
   label,
   value,
   tone,
+  onClick,
 }: {
   label: string;
   value: number;
   tone: string;
+  onClick: () => void;
 }) {
   return (
-    <div className={card}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={`${card} text-left hover:border-sky-500/50 cursor-pointer`}
+    >
       <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
         {label}
       </div>
       <div className={`text-3xl font-extrabold mt-2 tabular-nums ${tone}`}>
         {value}
       </div>
-    </div>
+    </button>
   );
 }
 
 export function DashboardView() {
   const { t } = useI18n();
   const {
-    sys,
-    sysSettings,
     navigate,
     tenants,
     selectedTenantId,
     summary,
     cas,
+    certs,
     audits,
   } = useApp();
+  const [stepsOpen, setStepsOpen] = useState(
+    () => localStorage.getItem("autocert.firstStepsCollapsed") !== "1",
+  );
+  const toggleSteps = () => {
+    localStorage.setItem("autocert.firstStepsCollapsed", stepsOpen ? "1" : "0");
+    setStepsOpen(!stepsOpen);
+  };
+  // Die nächsten Abläufe: das, was im Betrieb täglich zählt.
+  const soonest = certs
+    .filter((c) => c.status !== "revoked" && c.status !== "renewed" && c.not_after)
+    .sort((a, b) => a.not_after.localeCompare(b.not_after))
+    .slice(0, 5);
   const activeTenant = tenants.find((x) => x.id === selectedTenantId);
   const { tracks, setSkipped } = useOnboarding();
   const steps = tracks.flatMap((tr) => tr.steps);
   const stepsDone = steps.filter((s) => s.done || s.skipped).length; // Balken: erledigt + übersprungen
   const stepsSkipped = steps.filter((s) => !s.done && s.skipped).length;
-
-  const listeners: {
-    label: string;
-    proto: string;
-    addr?: string;
-    tone: string;
-    enabled: boolean;
-  }[] = [
-    {
-      label: t("dashboard.adminWebguiCliRest"),
-      proto: "HTTPS",
-      addr: sys?.listeners.admin_https,
-      tone: "text-sky-500",
-      enabled: true,
-    },
-    {
-      label: t("dashboard.acmeServer"),
-      proto: "HTTPS",
-      addr: sys?.listeners.enroll_acme,
-      tone: "text-sky-500",
-      enabled: true,
-    },
-    {
-      label: t("dashboard.windowsCaAdGpo"),
-      proto: "HTTPS",
-      addr: sys?.listeners.win_ca_https || ":8445",
-      tone: "text-purple-500",
-      enabled: Boolean(
-        sysSettings?.win_ca_enabled ?? sys?.modules?.win_ca_enabled,
-      ),
-    },
-    {
-      label: t("dashboard.agentMtls"),
-      proto: "HTTPS",
-      addr: sys?.listeners.agent_mtls,
-      tone: "text-amber-500",
-      enabled: true,
-    },
-    {
-      label: t("dashboard.readOnlyRfc5280"),
-      proto: "HTTP",
-      addr: sys?.listeners.crl_ocsp_http,
-      tone: "text-emerald-500",
-      enabled: true,
-    },
-  ];
 
   return (
     <>
@@ -135,6 +108,36 @@ export function DashboardView() {
         </div>
       </div>
 
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Stat
+          label={t("dashboard.validCertificates")}
+          value={summary?.valid_certificates ?? 0}
+          tone="text-emerald-500"
+          onClick={() => navigate("vault")}
+        />
+        <Stat
+          label={t("dashboard.expiringWarning21d")}
+          value={summary?.expiring_warning ?? 0}
+          tone="text-amber-400"
+          onClick={() => navigate("vault")}
+        />
+        <Stat
+          label={t("dashboard.criticalMismatch")}
+          value={
+            (summary?.expiring_critical ?? 0) +
+            (summary?.unhealthy_targets ?? 0)
+          }
+          tone="text-rose-500"
+          onClick={() => navigate("vault")}
+        />
+        <Stat
+          label={t("dashboard.internalCasSubCas")}
+          value={cas.length}
+          tone="text-sky-400"
+          onClick={() => navigate("pki")}
+        />
+      </div>
+
       {stepsDone < steps.length && (
         <section
           aria-labelledby="first-steps"
@@ -143,7 +146,18 @@ export function DashboardView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 id="first-steps" className="font-semibold">
-                {t("dashboard.firstSteps")}
+                <button
+                  type="button"
+                  onClick={toggleSteps}
+                  aria-expanded={stepsOpen}
+                  className="inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${stepsOpen ? "" : "-rotate-90"}`}
+                    aria-hidden="true"
+                  />
+                  {t("dashboard.firstSteps")}
+                </button>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t("dashboard.firstStepsHint")}
@@ -170,6 +184,7 @@ export function DashboardView() {
               style={{ width: `${(stepsDone / steps.length) * 100}%` }}
             />
           </div>
+          {stepsOpen && (
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
             {tracks.map((tr) => {
               const next = tr.steps.find((s) => !s.done && !s.skipped);
@@ -265,76 +280,53 @@ export function DashboardView() {
               );
             })}
           </div>
+          )}
         </section>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Stat
-          label={t("dashboard.validCertificates")}
-          value={summary?.valid_certificates ?? 0}
-          tone="text-emerald-500"
-        />
-        <Stat
-          label={t("dashboard.expiringWarning21d")}
-          value={summary?.expiring_warning ?? 0}
-          tone="text-amber-400"
-        />
-        <Stat
-          label={t("dashboard.criticalMismatch")}
-          value={
-            (summary?.expiring_critical ?? 0) +
-            (summary?.unhealthy_targets ?? 0)
-          }
-          tone="text-rose-500"
-        />
-        <Stat
-          label={t("dashboard.internalCasSubCas")}
-          value={cas.length}
-          tone="text-sky-400"
-        />
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className={`${card} p-6 space-y-4`}>
-          <h3 className="font-semibold text-base flex items-center gap-2">
-            <Activity className="w-4 h-4 text-sky-400" aria-hidden="true" />{" "}
-            {t("dashboard.listenerIsolation")}
+        <section className={`${card} p-6 space-y-3`}>
+          <h3 className="font-semibold text-base flex items-center justify-between gap-2">
+            {t("dashboard.expiringNext")}
+            <button
+              type="button"
+              onClick={() => navigate("vault")}
+              className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+            >
+              {t("dashboard.allCertificates")}
+            </button>
           </h3>
-          <ul className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-            {listeners.map((l) => (
-              <li
-                key={l.label}
-                className="py-2.5 flex items-center justify-between gap-3"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${l.enabled ? "bg-emerald-500" : "bg-slate-400"}`}
-                    role="img"
-                    aria-label={
-                      l.enabled
-                        ? t("dashboard.listenerActive")
-                        : t("dashboard.moduleOff")
-                    }
-                  />
-                  <span
-                    className={`break-words ${l.enabled ? "" : "text-slate-400"}`}
-                  >
-                    {l.label}
-                  </span>
-                </span>
-                <code
-                  className={`shrink-0 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 ${l.enabled ? l.tone : "text-slate-400 line-through"}`}
-                >
-                  {l.proto} {l.addr}
-                </code>
-              </li>
-            ))}
-          </ul>
+          {soonest.length === 0 ? (
+            <p className="text-sm text-slate-500">{t("dashboard.noCertificatesYet")}</p>
+          ) : (
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              {soonest.map((c) => {
+                const e = expiry(c.not_after);
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => navigate("vault", c.id)}
+                      className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 rounded-lg px-1 cursor-pointer"
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-medium break-words">{c.name}</span>
+                        <span className="block font-mono text-xs text-slate-500 [overflow-wrap:anywhere]">{c.common_name}</span>
+                      </span>
+                      <span className={`shrink-0 text-xs ${expiryClass[e.level]}`}>
+                        {expiryText(t, e.days)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         <section className={`${card} p-6 space-y-3`}>
           <h3 className="font-semibold text-base">
-            {t("dashboard.recentAuditEventsSha")}
+            {t("dashboard.recentAuditEvents")}
           </h3>
           {audits.length === 0 ? (
             <p className="text-sm text-slate-500">
