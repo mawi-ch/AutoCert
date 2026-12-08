@@ -77,45 +77,26 @@ func runServer(ctx context.Context) {
 	auditLog := audit.NewLogger(cfg.SyslogAddr, cfg.SyslogFormat)
 	auditLog.SetMACKey(deriveAuditMACKey(masterKEK))
 
-	// Produktive PostgreSQL-17-Anbindung aktivieren (falls AUTOCERT_DATABASE_URL gesetzt ist),
-	// sonst eingebettetes Pure-Go SQLite (WAL) für nativen Einzelserver-Betrieb auf Windows & Linux.
-	if cfg.DatabaseURL != "" {
-		pgCtx, pgCancel := context.WithTimeout(context.Background(), 20*time.Second)
-		pgBackend, err := store.NewPostgresBackend(pgCtx, cfg.DatabaseURL)
-		pgCancel()
-		if err != nil {
-			log.Fatalf("PostgreSQL-17 Verbindungsfehler: %v", err)
-		}
-		defer pgBackend.Close()
-
-		attachCtx, attachCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		if err := repo.AttachPostgres(attachCtx, pgBackend, auditLog); err != nil {
-			attachCancel()
-			log.Fatalf("PostgreSQL-Zustandsinitialisierung fehlgeschlagen: %v", err)
-		}
-		attachCancel()
-		log.Printf("[PostgreSQL 17] Verbunden (DB-Feldverschlüsselung aktiv=%v)", vault.IsEncryptionEnabled())
-	} else {
-		sqlitePath := os.Getenv("AUTOCERT_SQLITE_PATH")
-		if sqlitePath == "" {
-			sqlitePath = filepath.Join(cfg.DataDir, "autocert.db")
-		}
-		sqCtx, sqCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		sqBackend, err := store.NewSQLiteBackend(sqCtx, sqlitePath)
-		sqCancel()
-		if err != nil {
-			log.Fatalf("SQLite Verbindungsfehler (%s): %v", sqlitePath, err)
-		}
-		defer sqBackend.Close()
-
-		attachCtx, attachCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		if err := repo.AttachSQLite(attachCtx, sqBackend, auditLog); err != nil {
-			attachCancel()
-			log.Fatalf("SQLite-Zustandsinitialisierung fehlgeschlagen: %v", err)
-		}
-		attachCancel()
-		log.Printf("[SQLite WAL] Verbunden auf %s (DB-Feldverschlüsselung aktiv=%v)", sqlitePath, vault.IsEncryptionEnabled())
+	// Eingebettetes Pure-Go SQLite (WAL) für Docker und nativen Betrieb auf Windows & Linux.
+	sqlitePath := os.Getenv("AUTOCERT_SQLITE_PATH")
+	if sqlitePath == "" {
+		sqlitePath = filepath.Join(cfg.DataDir, "autocert.db")
 	}
+	sqCtx, sqCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	sqBackend, err := store.NewSQLiteBackend(sqCtx, sqlitePath)
+	sqCancel()
+	if err != nil {
+		log.Fatalf("SQLite Verbindungsfehler (%s): %v", sqlitePath, err)
+	}
+	defer sqBackend.Close()
+
+	attachCtx, attachCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	if err := repo.AttachBackend(attachCtx, sqBackend, "sqlite", auditLog); err != nil {
+		attachCancel()
+		log.Fatalf("SQLite-Zustandsinitialisierung fehlgeschlagen: %v", err)
+	}
+	attachCancel()
+	log.Printf("[SQLite WAL] Verbunden auf %s (DB-Feldverschlüsselung aktiv=%v)", sqlitePath, vault.IsEncryptionEnabled())
 
 	if err := bootstrapInitialAdminAndTenant(cfg, repo, auditLog); err != nil {
 		log.Fatalf("Bootstrap Fehler: %v", err)

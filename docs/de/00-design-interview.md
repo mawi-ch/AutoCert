@@ -66,7 +66,7 @@ Ziel ist eine sauber strukturierte, sichere, modulare, mandantenfähige und umfa
 
 ### 10. Datenhaltung, Verschlüsselung ruhender Schlüssel & Neustarts
 - **Frage:** Wie sollen Datenbank, ruhende Schlüssel (Secrets/CA-Keys) und Neustarts nach Updates gehandhabt werden?
-- **Entscheidung:** **PostgreSQL 17 mit Mandanten-Row-Level-Security (RLS) + AES-256-GCM Envelope Encryption (Auto-Unseal für Sub-CAs/Betrieb, separate Passphrase-Sperre für Root-CAs) + verschlüsselte Auto-Backups.**
+- **Entscheidung:** **Eingebettetes SQLite mit strikter Mandanten-Isolation im Repository + AES-256-GCM Envelope Encryption (Auto-Unseal für Sub-CAs/Betrieb, separate Passphrase-Sperre für Root-CAs) + verschlüsselte Auto-Backups.**
 
 ### 11. Monitoring, Live-Zertifikats-Validierung, Audit & Alarmierung
 - **Frage:** Wie sollen Überwachung, Live-Validierung und Alarmierung ausgestattet sein?

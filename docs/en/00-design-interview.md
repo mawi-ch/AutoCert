@@ -66,7 +66,7 @@ The goal is a cleanly structured, secure, modular, multi-tenant and thoroughly d
 
 ### 10. Data Storage, Encryption of Keys at Rest & Restarts
 - **Question:** How should the database, keys at rest (secrets/CA keys) and restarts after updates be handled?
-- **Decision:** **PostgreSQL 17 with tenant row-level security (RLS) + AES-256-GCM envelope encryption (auto-unseal for sub-CAs/operation, separate passphrase lock for root CAs) + encrypted auto-backups.**
+- **Decision:** **Embedded SQLite with strict tenant isolation in the repository + AES-256-GCM envelope encryption (auto-unseal for sub-CAs/operation, separate passphrase lock for root CAs) + encrypted auto-backups.**
 
 ### 11. Monitoring, Live Certificate Validation, Audit & Alerting
 - **Question:** How should monitoring, live validation and alerting be equipped?

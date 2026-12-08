@@ -22,7 +22,7 @@ Der Docker-Build (`make build`) führt dieselben Prüfungen aus und scheitert be
 | :--- | :--- |
 | `cmd/` | Binaries: `autocert-server`, `autocert-cli`, `autocert-agent` |
 | `internal/api/` | HTTP-Handler je Listener und Fachgebiet (`handlers_*.go`), Middleware, Routen (`routes.go`) |
-| `internal/store/` | Zustand & Persistenz je Entität (`repo_*.go`), Modelle, SQLite/PostgreSQL |
+| `internal/store/` | Zustand & Persistenz je Entität (`repo_*.go`), Modelle, SQLite |
 | `internal/i18n/` | Serverseitig übersetzte Meldungen (Deutsch/Englisch) |
 | `docs/de`, `docs/en` | Dokumentation, identische Dateinamen je Sprache |
 | `web/src/features/` | Oberfläche je Fachgebiet; `app/` gemeinsamer Zustand, `i18n/` Texte, `components/` wiederverwendbare Bausteine |
@@ -69,7 +69,7 @@ The Docker build (`make build`) runs the same checks and fails on violations.
 | :--- | :--- |
 | `cmd/` | Binaries: `autocert-server`, `autocert-cli`, `autocert-agent` |
 | `internal/api/` | HTTP handlers per listener and domain (`handlers_*.go`), middleware, routes (`routes.go`) |
-| `internal/store/` | State & persistence per entity (`repo_*.go`), models, SQLite/PostgreSQL |
+| `internal/store/` | State & persistence per entity (`repo_*.go`), models, SQLite |
 | `internal/i18n/` | Server-side translated messages (German/English) |
 | `docs/de`, `docs/en` | Documentation, identical file names per language |
 | `web/src/features/` | UI per domain; `app/` shared state, `i18n/` texts, `components/` reusable pieces |

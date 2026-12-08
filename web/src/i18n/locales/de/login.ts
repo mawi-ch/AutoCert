@@ -8,5 +8,5 @@ export default {
   signingIn: "Prüfe Anmeldung...",
   signSecurely: "Sicher anmelden",
   isolatedListeners8443: "5 isolierte Listener",
-  postgresql17RlsReady: "Argon2id · MFA · Audit-Kette",
+  securityFeatures: "Argon2id · MFA · Audit-Kette",
 } as const;

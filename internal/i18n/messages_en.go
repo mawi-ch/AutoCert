@@ -96,7 +96,7 @@ var en = map[string]string{
 	"msg.store.job_not_leased":                  "Agent job is not in state 'leased'",
 	"msg.store.endpoint_not_found":              "Monitoring endpoint not found",
 	"msg.store.incident_not_found":              "Incident not found",
-	"msg.store.tenant_access_denied":            "access denied: tenant isolation (RLS) violated",
+	"msg.store.tenant_access_denied":            "access denied: tenant isolation violated",
 	"msg.auth.invalid_credentials":              "invalid credentials",
 	"msg.auth.mfa_check_failed":                 "MFA verification failed",
 	"msg.auth.mfa_code_invalid":                 "invalid or missing MFA/TOTP code",

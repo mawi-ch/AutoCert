@@ -43,7 +43,7 @@ web-build: ## Web-UI bauen (schreibt nach internal/ui/dist)
 build: ## Docker-Image bauen (führt alle Tests im Build aus)
 	$(COMPOSE) build autocert-server
 
-up: ## Stack starten (SQLite; PostgreSQL per COMPOSE_PROFILES=postgres)
+up: ## Stack starten (Server mit eingebettetem SQLite)
 	$(COMPOSE) up -d --build
 
 docker-go: ## Go-Prüfungen im Container (gofmt, vet, staticcheck, Tests)

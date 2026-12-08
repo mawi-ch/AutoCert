@@ -102,7 +102,7 @@ export function SystemSecurityTab() {
               <Unlock className="w-5 h-5 text-amber-400" />
             )}
             <h3 className="text-lg font-bold">
-              {t("system.postgresqlFieldEncryption")}{" "}
+              {t("system.dbFieldEncryption")}{" "}
               {sys?.db_encryption_enabled ? t("system.aes256GcmEnvelope") : t("system.offPlaintextDb")}
             </h3>
           </div>

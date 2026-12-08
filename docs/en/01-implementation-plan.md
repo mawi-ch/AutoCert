@@ -8,7 +8,7 @@ It combines five core areas in one low-maintenance architecture:
 1. **Public ACME manager (outbound only):** Obtains FQDN and wildcard certificates from Let's Encrypt, ZeroSSL, Google Trust Services or commercial enterprise CAs (via ACME + EAB) exclusively over outbound connections using the **DNS-01 challenge** (including secure **CNAME delegation** to isolated challenge zones).
 2. **Internal enterprise PKI & internal ACME server:** Integrated two-tier PKI (own root CA with offline/passphrase lock + issuing sub-CAs) and support as a sub-CA under an existing corporate root CA (e.g. Microsoft AD CS via CSR). Provides an **RFC 8555-compliant internal ACME server** with FQDN/IP-bound **EAB policies** (usable without port 80) and a **CRL & OCSP service** (DER, PEM, JSON/CSV) with automatic push via SFTP/SCP, S3/Blob, webhook/REST, SMB and **Active Directory LDAP CDP**.
 3. **Hybrid deployment engine & site relay for customer networks:** Distributes certificates either **agentless** (REST API / SSH / WinRM-JEA) or through the lean **`autocert-agent`** (Windows & Linux). The agent protects tier-0 systems (Windows DCs, Exchange, NPS, RDS) from centrally stored admin credentials and, in remote tenant networks without VPN, doubles as a **site relay** for local appliances (FortiGate, FortiMail, FortiPAM, Citrix NetScaler, NGINX/Apache), local CRL distribution and local TLS checks.
-4. **Secure multi-tenant administration (web UI & CLI):** Strict **listener separation**, PostgreSQL **row-level security (RLS)** per tenant, authentication locally (Argon2id + TOTP MFA), via **Active Directory (LDAPS)** and **Microsoft Entra ID (OIDC)**, protected by IP allow-lists, rate limiting and brute-force defence.
+4. **Secure multi-tenant administration (web UI & CLI):** Strict **listener separation**, strict **tenant isolation** (every access carries an `AccessScope`), authentication locally (Argon2id + TOTP MFA), via **Active Directory (LDAPS)** and **Microsoft Entra ID (OIDC)**, protected by IP allow-lists, rate limiting and brute-force defence.
 5. **Live validation, audit & monitoring:** Active port scanner (HTTPS, LDAPS, SMTP/STARTTLS, IMAPS, RDP) with expected/actual thumbprint comparison, tamper-evident hash-chained audit log, alerting (SMTP/M365, Teams/webhook, syslog/CEF, state-based PSA/ticket webhooks) and monitoring endpoints for **PRTG, Checkmk, Zabbix and Prometheus**.
 
 ---
@@ -51,7 +51,7 @@ flowchart TB
             P8080["Port 8080: Read-only HTTP CRL & OCSP responder"]
             Engine["Core engine: scheduler, PKI/CA, crypto vault, scanner, alerting"]
         end
-        PG[("PostgreSQL 17 (row-level security per tenant)")]
+        PG[("SQLite (embedded, tenant isolation)")]
         Backup["Encrypted backup store (local / S3 / SFTP / SMB)"]
     end
 
@@ -125,7 +125,7 @@ AutoCert/
 ├── internal/
 │   ├── config/                 # Typed configuration, env/secret loader, validation
 │   ├── crypto/                 # Envelope encryption (KEK/DEK), Argon2id, Ed25519 update signing, CSR/X509
-│   ├── store/                  # PostgreSQL 17 / SQLite adapter, migrations, tenant RLS transaction wrapper
+│   ├── store/                  # State & persistence (SQLite via StateBackend), tenant scope
 │   ├── audit/                  # Tamper-evident SHA-256 hash-chain audit log & syslog/CEF forwarder
 │   ├── auth/                   # Local + TOTP, AD (LDAPS), Entra ID (OIDC), RBAC, IP ACL, rate limiter, sessions
 │   ├── acmeclient/             # Public ACME client (Let's Encrypt, ZeroSSL, EAB) + DNS-01 & CNAME delegation

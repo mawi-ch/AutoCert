@@ -6,7 +6,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/crypto"
 )
 
-// SetDatabaseEncryptionMode schaltet die PostgreSQL-Feldverschlüsselung live ein (AES-256-GCM, v=1)
+// SetDatabaseEncryptionMode schaltet die Datenbank-Feldverschlüsselung live ein (AES-256-GCM, v=1)
 // oder aus (Klartext, v=0) und migriert sämtliche vorhandenen Geheimnisse verlustfrei!
 func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncryption bool) (int, error) {
 	if !scope.IsSuperAdmin {

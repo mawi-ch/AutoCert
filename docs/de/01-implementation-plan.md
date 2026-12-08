@@ -8,7 +8,7 @@ Die Lösung vereint fünf Kernbereiche in einer wartungsarmen Architektur:
 1. **Öffentlicher ACME-Manager (Outbound-Only):** Bezieht FQDN- und Wildcard-Zertifikate von Let's Encrypt, ZeroSSL, Google Trust Services oder kommerziellen Enterprise-CAs (via ACME + EAB) ausschliesslich über ausgehende Verbindungen mittels **DNS-01 Challenge** (inkl. sicherer **CNAME-Delegation** auf isolierte Challenge-Zonen).
 2. **Interne Enterprise-PKI & Interner ACME-Server:** Integrierte 2-stufige PKI (eigene Root-CA mit Offline-/Passphrase-Sperre + Issuing Sub-CAs) sowie Unterstützung als Sub-CA unter einer bestehenden Unternehmens-Root-CA (z. B. Microsoft AD CS via CSR). Bietet einen **RFC-8555-konformen internen ACME-Server** mit FQDN-/IP-gebundenen **EAB-Policies** (auch ohne Port 80 nutzbar) sowie einen **CRL- & OCSP-Dienst** (DER, PEM, JSON/CSV) inkl. automatischem Push via SFTP/SCP, S3/Blob, Webhook/REST, SMB und **Active Directory LDAP-CDP**.
 3. **Hybride Deployment-Engine & Site-Relay für Kundennetze:** Verteilt Zertifikate wahlweise **agentless** (REST-API / SSH / WinRM-JEA) oder über den schlanken **`autocert-agent`** (Windows & Linux). Der Agent schützt Tier-0-Systeme (Windows DCs, Exchange, NPS, RDS) vor zentral gespeicherten Admin-Zugangsdaten und fungiert in entfernten Mandantennetzen ohne VPN gleichzeitig als **Site-Relay** für lokale Appliances (FortiGate, FortiMail, FortiPAM, Citrix NetScaler, NGINX/Apache), lokale CRL-Verteilung und lokale TLS-Checks.
-4. **Sichere Multi-Tenant-Administration (Web-UI & CLI):** Strikte **Listener-Trennung**, PostgreSQL **Row-Level Security (RLS)** pro Mandant, Authentifizierung lokal (Argon2id + TOTP/WebAuthn MFA), via **Active Directory (LDAPS)** und **Microsoft Entra ID (OIDC)**, geschützt durch IP-Allowlists und Rate-Limiting/Bruteforce-Abwehr.
+4. **Sichere Multi-Tenant-Administration (Web-UI & CLI):** Strikte **Listener-Trennung**, strikte **Mandanten-Isolation** (jeder Zugriff mit `AccessScope`), Authentifizierung lokal (Argon2id + TOTP/WebAuthn MFA), via **Active Directory (LDAPS)** und **Microsoft Entra ID (OIDC)**, geschützt durch IP-Allowlists und Rate-Limiting/Bruteforce-Abwehr.
 5. **Live-Validierung, Audit & Monitoring:** Aktiver Port-Scanner (HTTPS, LDAPS, SMTP/STARTTLS, IMAPS, RDP) mit Soll/Ist-Thumbprint-Abgleich, manipulationssicheres Hash-verkettetes Audit-Log, Alarmierung (SMTP/M365, Teams/Webhook, Syslog/CEF, zustandsbasierte PSA-/Ticket-Webhooks) sowie Monitoring-Endpunkte für **PRTG, Checkmk, Zabbix und Prometheus**.
 
 ---
@@ -51,7 +51,7 @@ flowchart TB
             P8080["Port 8080: Read-Only HTTP CRL & OCSP Responder"]
             Engine["Core Engine: Scheduler, PKI/CA, Crypto-Vault, Scanner, Alerting"]
         end
-        PG[("PostgreSQL 17 (Row-Level Security pro Mandant)")]
+        PG[("SQLite (eingebettet, Mandanten-Isolation)")]
         Backup["Verschlüsselter Backup-Store (Lokal / S3 / SFTP / SMB)"]
     end
 
@@ -125,7 +125,7 @@ AutoCert/
 ├── internal/
 │   ├── config/                 # Typisierte Konfiguration, Env/Secret-Loader, Validierung
 │   ├── crypto/                 # Envelope Encryption (KEK/DEK), Argon2id, Ed25519 Update-Signierung, CSR/X509
-│   ├── store/                  # PostgreSQL 17 Adapter, Migrationen, Tenant-RLS-Transaktionswrapper
+│   ├── store/                  # Zustand & Persistenz (SQLite via StateBackend), Mandanten-Scope
 │   ├── audit/                  # Manipulationssicheres SHA-256 Hash-Chain Audit-Log & Syslog/CEF Forwarder
 │   ├── auth/                   # Lokal + TOTP/WebAuthn, AD (LDAPS), Entra ID (OIDC), RBAC, IP-ACL, Rate-Limiter
 │   ├── acmeclient/             # Public ACME Client (Let's Encrypt, ZeroSSL, EAB) + DNS-01 & CNAME-Delegation

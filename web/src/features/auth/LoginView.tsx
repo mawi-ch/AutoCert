@@ -131,7 +131,7 @@ export function LoginView() {
 
         <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
           <span>{t("login.isolatedListeners8443")}</span>
-          <span>{t("login.postgresql17RlsReady")}</span>
+          <span>{t("login.securityFeatures")}</span>
         </div>
       </div>
       {toasts.length > 0 && (

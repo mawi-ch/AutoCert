@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
-- **PostgreSQL is optional in Docker Compose (action required):** the embedded SQLite database is now the default. Existing PostgreSQL installations must add `COMPOSE_PROFILES=postgres` to `.env` before updating. `autocert-update.sh` backs up via `pg_dump` or as a copy of `/data`, depending on the database.
+- **Database: embedded SQLite only.** Docker Compose starts only the server; data lives in the `autocert_data` volume. Another backend can be added later through the `StateBackend` interface. `autocert-update.sh` backs up `/data` encrypted before updating.
 
 ---
 
@@ -155,7 +155,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.2.0-alpha] – 2026-12-01
 ### Added
-- React 19 + Tailwind CSS v4 embedded WebGUI, PostgreSQL 17 persistence with toggleable AES-256-GCM field encryption (`v=1` / `v=0`), password change, and offline TOTP MFA QR setup.
+- React 19 + Tailwind CSS v4 embedded WebGUI, persistence with toggleable AES-256-GCM field encryption (`v=1` / `v=0`), password change, and offline TOTP MFA QR setup.
 
 ## [0.1.0-alpha] – 2026-12-01
 ### Added

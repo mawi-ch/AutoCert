@@ -21,18 +21,12 @@ encrypt_to() {
 }
 
 echo "[1/4] Erstelle verschlüsseltes Datenbank-Vorab-Backup (${BACKUP_BASE}.*)..."
-# Die DATABASE_URL entscheidet (nicht das Compose-Profil), damit nie die falsche Datenbank gesichert wird.
-if grep -qE '^AUTOCERT_DATABASE_URL=.+' "${ENV_FILE}"; then
-  "${DC[@]}" exec -T postgres \
-    pg_dump -U "${POSTGRES_USER:-autocert}" "${POSTGRES_DB:-autocert}" | encrypt_to "${BACKUP_BASE}.sql.gpg"
-else
-  # SQLite: Server kurz anhalten, damit Datenbank und WAL konsistent sind; danach in jedem Fall wieder starten.
-  "${DC[@]}" stop autocert-server
-  trap '"${DC[@]}" start autocert-server' EXIT
-  "${DC[@]}" cp autocert-server:/data - | encrypt_to "${BACKUP_BASE}.data.tar.gpg"
-  "${DC[@]}" start autocert-server
-  trap - EXIT
-fi
+# SQLite: Server kurz anhalten, damit Datenbank und WAL konsistent sind; danach in jedem Fall wieder starten.
+"${DC[@]}" stop autocert-server
+trap '"${DC[@]}" start autocert-server' EXIT
+"${DC[@]}" cp autocert-server:/data - | encrypt_to "${BACKUP_BASE}.data.tar.gpg"
+"${DC[@]}" start autocert-server
+trap - EXIT
 
 PREV_IMAGE_ID="$(docker inspect --format='{{.Image}}' autocert-autocert-server-1 2>/dev/null || true)"
 

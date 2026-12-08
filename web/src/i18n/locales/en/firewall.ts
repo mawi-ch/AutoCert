@@ -18,7 +18,7 @@ const firewall: Messages["firewall"] = {
   crlOcspClients: "CRL / OCSP Clients",
   moduleDisabled: "Module disabled",
   offModular: "OFF (Modular)",
-  tenantRlsSha256: "Tenant RLS · SHA-256 Audit",
+  tenantIsolationAudit: "Tenant isolation · SHA-256 audit",
   internetOutboundOnly443: "Internet (Outbound Only :443)",
   publicAcmeCasLet: "• Public ACME CAs (Let's Encrypt, …)",
   targetsMonitoring: "Targets & Monitoring",

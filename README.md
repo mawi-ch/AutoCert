@@ -15,7 +15,7 @@
 - **Integrierte 2-stufige Enterprise-PKI, Tresor & Sperrlisten:** Eigene Root-CA (per Argon2id-Passphrase *Offline-at-Rest* gesperrt) + Issuing Sub-CAs – oder Sub-CA unter Microsoft AD CS / Offline-Root per CSR. Zertifikats-Tresor mit auditiertem PKCS#12/PEM-Export, Import, **RFC-8555 Interner ACME-Server** mit EAB-Policies, **CRL & OCSP** inkl. 5 Push-Publishern (AD LDAP-CDP, SMB, SFTP/SCP, S3/Blob, REST-Webhook).
 - **Alle On-Prem-Zielsysteme & Kunden-Site-Relay:** Agentless Push (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache, Proxmox, VMware, Palo Alto, HAProxy, Kemp, Sophos, Synology, F5, WinRM-JEA, Webhook) und der **mTLS-gesicherte `autocert-agent`** (Windows & Linux) für DCs, Exchange, NPS, RDS, IIS sowie Site-Relay für entfernte Kundennetze ohne VPN.
 - **Sicherheit:** Argon2id + TOTP-MFA mit Recovery-Codes und Passwortrichtlinie, Active Directory (LDAPS) & Entra ID (OIDC), widerrufbare Sitzungen (Idle-Timeout, `token_version`), granulares RBAC (inkl. getrennter Berechtigung für den Schlüssel-Export), Rate-Limiting und Bruteforce-Schutz, IP-Allowlist je Listener, **SHA-256-Hashketten-Audit-Log mit HMAC**, versiegelte Geheimnisse (AES-256-GCM Envelope Encryption, schaltbar).
-- **Betrieb:** React-19/Tailwind-WebGUI (Deutsch/Englisch, Dark/Light) per `embed.FS` im Go-Binary, PostgreSQL 17 (RLS) **oder** eingebettetes SQLite für den Einzelserver-Betrieb ohne Docker, Monitoring für PRTG / Checkmk / Prometheus und PSA-Tickets.
+- **Betrieb:** React-19/Tailwind-WebGUI (Deutsch/Englisch, Dark/Light) per `embed.FS` im Go-Binary, eingebettetes SQLite (kein externer Datenbankserver, auch ohne Docker), Monitoring für PRTG / Checkmk / Prometheus und PSA-Tickets.
 
 ### Listener
 
@@ -38,7 +38,7 @@ cd AutoCert
 mkdir -p secrets data backups
 openssl rand -hex 32 > secrets/autocert_master_key
 chmod 600 secrets/autocert_master_key
-cp .env.example .env            # anpassen (Standard: SQLite, PostgreSQL optional)
+cp .env.example .env            # anpassen
 
 docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
 ```

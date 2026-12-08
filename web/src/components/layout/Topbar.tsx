@@ -52,10 +52,10 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }
         </label>
 
         <div className="hidden xl:flex items-center gap-2">
-          {(sys?.postgres_connected || sys?.storage_backend === "sqlite") && (
+          {sys?.storage_backend === "sqlite" && (
             <span className={`${chip} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30`}>
               <Database className="w-3.5 h-3.5" aria-hidden="true" />
-              {sys?.postgres_connected ? "PostgreSQL" : "SQLite"}
+              SQLite
             </span>
           )}
           {sys?.db_encryption_enabled ? (

@@ -178,8 +178,8 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
             <text x="378" y="165" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-mono">:8446 Agent · :8445 Win-CA · :8080 CRL</text>
 
             <rect x="366" y="192" width="228" height="54" rx="10" className="fill-emerald-500/10 stroke-emerald-500/50" />
-            <text x="378" y="214" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-semibold">PostgreSQL 17 + Envelope Vault</text>
-            <text x="378" y="232" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{t("firewall.tenantRlsSha256")}</text>
+            <text x="378" y="214" className="fill-emerald-800 dark:fill-emerald-300 text-[11px] font-semibold">SQLite + Envelope Vault</text>
+            <text x="378" y="232" className="fill-slate-600 dark:fill-slate-400 text-[10px]">{t("firewall.tenantIsolationAudit")}</text>
 
             {/* Zone 3: Internet / Public */}
             <rect x="714" y="24" width="250" height="114" rx="16" className={matrix?.public_acme_enabled !== false ? "fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/60" : "fill-slate-200/50 dark:fill-slate-900/50 stroke-slate-400/50"} strokeWidth="1.5" strokeDasharray={matrix?.public_acme_enabled !== false ? "" : "5 4"} />

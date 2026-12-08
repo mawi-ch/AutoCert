@@ -22,12 +22,12 @@ const (
 	NonceSize = 12 // GCM Standard Nonce
 	SaltSize  = 16
 
-	BlobVersionPlaintext = 0 // Klartext in PostgreSQL (wenn DB-Feldverschlüsselung deaktiviert ist)
+	BlobVersionPlaintext = 0 // Klartext in der Datenbank (wenn DB-Feldverschlüsselung deaktiviert ist)
 	BlobVersionAES256GCM = 1 // AES-256-GCM Envelope Encryption mit Tenant-DEK & AAD
 )
 
 // EnvelopeVault implementiert zweistufige AES-256-GCM Envelope Encryption (v=1)
-// sowie einen optional schaltbaren Klartext-Modus (v=0) für PostgreSQL inkl. verlustfreier Live-Migration.
+// sowie einen optional schaltbaren Klartext-Modus (v=0) für die Datenbank inkl. verlustfreier Live-Migration.
 type EnvelopeVault struct {
 	mu                sync.RWMutex
 	masterKEK         []byte

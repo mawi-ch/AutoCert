@@ -14,7 +14,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// StateBackend abstrahiert die persistente Speicherung zwischen PostgreSQL 17 und eingebettetem Pure-Go SQLite.
+// StateBackend abstrahiert die persistente Speicherung (heute nur SQLite).
+// Ein weiteres Backend implementiert dieses Interface und wird in cmd/autocert-server/main.go per AttachBackend angehängt.
 type StateBackend interface {
 	LoadState(ctx context.Context) (rawState []byte, rawAudit []byte, encEnabled *bool, found bool, err error)
 	SaveState(ctx context.Context, encryptionEnabled bool, state *persistedState, auditEntries []audit.Entry) error

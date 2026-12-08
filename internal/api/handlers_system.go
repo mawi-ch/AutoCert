@@ -17,7 +17,6 @@ func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, clai
 		"version":               version.Version,
 		"stage":                 version.Stage,
 		"db_encryption_enabled": p.Vault.IsEncryptionEnabled(),
-		"postgres_connected":    p.Repo.HasPostgres(),
 		"storage_backend":       p.Repo.StorageBackend(),
 		"is_superadmin":         claims.GlobalRole == "GlobalSuperAdmin",
 		"modules": map[string]bool{
@@ -216,7 +215,7 @@ func (p *Platform) handleToggleDBEncryption(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	p.Audit.Record("", claims.Username, r.RemoteAddr, "system.db_encryption_toggled", "system", "postgres_encryption", map[string]any{
+	p.Audit.Record("", claims.Username, r.RemoteAddr, "system.db_encryption_toggled", "system", "db_encryption", map[string]any{
 		"enabled":          req.Enabled,
 		"migrated_secrets": migratedCount,
 	})

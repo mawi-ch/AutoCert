@@ -26,7 +26,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
 
 ## 3. Quick Start with Docker Compose
 
-1. Create `.env` from `.env.example` (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). The embedded SQLite database is the default; for PostgreSQL 17 set `COMPOSE_PROFILES=postgres`, `POSTGRES_PASSWORD` and `AUTOCERT_DATABASE_URL` in `.env`.
+1. Create `.env` from `.env.example` (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). Data is stored in an embedded SQLite database in the `autocert_data` volume.
 2. Generate the 32-byte master KEK: `openssl rand -hex 32 > secrets/autocert_master_key && chmod 600 secrets/autocert_master_key`.
 3. Start the hardened stack (`distroless/static-debian12:nonroot`, read-only root file system, `cap_drop: ALL`):
    ```bash
@@ -38,7 +38,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
 
 ## 4. Toggleable Field Encryption
 
-AutoCert stores all data transactionally (PostgreSQL 17 or embedded SQLite) and supports two selectable storage modes for secrets (private keys, tenant DEKs, DNS/appliance API tokens):
+AutoCert stores all data transactionally in embedded SQLite and supports two selectable storage modes for secrets (private keys, tenant DEKs, DNS/appliance API tokens):
 
 1. **Enabled (`AUTOCERT_DB_ENCRYPTION_ENABLED=true`, default `v=1`):**
    - Two-tier **AES-256-GCM envelope encryption** (a dedicated `DEK` per tenant, protected by the master `KEK` in `/run/secrets/autocert_master_key`, bound via GCM `AAD`).
@@ -61,19 +61,19 @@ AutoCert stores all data transactionally (PostgreSQL 17 or embedded SQLite) and 
 
 ## 6. Native Operation without Docker (Pure-Go SQLite on Linux & Windows)
 
-For single-server deployments AutoCert needs **no Docker and no external database server**. When `AUTOCERT_DATABASE_URL` is empty, AutoCert automatically uses an embedded **pure-Go SQLite database (WAL mode)** at `data/autocert.db` (override via `AUTOCERT_SQLITE_PATH`) and loads a `.env` file from the working or binary directory.
+For single-server deployments AutoCert needs **no Docker and no external database server**. AutoCert uses an embedded **pure-Go SQLite database (WAL mode)** at `data/autocert.db` (override via `AUTOCERT_SQLITE_PATH`) and loads a `.env` file from the working or binary directory.
 
 ### Linux (systemd service)
 1. Copy the binary (`autocert-server`) and `deploy/systemd/autocert.service` to `/opt/autocert/`.
 2. Create a service user and harden directory permissions:
    `sudo useradd -r -s /usr/sbin/nologin autocert && sudo chown -R autocert:autocert /opt/autocert`
-3. Place `.env` in `/opt/autocert/.env` (leave `AUTOCERT_DATABASE_URL` empty for SQLite).
+3. Place `.env` in `/opt/autocert/.env`.
 4. Enable the service:
    `sudo cp deploy/systemd/autocert.service /etc/systemd/system/ && sudo systemctl enable --now autocert`
 
 ### Windows Server (native Windows service)
 0. Get the binaries: build them with `make dist-windows` (needs Docker and `make`, i.e. Linux, macOS or WSL; result in `dist/` with `SHA256SUMS.txt`) or take them from the GitHub release of a version tag (built by `.github/workflows/release.yml`, unsigned – verify the checksum; Windows SmartScreen will warn).
-1. Put `autocert-server.exe` (rename the release file `autocert-server-windows-amd64.exe` to this) and `.env` into a protected folder (e.g. `C:\Program Files\AutoCert\`; leave `AUTOCERT_DATABASE_URL` empty for SQLite).
+1. Put `autocert-server.exe` (rename the release file `autocert-server-windows-amd64.exe` to this) and `.env` into a protected folder (e.g. `C:\Program Files\AutoCert\`).
 2. Install and start as administrator:
    - `autocert-server.exe --service install`
    - `sc start AutoCert`

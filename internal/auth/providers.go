@@ -107,7 +107,7 @@ func (c *SessionClaims) HasPermission(targetTenantID string, perm Permission) bo
 	}
 }
 
-// Scope wandelt SessionClaims in einen verbindlichen Datenbank-RLS-AccessScope um.
+// Scope wandelt SessionClaims in einen verbindlichen Mandanten-AccessScope um.
 func (c *SessionClaims) Scope(requestedTenantID string) store.AccessScope {
 	isSuper := c.GlobalRole == "GlobalSuperAdmin"
 	effectiveTenant := c.TenantID

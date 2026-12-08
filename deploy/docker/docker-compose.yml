@@ -1,46 +1,12 @@
 name: autocert
 
 services:
-  # Optional: nur mit COMPOSE_PROFILES=postgres (in .env); ohne nutzt der Server SQLite in autocert_data
-  postgres:
-    profiles: [postgres]
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-autocert}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_DB: ${POSTGRES_DB:-autocert}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ../../internal/store/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
-    networks:
-      - backend_isolated
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-autocert} -d ${POSTGRES_DB:-autocert}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   autocert-server:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
     image: autocert/server:latest
     restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
     env_file:
       - ../../.env
     environment:
@@ -67,7 +33,6 @@ services:
     cap_drop:
       - ALL
     networks:
-      - backend_isolated
       - egress_net
 
 secrets:
@@ -75,12 +40,9 @@ secrets:
     file: ../../secrets/autocert_master_key
 
 volumes:
-  postgres_data:
   autocert_data:
   autocert_backups:
 
 networks:
-  backend_isolated:
-    internal: true
   egress_net:
     driver: bridge

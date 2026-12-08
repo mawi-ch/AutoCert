@@ -10,27 +10,25 @@ The machine-readable **CycloneDX 1.5 SBOM** for vulnerability scanners (e.g. Dep
 
 ## 1. Go Backend Dependencies (runtime in `autocert-server`, `autocert-cli`, `autocert-agent`)
 
-| Component (`go.mod`) | Version | License | Purpose in AutoCert |
-| :--- | :--- | :--- | :--- |
-| **Go standard library** | `1.26.x` | `BSD-3-Clause` | AES-256-GCM, ECDSA/RSA/Ed25519, X.509 PKI, RFC 5280 CRL, RFC 6960 OCSP, TLS 1.2/1.3, HTTP/HTTPS |
-| `github.com/jackc/pgx/v5` | `v5.13.0` | `MIT` | Official pure-Go PostgreSQL 17 driver & transaction pool (including row-level security) |
-| `modernc.org/sqlite` | `v1.64.0` | `BSD-3-Clause` | Embedded pure-Go SQLite for single-server operation |
-| `golang.org/x/crypto` | `v0.59.0` | `BSD-3-Clause` | `Argon2id` memory-hard password and root CA passphrase derivation |
-| `software.sslmate.com/src/go-pkcs12` | `v0.7.4` | `BSD-2-Clause` | Password-protected PKCS#12 (`.pfx` / `.p12`) export & certificate import |
+| Component (`go.mod`) | License | Purpose in AutoCert |
+| :--- | :--- | :--- |
+| **Go standard library** | `BSD-3-Clause` | AES-256-GCM, ECDSA/RSA/Ed25519, X.509 PKI, RFC 5280 CRL, RFC 6960 OCSP, TLS 1.2/1.3, HTTP/HTTPS |
+| `modernc.org/sqlite` | `BSD-3-Clause` | Embedded pure-Go SQLite for single-server operation |
+| `golang.org/x/crypto` | `BSD-3-Clause` | `Argon2id` memory-hard password and root CA passphrase derivation |
+| `software.sslmate.com/src/go-pkcs12` | `BSD-2-Clause` | Password-protected PKCS#12 (`.pfx` / `.p12`) export & certificate import |
 
-*(Transitive sub-packages of `pgx/v5` and `go-pkcs12`: `jackc/puddle/v2` MIT, `jackc/pgpassfile` MIT, `jackc/pgservicefile` MIT, `golang.org/x/sync` BSD-3-Clause, `golang.org/x/text` BSD-3-Clause).*
 
 ---
 
 ## 2. Web UI Dependencies (`web/package.json` – purely static browser bundle)
 
-| Package | Version | License | Type | Purpose |
-| :--- | :--- | :--- | :--- | :--- |
-| `react` & `react-dom` | `19.0.0` | `MIT` | Static UI asset | Component rendering in the browser |
-| `lucide-react` | `^0.475.0` | `ISC` | Static UI asset | Vector icons (SVG) without external font/CDN dependency |
-| `qrcode` | `^1.5.4` | `MIT` | Static UI asset | Local offline generation of the TOTP MFA QR code in the browser |
-| `tailwindcss` & `@tailwindcss/vite` | `^4.0.9` | `MIT` | Build stage only | Generates the static CSS during the Docker build |
-| `typescript` & `vite` | `5.7.x` / `6.x` | `Apache-2.0` / `MIT` | Build stage only | Type-safe compilation & bundling (not part of the runtime image) |
+| Package | License | Type | Purpose |
+| :--- | :--- | :--- | :--- |
+| `react` & `react-dom` | `MIT` | Static UI asset | Component rendering in the browser |
+| `lucide-react` | `ISC` | Static UI asset | Vector icons (SVG) without external font/CDN dependency |
+| `qrcode` | `MIT` | Static UI asset | Local offline generation of the TOTP MFA QR code in the browser |
+| `tailwindcss` & `@tailwindcss/vite` | `MIT` | Build stage only | Generates the static CSS during the Docker build |
+| `typescript` & `vite` | `Apache-2.0` / `MIT` | Build stage only | Type-safe compilation & bundling (not part of the runtime image) |
 
 ---
 
@@ -39,7 +37,6 @@ The machine-readable **CycloneDX 1.5 SBOM** for vulnerability scanners (e.g. Dep
 | Image | Role | Hardening features |
 | :--- | :--- | :--- |
 | `gcr.io/distroless/static-debian12:nonroot` | **Production runtime** (`autocert-server`) | Runs as `UID 65532`, `read_only: true`, `cap_drop: [ALL]`, no shell (`/bin/sh` deliberately missing) |
-| `postgres:17-alpine` | **Database** (`postgres`) | Isolated `internal: true` Docker backend network, no host port exposure |
 | `golang:1.26-alpine` & `node:22-alpine` | **Multi-stage build only** | Discarded after the image build |
 
 ---

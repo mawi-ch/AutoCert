@@ -20,8 +20,8 @@ import (
 
 var validSlugRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 
-// Repository bietet mandantenisolierten Zugriff auf alle Domänenobjekte mit produktiver
-// PostgreSQL-17-Persistenz (sowie optionalem Datei-Fallback für isolierte Unit-Tests).
+// Repository bietet mandantenisolierten Zugriff auf alle Domänenobjekte mit dauerhafter
+// Speicherung über ein StateBackend (sowie optionalem Datei-Fallback für isolierte Unit-Tests).
 type Repository struct {
 	mu          sync.RWMutex
 	vault       *crypto.EnvelopeVault
@@ -134,17 +134,8 @@ func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, er
 	return r, nil
 }
 
-// AttachPostgres aktiviert die dauerhafte PostgreSQL-17-Speicherung und lädt vorhandene Daten + Audit-Kette.
-func (r *Repository) AttachPostgres(ctx context.Context, pg *PostgresBackend, auditLog *audit.Logger) error {
-	return r.attachBackend(ctx, pg, "postgres", auditLog)
-}
-
-// AttachSQLite aktiviert die eingebettete Pure-Go-SQLite-Speicherung (ideal für nativen Windows-/Linux-Betrieb).
-func (r *Repository) AttachSQLite(ctx context.Context, sq *SQLiteBackend, auditLog *audit.Logger) error {
-	return r.attachBackend(ctx, sq, "sqlite", auditLog)
-}
-
-func (r *Repository) attachBackend(ctx context.Context, b StateBackend, kind string, auditLog *audit.Logger) error {
+// AttachBackend aktiviert die dauerhafte Speicherung (kind z. B. "sqlite") und lädt vorhandene Daten + Audit-Kette.
+func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind string, auditLog *audit.Logger) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.backend = b
@@ -177,12 +168,6 @@ func (r *Repository) attachBackend(ctx context.Context, b StateBackend, kind str
 	return nil
 }
 
-func (r *Repository) HasPostgres() bool {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.backendType == "postgres"
-}
-
 func (r *Repository) StorageBackend() string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -195,7 +180,7 @@ func (r *Repository) StorageBackend() string {
 	return "memory"
 }
 
-// SyncAudit speichert neu hinzugekommene Audit-Einträge dauerhaft in PostgreSQL.
+// SyncAudit speichert neu hinzugekommene Audit-Einträge dauerhaft im Backend.
 func (r *Repository) SyncAudit() {
 	r.mu.Lock()
 	defer r.mu.Unlock()

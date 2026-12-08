@@ -10,7 +10,7 @@ const login: Messages["login"] = {
   signingIn: "Signing in...",
   signSecurely: "Sign In Securely",
   isolatedListeners8443: "5 isolated listeners",
-  postgresql17RlsReady: "Argon2id · MFA · audit chain",
+  securityFeatures: "Argon2id · MFA · audit chain",
 };
 
 export default login;

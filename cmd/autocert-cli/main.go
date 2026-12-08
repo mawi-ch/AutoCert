@@ -158,7 +158,7 @@ func printUsage() {
 Befehle:
   login <user> <pass> [totp]          Anmelden & Bearer-Token abrufen
   tenants                             Alle berechtigten Mandanten auflisten
-  create-tenant <slug> <name> <mail>  Neuen isolierten Mandanten (eigener DEK + RLS) anlegen
+  create-tenant <slug> <name> <mail>  Neuen isolierten Mandanten (eigener DEK, isoliert) anlegen
   cas                                 Interne Root- & Issuing Sub-CAs anzeigen
   certs                               Verwaltete Zertifikate anzeigen
   revoke <cert-id>                    Zertifikat widerrufen & sofortigen CRL-Push auslösen

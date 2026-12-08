@@ -95,7 +95,7 @@ export function TenantsView() {
             disabled={busy}
             className="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold text-sm cursor-pointer"
           >
-            {t("tenants.createTenantPostgresql")}
+            {t("tenants.createTenantNow")}
           </button>
         </form>
       </div>

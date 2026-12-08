@@ -16,7 +16,7 @@ export default {
   crlOcspClients: "CRL / OCSP Abrufer",
   moduleDisabled: "Modul deaktiviert",
   offModular: "AUS (Modular)",
-  tenantRlsSha256: "Mandanten-RLS · SHA-256 Audit",
+  tenantIsolationAudit: "Mandanten-Isolation · SHA-256 Audit",
   internetOutboundOnly443: "Internet (Nur Ausgehend :443)",
   publicAcmeCasLet: "• Öffentliche ACME-CAs (Let's Encrypt, …)",
   targetsMonitoring: "Zielsysteme & Monitoring",

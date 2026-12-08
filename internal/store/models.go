@@ -289,7 +289,7 @@ type ADEnrollmentConfig struct {
 	UpdatedAt             time.Time `json:"updated_at"`
 }
 
-// SystemRuntimeSettings speichert schaltbare PKI-Module, Listener-Ports und Betriebsparameter in PostgreSQL.
+// SystemRuntimeSettings speichert schaltbare PKI-Module, Listener-Ports und Betriebsparameter in der Datenbank.
 type SystemRuntimeSettings struct {
 	PublicACMEEnabled        bool      `json:"public_acme_enabled"`
 	InternalPKIEnabled       bool      `json:"internal_pki_enabled"`

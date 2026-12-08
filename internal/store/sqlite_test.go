@@ -29,8 +29,8 @@ func TestSQLiteBackendPersistenceAndAudit(t *testing.T) {
 		t.Fatalf("repo: %v", err)
 	}
 	auditLog := audit.NewLogger("", "")
-	if err := repo.AttachSQLite(ctx, sq, auditLog); err != nil {
-		t.Fatalf("AttachSQLite: %v", err)
+	if err := repo.AttachBackend(ctx, sq, "sqlite", auditLog); err != nil {
+		t.Fatalf("AttachBackend: %v", err)
 	}
 	if repo.StorageBackend() != "sqlite" {
 		t.Fatalf("erwartete sqlite backend, bekam %q", repo.StorageBackend())
@@ -55,8 +55,8 @@ func TestSQLiteBackendPersistenceAndAudit(t *testing.T) {
 		t.Fatalf("repo2: %v", err)
 	}
 	auditLog2 := audit.NewLogger("", "")
-	if err := repo2.AttachSQLite(ctx, sq2, auditLog2); err != nil {
-		t.Fatalf("AttachSQLite reload: %v", err)
+	if err := repo2.AttachBackend(ctx, sq2, "sqlite", auditLog2); err != nil {
+		t.Fatalf("AttachBackend reload: %v", err)
 	}
 	if len(repo2.ListTenants(super)) != 1 {
 		t.Fatalf("erwartete 1 Mandanten nach SQLite-Reload, bekam %d", len(repo2.ListTenants(super)))

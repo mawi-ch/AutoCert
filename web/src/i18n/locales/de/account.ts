@@ -2,7 +2,7 @@ export default {
   passwordUpdatedSuccessfullyArgon2id: "Passwort erfolgreich mit Argon2id aktualisiert.",
   totpTwoFactorAuthentication: "TOTP-Zwei-Faktor-Authentifizierung ist jetzt aktiv!",
   changePassword: "Eigenes Passwort ändern",
-  hashedUsingArgon2id64: "Wird mit Argon2id (64 MB Memory-Hardness) gehasht und sofort in PostgreSQL 17 gespeichert.",
+  hashedUsingArgon2id64: "Wird mit Argon2id (64 MB Memory-Hardness) gehasht und sofort gespeichert.",
   currentPassword: "Aktuelles Passwort",
   newPasswordMin10: "Neues Passwort (mindestens 10 Zeichen)",
   savePassword: "Passwort speichern",

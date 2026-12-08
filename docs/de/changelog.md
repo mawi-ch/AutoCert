@@ -8,7 +8,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Geändert
-- **PostgreSQL ist in Docker Compose optional (Aktion nötig):** Standard ist jetzt die eingebettete SQLite-Datenbank. Bestehende PostgreSQL-Installationen müssen vor dem Update `COMPOSE_PROFILES=postgres` in `.env` ergänzen. `autocert-update.sh` sichert je nach Datenbank per `pg_dump` oder als Kopie von `/data`.
+- **Datenbank: nur noch eingebettetes SQLite.** Docker Compose startet nur noch den Server; Daten liegen im Volume `autocert_data`. Ein weiteres Backend lässt sich später über das Interface `StateBackend` anbinden. `autocert-update.sh` sichert vor dem Update `/data` verschlüsselt.
 
 ---
 
@@ -174,7 +174,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
   - Speichern, sofortiges Prüfen und erneutes Validieren beliebiger HTTPS-, LDAPS-, SMTP/STARTTLS-, IMAPS- und RDP-TLS-Endpunkte inkl. Soll-Zertifikat-Thumbprint-Abgleich.
   - Automatische Incident-Erstellung und Selbstheilungs-Auflösung (`incident.created` / `incident.resolved`) sowie manuelles Schliessen in der WebGUI.
 - **Konfigurations-UI für Alarmkanäle (`/api/v1/monitoring/alerts/config`, `/api/v1/monitoring/alerts/test`):**
-  - Geführte Verwaltung von **Microsoft Teams Adaptive Cards**, **PSA-/Ticketsystem-Webhooks** (inkl. HMAC-SHA256-Signatur) und **SMTP/M365-Alarmen** direkt pro Mandant in PostgreSQL 17 inkl. 1-Klick-Testalarm.
+  - Geführte Verwaltung von **Microsoft Teams Adaptive Cards**, **PSA-/Ticketsystem-Webhooks** (inkl. HMAC-SHA256-Signatur) und **SMTP/M365-Alarmen** direkt pro Mandant inkl. 1-Klick-Testalarm.
 - **Active Directory (LDAPS) & Microsoft Entra ID (OIDC/PKCE) UI (`/api/v1/auth/sso/config`, `/api/v1/auth/sso/test-ad`):**
   - Konfigurationsmasken für AD LDAPS (Port 636 inkl. direktem Live-Bind-Test) und Microsoft Entra ID OIDC mit PKCE S256 für `GlobalSuperAdmin`.
 
@@ -225,8 +225,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ### Hinzugefügt (Added)
 - **Komplettes WebGUI-Redesign (`web/`):** Neubau mit **React 19, TypeScript, Vite, Tailwind CSS v4 und Lucide Icons** im Multi-Stage-Docker-Build (statisch via `embed.FS` in `autocert-server` eingebettet, kein Node.js im Laufzeit-Container).
-- **Echte PostgreSQL-17-Persistenz (`internal/store/postgres_persistence.go`):** Transaktionale Speicherung aller Mandanten, CAs, Zertifikate, Benutzer und der kanonischen SHA-256-Audit-Hashkette über `jackc/pgx/v5`.
-- **Ein- und ausschaltbare PostgreSQL-Feldverschlüsselung (`AUTOCERT_DB_ENCRYPTION_ENABLED` & `POST /api/v1/system/encryption`):** Wahlweiser Betrieb mit `AES-256-GCM` Envelope Encryption (`v=1`) oder lesbarem Klartext in PostgreSQL (`v=0`) inklusive verlustfreier Live-Migration im laufenden Betrieb.
+- **Dauerhafte Persistenz:** Transaktionale Speicherung aller Mandanten, CAs, Zertifikate, Benutzer und der kanonischen SHA-256-Audit-Hashkette.
+- **Ein- und ausschaltbare Datenbank-Feldverschlüsselung (`AUTOCERT_DB_ENCRYPTION_ENABLED` & `POST /api/v1/system/encryption`):** Wahlweiser Betrieb mit `AES-256-GCM` Envelope Encryption (`v=1`) oder lesbarem Klartext (`v=0`) inklusive verlustfreier Live-Migration im laufenden Betrieb.
 - **Konto- & TOTP-MFA-Assistent:** Passwortwechsel (`Argon2id`) sowie Einrichtung der Zwei-Faktor-Authentifizierung mit direkt im Browser gerendertem QR-Code für Bitwarden / Microsoft Authenticator.
 - **Zentrale Alpha-Versionierung (`internal/version/version.go`):** Einheitliche Versionsausgabe `< 1.0` über Server, CLI, Agent, Healthcheck und UI.
 
