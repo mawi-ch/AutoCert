@@ -36,4 +36,5 @@ export default {
   algHintRsa4096: "Kompatibel, aber langsamer. Manche eingebetteten Geräte können nur bis 2048 Bit; sinnvoll für langlebige Root-CAs.",
   algHintProfileRsa: "Für Domain Controller, NPS/RADIUS und Exchange ist RSA (2048 oder grösser) die sichere Wahl; ECDSA wird dort nicht von allen Clients unterstützt.",
   algHintChain: "Clients müssen den Algorithmus jedes Zertifikats der Kette verstehen. Für die breiteste Kompatibilität die ganze Kette in RSA aufbauen.",
+  domainPatternHelp: "Muster: exakter Name (www.example.com), *.example.com für alle Subdomains (nicht example.com selbst), nas*.example.com mit Platzhalter nur im ersten Label, * für alles. Mehrere durch Komma trennen.",
 } as const;

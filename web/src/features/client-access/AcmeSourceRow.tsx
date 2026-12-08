@@ -89,6 +89,7 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
               <input aria-label={t("app.openCidrs")} placeholder={t("app.openCidrs")} value={cidrs} onChange={(e) => setCidrs(e.target.value)} required className={input} />
             </div>
           )}
+          {!requireEab && <p className="text-xs text-slate-500 dark:text-slate-400">{t("common.domainPatternHelp")}</p>}
           {accounts && (
             <select aria-label={t("app.proxyAccount")} value={account} onChange={(e) => setAccount(e.target.value)} className={input}>
               <option value="">{t("app.proxyAccountAuto")}</option>

@@ -15,6 +15,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -745,28 +746,57 @@ func (s *Server) pruneLocked(now time.Time) {
 	}
 }
 
-// MatchesDomainPolicy prüft FQDNs gegen exakte Namen und Wildcard-Muster (z. B. *.app.intern.lan oder dc*).
+// MatchesDomainPolicy prüft einen Namen gegen die Domain-Muster eines EAB-Tokens bzw. Zugangs ohne EAB:
+//   - exakt: www.example.com
+//   - *.example.com: alle Subdomains beliebiger Tiefe, nicht example.com selbst
+//   - nas*.example.com: Platzhalter nur im ersten Label, der Rest muss exakt passen
+//   - *: alles
+//
+// Früher war "nas*" ein reiner Präfixvergleich und passte auch auf nas.evil.com.
 func MatchesDomainPolicy(fqdn string, patterns []string) bool {
-	fqdn = strings.ToLower(strings.TrimSpace(fqdn))
+	fqdn = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
 	for _, p := range patterns {
-		p = strings.ToLower(strings.TrimSpace(p))
-		if p == "*" || p == fqdn {
+		p = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(p)), ".")
+		switch {
+		case p == "*" || p == fqdn:
 			return true
-		}
-		if strings.HasPrefix(p, "*.") {
-			suffix := p[1:] // .app.intern.lan
-			if strings.HasSuffix(fqdn, suffix) && len(fqdn) > len(suffix) {
+		case strings.HasPrefix(p, "*."):
+			if suffix := p[1:]; strings.HasSuffix(fqdn, suffix) && len(fqdn) > len(suffix) {
 				return true
 			}
-		}
-		if strings.HasSuffix(p, "*") {
-			prefix := strings.TrimSuffix(p, "*")
-			if strings.HasPrefix(fqdn, prefix) {
+		case strings.Contains(p, "*"):
+			pLabel, pRest, _ := strings.Cut(p, ".")
+			fLabel, fRest, _ := strings.Cut(fqdn, ".")
+			if ok, _ := path.Match(pLabel, fLabel); ok && pRest == fRest && !strings.Contains(fLabel, "*") {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// ValidDomainPattern lässt nur die Muster von MatchesDomainPolicy zu: Hostname-Zeichen, "*" nur im ersten Label.
+func ValidDomainPattern(p string) bool {
+	p = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(p)), ".")
+	if p == "*" {
+		return true
+	}
+	if p == "" || len(p) > 253 {
+		return false
+	}
+	labels := strings.Split(p, ".")
+	for i, l := range labels {
+		if l == "" || len(l) > 63 || strings.HasPrefix(l, "-") || strings.HasSuffix(l, "-") {
+			return false
+		}
+		for _, c := range l {
+			ok := c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '*' && i == 0
+			if !ok {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (s *Server) issueNonce() string {

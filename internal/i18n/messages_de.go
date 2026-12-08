@@ -37,6 +37,7 @@ var de = map[string]string{
 	"msg.api.listener_acl_invalid":              "Ungültige Listener IP-ACL: %s",
 	"msg.api.invalid_json":                      "Ungültiges JSON-Format",
 	"msg.api.cert_metadata_too_long":            "Verantwortlich höchstens 200, Notiz höchstens 2000 Zeichen",
+	"msg.api.domain_pattern_invalid":            "Ungültiges Domain-Muster %q – erlaubt sind exakte Namen, *.example.com, nas*.example.com (Platzhalter nur im ersten Label) oder *",
 	"msg.api.cert_not_renewable":                "Dieses Zertifikat kann AutoCert nicht selbst erneuern (kein Schlüssel im Tresor, importiert, von einem ACME-Client bezogen oder nicht mehr gültig)",
 	"msg.api.revoke_after_days_range":           "Sperrfrist muss zwischen 0 und 365 Tagen liegen",
 	"msg.api.alert_channel_not_configured":      "Kanal ist nicht eingerichtet – zuerst speichern",

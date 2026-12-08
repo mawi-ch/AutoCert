@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/mawi-ch/AutoCert/internal/acmeserver"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/pki"
@@ -389,6 +390,13 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_open_access_invalid")
 		return
 	}
+	req.AllowedDomains = trimNonEmpty(req.AllowedDomains)
+	for _, d := range req.AllowedDomains {
+		if !acmeserver.ValidDomainPattern(d) {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.domain_pattern_invalid", d)
+			return
+		}
+	}
 	// Ziel ist entweder eine Sub-CA (interner ACME) oder ein DNS-Provider (Public-ACME-Proxy).
 	var tenantID, subCAID, dirPath string
 	if req.DNSProviderID != "" {
@@ -446,6 +454,11 @@ func decodeOpenAccess(r *http.Request) (*store.ACMEOpenAccess, string, bool) {
 		oa.AllowedCIDRs = trimNonEmpty(oa.AllowedCIDRs)
 		if len(oa.AllowedDomains) == 0 || len(oa.AllowedCIDRs) == 0 || !validCIDRs(oa.AllowedCIDRs) {
 			return nil, "", false
+		}
+		for _, d := range oa.AllowedDomains {
+			if !acmeserver.ValidDomainPattern(d) {
+				return nil, "", false
+			}
 		}
 	}
 	return oa, req.ACMEAccountID, true

@@ -116,12 +116,14 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
             />
             <input
+              aria-label={t("pki.allowedFqdnsWildcardsE")}
               placeholder={t("pki.allowedFqdnsWildcardsE")}
               value={eabDomains}
               onChange={(e) => setEabDomains(e.target.value)}
               required
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
             />
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t("common.domainPatternHelp")}</p>
             <input
               aria-label={t("pki.eabCidrsOptional")}
               placeholder={t("pki.eabCidrsOptional")}
