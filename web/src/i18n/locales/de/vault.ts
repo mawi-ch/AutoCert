@@ -83,4 +83,10 @@ export default {
   importCertificateNow: "Zertifikat jetzt importieren",
   privateKeyAvailable: "Ja (geschützt verfügbar)",
   privateKeyExternal: "Nein (externer CSR)",
+  sourceFilter: "Nach Quelle filtern",
+  sourceAll: "Alle Quellen",
+  sourcePublic: "Öffentliche CA",
+  sourceInternal: "Interne CA",
+  sourceImported: "Importiert",
+  closeDetails: "Details schliessen",
 } as const;

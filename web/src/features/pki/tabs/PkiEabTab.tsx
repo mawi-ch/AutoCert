@@ -1,14 +1,18 @@
 import React, { useState } from "react";
 import { useI18n } from "../../../i18n";
 import { Copy } from "lucide-react";
-import { apiRequest } from "../../../api";
+import { apiRequest, type DNSProviderItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
 
-export function PkiEabTab({ onCreated }: { onCreated?: () => void }) {
+export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => void; providers?: DNSProviderItem[] }) {
   const { t } = useI18n();
   const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData, navigate } = useApp();
-  const { eabSubCA, setEabSubCA, subCAs } = usePkiCtx();
+  const { eabSubCA, subCAs } = usePkiCtx();
+  // Ziel: "ca:<id>" (interner ACME) oder "dp:<id>" (Public-ACME-Proxy); Standard ist die aktive Sub-CA.
+  const [target, setTarget] = useState("");
+  const effectiveTarget = target || (eabSubCA ? `ca:${eabSubCA}` : "");
+  const [eabCidrs, setEabCidrs] = useState("");
   const [eabDesc, setEabDesc] = useState("");
   const [eabDomains, setEabDomains] = useState("");
   const [eabSnippet, setEabSnippet] = useState("");
@@ -24,13 +28,17 @@ export function PkiEabTab({ onCreated }: { onCreated?: () => void }) {
       }>("/api/v1/acme/eab", {
         method: "POST",
         body: {
-          sub_ca_id: eabSubCA,
+          sub_ca_id: effectiveTarget.startsWith("ca:") ? effectiveTarget.slice(3) : "",
+          dns_provider_id: effectiveTarget.startsWith("dp:") ? effectiveTarget.slice(3) : "",
           description: eabDesc,
           allowed_domains: eabDomains
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean),
-          allowed_cidrs: [],
+          allowed_cidrs: eabCidrs
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
           allow_preauthorized: true,
         },
       });
@@ -62,7 +70,7 @@ export function PkiEabTab({ onCreated }: { onCreated?: () => void }) {
         </div>
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
           <h3 className="text-base font-bold mb-3">{t("pki.internalAcmeEabGenerator")}</h3>
-          {subCAs.length === 0 && (
+          {subCAs.length === 0 && providers.length === 0 && (
             <div role="status" className="mb-3 p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0">{t("pki.noActiveSubCaHint")}</span>
               <button
@@ -76,17 +84,29 @@ export function PkiEabTab({ onCreated }: { onCreated?: () => void }) {
           )}
           <form onSubmit={handleCreateEAB} className="space-y-3">
             <select
-              value={eabSubCA}
-              onChange={(e) => setEabSubCA(e.target.value)}
+              aria-label={t("pki.eabTarget")}
+              value={effectiveTarget}
+              onChange={(e) => setTarget(e.target.value)}
               required
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
             >
-              <option value="">{t("pki.selectIssuingSubCa")}</option>
-              {subCAs.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.common_name} ({s.slug})
-                </option>
-              ))}
+              <option value="">{t("pki.eabTarget")}</option>
+              <optgroup label={t("pki.eabTargetInternal")}>
+                {subCAs.map((s) => (
+                  <option key={s.id} value={`ca:${s.id}`}>
+                    {s.common_name} ({s.slug})
+                  </option>
+                ))}
+              </optgroup>
+              {providers.length > 0 && (
+                <optgroup label={t("pki.eabTargetProxy")}>
+                  {providers.map((p) => (
+                    <option key={p.id} value={`dp:${p.id}`}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
             <input
               placeholder={t("pki.descriptionEGSynology")}
@@ -102,9 +122,16 @@ export function PkiEabTab({ onCreated }: { onCreated?: () => void }) {
               required
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
             />
+            <input
+              aria-label={t("pki.eabCidrsOptional")}
+              placeholder={t("pki.eabCidrsOptional")}
+              value={eabCidrs}
+              onChange={(e) => setEabCidrs(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+            />
             <button
               type="submit"
-              disabled={busy || subCAs.length === 0}
+              disabled={busy || !effectiveTarget}
               className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
             >
               {t("pki.generateEabToken")}

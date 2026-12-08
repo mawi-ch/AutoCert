@@ -299,7 +299,7 @@ func runServer(ctx context.Context) {
 		}
 	}()
 	go func() {
-		log.Printf("[Interner ACME & Site-Relay %s] HTTPS aktiv auf %s", version.Version, cfg.EnrollListenAddr)
+		log.Printf("[Interner ACME & Public-Proxy %s] HTTPS aktiv auf %s", version.Version, cfg.EnrollListenAddr)
 		if sErr := enrollSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("Enrollment-Listener Fehler: %v", sErr)
 		}

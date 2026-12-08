@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
@@ -108,11 +109,18 @@ func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request,
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
-	var cleaned []string
-	for _, u := range req.CustomCRLURLs {
-		u = strings.TrimSpace(u)
-		if u != "" {
-			cleaned = append(cleaned, u)
+	cleaned := trimNonEmpty(req.CustomCRLURLs)
+	// Die URLs landen in jedem neuen Zertifikat (CDP) – nur absolute http(s)/ldap-URLs, begrenzt.
+	if len(cleaned) > 10 {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.crl_urls_invalid")
+		return
+	}
+	for _, u := range cleaned {
+		parsed, err := url.Parse(u)
+		web := parsed != nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
+		if err != nil || len(u) > 512 || !(web || parsed.Scheme == "ldap") { // AD-CDP: ldap:///CN=… ohne Host
+			p.fail(w, r, http.StatusBadRequest, "msg.api.crl_urls_invalid")
+			return
 		}
 	}
 	ca.CustomCRLURLs = cleaned

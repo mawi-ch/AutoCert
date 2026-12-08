@@ -61,7 +61,7 @@ export interface SystemInfo {
   };
   listeners: {
     admin_https: string;
-    enroll_acme_mtls: string;
+    enroll_acme: string;
     crl_ocsp_http: string;
     win_ca_https?: string;
     agent_mtls?: string;
@@ -102,6 +102,8 @@ export interface CAItem {
   chain_pem?: string;
   csr_pem?: string;
   not_after?: string;
+  custom_crl_urls?: string[];
+  acme_open_access?: ACMEOpenAccess | null;
 }
 
 export interface CertItem {
@@ -125,6 +127,7 @@ export interface CertItem {
 export interface EABTokenItem {
   id: string;
   issuing_ca_id: string;
+  dns_provider_id?: string;
   description: string;
   kid: string;
   allowed_domains: string[];
@@ -331,6 +334,8 @@ export interface DNSProviderItem {
   challenge_alias_domain?: string;
   propagation_timeout_seconds: number;
   storage_mode: string;
+  acme_account_id?: string;
+  acme_open_access?: ACMEOpenAccess | null;
   created_at: string;
 }
 
@@ -353,3 +358,9 @@ export interface CNAMEDiagnostic {
   message: string;
 }
 
+
+/** ACME ohne EAB: nur aus diesen Netzen und nur für diese Domains. null/fehlend = EAB Pflicht. */
+export interface ACMEOpenAccess {
+  allowed_domains: string[];
+  allowed_cidrs: string[];
+}

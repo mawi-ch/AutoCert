@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Copy, PlugZap } from "lucide-react";
-import { apiRequest, asArray, type DNSProviderItem } from "../../api";
+import { useCallback, useEffect, useState } from "react";
+import { PlugZap } from "lucide-react";
+import { apiRequest, asArray, type ACMEAccountItem, type DNSProviderItem } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { usePkiState } from "../pki/usePkiState";
@@ -9,10 +9,11 @@ import { PkiEabTab } from "../pki/tabs/PkiEabTab";
 import { useVaultState } from "../vault/useVaultState";
 import { VaultContext } from "../vault/VaultContext";
 import { VaultEabTab } from "../vault/tabs/VaultEabTab";
+import { AcmeSourceRow } from "./AcmeSourceRow";
 
 const card = "p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
-/** Alles, womit sich Clients verbinden: interner ACME (EAB), alle EAB-Tokens und die Public-ACME-Proxy-URLs. */
+/** Alles, womit sich Clients verbinden: ACME-Quellen (interne Sub-CAs, Public-Proxy je DNS-Provider) mit Zugangsregeln und EAB-Tokens. */
 export function ClientAccessView() {
   const { t } = useI18n();
   const { selectedTenantId, token, cas, certs, pushToast, loadTenantScopedData, navigate } = useApp();
@@ -25,13 +26,19 @@ export function ClientAccessView() {
     pushToast,
   });
   const [providers, setProviders] = useState<DNSProviderItem[]>([]);
-  useEffect(() => {
+  const [accounts, setAccounts] = useState<ACMEAccountItem[]>([]);
+  const loadProviders = useCallback(() => {
     if (!selectedTenantId) return;
     apiRequest<DNSProviderItem[]>("/api/v1/dns-providers")
       .then((list) => setProviders(asArray(list)))
       .catch(() => setProviders([]));
+    apiRequest<ACMEAccountItem[]>("/api/v1/acme/accounts")
+      .then((list) => setAccounts(asArray(list)))
+      .catch(() => setAccounts([]));
   }, [selectedTenantId]);
+  useEffect(loadProviders, [loadProviders]);
 
+  const acmeBase = `https://${window.location.hostname}:8444/acme`;
   return (
     <PkiContext.Provider value={pki}>
       <VaultContext.Provider value={vault}>
@@ -43,49 +50,68 @@ export function ClientAccessView() {
             <p className="text-sm text-slate-500 dark:text-slate-400">{t("app.clientAccessHint")}</p>
           </div>
 
-          <PkiEabTab onCreated={vault.loadExtras} />
-          <VaultEabTab />
+          <section className={card} aria-labelledby="internal-acme-title">
+            <h3 id="internal-acme-title" className="text-base font-bold">
+              {t("app.internalAcmeTitle")}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-1">{t("app.internalAcmeHint")}</p>
+            {pki.subCAs.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => navigate("pki", "setup")}
+                className="mt-2 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                {t("pki.goToSetup")}
+              </button>
+            ) : (
+              <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+                {pki.subCAs.map((ca) => (
+                  <AcmeSourceRow
+                    key={ca.id + JSON.stringify(ca.acme_open_access ?? null)}
+                    name={`${ca.common_name} (${ca.slug})`}
+                    url={`${acmeBase}/${ca.slug}/directory`}
+                    saveUrl={`/api/v1/pki/cas/${ca.id}/acme-access`}
+                    open={ca.acme_open_access}
+                    onSaved={() => void loadTenantScopedData(selectedTenantId, token)}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
           <section className={card} aria-labelledby="proxy-title">
             <h3 id="proxy-title" className="text-base font-bold">
               {t("app.publicProxyTitle")}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">{t("app.publicProxyHint")}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-1">{t("app.publicProxyHint")}</p>
             {providers.length === 0 ? (
               <button
                 type="button"
                 onClick={() => navigate("public_acme", "dns")}
-                className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                className="mt-2 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
               >
                 {t("app.publicProxyEmpty")}
               </button>
             ) : (
-              <ul className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-                {providers.map((p) => {
-                  const url = `https://${window.location.hostname}:8444/acme/public/${p.id}/directory`;
-                  return (
-                    <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold min-w-0 break-words">{p.name}</span>
-                      <span className="flex items-center gap-2 min-w-0">
-                        <code className="text-xs text-sky-600 dark:text-sky-400 break-all">{url}</code>
-                        <button
-                          type="button"
-                          aria-label={t("app.copyClipboard")}
-                          onClick={() => {
-                            navigator.clipboard.writeText(url);
-                            pushToast("ok", t("publicAcme.publicAcmeProxyUrl"));
-                          }}
-                          className="shrink-0 p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-600 hover:text-white cursor-pointer"
-                        >
-                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
+              <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+                {providers.map((p) => (
+                  <AcmeSourceRow
+                    key={p.id + JSON.stringify(p.acme_open_access ?? null) + (p.acme_account_id ?? "")}
+                    name={p.name}
+                    url={`${acmeBase}/public/${p.id}/directory`}
+                    saveUrl={`/api/v1/dns-providers/${p.id}/acme-access`}
+                    open={p.acme_open_access}
+                    accounts={accounts}
+                    accountId={p.acme_account_id}
+                    onSaved={loadProviders}
+                  />
+                ))}
               </ul>
             )}
           </section>
+
+          <PkiEabTab providers={providers} onCreated={vault.loadExtras} />
+          <VaultEabTab />
         </div>
       </VaultContext.Provider>
     </PkiContext.Provider>

@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FileKey2, Download, ShieldAlert, CheckCircle2, X } from "lucide-react";
-import { apiRequest, asArray } from "../../api";
+import { apiRequest, asArray, type CertItem } from "../../api";
+import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useCan } from "../../lib/permissions";
@@ -25,6 +26,28 @@ export default function VaultAndCrlView(props: Props) {
     showImport,
     setShowImport,
   } = state;
+  const { subTab, navigate } = useApp();
+  // Detailansicht folgt der Adresse #/vault/<id>: Direktlinks und Zurück-Taste funktionieren.
+  useEffect(() => {
+    if (!props.certs.some((c) => c.id === subTab)) {
+      setSelectedCert(null);
+      return;
+    }
+    let live = true;
+    apiRequest<CertItem>(`/api/v1/certificates/${subTab}`)
+      .then((d) => {
+        if (live) {
+          setSelectedCert(d);
+          setPfxExportPass("");
+        }
+      })
+      .catch((err) => pushToast("err", (err as Error).message));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Setter sind stabil, pushToast nicht zwingend
+  }, [subTab, props.certs]);
+  const closeDetail = () => navigate("vault");
   const [revokeReason, setRevokeReason] = useState(1);
   const [impMode, setImpMode] = useState<"pfx" | "pem">("pfx");
   const [impName, setImpName] = useState("");
@@ -82,7 +105,7 @@ export default function VaultAndCrlView(props: Props) {
         body: { reason: revokeReason },
       });
       pushToast("ok", t("vault.certificateRevokedRevocationLists"));
-      setSelectedCert(null);
+      closeDetail();
       onChanged();
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -154,7 +177,8 @@ export default function VaultAndCrlView(props: Props) {
                   <p className="text-xs font-mono text-sky-600 dark:text-sky-400">{selectedCert.common_name}</p>
                 </div>
                 <button
-                  onClick={() => setSelectedCert(null)}
+                  onClick={closeDetail}
+                  aria-label={t("vault.closeDetails")}
                   className="p-1.5 rounded-lg hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />

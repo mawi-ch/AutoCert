@@ -66,7 +66,7 @@ export function DashboardView() {
 
   const listeners: { label: string; proto: string; addr?: string; tone: string; enabled: boolean }[] = [
     { label: t("dashboard.adminWebguiCliRest"), proto: "HTTPS", addr: sys?.listeners.admin_https, tone: "text-sky-500", enabled: true },
-    { label: t("dashboard.acmeServer"), proto: "HTTPS", addr: sys?.listeners.enroll_acme_mtls, tone: "text-sky-500", enabled: true },
+    { label: t("dashboard.acmeServer"), proto: "HTTPS", addr: sys?.listeners.enroll_acme, tone: "text-sky-500", enabled: true },
     {
       label: t("dashboard.windowsCaAdGpo"),
       proto: "HTTPS",

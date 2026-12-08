@@ -159,11 +159,15 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 	if winCAEnabled {
 		winCAStatus = "active"
 	}
+	winCAPort := ":8445"
+	if cfg != nil && cfg.WinCAListenAddr != "" {
+		winCAPort = cfg.WinCAListenAddr
+	}
 	add(FirewallRule{
 		Direction:   "inbound",
 		Source:      "Windows Domain-Clients & DC (LAN)",
 		Destination: host,
-		PortProto:   "8445/TCP (HTTPS)",
+		PortProto:   strings.TrimPrefix(winCAPort, ":") + "/TCP (HTTPS)",
 		Category:    "Windows CA / AD Auto-Enrollment",
 		Purpose:     "Modulares CEP/CES (MS-XCEP/MS-WSTEP) & GPO Auto-Enrollment (nur bei aktivem Modul)",
 		Status:      winCAStatus,
@@ -246,7 +250,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			}
 		}
 
-		// 4b. Registrierte externe Agenten / Site-Relays (rein ausgehend zum Server Port :8444)
+		// 4b. Registrierte externe Agenten / Site-Relays (rein ausgehend zum Agent-Port, Standard :8446)
 		agents := repo.ListAgents(scope)
 		for _, ag := range agents {
 			src := ag.Name

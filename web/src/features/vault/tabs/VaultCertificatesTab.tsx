@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { Download, Upload, Search } from "lucide-react";
-import { apiRequest, type CertItem } from "../../../api";
+import { useApp } from "../../../app/AppContext";
 import { useI18n } from "../../../i18n";
 import { useVaultCtx } from "../VaultContext";
 
+const SOURCES = ["public_acme", "internal_ca", "imported"] as const;
+
 export function VaultCertificatesTab() {
   const { t } = useI18n();
-  const { certs, pushToast, setBusy, setSelectedCert, setPfxExportPass, setShowImport } = useVaultCtx();
+  const { certs, setShowImport } = useVaultCtx();
+  const { subTab, navigate } = useApp();
   const [search, setSearch] = useState("");
+  // #/vault/<quelle> filtert, #/vault/<zertifikats-id> öffnet die Detailansicht (VaultAndCrlView).
+  const source = (SOURCES as readonly string[]).includes(subTab) ? subTab : "";
   const filteredCerts = certs.filter((c) => {
+    if (source && (c.source_type || "internal_ca") !== source) return false;
     const q = search.toLowerCase().trim();
     if (!q) return true;
     return (
@@ -18,18 +24,7 @@ export function VaultCertificatesTab() {
       c.profile.toLowerCase().includes(q)
     );
   });
-  async function openCertDetails(id: string) {
-    setBusy(true);
-    try {
-      const detail = await apiRequest<CertItem>(`/api/v1/certificates/${id}`);
-      setSelectedCert(detail);
-      setPfxExportPass("");
-    } catch (err) {
-      pushToast("err", (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const openCertDetails = (id: string) => navigate("vault", id);
   return (
     <>
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
@@ -43,6 +38,17 @@ export function VaultCertificatesTab() {
               className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
             />
           </div>
+          <select
+            aria-label={t("vault.sourceFilter")}
+            value={source}
+            onChange={(e) => navigate("vault", e.target.value || undefined)}
+            className="min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+          >
+            <option value="">{t("vault.sourceAll")}</option>
+            <option value="public_acme">{t("vault.sourcePublic")}</option>
+            <option value="internal_ca">{t("vault.sourceInternal")}</option>
+            <option value="imported">{t("vault.sourceImported")}</option>
+          </select>
           <button
             onClick={() => setShowImport(true)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"

@@ -20,10 +20,12 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
-// Platform bündelt alle Subsysteme und erzeugt die drei strikt voneinander isolierten HTTP-Handler:
+// Platform bündelt alle Subsysteme und erzeugt die fünf strikt voneinander isolierten HTTP-Handler:
 // 1. AdminHandler (:8443 HTTPS)  -> Web-UI & Admin/CLI REST-API (mit IP-Allowlist, Auth/MFA & RBAC)
-// 2. EnrollHandler (:8444 HTTPS) -> Interner RFC-8555 ACME-Server & Agent/Site-Relay mTLS-API
-// 3. CRLHandler (:8080 HTTP)     -> Read-Only RFC-5280 CRL (DER/PEM/JSON/CSV) & RFC-6960 OCSP
+// 2. EnrollHandler (:8444 HTTPS) -> Interner RFC-8555 ACME-Server & Public-ACME-Proxy
+// 3. WinCAHandler (:8445 HTTPS)  -> Optionales Windows CEP/CES (GPO Auto-Enrollment)
+// 4. AgentHandler (:8446 HTTPS)  -> Agent/Site-Relay API (mTLS Pflicht)
+// 5. CRLHandler (:8080 HTTP)     -> Read-Only RFC-5280 CRL (DER/PEM/JSON/CSV) & RFC-6960 OCSP
 type Platform struct {
 	Cfg        *config.ServerConfig
 	Vault      *acrypto.EnvelopeVault

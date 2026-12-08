@@ -85,6 +85,12 @@ const vault: Messages["vault"] = {
   importCertificateNow: "Import certificate now",
   privateKeyAvailable: "Yes (protected, available)",
   privateKeyExternal: "No (external CSR)",
+  sourceFilter: "Filter by source",
+  sourceAll: "All sources",
+  sourcePublic: "Public CA",
+  sourceInternal: "Internal CA",
+  sourceImported: "Imported",
+  closeDetails: "Close details",
 };
 
 export default vault;

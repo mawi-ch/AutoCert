@@ -1,17 +1,14 @@
 import React, { useState } from "react";
 import { useI18n } from "../../../i18n";
-import { useConfirm } from "../../../components/ConfirmDialog";
-import { useCan } from "../../../lib/permissions";
-import { revokeReasonOptions } from "../revocationReasons";
 import { apiRequest } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
+import { CaCrlUrls } from "./CaCrlUrls";
 
 export function PkiOverviewTab() {
   const { t } = useI18n();
-  const confirm = useConfirm();
-  const can = useCan();
-  const { token, busy, setBusy, selectedTenantId, cas, certs, pushToast, loadTenantScopedData } = useApp();
+  const { token, busy, setBusy, selectedTenantId, cas, certs, pushToast, loadTenantScopedData, navigate, sysSettings } = useApp();
+  const crlBase = (sysSettings?.public_crl_base_url || `http://${window.location.hostname}:8080`).replace(/\/+$/, "");
   const { certSubCA, setCertSubCA, subCAs } = usePkiCtx();
   const [certName, setCertName] = useState("");
   const [certProfile, setCertProfile] = useState("tls_server");
@@ -81,31 +78,6 @@ export function PkiOverviewTab() {
       setBusy(false);
     }
   }
-  async function handleRevokeCert(certId: string) {
-    const target = certs.find((c) => c.id === certId);
-    const cn = target?.common_name ?? certId;
-    const decision = await confirm({
-      title: t("common.revokeCertificate"),
-      message: t("pki.revokedIrreversiblyCrlRegenerated", { cn }),
-      confirmLabel: t("common.revoke"),
-      requireText: cn,
-      select: { label: t("pki.revocationReason"), options: revokeReasonOptions(t), defaultValue: "0" },
-    });
-    if (!decision.ok) return;
-    setBusy(true);
-    try {
-      await apiRequest(`/api/v1/certificates/${certId}/revoke`, {
-        method: "POST",
-        body: { reason: Number(decision.value ?? 0) },
-      });
-      pushToast("ok", t("pki.certificateRevokedCrlOcsp"));
-      await loadTenantScopedData(selectedTenantId, token);
-    } catch (err) {
-      pushToast("err", (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <>
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -136,8 +108,8 @@ export function PkiOverviewTab() {
                         {ca.status}
                       </span>
                     </td>
-                    <td className="py-3 text-xs font-mono text-slate-400">
-                      http://localhost:8080/crl/{ca.slug}.crl · /ocsp/{ca.slug}
+                    <td className="py-3 text-xs font-mono text-slate-400 min-w-0">
+                      <CaCrlUrls ca={ca} crlBase={crlBase} />
                     </td>
                     <td className="py-3">
                       <div className="flex flex-wrap gap-1.5">
@@ -320,57 +292,17 @@ export function PkiOverviewTab() {
           </button>
         </form>
       </div>
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-        <h3 className="text-base font-bold mb-3">
-          {t("pki.issuedCertificates")} ({certs.length})
-        </h3>
-        {certs.length === 0 ? (
-          <p className="text-sm text-slate-400">{t("pki.certificatesIssuedYet")}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-slate-400 border-b border-slate-800">
-                  <th className="py-2">{t("common.name")}</th>
-                  <th className="py-2">{t("common.commonName")}</th>
-                  <th className="py-2">{t("pki.profile")}</th>
-                  <th className="py-2">{t("common.validUntil")}</th>
-                  <th className="py-2">{t("common.status")}</th>
-                  <th className="py-2">{t("common.action")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {certs.map((c) => (
-                  <tr key={c.id}>
-                    <td className="py-3 font-medium">{c.name}</td>
-                    <td className="py-3 font-mono text-xs text-sky-400">{c.common_name}</td>
-                    <td className="py-3 text-xs">{c.profile}</td>
-                    <td className="py-3 text-xs">{(c.not_after || "").slice(0, 10)}</td>
-                    <td className="py-3">
-                      <span
-                        className={`px-2 py-0.5 text-xs rounded-full ${
-                          c.status === "revoked" ? "bg-rose-500/15 text-rose-400" : "bg-emerald-500/15 text-emerald-400"
-                        }`}
-                      >
-                        {c.status}
-                      </span>
-                    </td>
-                    <td className="py-3">
-                      {c.status !== "revoked" && can("revoke_cert") && (
-                        <button
-                          onClick={() => handleRevokeCert(c.id)}
-                          className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold cursor-pointer"
-                        >
-                          {t("common.revoke")}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-sm min-w-0">
+          {t("pki.issuedCertificates")} ({certs.filter((c) => (c.source_type || "internal_ca") === "internal_ca").length})
+        </span>
+        <button
+          type="button"
+          onClick={() => navigate("vault", "internal_ca")}
+          className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+        >
+          {t("pki.openInInventory")}
+        </button>
       </div>
     </>
   );

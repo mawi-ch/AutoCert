@@ -231,3 +231,17 @@ func TestRBACACMEOpenAccess(t *testing.T) {
 		t.Errorf("EAB-Pflicht zurücksetzen: %d %s", code, body)
 	}
 }
+
+func TestCRLURLValidation(t *testing.T) {
+	e := newRBACEnv(t)
+	path := "/api/v1/pki/cas/" + e.subID + "/crl-urls"
+	for _, bad := range []string{"javascript:alert(1)", "/relative.crl", "ftp://x/y.crl"} {
+		if code, _ := e.do("pki", "PUT", path, map[string]any{"custom_crl_urls": []string{bad}}); code != 400 {
+			t.Errorf("%q: erwartet 400, erhalten %d", bad, code)
+		}
+	}
+	ok := []string{"http://crl.test.intern/sub.crl", "ldap:///CN=sub,CN=CDP?certificateRevocationList", " https://pki.example/sub.crl "}
+	if code, body := e.do("pki", "PUT", path, map[string]any{"custom_crl_urls": ok}); code != 200 {
+		t.Errorf("gültige URLs abgelehnt: %d %s", code, body)
+	}
+}

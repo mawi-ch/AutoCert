@@ -25,11 +25,11 @@ func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, clai
 			"win_ca_enabled":       p.Repo.IsWinCAEnabled(),
 		},
 		"listeners": map[string]string{
-			"admin_https":      p.Cfg.AdminListenAddr,
-			"enroll_acme_mtls": p.Cfg.EnrollListenAddr,
-			"crl_ocsp_http":    p.Cfg.CRLListenAddr,
-			"win_ca_https":     p.Cfg.WinCAListenAddr,
-			"agent_mtls":       p.Cfg.AgentListenAddr,
+			"admin_https":   p.Cfg.AdminListenAddr,
+			"enroll_acme":   p.Cfg.EnrollListenAddr,
+			"crl_ocsp_http": p.Cfg.CRLListenAddr,
+			"win_ca_https":  p.Cfg.WinCAListenAddr,
+			"agent_mtls":    p.Cfg.AgentListenAddr,
 		},
 	})
 }
