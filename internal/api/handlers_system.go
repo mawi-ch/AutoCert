@@ -148,6 +148,10 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 		req.BackupRetentionDays = 30
 	}
 	req.RevokeReplacedAfterDays = min(max(req.RevokeReplacedAfterDays, 0), 365)
+	if bad := validateDNSZoneServers(req.ACMEDNSResolver, req.DNSZoneServers); bad != "" {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.dns_zone_server_invalid", bad)
+		return
+	}
 
 	prev := p.Repo.GetSystemSettings(p.defaultSystemSettings())
 	// Ein Modul lässt sich nur ausschalten, solange es keine gültigen Zertifikate ausgestellt hat (sonst fehlen Erneuerung und Sperrung).

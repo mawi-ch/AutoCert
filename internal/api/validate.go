@@ -1,12 +1,16 @@
 package api
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"net/mail"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 // Eingabeprüfung für CAs und Zertifikate. Jede Funktion liefert einen i18n-Schlüssel samt Argumenten, leer = gültig.
@@ -47,6 +51,34 @@ func validHostname(name string, wildcard bool) bool {
 // Benutzernamen wie "admin" ab, die den TXT an einen Ort schreiben, den die CA nie abfragt).
 func validAliasDomain(alias string) bool {
 	return alias == "" || (strings.Contains(alias, ".") && validHostname(alias, false))
+}
+
+// validDNSServer: host oder host:port (IP oder DNS-Name).
+func validDNSServer(s string) bool {
+	host, port, err := net.SplitHostPort(s)
+	if err != nil {
+		host, port = strings.Trim(s, "[]"), "53"
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return false
+	}
+	return net.ParseIP(host) != nil || validHostname(host, false)
+}
+
+// validateDNSZoneServers liefert den ersten ungültigen Eintrag (leer = alles gültig); höchstens 50 Zonen.
+func validateDNSZoneServers(global string, zones []store.DNSZoneServer) string {
+	if g := strings.TrimSpace(global); g != "" && !validDNSServer(g) {
+		return g
+	}
+	if len(zones) > 50 {
+		return fmt.Sprintf("%d > 50", len(zones))
+	}
+	for _, z := range zones {
+		if !validHostname(strings.TrimSpace(z.Zone), false) || !validDNSServer(strings.TrimSpace(z.Server)) {
+			return z.Zone + " → " + z.Server
+		}
+	}
+	return ""
 }
 
 // redundantWithWildcard liefert ein Namenspaar, bei dem ein Name schon vom Wildcard der Anfrage abgedeckt ist

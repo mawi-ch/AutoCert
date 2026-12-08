@@ -4,6 +4,7 @@ import { apiRequest, type SystemInfo, type SystemSettingsItem } from "../../../a
 import { useApp } from "../../../app/AppContext";
 import { useSystemCtx } from "../SystemContext";
 import { RestartHint } from "../../../components/RestartHint";
+import { DnsZoneServers } from "../DnsZoneServers";
 
 export function SystemAccessTab() {
   const { t } = useI18n();
@@ -354,6 +355,8 @@ export function SystemAccessTab() {
               <span className="block mt-1 font-normal text-slate-500">{t("system.acmeDnsResolverHelp")}</span>
             </label>
           </div>
+
+          <DnsZoneServers value={sysSettings.dns_zone_servers ?? []} onChange={(v) => setSysSettings({ ...sysSettings, dns_zone_servers: v })} />
 
           <div className="flex justify-end">
             <button

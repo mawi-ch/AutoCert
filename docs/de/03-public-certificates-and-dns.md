@@ -55,7 +55,7 @@ Die Lösung ist ein **einmaliger CNAME-Eintrag** auf Ihrer Hauptdomain (`example
   - **Nameserver:** AutoCert fragt jeden autoritativen Nameserver nach der SOA-Seriennummer. Weichen sie ab, ist eine Änderung (auch der `_acme-challenge`-TXT) noch nicht überall angekommen.
 - **Vor jeder öffentlichen Bestellung** prüft AutoCert CAA und bricht mit einer verständlichen Meldung ab, wenn der Eintrag die CA verbietet – statt mit einem Fehler der CA.
 - **Täglich** prüft der Scheduler die Namen aller öffentlichen Zertifikate. Verbietet CAA die CA, gibt es einen Alarm, der sich nach der Korrektur selbst auflöst.
-- Abgefragt wird über den DNS-Server aus *System* („DNS-Server für ACME-Prüfungen“), sonst über den des Systems.
+- Abgefragt wird über den DNS-Server aus *System*: bei Split-DNS über den „DNS-Server pro Zone“, sonst „DNS-Server für dns-01-Prüfungen“, sonst über den des Systems.
 - **Tipps:** CAA mit `accounturi=<Konto-URL>` an das eigene ACME-Konto binden; `issuewild ";"` verbietet Wildcards; DNSSEC erst aktivieren, wenn der DNS-Provider es sauber unterstützt – ein kaputtes DNSSEC (SERVFAIL) blockiert jede Ausstellung.
 
 ---

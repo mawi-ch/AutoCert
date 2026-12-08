@@ -93,6 +93,7 @@ export interface SystemSettingsItem {
   backup_retention_days: number;
   revoke_replaced_after_days?: number;
   acme_dns_resolver?: string;
+  dns_zone_servers?: { zone: string; server: string }[];
 }
 
 export interface CAItem {

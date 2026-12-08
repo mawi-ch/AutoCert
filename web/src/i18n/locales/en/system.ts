@@ -90,6 +90,14 @@ const system: Messages["system"] = {
   backupDownloadButton: "Create and download backup",
   backupDownloaded: "Backup downloaded.",
   backupRestoreHint: "Restore with the server stopped, into an empty data directory:",
+  dnsZoneServers: "DNS server per zone",
+  dnsZoneServersHelp: "For split DNS: names in these zones (and all subzones) are looked up at the given server – for internal ACME (dns-01: the client sets the TXT itself, AutoCert only reads it) and for CAA, propagation and DNS checks. The longest matching zone wins, otherwise the DNS server above applies.",
+  dnsZone: "Zone",
+  dnsZonePlaceholder: "e.g. corp.local",
+  dnsZoneServer: "DNS server",
+  dnsZoneServerPlaceholder: "e.g. 10.0.0.53 or dc1.corp.local:53",
+  dnsZoneRemove: "Remove zone {zone}",
+  dnsZoneAdd: "Add zone",
 };
 
 export default system;

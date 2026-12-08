@@ -3,6 +3,8 @@ package api
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 func TestInputValidation(t *testing.T) {
@@ -84,5 +86,41 @@ func TestModuleOffNeedsNoValidCerts(t *testing.T) {
 	}
 	if code, _ := e.do("pki", "POST", "/api/v1/pki/root-ca", map[string]any{"slug": "x-root"}); code != 503 {
 		t.Errorf("ausgeschaltete PKI nimmt Anfragen an: %d", code)
+	}
+}
+
+func TestDNSZoneServers(t *testing.T) {
+	s := store.SystemRuntimeSettings{ACMEDNSResolver: "10.0.0.1", DNSZoneServers: []store.DNSZoneServer{
+		{Zone: "corp.local", Server: "10.0.0.53"}, {Zone: "dev.corp.local", Server: "10.0.1.53:5353"}}}
+	for name, want := range map[string]string{
+		"corp.local": "10.0.0.53", "_acme-challenge.www.corp.local": "10.0.0.53",
+		"x.dev.corp.local.": "10.0.1.53:5353", "notcorp.local": "10.0.0.1", "example.ch": "10.0.0.1",
+	} {
+		if got := s.DNSServerFor(name); got != want {
+			t.Errorf("DNSServerFor(%q) = %q, erwartet %q", name, got, want)
+		}
+	}
+
+	e := newRBACEnv(t)
+	put := func(zones any) int {
+		_, body := e.do("super", "GET", "/api/v1/system/settings", nil)
+		var m map[string]any
+		if err := json.Unmarshal([]byte(body), &m); err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range map[string]string{"admin_listen_addr": ":8443", "enroll_listen_addr": ":8444", "crl_listen_addr": ":8080", "win_ca_listen_addr": ":8445", "agent_listen_addr": ":8446"} {
+			m[k] = v
+		}
+		m["dns_zone_servers"] = zones
+		code, _ := e.do("super", "PUT", "/api/v1/system/settings", m)
+		return code
+	}
+	if code := put([]map[string]string{{"zone": "corp.local", "server": "dns1.corp.local:53"}}); code != 200 {
+		t.Errorf("gültige Zone abgelehnt: %d", code)
+	}
+	for _, bad := range []map[string]string{{"zone": "corp.local", "server": "10.0.0.1:99999"}, {"zone": "bad zone", "server": "10.0.0.1"}, {"zone": "corp.local", "server": ""}} {
+		if code := put([]map[string]string{bad}); code != 400 {
+			t.Errorf("%v: erwartet 400, erhalten %d", bad, code)
+		}
 	}
 }

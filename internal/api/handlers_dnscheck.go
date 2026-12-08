@@ -40,7 +40,7 @@ func (p *Platform) handleDNSCheck(w http.ResponseWriter, r *http.Request, _ *aut
 			issuer = dnscheck.IssuerForDirectory(acc.DirectoryURL)
 		}
 	}
-	server, err := dnscheck.Server(p.Repo.GetSystemSettings(p.defaultSystemSettings()).ACMEDNSResolver)
+	server, err := dnscheck.Server(p.Repo.GetSystemSettings(p.defaultSystemSettings()).DNSServerFor(req.Domain))
 	if err != nil {
 		p.failErr(w, r, http.StatusServiceUnavailable, err)
 		return

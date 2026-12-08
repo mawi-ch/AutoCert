@@ -90,6 +90,7 @@ var de = map[string]string{
 	"msg.api.backup_password_short":             "Das Backup-Passwort muss mindestens 12 Zeichen lang sein",
 	"msg.dns.caa_forbidden":                     "CAA verbietet die Ausstellung für %s: der Eintrag bei %s erlaubt %q nicht. CAA-Eintrag im DNS anpassen oder eine andere CA wählen.",
 	"msg.api.alias_domain_invalid":              "Challenge-Zone %q ist kein vollständiger DNS-Name (z. B. acme-auth.example.com). Leer lassen, wenn der TXT direkt in der Zone der Domain liegt.",
+	"msg.api.dns_zone_server_invalid":           "Ungültiger DNS-Server-Eintrag: %s. Zone als DNS-Name, Server als IP oder Name mit optionalem Port (z. B. 10.0.0.53 oder dns1.intern:53), höchstens 50 Zonen.",
 	"msg.api.order_redundant_wildcard":          "%s ist bereits durch %s abgedeckt – einen der beiden Namen entfernen.",
 	"msg.api.job_not_found":                     "Vorgang nicht gefunden (Verlauf wird nur bis zum Neustart behalten)",
 	"msg.dns.alias_cname_missing":               "CNAME-Delegation fehlt: %s muss per CNAME auf %s zeigen, sonst findet die CA den TXT-Eintrag nicht.",

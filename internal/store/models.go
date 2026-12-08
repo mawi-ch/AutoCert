@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/crypto"
@@ -334,9 +335,31 @@ type SystemRuntimeSettings struct {
 	BackupRetentionDays      int    `json:"backup_retention_days"`
 	// ACMEDNSResolver: DNS-Server (host[:port]) für dns-01-Prüfungen des internen ACME; leer = System-Resolver.
 	ACMEDNSResolver string `json:"acme_dns_resolver,omitempty"`
+	// DNSZoneServers: eigener DNS-Server je Zone (Split-DNS); gilt für die Zone und alle Namen darunter.
+	DNSZoneServers []DNSZoneServer `json:"dns_zone_servers,omitempty"`
 	// RevokeReplacedAfterDays: automatisch ersetzte Zertifikate nach so vielen Tagen sperren (0 = nicht sperren).
 	RevokeReplacedAfterDays int       `json:"revoke_replaced_after_days"`
 	UpdatedAt               time.Time `json:"updated_at"`
+}
+
+// DNSZoneServer ordnet einer DNS-Zone einen DNS-Server (host[:port]) zu.
+type DNSZoneServer struct {
+	Zone   string `json:"zone"`
+	Server string `json:"server"`
+}
+
+// DNSServerFor liefert den DNS-Server für einen Namen: den der längsten passenden Zone, sonst ACMEDNSResolver
+// (leer = System-Resolver).
+func (s SystemRuntimeSettings) DNSServerFor(name string) string {
+	name = strings.TrimSuffix(strings.ToLower(name), ".")
+	best, server := -1, s.ACMEDNSResolver
+	for _, z := range s.DNSZoneServers {
+		zone := strings.TrimSuffix(strings.ToLower(z.Zone), ".")
+		if (name == zone || strings.HasSuffix(name, "."+zone)) && len(zone) > best {
+			best, server = len(zone), z.Server
+		}
+	}
+	return server
 }
 
 // ACMEOpenAccess erlaubt ACME-Konten ohne EAB – nur aus AllowedCIDRs und nur für AllowedDomains (beides Pflicht).

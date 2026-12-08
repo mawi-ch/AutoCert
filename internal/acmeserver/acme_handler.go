@@ -948,12 +948,12 @@ func newToken() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// lookupTXTVia fragt TXT-Einträge über den in den Systemeinstellungen gewählten DNS-Server ab
+// lookupTXTVia fragt TXT-Einträge über den in den Systemeinstellungen gewählten DNS-Server (je Zone oder global) ab
 // (leer = System-Resolver), damit dns-01 auch interne Zonen sieht.
 func lookupTXTVia(repo *store.Repository) func(ctx context.Context, name string) ([]string, error) {
 	return func(ctx context.Context, name string) ([]string, error) {
 		res := net.DefaultResolver
-		if addr := strings.TrimSpace(repo.GetSystemSettings(store.SystemRuntimeSettings{}).ACMEDNSResolver); addr != "" {
+		if addr := strings.TrimSpace(repo.GetSystemSettings(store.SystemRuntimeSettings{}).DNSServerFor(name)); addr != "" {
 			if _, _, err := net.SplitHostPort(addr); err != nil {
 				addr = net.JoinHostPort(addr, "53")
 			}

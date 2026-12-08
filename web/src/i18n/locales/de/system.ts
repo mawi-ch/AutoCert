@@ -88,4 +88,12 @@ export default {
   backupDownloadButton: "Backup erstellen und herunterladen",
   backupDownloaded: "Backup heruntergeladen.",
   backupRestoreHint: "Wiederherstellen bei gestopptem Server in ein leeres Datenverzeichnis:",
+  dnsZoneServers: "DNS-Server pro Zone",
+  dnsZoneServersHelp: "Für Split-DNS: Namen dieser Zonen (und aller Unterzonen) fragt AutoCert beim angegebenen Server ab – beim internen ACME (dns-01: der Client setzt den TXT selbst, AutoCert liest ihn nur), bei CAA-, Propagations- und DNS-Prüfungen. Die längste passende Zone gewinnt, sonst gilt der DNS-Server oben.",
+  dnsZone: "Zone",
+  dnsZonePlaceholder: "z. B. corp.local",
+  dnsZoneServer: "DNS-Server",
+  dnsZoneServerPlaceholder: "z. B. 10.0.0.53 oder dc1.corp.local:53",
+  dnsZoneRemove: "Zone {zone} entfernen",
+  dnsZoneAdd: "Zone hinzufügen",
 } as const;

@@ -55,7 +55,7 @@ The solution is a **one-time CNAME record** on your main domain (`example.org`):
   - **Name servers:** AutoCert asks every authoritative name server for the SOA serial. If they differ, a change (including the `_acme-challenge` TXT) has not reached all of them yet.
 - **Before every public order** AutoCert checks CAA and stops with a clear message if the record forbids the CA – instead of an error from the CA.
 - **Daily** the scheduler checks the names of all public certificates. If CAA forbids the CA, an alert is raised that resolves itself once fixed.
-- Lookups use the DNS server from *System* ("DNS server for ACME checks"), otherwise the system's.
+- Lookups use the DNS server from *System*: with split DNS the "DNS server per zone", otherwise "DNS server for dns-01 checks", otherwise the system's.
 - **Tips:** bind CAA to your ACME account with `accounturi=<account URL>`; `issuewild ";"` forbids wildcards; only enable DNSSEC when your DNS provider supports it properly – broken DNSSEC (SERVFAIL) blocks every issuance.
 
 ---

@@ -166,7 +166,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	}
 
 	// CAA vorab prüfen: verbietet der DNS die CA, früh mit verständlicher Meldung abbrechen statt mit einem CA-Fehler.
-	if srv, sErr := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).ACMEDNSResolver); sErr == nil {
+	if srv, sErr := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).DNSServerFor(subject)); sErr == nil {
 		if bad := dnscheck.Forbidden(ctx, srv, dir.caaIssuer(acmeAcc.DirectoryURL), uniqueDomains(commonName, sanDNS)); bad != nil {
 			return nil, i18n.New("msg.dns.caa_forbidden", bad.Args["checked"], bad.Args["name"], dir.caaIssuer(acmeAcc.DirectoryURL))
 		}
@@ -467,7 +467,7 @@ func checkAlias(ctx context.Context, subject string, names []string, alias strin
 
 // waitTXT wartet, bis alle autoritativen Nameserver den TXT-Wert liefern (so prüft auch die CA).
 func (m *Manager) waitTXT(ctx context.Context, subject, record, value string, timeout time.Duration) error {
-	srv, err := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).ACMEDNSResolver)
+	srv, err := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).DNSServerFor(record))
 	if err != nil {
 		return err
 	}
