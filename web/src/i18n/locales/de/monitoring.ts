@@ -33,8 +33,8 @@ export default {
   signatureSecretXAutocert: "Signatur-Secret (X-AutoCert-Signature)",
   senderFrom: "Absender (From)",
   recipientsCommaSeparated: "Empfänger (kommagetrennt)",
-  microsoft365GraphApi: "Microsoft 365 Graph API (OAuth2 / Entra ID Mail.Send)",
-  modernOauth2EmailDelivery: "Moderner OAuth2-Mailversand ohne Basic-Auth SMTP. Benötigt Entra App-Registrierung mit Application-Permission Mail.Send.",
+  microsoft365GraphApi: "E-Mail über Microsoft 365",
+  modernOauth2EmailDelivery: "Versand über die Graph API (OAuth2) statt SMTP mit Basic-Auth. Benötigt eine Entra-App-Registrierung mit der Application-Permission Mail.Send.",
   clientSecret: "Client Secret",
   senderMailboxEG: "Absender-Postfach (z. B. autocert@example.com)",
   recipientsCommaSeparatedE: "Empfänger (kommagetrennt, z. B. pki@example.com)",
@@ -73,4 +73,6 @@ export default {
   chTicket: "Ticketsystem (Webhook)",
   chTicketHelp: "AutoCert sendet beim Öffnen und Schliessen eines Incidents JSON per POST (incident.created / incident.resolved). Mit Secret signiert im Header X-AutoCert-Signature (HMAC-SHA256).",
   testChannelOk: "Test an {name} gesendet.",
+  activeChannels: "Aktiv: {list}",
+  noChannelYet: "Noch kein Kanal eingerichtet – Alarme werden nirgends hin gesendet.",
 } as const;

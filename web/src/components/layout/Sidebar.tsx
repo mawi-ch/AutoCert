@@ -11,9 +11,10 @@ interface SidebarProps {
   open: boolean;
   onSelect: (tab: TabKey) => void;
   onClose: () => void;
+  onOpenChangelog: () => void;
 }
 
-export function Sidebar({ groups, activeTab, version, open, onSelect, onClose }: SidebarProps) {
+export function Sidebar({ groups, activeTab, version, open, onSelect, onClose, onOpenChangelog }: SidebarProps) {
   const { t } = useI18n();
   return (
     <>
@@ -32,14 +33,17 @@ export function Sidebar({ groups, activeTab, version, open, onSelect, onClose }:
               <div className="w-9 h-9 shrink-0 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-500 dark:text-sky-400">
                 <Shield className="w-5 h-5" aria-hidden="true" />
               </div>
-              <div className="min-w-0">
-                <div className="font-bold tracking-tight text-base">AutoCert</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{t("app.zeroInboundPkiSuite")}</div>
-              </div>
+              <div className="font-bold tracking-tight text-base min-w-0">AutoCert</div>
             </div>
-            <span className="shrink-0 whitespace-nowrap px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50">
+            <button
+              type="button"
+              onClick={onOpenChangelog}
+              aria-label={t("app.versionChangelog", { version })}
+              title={t("app.versionChangelog", { version })}
+              className="shrink-0 whitespace-nowrap px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border border-amber-400/50 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+            >
               {version}
-            </span>
+            </button>
             <button
               type="button"
               onClick={onClose}
@@ -103,8 +107,6 @@ export function Sidebar({ groups, activeTab, version, open, onSelect, onClose }:
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
             {t("app.activeVersion")} <strong>{version}</strong>
-            <br />
-            {t("app.listenersIsolated")}
           </p>
         </div>
       </aside>

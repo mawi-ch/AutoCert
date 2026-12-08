@@ -77,7 +77,7 @@ func handleServiceCommand(action string) error {
 		}
 		s, err := m.CreateService(windowsServiceName, exePath, mgr.Config{
 			DisplayName: "AutoCert Enterprise PKI & ACME Server",
-			Description: "Zero-Inbound Enterprise PKI, ACME DNS-01 & Windows AD Auto-Enrollment Server",
+			Description: "AutoCert – Zertifikats-Lebenszyklus, interne PKI, ACME und Windows AD Auto-Enrollment",
 			StartType:   mgr.StartAutomatic,
 		})
 		if err != nil {

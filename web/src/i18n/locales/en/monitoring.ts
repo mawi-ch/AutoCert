@@ -35,8 +35,8 @@ const monitoring: Messages["monitoring"] = {
   signatureSecretXAutocert: "Signature secret (X-AutoCert-Signature)",
   senderFrom: "Sender (From)",
   recipientsCommaSeparated: "Recipients (comma-separated)",
-  microsoft365GraphApi: "Microsoft 365 Graph API (OAuth2 / Entra ID Mail.Send)",
-  modernOauth2EmailDelivery: "Modern OAuth2 email delivery without Basic Auth SMTP. Requires an Entra app registration with Mail.Send application permission.",
+  microsoft365GraphApi: "Email via Microsoft 365",
+  modernOauth2EmailDelivery: "Sent via the Graph API (OAuth2) instead of SMTP with basic auth. Requires an Entra app registration with the Mail.Send application permission.",
   clientSecret: "Client secret",
   senderMailboxEG: "Sender Mailbox (e.g. autocert@example.com)",
   recipientsCommaSeparatedE: "Recipients (comma-separated, e.g. pki@example.com)",
@@ -75,6 +75,8 @@ const monitoring: Messages["monitoring"] = {
   chTicket: "Ticket system (webhook)",
   chTicketHelp: "AutoCert POSTs JSON when an incident opens and closes (incident.created / incident.resolved). With a secret it is signed in the X-AutoCert-Signature header (HMAC-SHA256).",
   testChannelOk: "Test sent to {name}.",
+  activeChannels: "Active: {list}",
+  noChannelYet: "No channel set up yet – alerts are not sent anywhere.",
 };
 
 export default monitoring;

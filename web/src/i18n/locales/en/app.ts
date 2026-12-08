@@ -10,7 +10,6 @@ const app: Messages["app"] = {
   usersRbac: "Users & RBAC",
   accountMfa: "Account & MFA",
   systemAudit: "System & Audit",
-  zeroInboundPkiSuite: "Zero-Inbound PKI Suite",
   systemStatus: "System Status",
   activeVersion: "Active Version:",
   tenant: "Tenant:",
@@ -37,7 +36,6 @@ const app: Messages["app"] = {
   printPdf: "Print / PDF",
   understoodClose: "Understood & Close",
   sessionHasExpiredPlease: "Your session has expired. Please sign in again.",
-  listenersIsolated: "5 isolated listeners · Zero-Inbound",
   skipToContent: "Skip to content",
   openMenu: "Open menu",
   closeMenu: "Close menu",
@@ -69,6 +67,7 @@ const app: Messages["app"] = {
   proxyAccount: "Public ACME account for the proxy",
   proxyAccountAuto: "Automatic (only if exactly one account exists)",
   saveAccess: "Save access",
+  versionChangelog: "Changelog for version {version}",
 };
 
 export default app;

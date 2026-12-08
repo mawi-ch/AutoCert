@@ -8,7 +8,6 @@ export default {
   usersRbac: "Benutzer & RBAC",
   accountMfa: "Konto & MFA",
   systemAudit: "System & Audit",
-  zeroInboundPkiSuite: "Zero-Inbound PKI Suite",
   systemStatus: "Systemstatus",
   activeVersion: "Aktive Version:",
   tenant: "Mandant:",
@@ -35,7 +34,6 @@ export default {
   printPdf: "Drucken / PDF",
   understoodClose: "Verstanden & Schliessen",
   sessionHasExpiredPlease: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
-  listenersIsolated: "5 isolierte Listener · Zero-Inbound",
   skipToContent: "Zum Inhalt springen",
   openMenu: "Menü öffnen",
   closeMenu: "Menü schliessen",
@@ -67,4 +65,5 @@ export default {
   proxyAccount: "Öffentliches ACME-Konto für den Proxy",
   proxyAccountAuto: "Automatisch (nur wenn genau ein Konto existiert)",
   saveAccess: "Zugang speichern",
+  versionChangelog: "Changelog zu Version {version}",
 } as const;

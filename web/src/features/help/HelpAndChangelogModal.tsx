@@ -5,6 +5,8 @@ import { useI18n } from "../../i18n";
 
 interface Props {
   open: boolean;
+  /** Beim Öffnen direkt das Changelog zeigen. */
+  showChangelog?: boolean;
   onClose: () => void;
 }
 
@@ -211,12 +213,18 @@ function MarkdownView({ text }: { text: string }) {
   return <div className="space-y-3">{blocks}</div>;
 }
 
-export function HelpAndChangelogModal({ open, onClose }: Props) {
+export function HelpAndChangelogModal({ open, showChangelog, onClose }: Props) {
   const { t, lang } = useI18n();
   const [docsData, setDocsData] = useState<SystemDocsResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string>("changelog");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (open && showChangelog) {
+      setSelectedId("changelog");
+      setQuery("");
+    }
+  }, [open, showChangelog]);
 
   useEffect(() => {
     if (!open) return;

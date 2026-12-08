@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Send } from "lucide-react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
@@ -17,6 +17,9 @@ export function AlertsTab() {
   const { t } = useI18n();
   const s = useMonitoringCtx();
   const { pushToast, busy, setBusy } = s;
+  // Aufgeklappt: eingerichtete Kanäle; sobald man auf- oder zuklappt bzw. tippt, gilt die eigene Wahl.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const keepOpen = (id: string, v: boolean) => setOpen((o) => (o[id] === v ? o : { ...o, [id]: v }));
 
   async function save() {
     await apiRequest("/api/v1/monitoring/alerts/config", {
@@ -157,33 +160,45 @@ export function AlertsTab() {
           <li>{t("monitoring.alertWhenFailure")}</li>
         </ul>
         <p className="mt-2 text-xs text-slate-500">{t("monitoring.expiryWarningsUnreachableEndpoints")}</p>
+        <p role="status" className="mt-3 text-sm font-semibold">
+          {channels.some((c) => c.on)
+            ? t("monitoring.activeChannels", { list: channels.filter((c) => c.on).map((c) => c.name).join(", ") })
+            : t("monitoring.noChannelYet")}
+        </p>
       </div>
 
       {channels.map((c) => (
-        <section key={c.id} aria-labelledby={`ch-${c.id}`} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id={`ch-${c.id}`} className="text-sm font-bold flex items-center gap-2 min-w-0 break-words">
-              {c.name}
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  c.on ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                {c.on ? t("monitoring.channelConfigured") : t("monitoring.channelOff")}
-              </span>
-            </h3>
-            <button
-              type="button"
-              onClick={() => void handleTest(c.id, c.name)}
-              disabled={busy || !c.on}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+        <details
+          key={c.id}
+          open={open[c.id] ?? c.on}
+          onToggle={(e) => keepOpen(c.id, e.currentTarget.open)}
+          className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+        >
+          <summary className="text-sm font-bold flex flex-wrap items-center gap-2 min-w-0 break-words cursor-pointer select-none">
+            {c.name}
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                c.on ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+              }`}
             >
-              <Send className="w-3.5 h-3.5" aria-hidden="true" /> {t("monitoring.sendTestAlert")}
-            </button>
+              {c.on ? t("monitoring.channelConfigured") : t("monitoring.channelOff")}
+            </span>
+          </summary>
+          <div className="mt-3 space-y-3" onInput={() => keepOpen(c.id, true)}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-1">{c.help}</p>
+              <button
+                type="button"
+                onClick={() => void handleTest(c.id, c.name)}
+                disabled={busy || !c.on}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" aria-hidden="true" /> {t("monitoring.sendTestAlert")}
+              </button>
+            </div>
+            {c.fields}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{c.help}</p>
-          {c.fields}
-        </section>
+        </details>
       ))}
 
       <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">

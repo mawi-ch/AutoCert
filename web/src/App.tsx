@@ -19,7 +19,8 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
   const { sys, activeTab, navigate, setToken, setMe } = useApp();
   const navGroups = useNavGroups();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
+  // "changelog": direkt beim Changelog öffnen (Versionsnummer in der Seitenleiste).
+  const [helpOpen, setHelpOpen] = useState<false | "help" | "changelog">(false);
 
   const selectTab = useCallback(
     (tab: TabKey) => {
@@ -67,13 +68,14 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
         open={menuOpen}
         onSelect={selectTab}
         onClose={() => setMenuOpen(false)}
+        onOpenChangelog={() => setHelpOpen("changelog")}
       />
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar
           dark={dark}
           onToggleTheme={onToggleTheme}
           onOpenMenu={() => setMenuOpen(true)}
-          onOpenHelp={() => setHelpOpen(true)}
+          onOpenHelp={() => setHelpOpen("help")}
           onLogout={handleLogout}
         />
         <FirewallHintBanner />
@@ -81,7 +83,7 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
           <AppRoutes />
         </main>
       </div>
-      <HelpAndChangelogModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpAndChangelogModal open={!!helpOpen} showChangelog={helpOpen === "changelog"} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }
