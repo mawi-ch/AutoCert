@@ -433,12 +433,12 @@ export function ModulesView() {
                   </dt>
                   <dd>{m.usage || t("system.modUnused")}</dd>
                 </dl>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                <div className="sm:overflow-x-auto">
+                  <table className="block sm:table w-full text-left">
                     <caption className="sr-only">
                       {t("system.modSteps")}
                     </caption>
-                    <thead className="text-slate-500 dark:text-slate-400">
+                    <thead className="hidden sm:table-header-group text-slate-500 dark:text-slate-400">
                       <tr>
                         <th className="py-1 pr-3 font-medium">
                           {t("system.modStepAction")}
@@ -451,16 +451,16 @@ export function ModulesView() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="block sm:table-row-group">
                       {(m.steps ?? []).map((s, i) => (
                         <tr
                           key={i}
-                          className="border-t border-slate-200 dark:border-slate-800 align-top"
+                          className="block sm:table-row py-2 sm:py-0 space-y-0.5 sm:space-y-0 border-t border-slate-200 dark:border-slate-800 align-top"
                         >
-                          <td className="py-1.5 pr-3 whitespace-nowrap">
+                          <td className="block sm:table-cell sm:py-1.5 pr-3 font-semibold sm:font-normal sm:whitespace-nowrap">
                             {s.action}: {s.name}
                           </td>
-                          <td className="py-1.5 pr-3 font-mono break-all min-w-[12rem]">
+                          <td className="block sm:table-cell sm:py-1.5 pr-3 font-mono [overflow-wrap:anywhere] sm:min-w-[12rem]">
                             {s.method} {s.path}
                             {s.headers && s.headers.length > 0 && (
                               <div className="text-slate-500 dark:text-slate-400">
@@ -468,7 +468,10 @@ export function ModulesView() {
                               </div>
                             )}
                           </td>
-                          <td className="py-1.5 pr-3 font-mono break-all">
+                          <td className="block sm:table-cell sm:py-1.5 pr-3 font-mono [overflow-wrap:anywhere]">
+                            <span className="sm:hidden font-sans text-slate-500 dark:text-slate-400">
+                              {t("system.modStepUses")}:{" "}
+                            </span>
                             {s.uses.join(", ")}
                           </td>
                         </tr>
