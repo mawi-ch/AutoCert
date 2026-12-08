@@ -1,0 +1,23 @@
+import { useI18n } from "../i18n";
+
+// Microsoft-Dienste mit bekannten ECDSA-Problemen (Smartcard-/KDC-Logon, NPS/PEAP, Exchange-Hybrid).
+const RSA_PROFILES = ["domain_controller", "nps_radius", "exchange_mail"];
+
+/** Kompatibilitäts-Hinweis zum gewählten Schlüsselalgorithmus (optional Profil- und CA-Ketten-Hinweis). */
+export function KeyAlgorithmHint({ alg, profile, ca = false }: { alg: string; profile?: string; ca?: boolean }) {
+  const { t } = useI18n();
+  const text: Record<string, string> = {
+    "ECDSA-P256": t("common.algHintP256"),
+    "ECDSA-P384": t("common.algHintP384"),
+    "RSA-2048": t("common.algHintRsa2048"),
+    "RSA-4096": t("common.algHintRsa4096"),
+  };
+  const ecdsaOnRsaProfile = alg.startsWith("ECDSA") && profile !== undefined && RSA_PROFILES.includes(profile);
+  return (
+    <div role="note" className="col-span-full text-[11px] leading-snug text-slate-500 dark:text-slate-400 space-y-1">
+      {text[alg] && <p>{text[alg]}</p>}
+      {ecdsaOnRsaProfile && <p className="text-amber-700 dark:text-amber-300">{t("common.algHintProfileRsa")}</p>}
+      {ca && <p>{t("common.algHintChain")}</p>}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useI18n } from "../../../i18n";
+import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { apiRequest } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
@@ -214,6 +215,7 @@ export function PkiOverviewTab() {
               <option value="RSA-2048">RSA 2048</option>
               <option value="RSA-4096">RSA 4096</option>
             </select>
+            <KeyAlgorithmHint alg={certKeyAlg} profile={certProfile} />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <input

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
+import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { useApp } from "../../../app/AppContext";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
 
@@ -152,6 +153,7 @@ export function OrderCertificateTab() {
                   <option value="ECDSA-P384">ECDSA P-384</option>
                   <option value="RSA-4096">{t("publicAcme.rsa4096MaximumCompatibility")}</option>
                 </select>
+                <KeyAlgorithmHint alg={ordKeyAlg} />
               </div>
             </div>
 

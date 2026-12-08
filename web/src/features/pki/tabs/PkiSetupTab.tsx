@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useI18n } from "../../../i18n";
+import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { Award } from "lucide-react";
 import { apiRequest, previewSlug, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
@@ -241,6 +242,7 @@ export function PkiSetupTab() {
                 <option value="RSA-4096">RSA 4096</option>
                 <option value="ECDSA-P256">ECDSA P-256</option>
               </select>
+              <KeyAlgorithmHint alg={rcaAlg} ca />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -366,6 +368,7 @@ export function PkiSetupTab() {
                 <option value="RSA-4096">RSA 4096</option>
                 <option value="RSA-2048">RSA 2048</option>
               </select>
+              <KeyAlgorithmHint alg={scaAlg} ca />
               <input
                 type="number"
                 min={1}
