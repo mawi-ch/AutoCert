@@ -14,7 +14,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Neue Passwörter werden bestätigt:** Passwort ändern (auch der erzwungene Wechsel), Benutzer anlegen und die Root-Passphrase verlangen eine Wiederholung und lassen sich ein- und ausblenden; bei Abweichung sendet das Formular nicht ab.
 - **Client-Zugang pro Quelle:** Die Seite „ACME für Clients“ zeigt je Sub-CA und je DNS-Provider die Verzeichnis-URL, den Schalter „EAB verlangen“ samt Domains/Quell-Netzen und beim Proxy das ACME-Konto. EAB-Tokens werden für eine Sub-CA oder direkt für den Public-Proxy eines DNS-Providers erzeugt, optional mit Quell-Netzen.
 - **Ein Zertifikatsinventar:** Die doppelte Liste „Ausgestellte Zertifikate“ unter Interne CA entfällt (Link ins Inventar). Das Inventar filtert nach Quelle (`#/vault/internal_ca` usw.), die Detailansicht hat eine eigene Adresse `#/vault/<id>`.
-- **CRL-URLs pro CA im GUI:** Die CA-Tabelle zeigt die tatsächlichen CRL-/OCSP-URLs (statt fest `localhost:8080`) und erlaubt eigene CRL-URLs pro Sub-CA; der Server akzeptiert nur absolute http(s)- und ldap-URLs.
+- **Breaking – CRL-, OCSP- und AIA-URLs pro CA:** Die CA-Tabelle zeigt die wirksamen URLs und hat einen Editor für alle drei Listen, auch für die Root-CA (deren URLs stehen in den Sub-CA-Zertifikaten). Eigene URLs **ersetzen** jetzt die Standard-URL aus der globalen Basis-URL statt sie zu ergänzen; wer beide will, trägt beide ein. Standard-AIA ist `<Basis>/ca/<slug>.crt`; der CRL-Listener (:8080) liefert CA-Zertifikate unter `/ca/<slug>.crt` (DER) und `.pem`. Erlaubt sind nur absolute http(s)-URLs, für CRL auch ldap.
+- **Ports ehrlich angezeigt:** Die Firewall-Matrix und die ACME-URLs in der GUI nehmen die gespeicherten Ports. Solange sie vom laufenden Server abweichen, zeigen Matrix (`restart_pending`), Dashboard und System einen Hinweis „Neustart nötig, in Docker auch die Port-Zuordnung anpassen“ (`restart_required` in `/api/v1/system/info`).
+- **Alarmierung übersichtlich:** eine Karte pro Kanal (Teams, SMTP, Microsoft 365, Ticket-Webhook) mit Status, Hilfetext und eigenem Test-Knopf (`POST /api/v1/monitoring/alerts/test` mit optionalem `channel`). Ein Abschnitt erklärt, wann alarmiert wird.
+- **Schritt-für-Schritt-Assistenten:** Die Onboarding-Spuren öffnen `#/wizard/<spur>/<schritt>` mit eingebetteten Formularen und Hilfetexten. Die Spur „Interne PKI“ beginnt mit der CRL-Basis-URL und enthält ein Test-Zertifikat, die Spur „Sicherheit“ die Alarmierung. Beim Anlegen einer Root-CA warnt die GUI, solange die Basis-URL auf localhost zeigt.
 - **Firewall-Matrix:** Der Windows-CA-Port kommt aus der Konfiguration statt fest 8445. Der Listener-Schlüssel `enroll_acme_mtls` in `/api/v1/system/info` heisst jetzt `enroll_acme` (Port 8444 ist kein mTLS).
 
 ### Sicherheit
@@ -25,6 +28,15 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ### Neu
 - **EAB optional pro Quelle:** Sub-CAs und Public-Proxy-Provider können Konten ohne EAB zulassen – begrenzt auf Domains und Quell-Netze (`PUT /api/v1/pki/cas/{id}/acme-access`, `PUT /api/v1/dns-providers/{id}/acme-access`).
 - **ACME-Konto für den Proxy wählbar:** pro DNS-Provider statt „erstes Konto des Mandanten“.
+- **Anmeldung per AD (LDAPS) und Entra ID:** In *Benutzer & RBAC* wird pro Konto die Quelle gewählt (lokal, AD, Entra); AD-Konten melden sich mit dem Domänenpasswort an (LDAPS-Bind), Entra-Konten über „Mit Microsoft anmelden“ (Authorization Code mit PKCE, ID-Token per JWKS, Audience, Ablauf und Nonce geprüft). Das Sitzungs-Token wird über einen Einmal-Code übergeben und steht nie in der URL. Konten werden vorab angelegt; eine Gruppen-zu-Rollen-Zuordnung gibt es noch nicht.
+- **Verantwortlich und Notiz für alle Zertifikate:** in der Detailansicht bearbeitbar (`PATCH /api/v1/certificates/{id}`, Recht `issue_cert`), im Inventar sichtbar und durchsuchbar.
+- **Hinweise zu Schlüsselalgorithmen:** unter jeder Algorithmus-Auswahl ein Kompatibilitätstipp (ECDSA vs. RSA, ESXi, Appliances, Profile wie Domain Controller), bei CAs mit Hinweis zur ganzen Kette.
+- **`make e2e`:** End-to-End-Tests mit Docker – AutoCert mit lego, Pebble und BIND: interner ACME mit/ohne EAB, CDP/OCSP/AIA, Sperrung über CRL und OCSP, öffentliche Bestellung per DNS-01 und Public-Proxy.
+
+### Behoben
+- **OCSP:** Antworten enthielten das CA-Zertifikat ohne Delegation; Go-Clients (`x/crypto/ocsp`) lehnten sie mit „bad OCSP signature“ ab.
+- **RFC 2136:** Die TSIG-Signatur der DNS-Updates entsprach nicht RFC 8945 und wurde von BIND abgelehnt.
+- **Test-Alarm:** meldete immer Erfolg; Fehler des Kanals (auch HTTP-Statuscodes ≠ 2xx) werden jetzt angezeigt.
 
 ---
 

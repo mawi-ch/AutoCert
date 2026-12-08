@@ -14,7 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **New passwords are confirmed:** changing the password (including the forced change), creating a user and the root passphrase ask for a repeat and can be shown or hidden; on a mismatch the form does not submit.
 - **Client access per source:** the "ACME for clients" page shows, per sub-CA and per DNS provider, the directory URL, the "Require EAB" switch with domains/source networks and, for the proxy, the ACME account. EAB tokens are created for a sub-CA or directly for a DNS provider's public proxy, optionally with source networks.
 - **One certificate inventory:** the duplicate "Issued certificates" list under Internal CA is gone (link to the inventory). The inventory filters by source (`#/vault/internal_ca` etc.), the detail view has its own address `#/vault/<id>`.
-- **Per-CA CRL URLs in the GUI:** the CA table shows the actual CRL/OCSP URLs (instead of a fixed `localhost:8080`) and allows custom CRL URLs per sub-CA; the server only accepts absolute http(s) and ldap URLs.
+- **Breaking – CRL, OCSP and AIA URLs per CA:** the CA table shows the effective URLs and has an editor for all three lists, also for the root CA (its URLs go into the sub-CA certificates). Custom URLs now **replace** the default derived from the global base URL instead of adding to it; if you want both, enter both. The default AIA is `<base>/ca/<slug>.crt`; the CRL listener (:8080) serves CA certificates at `/ca/<slug>.crt` (DER) and `.pem`. Only absolute http(s) URLs are accepted, plus ldap for CRL.
+- **Ports shown honestly:** the firewall matrix and the ACME URLs in the GUI use the stored ports. As long as they differ from the running server, the matrix (`restart_pending`), dashboard and System show a hint "restart required; in Docker also adjust the port mapping" (`restart_required` in `/api/v1/system/info`).
+- **Clearer alerting:** one card per channel (Teams, SMTP, Microsoft 365, ticket webhook) with status, help text and its own test button (`POST /api/v1/monitoring/alerts/test` with optional `channel`). A section explains when alerts are sent.
+- **Step-by-step wizards:** the onboarding tracks open `#/wizard/<track>/<step>` with embedded forms and help texts. The "Internal PKI" track starts with the CRL base URL and includes a test certificate, the "Security" track includes alerting. When creating a root CA, the GUI warns while the base URL still points to localhost.
 - **Firewall matrix:** the Windows CA port comes from the configuration instead of a fixed 8445. The listener key `enroll_acme_mtls` in `/api/v1/system/info` is now `enroll_acme` (port 8444 is not mTLS).
 
 ### Security
@@ -25,6 +28,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - **Optional EAB per source:** sub-CAs and public proxy providers can allow accounts without EAB – limited to domains and source networks (`PUT /api/v1/pki/cas/{id}/acme-access`, `PUT /api/v1/dns-providers/{id}/acme-access`).
 - **Selectable ACME account for the proxy:** per DNS provider instead of "first account of the tenant".
+- **Sign-in with AD (LDAPS) and Entra ID:** in *Users & RBAC* each account gets a source (local, AD, Entra); AD accounts sign in with their domain password (LDAPS bind), Entra accounts via "Sign in with Microsoft" (authorization code with PKCE, ID token verified via JWKS, audience, expiry and nonce). The session token is handed over via a one-time code and never appears in the URL. Accounts are provisioned in advance; there is no group-to-role mapping yet.
+- **Owner and notes for all certificates:** editable in the detail view (`PATCH /api/v1/certificates/{id}`, permission `issue_cert`), shown and searchable in the inventory.
+- **Key algorithm hints:** a compatibility tip below every algorithm select (ECDSA vs. RSA, ESXi, appliances, profiles such as domain controller), for CAs with a note on the whole chain.
+- **`make e2e`:** end-to-end tests with Docker – AutoCert with lego, Pebble and BIND: internal ACME with/without EAB, CDP/OCSP/AIA, revocation via CRL and OCSP, public DNS-01 order and the public proxy.
+
+### Fixed
+- **OCSP:** responses embedded the CA certificate without delegation; Go clients (`x/crypto/ocsp`) rejected them with "bad OCSP signature".
+- **RFC 2136:** the TSIG signature of DNS updates did not follow RFC 8945 and was rejected by BIND.
+- **Test alert:** always reported success; channel errors (including HTTP status codes other than 2xx) are now shown.
 
 ---
 

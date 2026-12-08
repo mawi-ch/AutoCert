@@ -35,6 +35,8 @@ Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifika
 - **Lokale Bereitstellung auf Port `8080` (Plain HTTP gemäss RFC 5280):**
   - `/crl/<subca-slug>.crl` (DER binär für Windows/AD/FortiGate/NetScaler)
   - `/crl/<subca-slug>.crl.pem`, `.crl.json`, `.crl.csv` sowie `/ocsp/<subca-slug>`
+  - `/ca/<slug>.crt` (DER) und `/ca/<slug>.pem`: das CA-Zertifikat für die AIA-Angabe (caIssuers)
+- **CRL-, OCSP- und AIA-URLs pro CA:** Standard ist die öffentliche Basis-URL (*System*, im Schnellstart der erste Schritt der internen PKI). In der CA-Tabelle lassen sich pro CA eigene URLs setzen; sie **ersetzen** den Standard für die jeweilige Liste (wer beide will, trägt beide ein). Die URLs einer Sub-CA landen in den von ihr ausgestellten Zertifikaten, die URLs der Root-CA in neuen Sub-CA-Zertifikaten. Für Sub-CA-Zertifikate setzt AutoCert OCSP nur, wenn die Root eigene OCSP-URLs hat (der eingebaute Responder signiert nicht für die passphrase-geschützte Root). Änderungen gelten nur für neu ausgestellte Zertifikate.
   - CRLs und OCSP-Antworten werden kurz zwischengespeichert; ein Widerruf erzwingt sofort eine neue CRL. Die CRL-Nummer steigt streng monoton (RFC 5280 §5.2.3).
 - **Geführte CRL-Publisher im WebGUI:**
   - `smb_share` (Windows SMB/UNC oder lokales Webverzeichnis)
@@ -42,3 +44,19 @@ Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifika
   - `sftp_scp` (DMZ-/Public-Webserver via OpenSSH)
   - `s3_blob` (S3 / MinIO / Azure Blob Storage)
   - `webhook_rest` (HMAC-SHA256 signierter JSON-Webhook)
+
+---
+
+## 4. Schlüsselalgorithmen: Was verstehen die Clients?
+
+Die Auswahlfelder zeigen dazu jeweils einen Hinweis. Kurzfassung:
+
+| Algorithmus | Einsatz | Vorsicht bei |
+| :--- | :--- | :--- |
+| **ECDSA P-256** | Moderner Standard, schnell; Windows ab 7 / Server 2008 R2, macOS/iOS, Android, aktuelle Browser | älteren Appliances, Druckern, IP-Telefonen, IoT, alten Java-Versionen, VMware ESXi/vCenter, älteren RADIUS/802.1X-Clients |
+| **ECDSA P-384** | wie P-256, eher für CAs | wie P-256 |
+| **RSA 2048** | grösste Kompatibilität | – |
+| **RSA 4096** | langlebige Root-CAs | eingebetteten Geräten, die nur bis 2048 Bit können |
+
+- Domain Controller, NPS/RADIUS und Exchange: RSA (2048 oder grösser) wählen.
+- Clients müssen den Algorithmus **jedes** Zertifikats der Kette verstehen. Für die breiteste Kompatibilität die ganze Kette (Root, Sub-CA, Endzertifikat) in RSA aufbauen.

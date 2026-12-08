@@ -35,6 +35,8 @@ In the menu **Certificate Vault (.pfx) & Revocation Lists** the following functi
 - **Local delivery on port `8080` (plain HTTP according to RFC 5280):**
   - `/crl/<subca-slug>.crl` (binary DER for Windows/AD/FortiGate/NetScaler)
   - `/crl/<subca-slug>.crl.pem`, `.crl.json`, `.crl.csv` and `/ocsp/<subca-slug>`
+  - `/ca/<slug>.crt` (DER) and `/ca/<slug>.pem`: the CA certificate for the AIA entry (caIssuers)
+- **CRL, OCSP and AIA URLs per CA:** the default is the public base URL (*System*, the first step of the internal PKI in the quick start). In the CA table each CA can have its own URLs; they **replace** the default for that list (list both to keep both). A sub-CA's URLs go into the certificates it issues, the root CA's URLs into new sub-CA certificates. For sub-CA certificates AutoCert only sets OCSP if the root has its own OCSP URLs (the built-in responder does not sign for the passphrase-protected root). Changes only apply to newly issued certificates.
   - CRLs and OCSP responses are cached briefly; a revocation immediately forces a new CRL. The CRL number increases monotonically (RFC 5280 §5.2.3).
 - **Guided CRL publishers in the web UI:**
   - `smb_share` (Windows SMB/UNC or local web directory)
@@ -42,3 +44,19 @@ In the menu **Certificate Vault (.pfx) & Revocation Lists** the following functi
   - `sftp_scp` (DMZ/public web servers via OpenSSH)
   - `s3_blob` (S3 / MinIO / Azure Blob Storage)
   - `webhook_rest` (HMAC-SHA256-signed JSON webhook)
+
+---
+
+## 4. Key Algorithms: What Do Clients Understand?
+
+Each select field shows a hint. In short:
+
+| Algorithm | Use | Careful with |
+| :--- | :--- | :--- |
+| **ECDSA P-256** | Modern default, fast; Windows 7 / Server 2008 R2 and later, macOS/iOS, Android, current browsers | older appliances, printers, IP phones, IoT, old Java versions, VMware ESXi/vCenter, older RADIUS/802.1X clients |
+| **ECDSA P-384** | like P-256, mainly for CAs | like P-256 |
+| **RSA 2048** | widest compatibility | – |
+| **RSA 4096** | long-lived root CAs | embedded devices that only support up to 2048 bits |
+
+- Domain controllers, NPS/RADIUS and Exchange: choose RSA (2048 or larger).
+- Clients must understand the algorithm of **every** certificate in the chain. For the widest compatibility build the whole chain (root, sub-CA, leaf) with RSA.

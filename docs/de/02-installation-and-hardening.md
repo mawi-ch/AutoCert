@@ -22,6 +22,8 @@ Für minimalen Wartungsaufwand bei maximaler Sicherheit wird **AutoCert** auf ei
 
 Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hinterlegen (Standard: RFC 1918 + Loopback). Zusätzlich begrenzt ein Rate-Limiter (Einstellung *Rate-Limit RPS*) die Anfragen pro Quelladresse und Listener (`HTTP 429`).
 
+**Ports ändern:** Unter *System › Zugriff* geänderte Ports werden gespeichert, aber erst nach einem **Neustart** des Servers gebunden. Bis dahin zeigen Dashboard, System und Firewall-Matrix einen Hinweis; die Matrix führt den neuen Port mit dem Status „Nach Neustart“. In Docker bestimmt zusätzlich die Port-Zuordnung in `docker-compose.yml`, was von aussen erreichbar ist – dort den neuen Port ebenfalls eintragen. Allowlists und Rate-Limit wirken dagegen sofort.
+
 ---
 
 ## 3. Schnellstart mit Docker Compose
@@ -79,3 +81,18 @@ AutoCert benötigt im Einzelserver-Betrieb **kein Docker und keinen externen Dat
    - `sc start AutoCert`
    *(Deinstallation: `sc stop AutoCert` und `autocert-server.exe --service uninstall`)*
 3. Windows-Firewall für die benötigten Ports öffnen (`:8443` Admin, `:8444` ACME, `:8446` Agent, `:8080` CRL/OCSP, optional `:8445` Win-CA).
+
+---
+
+## 7. Anmeldung über Active Directory (LDAPS) und Microsoft Entra ID
+
+Konten werden **vorab** unter *Benutzer & RBAC* angelegt: Quelle „Active Directory“ oder „Microsoft Entra ID“, Benutzername = UPN (z. B. `max@firma.ch`), Rolle wie bei lokalen Konten. AutoCert speichert für diese Konten kein Passwort. Eine automatische Zuordnung über AD-/Entra-Gruppen gibt es noch nicht.
+
+- **Active Directory:** Unter *SSO* den Domain Controller (`dc.firma.local:636`) und den Domain-Suffix eintragen. Die Anmeldung prüft Benutzername und Passwort per LDAPS-Bind (TLS ≥ 1.2) gegen diesen DC; fehlt `@`, wird der Suffix ergänzt. Bruteforce-Schutz und lokale TOTP-MFA gelten weiter.
+- **Microsoft Entra ID:** In Entra eine App-Registrierung (Web) anlegen, Redirect-URI `https://<autocert>:8443/api/v1/auth/entra/callback`, optional ein Client Secret. Unter *SSO* Tenant-ID (GUID, nicht `common`), Client-ID, Secret und dieselbe Redirect-URL eintragen. Die Anmeldeseite zeigt dann „Mit Microsoft anmelden“. AutoCert nutzt Authorization Code + PKCE, prüft das ID-Token (Signatur über die JWKS des Tenants, Aussteller, Audience, Tenant, Gültigkeit, Nonce) und übergibt die Sitzung über einen Einmal-Code – das Token steht nie in der URL. Die MFA liefert Entra (Conditional Access).
+
+**Checkliste für den ersten Test:**
+1. AD: *SSO › Verbindungstest* mit einem Testkonto – muss „Bind erfolgreich“ melden.
+2. AD-Konto mit UPN anlegen, abmelden, mit Kurzname und Domänen-Passwort anmelden; ein falsches Passwort muss abgelehnt werden.
+3. Entra: Konto mit UPN anlegen, „Mit Microsoft anmelden“, nach der Rückkehr ist man angemeldet.
+4. Entra mit einem Microsoft-Konto ohne AutoCert-Benutzer: Die Anmeldeseite meldet den Fehler, das Audit-Log enthält `auth.login_failed`.
