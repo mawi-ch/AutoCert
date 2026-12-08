@@ -1,23 +1,35 @@
-import { useState } from "react";
 import { useI18n } from "../../i18n";
-import { Shield, Award, KeyRound } from "lucide-react";
+import { Shield, Award, Upload, Share2 } from "lucide-react";
+import { useSubTab } from "../../app/useSubTab";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useApp } from "../../app/AppContext";
 import { PkiSetupTab } from "./tabs/PkiSetupTab";
 import { PkiOverviewTab } from "./tabs/PkiOverviewTab";
-import { PkiEabTab } from "./tabs/PkiEabTab";
+import { useVaultState } from "../vault/useVaultState";
+import { VaultContext } from "../vault/VaultContext";
+import { VaultSubCaSigningTab } from "../vault/tabs/VaultSubCaSigningTab";
+import { VaultCrlPublishersTab } from "../vault/tabs/VaultCrlPublishersTab";
 import { usePkiState } from "./usePkiState";
 import { PkiContext } from "./PkiContext";
 
 export function PkiView() {
   const { t } = useI18n();
-  const { cas, pushToast } = useApp();
+  const { cas, certs, pushToast, selectedTenantId, token, loadTenantScopedData } = useApp();
   const state = usePkiState();
+  // Externe Sub-CA aktivieren und CRL-Publisher gehören zur CA, nutzen aber den Zustand des Zertifikats-Tresors.
+  const vault = useVaultState({
+    tenantId: selectedTenantId,
+    cas,
+    certs,
+    onChanged: () => void loadTenantScopedData(selectedTenantId, token),
+    pushToast,
+  });
   const { rootBackupCard, setRootBackupCard, showRootPass, setShowRootPass } = state;
-  const [pkiSubTab, setPkiSubTab] = useState<"overview" | "setup" | "eab">("overview");
+  const [pkiSubTab, setPkiSubTab] = useSubTab(["overview", "setup", "adcs", "crl"] as const);
 
   return (
     <PkiContext.Provider value={state}>
+     <VaultContext.Provider value={vault}>
       <>
         <div className="space-y-6">
           {/* Sub-Navigation für Interne CA */}
@@ -44,15 +56,22 @@ export function PkiView() {
                   icon: <Shield className="w-3.5 h-3.5" />,
                 },
                 {
-                  id: "eab",
-                  label: `3. ${t("pki.internalAcmeEab")}`,
-                  icon: <KeyRound className="w-3.5 h-3.5" />,
+                  id: "adcs",
+                  label: t("vault.offlineRootAdCs"),
+                  count: vault.pendingCSRCAs.length,
+                  icon: <Upload className="w-3.5 h-3.5" />,
+                },
+                {
+                  id: "crl",
+                  label: t("vault.crlPublishersAdCdp"),
+                  count: vault.publishers.length,
+                  icon: <Share2 className="w-3.5 h-3.5" />,
                 },
               ]}
             />
           </div>
 
-          {pkiSubTab !== "setup" && !cas.some((c) => c.ca_type !== "root" && c.status === "active") && (
+          {pkiSubTab === "overview" && !cas.some((c) => c.ca_type !== "root" && c.status === "active") && (
             <div
               role="status"
               className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-sm flex flex-wrap items-center justify-between gap-3"
@@ -73,11 +92,8 @@ export function PkiView() {
           {/* CA List (Sub-Tab overview) */}
           {pkiSubTab === "overview" && <PkiOverviewTab />}
 
-          {/* Issue Cert (overview) & EAB (eab) */}
-
-          {pkiSubTab === "eab" && <PkiEabTab />}
-
-          {/* Certificates Table (overview) */}
+          {pkiSubTab === "adcs" && <VaultSubCaSigningTab />}
+          {pkiSubTab === "crl" && <VaultCrlPublishersTab />}
         </div>
         {rootBackupCard && (
           <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -167,6 +183,7 @@ export function PkiView() {
           </div>
         )}
       </>
+     </VaultContext.Provider>
     </PkiContext.Provider>
   );
 }

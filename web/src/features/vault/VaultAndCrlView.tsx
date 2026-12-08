@@ -1,15 +1,11 @@
 import React, { useState } from "react";
-import { FileKey2, Download, Upload, ShieldAlert, Share2, CheckCircle2, X } from "lucide-react";
-import { SubTabBar } from "../../components/SubTabBar";
+import { FileKey2, Download, ShieldAlert, CheckCircle2, X } from "lucide-react";
 import { apiRequest, asArray } from "../../api";
 import { useI18n } from "../../i18n";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useCan } from "../../lib/permissions";
 import { Props, triggerDownloadFromBase64, useVaultState } from "./useVaultState";
 import { VaultCertificatesTab } from "./tabs/VaultCertificatesTab";
-import { VaultCrlPublishersTab } from "./tabs/VaultCrlPublishersTab";
-import { VaultSubCaSigningTab } from "./tabs/VaultSubCaSigningTab";
-import { VaultEabTab } from "./tabs/VaultEabTab";
 import { VaultContext } from "./VaultContext";
 
 export default function VaultAndCrlView(props: Props) {
@@ -18,7 +14,6 @@ export default function VaultAndCrlView(props: Props) {
   const can = useCan();
   const state = useVaultState(props);
   const {
-    certs,
     onChanged,
     pushToast,
     busy,
@@ -29,11 +24,7 @@ export default function VaultAndCrlView(props: Props) {
     setPfxExportPass,
     showImport,
     setShowImport,
-    publishers,
-    eabList,
-    pendingCSRCAs,
   } = state;
-  const [subTab, setSubTab] = useState<"vault" | "crl" | "adcs" | "eab">("vault");
   const [revokeReason, setRevokeReason] = useState(1);
   const [impMode, setImpMode] = useState<"pfx" | "pem">("pfx");
   const [impName, setImpName] = useState("");
@@ -145,54 +136,13 @@ export default function VaultAndCrlView(props: Props) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <FileKey2 className="w-6 h-6 text-sky-500" /> {t("vault.certificateVaultCrlPki")}
+              <FileKey2 className="w-6 h-6 text-sky-500" /> {t("vault.certificatesTitle")}
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">{t("vault.centralManagementPublicInternal")}</p>
           </div>
-
-          <SubTabBar
-            activeId={subTab}
-            onChange={setSubTab}
-            tabs={[
-              {
-                id: "vault",
-                label: t("vault.vaultPfxExport"),
-                count: certs.length,
-                icon: <FileKey2 className="w-3.5 h-3.5" />,
-              },
-              {
-                id: "crl",
-                label: t("vault.crlPublishersAdCdp"),
-                count: publishers.length,
-                icon: <Share2 className="w-3.5 h-3.5" />,
-              },
-              {
-                id: "adcs",
-                label: t("vault.offlineRootAdCs"),
-                count: pendingCSRCAs.length,
-                icon: <Upload className="w-3.5 h-3.5" />,
-              },
-              {
-                id: "eab",
-                label: t("vault.eabTokens"),
-                count: eabList.length,
-                icon: <ShieldAlert className="w-3.5 h-3.5" />,
-              },
-            ]}
-          />
         </div>
 
-        {/* ==================== 1. ZERTIFIKATS-TRESOR ==================== */}
-        {subTab === "vault" && <VaultCertificatesTab />}
-
-        {/* ==================== 2. CRL-PUBLISHER (ALLE 5 KANÄLE) ==================== */}
-        {subTab === "crl" && <VaultCrlPublishersTab />}
-
-        {/* ==================== 3. AD-CS / OFFLINE-ROOT SUB-CA AKTIVIERUNG ==================== */}
-        {subTab === "adcs" && <VaultSubCaSigningTab />}
-
-        {/* ==================== 4. EAB TOKENS LIST ==================== */}
-        {subTab === "eab" && <VaultEabTab />}
+        <VaultCertificatesTab />
 
         {/* ==================== MODAL: CERT DETAILS & .PFX EXPORT ==================== */}
         {selectedCert && (

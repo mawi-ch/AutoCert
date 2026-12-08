@@ -23,11 +23,18 @@ const dashboard: Messages["dashboard"] = {
   firstSteps: "Getting started",
   firstStepsHint: "These steps set up AutoCert for this tenant.",
   stepsDone: "{done} of {total} done",
-  stepCa: "Set up the internal CA (root and issuing sub-CA)",
-  stepCert: "Issue the first certificate",
-  stepTarget: "Connect a target or agent",
   stepMfa: "Enable two-factor sign-in (TOTP)",
   stepOpen: "Open",
+  trackPublic: "Public certificates",
+  trackInternal: "Internal PKI",
+  trackSecurity: "Security",
+  stepAcmeAccount: "Create an ACME account at a public CA",
+  stepDnsProvider: "Add a DNS provider for DNS-01",
+  stepOrder: "Order the first public certificate",
+  stepDeploy: "Connect a target or agent and deploy",
+  stepRoot: "Create the root CA",
+  stepSubCa: "Activate an issuing sub-CA",
+  stepClientAccess: "Create an EAB token for ACME clients",
 };
 
 export default dashboard;

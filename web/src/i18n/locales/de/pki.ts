@@ -11,7 +11,6 @@ export default {
   n2TierPkiManagement: "2-Tier-PKI-Verwaltung, Zertifikatsausstellung und interner ACME-Server (:8444) inkl. EAB-Tokens.",
   casIssueCert: "CAs & Zertifikat ausstellen",
   rootSubCaSetup: "Root- & Sub-CA einrichten",
-  internalAcmeEab: "Interner ACME (EAB)",
   n2TierPkiArchitecture: "2-Tier PKI-Architektur (Offline-Root → Sub-CA → Endgeräte)",
   supportsInternalRootCa: "Unterstützt interne Root-CA, XCA, OpenSSL & AD CS",
   n1RootCaOffline: "1. Root-CA (Offline / Air-Gapped)",

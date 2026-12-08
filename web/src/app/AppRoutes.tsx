@@ -12,6 +12,8 @@ import { MonitoringAndSsoView } from "../features/monitoring/MonitoringAndSsoVie
 import { FirewallMatrixView } from "../features/firewall/FirewallMatrixView";
 import { AdEnrollmentView } from "../features/ad-enrollment/AdEnrollmentView";
 import { UsersAndRbacView } from "../features/users/UsersAndRbacView";
+import { ClientAccessView } from "../features/client-access/ClientAccessView";
+import { SsoView } from "../features/monitoring/SsoView";
 
 /** Wählt anhand des aktiven Tabs die passende Fachansicht. */
 export function AppRoutes() {
@@ -78,6 +80,20 @@ export function AppRoutes() {
           certs={certs}
           cas={cas}
           targets={targets}
+          onRefresh={reload}
+          onFirewallChange={notifyFirewallChange}
+          pushToast={pushToast}
+        />
+      );
+    case "client_access":
+      return <ClientAccessView />;
+    case "sso":
+      return (
+        <SsoView
+          tenantId={selectedTenantId}
+          isSuperAdmin={isSuperAdmin}
+          tenants={tenants}
+          certs={certs}
           onRefresh={reload}
           onFirewallChange={notifyFirewallChange}
           pushToast={pushToast}

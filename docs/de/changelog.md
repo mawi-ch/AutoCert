@@ -8,6 +8,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Geändert
+- **GUI nach Ziel geordnet:** Seitenleiste in Zertifikate, Quellen (öffentliche CAs, interne CA), Client-Zugang (neue Seite „ACME für Clients“ mit allen EAB-Tokens und den Public-Proxy-URLs; Windows AD/GPO), Verteilung, Überwachung und Administration (SSO jetzt eigene Seite). Externe Sub-CA-Aktivierung und CRL-Publisher liegen bei der internen CA. Ein Onboarding im Dashboard mit Spuren für öffentliche Zertifikate, interne PKI und Sicherheit ersetzt den Quickstart-Dialog. Adressen `#/<seite>/<reiter>` machen Zurück-Taste und Direktlinks möglich; nach einer Bestellung führt „Jetzt verteilen“ weiter, fehlende Schritte sind verlinkt.
 - **SBOM wird erzeugt statt gepflegt:** `make sbom` (Syft per Docker) schreibt `SBOM.cdx.json` mit exakten Versionen; der Release-Workflow hängt sie zusätzlich ans Release. Wird ein Release über die GitHub-Oberfläche angelegt, lädt der Workflow die Dateien jetzt hoch statt abzubrechen.
 - **Datenbank: nur noch eingebettetes SQLite.** Docker Compose startet nur noch den Server; Daten liegen im Volume `autocert_data`. Ein weiteres Backend lässt sich später über das Interface `StateBackend` anbinden. `autocert-update.sh` sichert vor dem Update `/data` verschlüsselt.
 

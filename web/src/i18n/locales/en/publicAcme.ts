@@ -91,6 +91,8 @@ const publicAcme: Messages["publicAcme"] = {
   optionalCommaSeparatedE: "(optional, comma-separated, e.g. company.ch)",
   runningAcmeDns01: "Running ACME DNS-01 validation…",
   obtainCertificateNowVia: "Obtain certificate now via DNS-01 (outbound)",
+  issuedNextStep: "Certificate for {cn} issued. Next step: deploy it to a target.",
+  deployNow: "Deploy now",
 };
 
 export default publicAcme;

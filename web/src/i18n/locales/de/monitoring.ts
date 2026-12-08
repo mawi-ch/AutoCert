@@ -9,7 +9,7 @@ export default {
   alertChannelsTeamsPsa: "Alarmkanäle (Teams/PSA/SMTP/M365)",
   testAlertSentConfigured: "Test-Alarm an alle konfigurierten Kanäle gesendet.",
   adLdapsEntraId: "AD LDAPS & Entra ID Konfiguration gespeichert.",
-  monitoringAlertingSso: "Monitoring, Alerting & SSO",
+  monitoringAlerting: "Monitoring & Alarmierung",
   liveTlsChecksIncident: "Live-TLS-Prüfung, Incident-Alarmierung sowie Active Directory / Entra ID Anbindung.",
   liveEndpointsIncidents: "Live-Endpunkte & Incidents",
   alertChannelsTeamsPsa2: "Alarmkanäle (Teams / PSA / SMTP)",

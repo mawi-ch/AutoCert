@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
+import { useApp } from "../../../app/AppContext";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
 
 export function OrderCertificateTab() {
   const { t } = useI18n();
   const { onChanged, pushToast, busy, setBusy, providers, accounts, ordAccId, setOrdAccId, ordDnsId, setOrdDnsId } =
     usePublicAcmeCtx();
+  const { navigate } = useApp();
+  const [issued, setIssued] = useState("");
   // Public Cert Order Form
   const [ordName, setOrdName] = useState("");
   const [ordCN, setOrdCN] = useState("");
@@ -31,6 +34,7 @@ export function OrderCertificateTab() {
           dns_provider_id: ordDnsId,
         },
       });
+      setIssued(ordCN);
       setOrdName("");
       setOrdCN("");
       setOrdSANs("");
@@ -52,11 +56,44 @@ export function OrderCertificateTab() {
           </p>
         </div>
 
+        {issued && (
+          <div role="status" className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm flex flex-wrap items-center justify-between gap-3">
+            <span className="min-w-0 break-words">{t("publicAcme.issuedNextStep", { cn: issued })}</span>
+            <button
+              type="button"
+              onClick={() => navigate("targets")}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+            >
+              {t("publicAcme.deployNow")}
+            </button>
+          </div>
+        )}
+
         {accounts.length === 0 || providers.length === 0 ? (
           <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 leading-relaxed">
             {t("publicAcme.pleaseFirstCreateUnder")} <strong>{t("publicAcme.n1Dns01Providers")}</strong>{" "}
             {t("publicAcme.leastOneApiProvider")} <strong>{t("publicAcme.n2PublicCas")}</strong>{" "}
             {t("publicAcme.leastOneAcmeAccount")}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {providers.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => navigate("public_acme", "dns")}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
+                >
+                  {t("publicAcme.n1Dns01Providers")}
+                </button>
+              )}
+              {accounts.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => navigate("public_acme", "accounts")}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
+                >
+                  {t("publicAcme.n2PublicCas")}
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <form onSubmit={handleOrderPublicCert} className="space-y-4">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSubTab } from "../../app/useSubTab";
 import { useI18n } from "../../i18n";
 import { Database, Lock, Network } from "lucide-react";
 import { SubTabBar } from "../../components/SubTabBar";
@@ -14,7 +14,7 @@ export function SystemView() {
   const { audits } = useApp();
   const state = useSystemState();
   const {} = state;
-  const [sysSubTab, setSysSubTab] = useState<"endpoints" | "security" | "audit">("endpoints");
+  const [sysSubTab, setSysSubTab] = useSubTab(["endpoints", "security", "audit"] as const);
 
   return (
     <SystemContext.Provider value={state}>

@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Activity, Award, Check, Circle, Plus } from "lucide-react";
+import { apiRequest, asArray } from "../../api";
 import { useApp } from "../../app/AppContext";
 import type { TabKey } from "../../app/types";
 import { useI18n } from "../../i18n";
@@ -16,17 +18,51 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: stri
 
 export function DashboardView() {
   const { t } = useI18n();
-  const { me, sys, sysSettings, setActiveTab, tenants, selectedTenantId, summary, cas, certs, targets, audits } = useApp();
+  const { me, sys, sysSettings, navigate, tenants, selectedTenantId, summary, cas, certs, targets, audits } = useApp();
   const activeTenant = tenants.find((x) => x.id === selectedTenantId);
+  // Mengen, die nur das Onboarding braucht; Fehler (z. B. fehlende Rechte) lassen den Schritt einfach offen.
+  const [counts, setCounts] = useState({ accounts: 0, providers: 0, eab: 0 });
+  useEffect(() => {
+    if (!selectedTenantId) return;
+    const n = (path: string, active?: (x: { revoked?: boolean }) => boolean) =>
+      apiRequest<{ revoked?: boolean }[]>(path)
+        .then((l) => asArray(l).filter(active ?? (() => true)).length)
+        .catch(() => 0);
+    void Promise.all([n("/api/v1/acme/accounts"), n("/api/v1/dns-providers"), n("/api/v1/acme/eab", (x) => !x.revoked)]).then(
+      ([accounts, providers, eab]) => setCounts({ accounts, providers, eab })
+    );
+  }, [selectedTenantId, certs.length, cas.length]);
 
-  const steps: { done: boolean; label: string; tab: TabKey }[] = [
-    { done: cas.length > 0, label: t("dashboard.stepCa"), tab: "pki" },
-    { done: certs.length > 0, label: t("dashboard.stepCert"), tab: "pki" },
-    { done: targets.length > 0, label: t("dashboard.stepTarget"), tab: "targets" },
-    { done: Boolean(me?.totp_enabled), label: t("dashboard.stepMfa"), tab: "account" },
+  type Step = { done: boolean; label: string; tab: TabKey; sub?: string };
+  const deployed = targets.length > 0;
+  const tracks: { title: string; steps: Step[] }[] = [
+    {
+      title: t("dashboard.trackPublic"),
+      steps: [
+        { done: counts.accounts > 0, label: t("dashboard.stepAcmeAccount"), tab: "public_acme", sub: "accounts" },
+        { done: counts.providers > 0, label: t("dashboard.stepDnsProvider"), tab: "public_acme", sub: "dns" },
+        { done: certs.some((c) => c.source_type === "public_acme"), label: t("dashboard.stepOrder"), tab: "public_acme", sub: "order" },
+        { done: deployed, label: t("dashboard.stepDeploy"), tab: "targets" },
+      ],
+    },
+    {
+      title: t("dashboard.trackInternal"),
+      steps: [
+        { done: cas.some((c) => c.ca_type === "root"), label: t("dashboard.stepRoot"), tab: "pki", sub: "setup" },
+        {
+          done: cas.some((c) => c.ca_type !== "root" && c.status === "active"),
+          label: t("dashboard.stepSubCa"),
+          tab: "pki",
+          sub: "setup",
+        },
+        { done: counts.eab > 0, label: t("dashboard.stepClientAccess"), tab: "client_access" },
+        { done: deployed, label: t("dashboard.stepDeploy"), tab: "targets" },
+      ],
+    },
+    { title: t("dashboard.trackSecurity"), steps: [{ done: Boolean(me?.totp_enabled), label: t("dashboard.stepMfa"), tab: "account" }] },
   ];
+  const steps = tracks.flatMap((tr) => tr.steps);
   const stepsDone = steps.filter((s) => s.done).length;
-  const nextStep = steps.find((s) => !s.done);
 
   const listeners: { label: string; proto: string; addr?: string; tone: string; enabled: boolean }[] = [
     { label: t("dashboard.adminWebguiCliRest"), proto: "HTTPS", addr: sys?.listeners.admin_https, tone: "text-sky-500", enabled: true },
@@ -56,13 +92,13 @@ export function DashboardView() {
         </div>
         <div className="flex flex-wrap gap-2.5">
           <button
-            onClick={() => setActiveTab("tenants")}
+            onClick={() => navigate("tenants")}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-medium cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" /> {t("dashboard.newTenant")}
           </button>
           <button
-            onClick={() => setActiveTab("pki")}
+            onClick={() => navigate("pki", "setup")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer shadow-lg shadow-sky-900/20"
           >
             <Award className="w-4 h-4" aria-hidden="true" /> {t("dashboard.createCaCertificate")}
@@ -92,31 +128,41 @@ export function DashboardView() {
           >
             <div className="h-full bg-sky-500 transition-all" style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
           </div>
-          <ul className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-2">
-            {steps.map((s) => (
-              <li
-                key={s.label}
-                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-sm"
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  {s.done ? (
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Circle className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                  )}
-                  <span className={s.done ? "line-through text-slate-400" : ""}>{s.label}</span>
-                </span>
-                {!s.done && s === nextStep && (
-                  <button
-                    onClick={() => setActiveTab(s.tab)}
-                    className="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    {t("dashboard.stepOpen")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {tracks.map((tr) => {
+              const next = tr.steps.find((s) => !s.done);
+              return (
+                <div key={tr.title} className="min-w-0">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">{tr.title}</h4>
+                  <ol className="space-y-2">
+                    {tr.steps.map((s) => (
+                      <li
+                        key={s.label}
+                        className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-sm"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          {s.done ? (
+                            <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Circle className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                          )}
+                          <span className={`break-words ${s.done ? "line-through text-slate-400" : ""}`}>{s.label}</span>
+                        </span>
+                        {s === next && (
+                          <button
+                            onClick={() => navigate(s.tab, s.sub)}
+                            className="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                          >
+                            {t("dashboard.stepOpen")}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 

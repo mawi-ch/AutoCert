@@ -15,7 +15,14 @@ import {
   type AuditEntry,
   type MonitoringSummary,
 } from "../api";
-import { TabKey, ToastMsg } from "./types";
+import { TAB_KEYS, type TabKey, type ToastMsg } from "./types";
+
+/** Liest `#/<tab>/<untertab>`; andere Anker (z. B. der Skip-Link `#main`) ändern die Route nicht (null). */
+function parseHash(): { tab: TabKey; sub: string } | null {
+  const [prefix, tab, sub = ""] = window.location.hash.split("/");
+  if (prefix !== "#") return null;
+  return (TAB_KEYS as readonly string[]).includes(tab) ? { tab: tab as TabKey, sub } : { tab: "dashboard", sub: "" };
+}
 
 export function useAppState() {
   const { t } = useI18n();
@@ -26,8 +33,20 @@ export function useAppState() {
   useEffect(() => {
     setSessionRoles(me);
   }, [me]);
-  const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
-  const [quickstartOpen, setQuickstartOpen] = useState<boolean>(false);
+  const [route, setRoute] = useState(() => parseHash() ?? { tab: "dashboard" as TabKey, sub: "" });
+  useEffect(() => {
+    const onHash = () => {
+      const next = parseHash();
+      if (next) setRoute(next);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  /** Wechselt Seite und Untertab über die URL, damit Zurück-Taste und Links funktionieren. */
+  const navigate = useCallback((tab: TabKey, sub = "") => {
+    window.location.hash = `#/${tab}${sub ? `/${sub}` : ""}`;
+    setRoute({ tab, sub });
+  }, []);
   const [fwHint, setFwHint] = useState<string | null>(() => localStorage.getItem("autocert_fw_ack_reason"));
   const notifyFirewallChange = useCallback((reason: string) => {
     localStorage.setItem("autocert_fw_ack_reason", reason);
@@ -81,15 +100,6 @@ export function useAppState() {
         setCerts(safeCerts);
         setTargets(safeTargets);
         setAudits(asArray(auList));
-
-        if (
-          !localStorage.getItem("autocert_quickstart_done") &&
-          safeCAs.length === 0 &&
-          safeCerts.length === 0 &&
-          safeTargets.length === 0
-        ) {
-          setQuickstartOpen(true);
-        }
       } catch (err) {
         pushToast("err", (err as Error).message);
       }
@@ -104,7 +114,7 @@ export function useAppState() {
         if (meResp.restriction) {
           // Eingeschränkte Sitzung (Passwortwechsel/MFA-Einrichtung erzwungen): nur das Konto-Menü laden.
           setMe(meResp);
-          setActiveTab("account");
+          navigate("account");
           return;
         }
         const [sysResp, tenantList, settingsResp] = await Promise.all([
@@ -133,7 +143,7 @@ export function useAppState() {
         setLoginError((err as Error).message);
       }
     },
-    [loadTenantScopedData]
+    [loadTenantScopedData, navigate]
   );
   useEffect(() => {
     if (token) {
@@ -153,10 +163,9 @@ export function useAppState() {
     setMe,
     sys,
     setSys,
-    activeTab,
-    setActiveTab,
-    quickstartOpen,
-    setQuickstartOpen,
+    activeTab: route.tab,
+    subTab: route.sub,
+    navigate,
     fwHint,
     setFwHint,
     notifyFirewallChange,

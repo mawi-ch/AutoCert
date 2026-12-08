@@ -8,7 +8,6 @@ export default {
   internalCa: "Interne CA",
   windowsAdGpo: "Windows AD / GPO",
   rolloutAgents: "Rollout & Agenten",
-  monitoringSso: "Monitoring & SSO",
   firewallMatrix: "Firewall-Matrix",
   contact: "Kontakt:",
   status: "Status",

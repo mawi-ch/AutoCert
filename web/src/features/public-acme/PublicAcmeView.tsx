@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSubTab } from "../../app/useSubTab";
 import { Globe, KeyRound, ShieldCheck } from "lucide-react";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useI18n } from "../../i18n";
@@ -12,7 +12,7 @@ export default function PublicAcmeView(props: Props) {
   const { t } = useI18n();
   const state = usePublicAcmeState(props);
   const { providers, accounts } = state;
-  const [subTab, setSubTab] = useState<"dns" | "accounts" | "order">("dns");
+  const [subTab, setSubTab] = useSubTab(["dns", "accounts", "order"] as const);
 
   return (
     <PublicAcmeContext.Provider value={state}>

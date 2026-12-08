@@ -11,26 +11,25 @@ import { ToastStack } from "./components/layout/ToastStack";
 import { Topbar } from "./components/layout/Topbar";
 import { LoginView } from "./features/auth/LoginView";
 import { HelpAndChangelogModal } from "./features/help/HelpAndChangelogModal";
-import { QuickstartModal } from "./features/quickstart/QuickstartModal";
 import type { TabKey } from "./app/types";
 
 /** Angemeldete Oberfläche: Seitenleiste, Kopfleiste, Inhalt und Dialoge. */
 function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   const { t } = useI18n();
-  const { me, sys, activeTab, setActiveTab, setToken, setMe, quickstartOpen, setQuickstartOpen, cas, certs, targets } = useApp();
+  const { sys, activeTab, navigate, setToken, setMe } = useApp();
   const navGroups = useNavGroups();
   const [menuOpen, setMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
   const selectTab = useCallback(
     (tab: TabKey) => {
-      setActiveTab(tab);
+      navigate(tab);
       setMenuOpen(false);
       // Tastatur-/Screenreader-Nutzer landen nach dem Wechsel am Anfang des Inhalts.
       window.scrollTo({ top: 0 });
       document.getElementById("main")?.focus({ preventScroll: true });
     },
-    [setActiveTab]
+    [navigate]
   );
 
   useEffect(() => {
@@ -83,18 +82,6 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
         </main>
       </div>
       <HelpAndChangelogModal open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <QuickstartModal
-        open={quickstartOpen}
-        mfaEnabled={Boolean(me?.totp_enabled)}
-        casCount={cas.length}
-        certsCount={certs.length}
-        targetsCount={targets.length}
-        onNavigate={selectTab}
-        onClose={(markDone) => {
-          if (markDone) localStorage.setItem("autocert_quickstart_done", "1");
-          setQuickstartOpen(false);
-        }}
-      />
     </div>
   );
 }

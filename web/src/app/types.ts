@@ -1,16 +1,22 @@
-export type TabKey =
-  | "dashboard"
-  | "tenants"
-  | "users"
-  | "public_acme"
-  | "pki"
-  | "ad_enroll"
-  | "vault"
-  | "targets"
-  | "monitoring"
-  | "firewall"
-  | "account"
-  | "system";
+/** Alle Seiten; die Reihenfolge ist egal, die Navigation steht in useNavGroups. Teil der URL: #/<tab>/<untertab>. */
+export const TAB_KEYS = [
+  "dashboard",
+  "vault",
+  "public_acme",
+  "pki",
+  "client_access",
+  "ad_enroll",
+  "targets",
+  "monitoring",
+  "firewall",
+  "tenants",
+  "users",
+  "sso",
+  "system",
+  "account",
+] as const;
+
+export type TabKey = (typeof TAB_KEYS)[number];
 
 export interface ToastMsg {
   id: number;

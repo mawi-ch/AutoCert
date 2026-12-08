@@ -11,7 +11,7 @@ const monitoring: Messages["monitoring"] = {
   alertChannelsTeamsPsa: "Alert Channels (Teams/PSA/SMTP/M365)",
   testAlertSentConfigured: "Test alert sent to all configured channels.",
   adLdapsEntraId: "AD LDAPS & Entra ID configuration saved.",
-  monitoringAlertingSso: "Monitoring, Alerting & SSO",
+  monitoringAlerting: "Monitoring & alerting",
   liveTlsChecksIncident: "Live TLS checks, incident alerting, and Active Directory / Entra ID integration.",
   liveEndpointsIncidents: "Live Endpoints & Incidents",
   alertChannelsTeamsPsa2: "Alert Channels (Teams / PSA / SMTP)",

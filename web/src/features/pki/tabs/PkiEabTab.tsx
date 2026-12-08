@@ -5,9 +5,9 @@ import { apiRequest } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
 
-export function PkiEabTab() {
+export function PkiEabTab({ onCreated }: { onCreated?: () => void }) {
   const { t } = useI18n();
-  const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData } = useApp();
+  const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData, navigate } = useApp();
   const { eabSubCA, setEabSubCA, subCAs } = usePkiCtx();
   const [eabDesc, setEabDesc] = useState("");
   const [eabDomains, setEabDomains] = useState("");
@@ -42,6 +42,7 @@ export function PkiEabTab() {
       );
       pushToast("ok", t("pki.acmeEabProvisionerToken"));
       await loadTenantScopedData(selectedTenantId, token);
+      onCreated?.();
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -61,6 +62,18 @@ export function PkiEabTab() {
         </div>
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
           <h3 className="text-base font-bold mb-3">{t("pki.internalAcmeEabGenerator")}</h3>
+          {subCAs.length === 0 && (
+            <div role="status" className="mb-3 p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0">{t("pki.noActiveSubCaHint")}</span>
+              <button
+                type="button"
+                onClick={() => navigate("pki", "setup")}
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
+              >
+                {t("pki.goToSetup")}
+              </button>
+            </div>
+          )}
           <form onSubmit={handleCreateEAB} className="space-y-3">
             <select
               value={eabSubCA}

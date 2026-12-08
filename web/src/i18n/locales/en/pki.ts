@@ -13,7 +13,6 @@ const pki: Messages["pki"] = {
   n2TierPkiManagement: "2-tier PKI management, certificate issuance, and internal ACME server (:8444) with EAB tokens.",
   casIssueCert: "CAs & Issue Cert",
   rootSubCaSetup: "Root & Sub-CA Setup",
-  internalAcmeEab: "Internal ACME (EAB)",
   n2TierPkiArchitecture: "2-Tier PKI Architecture (Offline Root → Sub-CA → Endpoints)",
   supportsInternalRootCa: "Supports Internal Root CA, XCA, OpenSSL & AD CS",
   n1RootCaOffline: "1. Root CA (Offline / Air-Gapped)",

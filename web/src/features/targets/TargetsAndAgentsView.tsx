@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSubTab } from "../../app/useSubTab";
 import { Bot, Search, Server } from "lucide-react";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useI18n } from "../../i18n";
@@ -14,7 +14,7 @@ export function TargetsAndAgentsView(props: Props) {
   const can = useCan();
   const state = useTargetsState(props);
   const { targets, agents } = state;
-  const [subTab, setSubTab] = useState<"targets" | "agents" | "scanner">("targets");
+  const [subTab, setSubTab] = useSubTab(["targets", "agents", "scanner"] as const);
 
   return (
     <TargetsContext.Provider value={state}>

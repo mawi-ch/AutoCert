@@ -1,4 +1,4 @@
-import { Compass, Database, HelpCircle, LogOut, Lock, Menu, Moon, RefreshCw, Sun, Unlock } from "lucide-react";
+import { Database, HelpCircle, LogOut, Lock, Menu, Moon, RefreshCw, Sun, Unlock } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 
@@ -18,7 +18,7 @@ const labelBtn =
 
 export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }: TopbarProps) {
   const { t, lang, setLang } = useI18n();
-  const { me, sys, tenants, selectedTenantId, token, handleSelectTenant, loadTenantScopedData, setQuickstartOpen } = useApp();
+  const { me, sys, tenants, selectedTenantId, token, handleSelectTenant, loadTenantScopedData } = useApp();
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/80 backdrop-blur-md px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
@@ -71,15 +71,6 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button
-          onClick={() => setQuickstartOpen(true)}
-          title="Quickstart"
-          aria-label="Quickstart"
-          className={`${labelBtn} border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20`}
-        >
-          <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="hidden xl:inline">Quickstart</span>
-        </button>
         <button
           onClick={onOpenHelp}
           title={t("app.helpChangelog")}

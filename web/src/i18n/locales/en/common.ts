@@ -10,7 +10,6 @@ const common: Messages["common"] = {
   internalCa: "Internal CA",
   windowsAdGpo: "Windows AD / GPO",
   rolloutAgents: "Rollout & Agents",
-  monitoringSso: "Monitoring & SSO",
   firewallMatrix: "Firewall Matrix",
   contact: "Contact:",
   status: "Status",
