@@ -5,7 +5,11 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
-## [Unreleased] – Geplante nächste Schritte
+## [Unreleased]
+
+---
+
+## [0.9.5-alpha] – 2026-12-08
 ### Architektur, Qualität & Mehrsprachigkeit
 - **Durchgängige i18n der Web-UI:** Alle UI-Texte (~760 Stellen) liegen typsicher in `web/src/i18n/locales/{de,en}/<namespace>.ts` (Platzhalter `{name}`, Fallback Deutsch); `npm run check:i18n` prüft Katalogparität, Platzhalter, Verwendung und hartkodierte Texte und läuft im Docker-Build.
 - **API-Fehler serverseitig übersetzt:** Neues Paket `internal/i18n`; die Web-UI sendet `Accept-Language`, Antworten enthalten `{"error": "<übersetzt>", "code": "msg.…"}` mit stabilem Code. Betrifft ~170 Handler-Meldungen sowie Fehler aus Store, Auth, PKI, Deploy und Probe; Middleware-Abweisungen (IP-ACL, Rate-Limit) ebenfalls.

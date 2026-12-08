@@ -122,7 +122,6 @@
   "pki@example.com, noc@example.com",
   "pki@firma.ch",
   "smtp.firma.intern:25",
-  "v0.9.4-alpha",
   " ",
   "· CRLs:",
   "• DNS-01 APIs (Cloudflare, Infomaniak, …)",

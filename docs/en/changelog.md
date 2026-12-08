@@ -5,7 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [Unreleased] – Planned Next Steps
+## [Unreleased]
+
+---
+
+## [0.9.5-alpha] – 2026-12-08
 
 ### Architecture, Quality & Internationalization
 - **Consistent web UI i18n:** All UI texts (~760 places) live type-safely in `web/src/i18n/locales/{de,en}/<namespace>.ts` (`{name}` placeholders, German fallback); `npm run check:i18n` verifies catalog parity, placeholders, usage and hard-coded text and runs in the Docker build.
