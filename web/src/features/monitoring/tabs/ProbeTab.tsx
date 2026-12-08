@@ -2,11 +2,11 @@ import React, { useState } from "react";
 import { Search } from "lucide-react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
-import { useTargetsCtx } from "../TargetsContext";
+import { useMonitoringCtx } from "../MonitoringContext";
 
-export function ScannerTab() {
+export function ProbeTab() {
   const { t } = useI18n();
-  const { pushToast, busy, setBusy } = useTargetsCtx();
+  const { pushToast, busy, setBusy } = useMonitoringCtx();
   // Live-TLS Scanner
   const [probeHost, setProbeHost] = useState("github.com");
   const [probePort, setProbePort] = useState(443);

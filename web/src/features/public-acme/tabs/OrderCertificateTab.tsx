@@ -88,26 +88,24 @@ export function OrderCertificateTab() {
 
         {accounts.length === 0 || providers.length === 0 ? (
           <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 leading-relaxed">
-            {t("publicAcme.pleaseFirstCreateUnder")} <strong>{t("publicAcme.n1Dns01Providers")}</strong>{" "}
-            {t("publicAcme.leastOneApiProvider")} <strong>{t("publicAcme.n2PublicCas")}</strong>{" "}
-            {t("publicAcme.leastOneAcmeAccount")}
+            {t("publicAcme.orderPrereq")}
             <div className="mt-3 flex flex-wrap gap-2">
-              {providers.length === 0 && (
-                <button
-                  type="button"
-                  onClick={() => navigate("public_acme", "dns")}
-                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
-                >
-                  {t("publicAcme.n1Dns01Providers")}
-                </button>
-              )}
               {accounts.length === 0 && (
                 <button
                   type="button"
                   onClick={() => navigate("public_acme", "accounts")}
                   className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
                 >
-                  {t("publicAcme.n2PublicCas")}
+                  {t("publicAcme.publicCasAccounts")}
+                </button>
+              )}
+              {providers.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => navigate("public_acme", "dns")}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
+                >
+                  {t("publicAcme.dns01ProvidersTemplates")}
                 </button>
               )}
             </div>

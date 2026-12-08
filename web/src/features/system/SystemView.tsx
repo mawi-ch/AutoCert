@@ -1,20 +1,21 @@
 import { useSubTab } from "../../app/useSubTab";
 import { useI18n } from "../../i18n";
-import { Database, Lock, Network } from "lucide-react";
+import { Database, Lock, Network, Settings } from "lucide-react";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useApp } from "../../app/AppContext";
 import { SystemSecurityTab } from "./tabs/SystemSecurityTab";
 import { SystemAccessTab } from "./tabs/SystemAccessTab";
 import { SystemAuditTab } from "./tabs/SystemAuditTab";
+import { FirewallMatrixView } from "../firewall/FirewallMatrixView";
 import { useSystemState } from "./useSystemState";
 import { SystemContext } from "./SystemContext";
 
 export function SystemView() {
   const { t } = useI18n();
-  const { audits } = useApp();
+  const { audits, selectedTenantId, pushToast, fwHint } = useApp();
   const state = useSystemState();
   const {} = state;
-  const [sysSubTab, setSysSubTab] = useSubTab(["endpoints", "security", "audit"] as const);
+  const [sysSubTab, setSysSubTab] = useSubTab(["endpoints", "network", "security", "audit"] as const);
 
   return (
     <SystemContext.Provider value={state}>
@@ -33,6 +34,11 @@ export function SystemView() {
               {
                 id: "endpoints",
                 label: t("system.endpointsParameters"),
+                icon: <Settings className="w-3.5 h-3.5" />,
+              },
+              {
+                id: "network",
+                label: t("system.tabNetwork") + (fwHint ? " !" : ""),
                 icon: <Network className="w-3.5 h-3.5" />,
               },
               {
@@ -55,6 +61,8 @@ export function SystemView() {
 
         {/* SUB-TAB 1: ZUGANGSPUNKTE, IP-ACLs & PARAMETER */}
         {sysSubTab === "endpoints" && <SystemAccessTab />}
+
+        {sysSubTab === "network" && <FirewallMatrixView tenantId={selectedTenantId} pushToast={pushToast} />}
 
         {sysSubTab === "audit" && <SystemAuditTab />}
       </div>

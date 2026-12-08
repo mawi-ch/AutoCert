@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { PlugZap } from "lucide-react";
 import { apiRequest, asArray, type ACMEAccountItem, type DNSProviderItem } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
@@ -45,12 +44,7 @@ export function ClientAccessView() {
     <PkiContext.Provider value={pki}>
       <VaultContext.Provider value={vault}>
         <div className="space-y-6">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <PlugZap className="w-6 h-6 text-sky-500" aria-hidden="true" /> {t("app.clientAccessTitle")}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("app.clientAccessHint")}</p>
-          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t("app.clientAccessHint")}</p>
           <LocalhostHint />
 
           <section className={card} aria-labelledby="internal-acme-title">

@@ -1,20 +1,23 @@
 import { useI18n } from "../../../i18n";
 import { Award } from "lucide-react";
+import { useApp } from "../../../app/AppContext";
 
 /** Grafik der 2-Tier-Hierarchie: Root (offline) → Issuing Sub-CA → Endpunkte. */
 export function PkiHierarchy() {
   const { t } = useI18n();
+  const { cas } = useApp();
+  // Erklärgrafik nur offen, solange noch keine CA existiert.
   return (
-    <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold flex items-center gap-2">
+    <details open={cas.length === 0} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+      <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
+        <h3 className="text-sm font-bold inline-flex items-center gap-2">
           <Award className="w-4 h-4 text-sky-500" />
           {t("pki.n2TierPkiArchitecture")}
         </h3>
         <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
           {t("pki.supportsInternalRootCa")}
         </span>
-      </div>
+      </summary>
       <div className="overflow-x-auto">
         <svg viewBox="0 0 920 135" className="w-full min-w-[660px] h-auto select-none">
           <defs>
@@ -92,6 +95,6 @@ export function PkiHierarchy() {
           <line x1="585" y1="67" x2="654" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#pkiArr)" />
         </svg>
       </div>
-    </div>
+    </details>
   );
 }

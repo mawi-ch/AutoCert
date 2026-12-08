@@ -17,11 +17,21 @@ import {
 } from "../api";
 import { TAB_KEYS, type TabKey, type ToastMsg } from "./types";
 
+// Seiten, die in andere aufgegangen sind: alte Lesezeichen und Links führen an die neue Stelle.
+const MOVED: Record<string, { tab: TabKey; sub: string }> = {
+  ad_enroll: { tab: "client_access", sub: "ad" },
+  sso: { tab: "users", sub: "sso" },
+  firewall: { tab: "system", sub: "network" },
+  "targets/scanner": { tab: "monitoring", sub: "probe" },
+};
+
 /** Liest `#/<tab>/<untertab…>`; andere Anker (z. B. der Skip-Link `#main`) ändern die Route nicht (null). */
 function parseHash(): { tab: TabKey; sub: string } | null {
   const [prefix, tab, ...rest] = window.location.hash.split("/");
   const sub = rest.join("/");
   if (prefix !== "#") return null;
+  const moved = MOVED[tab] ?? MOVED[`${tab}/${sub}`];
+  if (moved) return moved;
   return (TAB_KEYS as readonly string[]).includes(tab) ? { tab: tab as TabKey, sub } : { tab: "dashboard", sub: "" };
 }
 

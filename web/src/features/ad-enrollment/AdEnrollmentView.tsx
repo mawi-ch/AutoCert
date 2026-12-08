@@ -59,9 +59,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
       setCfg((prev) => (prev ? { ...prev, win_ca_enabled: out.win_ca_enabled } : prev));
       pushToast(
         "ok",
-        out.win_ca_enabled
-          ? "Windows-CA Modul auf Port :8445 aktiviert!"
-          : "Windows-CA Modul auf Port :8445 deaktiviert."
+        out.win_ca_enabled ? t("adEnrollment.moduleEnabledToast") : t("adEnrollment.moduleDisabledToast")
       );
       onFirewallChange?.(t("adEnrollment.firewallHintWinCa", { state: out.win_ca_enabled ? t("common.on") : t("common.off") }));
     } catch (err) {
@@ -144,17 +142,17 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
         )}
       </div>
 
-      {/* Grafische Architektur: Windows AD Auto-Enrollment */}
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold flex items-center gap-2">
+      {/* Grafische Architektur: offen nur, solange das Modul aus ist */}
+      <details open={!cfg?.win_ca_enabled} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
+          <h3 className="text-sm font-bold inline-flex items-center gap-2">
             <Laptop className="w-4 h-4 text-sky-500" />
             {t("adEnrollment.flowWindowsAdAuto")}
           </h3>
           <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
             MS-XCEP / MS-WSTEP ({cfg?.win_ca_listen_addr || ":8445"})
           </span>
-        </div>
+        </summary>
         <div className="overflow-x-auto">
           <svg viewBox="0 0 920 135" className="w-full min-w-[660px] h-auto select-none">
             <defs>
@@ -184,7 +182,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
             <line x1="585" y1="67" x2="654" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#adArr)" />
           </svg>
         </div>
-      </div>
+      </details>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Konfiguration */}

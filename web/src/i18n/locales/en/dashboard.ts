@@ -3,11 +3,9 @@ import type { Messages } from "../../types";
 const dashboard: Messages["dashboard"] = {
   activeTenant: "Active Tenant:",
   newTenant: "New Tenant",
-  createCaCertificate: "Create CA / Certificate",
   validCertificates: "Valid Certificates",
   expiringWarning21d: "Expiring soon (≤ 21 days)",
   criticalMismatch: "Critical",
-  internalCasSubCas: "Internal CAs & Sub-CAs",
   entriesSelectedContextYet: "No entries in the selected context yet.",
   by: "by",
   systemOverview: "System overview",
@@ -40,6 +38,7 @@ const dashboard: Messages["dashboard"] = {
   allCertificates: "All certificates",
   noCertificatesYet: "No certificates in this tenant yet.",
   recentAuditEvents: "Recent audit events",
+  unhealthyTargets: "Unhealthy endpoints",
 };
 
 export default dashboard;

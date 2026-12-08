@@ -32,4 +32,6 @@ export default {
   urlCopied: "URL kopiert.",
   downloadDeployAutocertgpoPs1: "Deploy-AutoCertGPO.ps1 herunterladen",
   firewallHintWinCa: "Windows-CA Port :8445 ({state})",
+  moduleEnabledToast: "Windows-CA-Modul eingeschaltet.",
+  moduleDisabledToast: "Windows-CA-Modul ausgeschaltet.",
 } as const;

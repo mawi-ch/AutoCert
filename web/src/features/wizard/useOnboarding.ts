@@ -74,11 +74,18 @@ export function useOnboarding(): {
               (k) => k !== key && !(step === "deploy" && k.endsWith(":deploy")),
             );
         localStorage.setItem(skippedKey, JSON.stringify(next));
+        // Andere Nutzer dieses Hooks (Menü, Dashboard) sofort nachziehen.
+        setTimeout(() => window.dispatchEvent(new Event(skippedKey)));
         return next;
       });
     },
     [],
   );
+  useEffect(() => {
+    const sync = () => setSkippedList(readSkipped());
+    window.addEventListener(skippedKey, sync);
+    return () => window.removeEventListener(skippedKey, sync);
+  }, []);
   const { me, sys, sysSettings, selectedTenantId, cas, certs, targets } =
     useApp();
   // Mengen, die nur das Onboarding braucht; Fehler (z. B. fehlende Rechte) lassen den Schritt einfach offen.

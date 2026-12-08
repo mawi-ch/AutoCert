@@ -34,6 +34,8 @@ const adEnrollment: Messages["adEnrollment"] = {
   urlCopied: "URL copied.",
   downloadDeployAutocertgpoPs1: "Download Deploy-AutoCertGPO.ps1",
   firewallHintWinCa: "Windows CA port :8445 ({state})",
+  moduleEnabledToast: "Windows CA module turned on.",
+  moduleDisabledToast: "Windows CA module turned off.",
 };
 
 export default adEnrollment;

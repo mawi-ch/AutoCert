@@ -4,7 +4,6 @@ import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { apiRequest, previewSlug, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
-import { crlBaseConfigured } from "../../wizard/useOnboarding";
 import { PasswordConfirmFields } from "../../../components/PasswordConfirmFields";
 import { Field } from "../../../components/Field";
 import { PkiHierarchy } from "./PkiHierarchy";
@@ -17,7 +16,7 @@ export const countryPattern = "[A-Z]{2}";
 /** Eigene Root-CA anlegen: nur nötig, wenn AutoCert die oberste Instanz der PKI ist. */
 export function PkiRootTab() {
   const { t } = useI18n();
-  const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData, sysSettings, navigate } = useApp();
+  const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData } = useApp();
   const { setRootBackupCard, setShowRootPass } = usePkiCtx();
   const [slug, setSlug] = useState("");
   const [cn, setCN] = useState("");
@@ -76,14 +75,6 @@ export function PkiRootTab() {
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-3xl">
         <h3 className="text-base font-bold mb-1">{t("pki.n1CreateOwnRoot")}</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{t("pki.lockedRootPassphraseArgon2id")}</p>
-        {sysSettings && !crlBaseConfigured(sysSettings.public_crl_base_url) && (
-          <p role="note" className="mb-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100">
-            {t("wizard.crlBaseLocalhost")}{" "}
-            <button type="button" onClick={() => navigate("wizard", "basic/1")} className="underline font-semibold cursor-pointer">
-              {t("dashboard.stepCrlBase")}
-            </button>
-          </p>
-        )}
         <form onSubmit={handleCreate} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={t("pki.fieldCommonName")}>

@@ -16,7 +16,7 @@ const vault: Messages["vault"] = {
   clientsUsingTokenLonger: "Clients using the token \"{desc}\" can no longer obtain certificates from the internal ACME server.",
   revoke: "Revoke",
   eabTokenRevoked: "EAB token revoked.",
-  certificatesTitle: "Certificates & export",
+  certificatesTitle: "Certificates",
   centralManagementPublicInternal: "All public, internal and imported certificates – the ones expiring soonest first.",
   crlPublishersAdCdp: "CRL Publishers & AD CDP",
   offlineRootAdCs: "Offline Root / AD-CS CSR",

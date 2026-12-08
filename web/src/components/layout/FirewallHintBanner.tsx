@@ -5,7 +5,7 @@ import { useApp } from "../../app/AppContext";
 /** Hinweis nach Änderungen an Modulen/Ports: die Firewall-Matrix muss geprüft und bestätigt werden. */
 export function FirewallHintBanner() {
   const { t } = useI18n();
-  const { fwHint, setFwHint, activeTab, navigate } = useApp();
+  const { fwHint, setFwHint, activeTab, subTab, navigate } = useApp();
   if (!fwHint) return null;
 
   const acknowledge = () => {
@@ -25,9 +25,9 @@ export function FirewallHintBanner() {
         </span>
       </div>
       <div className="flex items-center gap-2">
-        {activeTab !== "firewall" && (
+        {!(activeTab === "system" && subTab === "network") && (
           <button
-            onClick={() => navigate("firewall")}
+            onClick={() => navigate("system", "network")}
             className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold cursor-pointer"
           >
             {t("app.openFirewallMatrix")}

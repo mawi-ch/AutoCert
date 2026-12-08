@@ -11,9 +11,9 @@ const publicAcme: Messages["publicAcme"] = {
   acmeAccountRemoved: "ACME account removed.",
   publicCertificateIssuedSuccessfully: "Public certificate issued successfully via DNS-01!",
   n100OutboundOnlyInbound: "Let's Encrypt and others via DNS-01 – wildcards too, no inbound ports.",
-  dns01ProvidersTemplates: "DNS-01 Providers & Templates",
-  publicCasAccounts: "Public CAs / Accounts",
-  orderWildcardFqdn: "Order Wildcard / FQDN",
+  dns01ProvidersTemplates: "DNS providers",
+  publicCasAccounts: "ACME accounts",
+  orderWildcardFqdn: "Order certificate",
   configuredDns01Providers: "Configured DNS-01 Providers",
   addNewDnsProvider: "Add New DNS Provider",
   dns01ProviderConfigured: "No DNS-01 provider configured in this tenant yet. Select a provider below.",
@@ -72,11 +72,6 @@ const publicAcme: Messages["publicAcme"] = {
   requestPublicFqdnWildcard: "Request a public FQDN or wildcard certificate via DNS-01",
   automaticallySets: "Automatically sets the",
   txtRecordSelectedDns: "TXT record at the selected DNS provider (or in your isolated CNAME challenge zone), waits for propagation, obtains the certificate outbound on port 443 and cleans the TXT record up again.",
-  pleaseFirstCreateUnder: "Please first create under tab",
-  n1Dns01Providers: "1. DNS-01 providers",
-  leastOneApiProvider: "at least one API provider and under",
-  n2PublicCas: "2. Public CAs",
-  leastOneAcmeAccount: "at least one ACME account.",
   publicCaAccount: "Public CA account *",
   dns01ApiProvider: "DNS-01 API provider *",
   internalName: "Internal name *",
@@ -140,6 +135,7 @@ const publicAcme: Messages["publicAcme"] = {
   dnsTestRun: "Test DNS-01",
   toolsClose: "Close",
   toolsSave: "Save",
+  orderPrereq: "To order, you need an ACME account with a public CA and a DNS provider with API access. Still missing:",
 };
 
 export default publicAcme;

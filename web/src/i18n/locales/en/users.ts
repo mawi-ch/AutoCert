@@ -25,6 +25,8 @@ const users: Messages["users"] = {
   authAd: "Active Directory (LDAPS)",
   authEntra: "Microsoft Entra ID",
   authSsoHint: "User name = UPN (e.g. max@company.com). No password in AutoCert; you set the role here. Set up AD or Entra ID in the “SSO” tab.",
+  pageHint: "Who may sign in and with which role – locally, via Active Directory or Entra ID.",
+  tabUsers: "Users",
 };
 
 export default users;

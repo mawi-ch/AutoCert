@@ -12,7 +12,7 @@ export default function PublicAcmeView(props: Props) {
   const { t } = useI18n();
   const state = usePublicAcmeState(props);
   const { providers, accounts } = state;
-  const [subTab, setSubTab] = useSubTab(["dns", "accounts", "order"] as const);
+  const [subTab, setSubTab] = useSubTab(["accounts", "dns", "order"] as const);
 
   return (
     <PublicAcmeContext.Provider value={state}>
@@ -31,20 +31,20 @@ export default function PublicAcmeView(props: Props) {
             onChange={setSubTab}
             tabs={[
               {
-                id: "dns",
-                label: `1. ${t("publicAcme.dns01ProvidersTemplates")}`,
-                count: providers.length,
-                icon: <Globe className="w-3.5 h-3.5" />,
-              },
-              {
                 id: "accounts",
-                label: `2. ${t("publicAcme.publicCasAccounts")}`,
+                label: t("publicAcme.publicCasAccounts"),
                 count: accounts.length,
                 icon: <KeyRound className="w-3.5 h-3.5" />,
               },
               {
+                id: "dns",
+                label: t("publicAcme.dns01ProvidersTemplates"),
+                count: providers.length,
+                icon: <Globe className="w-3.5 h-3.5" />,
+              },
+              {
                 id: "order",
-                label: `3. ${t("publicAcme.orderWildcardFqdn")}`,
+                label: t("publicAcme.orderWildcardFqdn"),
                 icon: <ShieldCheck className="w-3.5 h-3.5" />,
               },
             ]}

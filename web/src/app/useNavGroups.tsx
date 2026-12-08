@@ -5,14 +5,11 @@ import {
   Database,
   FileKey2,
   Globe,
-  KeyRound,
   LayoutDashboard,
-  Laptop,
-  Network,
+  ListChecks,
   PlugZap,
   Puzzle,
   ServerCog,
-  UserCheck,
   Users,
   Building2,
 } from "lucide-react";
@@ -20,6 +17,7 @@ import { useI18n } from "../i18n";
 import { useCan } from "../lib/permissions";
 import { useApp } from "./AppContext";
 import type { TabKey } from "./types";
+import { useOnboarding } from "../features/wizard/useOnboarding";
 
 export interface NavItem {
   id: TabKey;
@@ -35,20 +33,36 @@ export interface NavGroup {
 }
 
 /**
- * Navigation nach Ziel: Zertifikate → Quellen (woher) → Client-Zugang (wie Clients anfragen) → Verteilung → Überwachung.
- * Badges spiegeln Modulstatus und Mengen wider.
+ * Navigation nach Ziel: Zertifikate → Quellen (woher) → Betrieb (Clients, Verteilung, Überwachung) → Administration.
+ * Badges spiegeln Modulstatus und Mengen wider. Konto & MFA liegt im Benutzermenü oben rechts.
  */
 export function useNavGroups(): NavGroup[] {
   const { t } = useI18n();
   const can = useCan();
   const { me, sysSettings, cas, certs, tenants, fwHint } = useApp();
+  const { tracks } = useOnboarding();
   const isSuperAdmin = me?.global_role === "GlobalSuperAdmin";
   const icon = "w-4 h-4";
   const off = t("app.off");
+  // Die Einrichtung bleibt im Menü, bis jeder Schritt erledigt oder übersprungen ist.
+  const steps = tracks.flatMap((tr) => tr.steps);
+  const setupLeft = steps.filter((st) => !st.done && !st.skipped).length;
   const groups: NavGroup[] = [
     {
       title: t("app.overview"),
-      items: [{ id: "dashboard", label: t("app.dashboardStatus"), icon: <LayoutDashboard className={icon} /> }],
+      items: [
+        { id: "dashboard", label: t("app.dashboardStatus"), icon: <LayoutDashboard className={icon} /> },
+        ...(setupLeft > 0
+          ? [
+              {
+                id: "wizard" as const,
+                label: t("app.setupNav"),
+                icon: <ListChecks className={icon} />,
+                badge: `${steps.length - setupLeft}/${steps.length}`,
+              },
+            ]
+          : []),
+      ],
     },
     {
       title: t("app.navCertificates"),
@@ -72,47 +86,27 @@ export function useNavGroups(): NavGroup[] {
       ],
     },
     {
-      title: t("app.navClientAccess"),
+      title: t("app.navOperations"),
       items: [
-        { id: "client_access", label: t("app.clientAccessNav"), icon: <PlugZap className={icon} /> },
-        {
-          id: "ad_enroll",
-          label: t("common.windowsAdGpo"),
-          icon: <Laptop className={icon} />,
-          badge: sysSettings && !sysSettings.win_ca_enabled ? off : undefined,
-        },
-      ],
-    },
-    {
-      title: t("app.navDistribution"),
-      items: [{ id: "targets", label: t("common.rolloutAgents"), icon: <ServerCog className={icon} /> }],
-    },
-    {
-      title: t("app.navMonitoring"),
-      items: [
+        { id: "client_access", label: t("app.navClientAccess"), icon: <PlugZap className={icon} /> },
+        { id: "targets", label: t("common.rolloutAgents"), icon: <ServerCog className={icon} /> },
         { id: "monitoring", label: t("monitoring.monitoringAlerting"), icon: <Activity className={icon} /> },
-        {
-          id: "firewall",
-          label: t("common.firewallMatrix"),
-          icon: <Network className={icon} />,
-          badge: fwHint ? t("app.review") : undefined,
-          alert: Boolean(fwHint),
-        },
       ],
     },
     {
       title: t("app.navAdministration"),
       items: [
         { id: "tenants", label: t("app.tenants"), icon: <Building2 className={icon} />, badge: String(tenants.length) },
-        ...(can("manage_users") ? [{ id: "users" as const, label: t("app.usersRbac"), icon: <Users className={icon} /> }] : []),
-        ...(isSuperAdmin ? [{ id: "sso" as const, label: t("app.ssoNav"), icon: <KeyRound className={icon} /> }] : []),
+        ...(can("manage_users") || isSuperAdmin
+          ? [{ id: "users" as const, label: t("app.usersRbac"), icon: <Users className={icon} /> }]
+          : []),
         ...(isSuperAdmin ? [{ id: "modules" as const, label: t("app.modulesNav"), icon: <Puzzle className={icon} /> }] : []),
-        { id: "system", label: t("app.systemAudit"), icon: <Database className={icon} /> },
         {
-          id: "account",
-          label: t("app.accountMfa"),
-          icon: <UserCheck className={icon} />,
-          badge: me?.totp_enabled ? "MFA" : undefined,
+          id: "system",
+          label: t("app.systemAudit"),
+          icon: <Database className={icon} />,
+          badge: fwHint ? t("app.review") : undefined,
+          alert: Boolean(fwHint),
         },
       ],
     },

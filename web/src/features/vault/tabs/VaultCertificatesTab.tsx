@@ -1,14 +1,6 @@
-import { useState } from "react";
-import {
-  Award,
-  ChevronDown,
-  Download,
-  Globe,
-  Plus,
-  RefreshCw,
-  Search,
-  Upload,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Download, RefreshCw, Search } from "lucide-react";
+import { NewCertificateMenu } from "../../../components/NewCertificateMenu";
 import { useApp } from "../../../app/AppContext";
 import { useI18n } from "../../../i18n";
 import { useVaultCtx } from "../VaultContext";
@@ -32,6 +24,12 @@ export function VaultCertificatesTab() {
   const isActive = (c: { status: string }) =>
     c.status !== "revoked" && c.status !== "renewed";
   const [search, setSearch] = useState("");
+  // #/vault/import (z. B. vom Dashboard) öffnet direkt den Import.
+  useEffect(() => {
+    if (subTab !== "import") return;
+    setShowImport(true);
+    navigate("vault");
+  }, [subTab, setShowImport, navigate]);
   // #/vault/<quelle> filtert, #/vault/<zertifikats-id> öffnet die Detailansicht (VaultAndCrlView).
   const source =
     (SOURCES as readonly string[]).includes(subTab) || subTab === EXPIRING
@@ -87,68 +85,7 @@ export function VaultCertificatesTab() {
             <option value="imported">{t("vault.sourceImported")}</option>
             <option value={EXPIRING}>{t("vault.filterExpiring")}</option>
           </select>
-          {/* Ein Einstieg für alle Wege zu einem Zertifikat; die Formulare bleiben in ihren Bereichen. */}
-          <details
-            className="relative"
-            onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              e.currentTarget.removeAttribute("open");
-              e.currentTarget.querySelector("summary")?.focus();
-            }}
-          >
-            <summary className="list-none inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer [&::-webkit-details-marker]:hidden">
-              <Plus className="w-4 h-4" aria-hidden="true" />{" "}
-              {t("vault.newCertificate")}
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-            </summary>
-            <div className="absolute right-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg">
-              {[
-                {
-                  icon: <Award className="w-4 h-4" />,
-                  label: t("vault.newInternal"),
-                  hint: t("vault.newInternalHint"),
-                  go: () => navigate("pki", "overview"),
-                },
-                {
-                  icon: <Globe className="w-4 h-4" />,
-                  label: t("vault.newPublic"),
-                  hint: t("vault.newPublicHint"),
-                  go: () => navigate("public_acme", "order"),
-                },
-                {
-                  icon: <Upload className="w-4 h-4" />,
-                  label: t("vault.importExistingCertificatePfx"),
-                  hint: t("vault.newImportHint"),
-                  go: () => setShowImport(true),
-                },
-              ].map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  onClick={(e) => {
-                    e.currentTarget.closest("details")?.removeAttribute("open");
-                    o.go();
-                  }}
-                  className="w-full flex items-start gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <span
-                    className="mt-0.5 text-sky-600 dark:text-sky-400"
-                    aria-hidden="true"
-                  >
-                    {o.icon}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold">
-                      {o.label}
-                    </span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">
-                      {o.hint}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </details>
+          <NewCertificateMenu onImport={() => setShowImport(true)} />
         </div>
 
         {filteredCerts.length === 0 ? (

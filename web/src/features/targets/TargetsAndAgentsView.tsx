@@ -1,20 +1,17 @@
 import { useSubTab } from "../../app/useSubTab";
-import { Bot, Search, Server, ServerCog } from "lucide-react";
+import { Bot, Server, ServerCog } from "lucide-react";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useI18n } from "../../i18n";
-import { useCan } from "../../lib/permissions";
 import { Props, useTargetsState } from "./useTargetsState";
 import { TargetsTab } from "./tabs/TargetsTab";
 import { AgentsTab } from "./tabs/AgentsTab";
-import { ScannerTab } from "./tabs/ScannerTab";
 import { TargetsContext } from "./TargetsContext";
 
 export function TargetsAndAgentsView(props: Props) {
   const { t } = useI18n();
-  const can = useCan();
   const state = useTargetsState(props);
   const { targets, agents } = state;
-  const [subTab, setSubTab] = useSubTab(["targets", "agents", "scanner"] as const);
+  const [subTab, setSubTab] = useSubTab(["targets", "agents"] as const);
 
   return (
     <TargetsContext.Provider value={state}>
@@ -43,13 +40,6 @@ export function TargetsAndAgentsView(props: Props) {
                 count: agents.length,
                 icon: <Bot className="w-3.5 h-3.5" />,
               },
-              {
-                id: "scanner",
-                label: t("targets.liveTlsScanner"),
-                icon: <Search className="w-3.5 h-3.5" />,
-                // Der Scanner lässt den Server beliebige Hosts anwählen und erfordert die Berechtigung "probe".
-                hidden: !can("probe"),
-              },
             ]}
           />
         </div>
@@ -59,9 +49,6 @@ export function TargetsAndAgentsView(props: Props) {
 
         {/* ==================== 2. AGENTEN & SITE-RELAY ==================== */}
         {subTab === "agents" && <AgentsTab />}
-
-        {/* ==================== 3. LIVE-TLS SCANNER ==================== */}
-        {subTab === "scanner" && <ScannerTab />}
       </div>
     </TargetsContext.Provider>
   );

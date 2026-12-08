@@ -1,4 +1,4 @@
-import { HelpCircle, LogOut, Menu, Moon, RefreshCw, Sun, Unlock } from "lucide-react";
+import { HelpCircle, LogOut, Menu, Moon, RefreshCw, Sun, Unlock, UserCheck } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 
@@ -18,7 +18,7 @@ const labelBtn =
 
 export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }: TopbarProps) {
   const { t, lang, setLang } = useI18n();
-  const { me, sys, tenants, selectedTenantId, token, handleSelectTenant, loadTenantScopedData } = useApp();
+  const { me, sys, tenants, selectedTenantId, token, handleSelectTenant, loadTenantScopedData, navigate } = useApp();
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/80 backdrop-blur-md px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
@@ -96,9 +96,17 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }
           {dark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-slate-700" />}
         </button>
         <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-800 mx-1" aria-hidden="true" />
-        <span className="hidden xl:inline text-xs font-medium text-slate-600 dark:text-slate-300 max-w-[8rem] truncate">
-          {me?.username}
-        </span>
+        {/* Konto & MFA erreicht man über den eigenen Namen (früher eigener Menüpunkt). */}
+        <button
+          type="button"
+          onClick={() => navigate("account")}
+          title={t("app.accountMfa")}
+          aria-label={t("app.accountMfa")}
+          className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
+        >
+          <UserCheck className="w-4 h-4" aria-hidden="true" />
+          <span className="hidden xl:inline max-w-[8rem] truncate">{me?.username}</span>
+        </button>
         <button
           onClick={onLogout}
           title={t("app.signOut")}

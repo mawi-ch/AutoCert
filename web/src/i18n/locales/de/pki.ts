@@ -122,4 +122,5 @@ export default {
   codeSigningHint: "Für signierte Skripte und Programme (Authenticode, PowerShell). Als Common Name den Herausgeber angeben, z. B. „Firma AG IT“. Windows vertraut der Signatur nur, wenn die Root-CA auf den Geräten verteilt ist (GPO/Intune); SmartScreen-Reputation gibt es nur mit einem öffentlichen Code-Signing-Zertifikat.",
   crlBaseLocalhostWarning: "Die Basis-URL für Sperrlisten zeigt noch auf localhost. Sie wird fest in jedes neue CA- und Server-Zertifikat geschrieben – Clients könnten die Sperrung dann nicht prüfen. Lege sie vor dem Ausstellen fest.",
   crlBaseSetNow: "Basis-URL festlegen",
+  customUrlsSummary: "Abweichende Sperrlisten-URLs (optional)",
 } as const;

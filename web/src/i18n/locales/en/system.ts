@@ -9,9 +9,9 @@ const system: Messages["system"] = {
   systemSettingsModulesSaved: "System settings and modules saved.",
   schedulerRunCompletedProbes: "Scheduler run completed (Probes: {last_probes_count}, Renewals: {last_renewed_count}, CRLs: {last_crls_count}).",
   sha256HashChain: "SHA-256 hash chain verified ({verified_entries} entries valid).",
-  centralManagement5Listener: "Ports and access lists, security, scheduler and audit log.",
-  endpointsParameters: "Endpoints & Parameters",
-  securityScheduler: "Security & Scheduler",
+  centralManagement5Listener: "Address, features, ports, security, backup and audit log.",
+  endpointsParameters: "Basic settings",
+  securityScheduler: "Security & backup",
   auditLog: "Audit Log",
   automatedBackgroundScheduler: "Automated Background Scheduler",
   everyMin: "Every {interval_minutes} min",
@@ -156,6 +156,11 @@ const system: Messages["system"] = {
   modKeyRemoved: "Key of {name} removed",
   modActivateMessageField: "The module makes {count} HTTPS calls to the address entered per target or DNS provider. Afterwards it is available to all tenants.",
   modUnused: "not used",
+  tabNetwork: "Network & firewall",
+  secAddress: "Address & revocation lists",
+  secFeatures: "Features, ports & IP allowlists",
+  secSecurity: "Security",
+  secOperations: "Operations",
 };
 
 export default system;

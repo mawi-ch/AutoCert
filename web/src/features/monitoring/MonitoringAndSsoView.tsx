@@ -1,17 +1,20 @@
 import { useSubTab } from "../../app/useSubTab";
-import { Activity, Bell } from "lucide-react";
+import { Activity, Bell, Search } from "lucide-react";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useI18n } from "../../i18n";
 import { Props, useMonitoringState } from "./useMonitoringState";
 import { EndpointsTab } from "./tabs/EndpointsTab";
 import { AlertsTab } from "./tabs/AlertsTab";
+import { ProbeTab } from "./tabs/ProbeTab";
+import { useCan } from "../../lib/permissions";
 import { MonitoringContext } from "./MonitoringContext";
 
 export function MonitoringAndSsoView(props: Props) {
   const { t } = useI18n();
+  const can = useCan();
   const state = useMonitoringState(props);
   const { endpoints } = state;
-  const [subTab, setSubTab] = useSubTab(["endpoints", "alerts"] as const);
+  const [subTab, setSubTab] = useSubTab(["endpoints", "alerts", "probe"] as const);
 
   return (
     <MonitoringContext.Provider value={state}>
@@ -38,6 +41,13 @@ export function MonitoringAndSsoView(props: Props) {
                 label: t("monitoring.alertChannelsTeamsPsa2"),
                 icon: <Bell className="w-3.5 h-3.5" />,
               },
+              {
+                id: "probe",
+                label: t("targets.liveTlsScanner"),
+                icon: <Search className="w-3.5 h-3.5" />,
+                // Die Einmalprüfung lässt den Server beliebige Hosts anwählen und erfordert die Berechtigung "probe".
+                hidden: !can("probe"),
+              },
             ]}
           />
         </div>
@@ -47,6 +57,8 @@ export function MonitoringAndSsoView(props: Props) {
 
         {/* ==================== 2. ALARMKANÄLE ==================== */}
         {subTab === "alerts" && <AlertsTab />}
+
+        {subTab === "probe" && can("probe") && <ProbeTab />}
       </div>
     </MonitoringContext.Provider>
   );

@@ -1,11 +1,9 @@
 export default {
   activeTenant: "Aktiver Mandant:",
   newTenant: "Neuer Mandant",
-  createCaCertificate: "CA / Zertifikat anlegen",
   validCertificates: "Gültige Zertifikate",
   expiringWarning21d: "Läuft bald ab (≤ 21 Tage)",
   criticalMismatch: "Kritisch",
-  internalCasSubCas: "Interne CAs & Sub-CAs",
   entriesSelectedContextYet: "Noch keine Einträge im ausgewählten Kontext.",
   by: "von",
   systemOverview: "Systemübersicht",
@@ -38,4 +36,5 @@ export default {
   allCertificates: "Alle Zertifikate",
   noCertificatesYet: "Noch keine Zertifikate in diesem Mandanten.",
   recentAuditEvents: "Letzte Audit-Ereignisse",
+  unhealthyTargets: "Gestörte Endpunkte",
 } as const;

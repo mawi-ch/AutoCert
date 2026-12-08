@@ -129,9 +129,12 @@ export function PkiSubCaTab() {
             <Field label={t("pki.fieldPermittedDomains")} hint={t("pki.fieldPermittedDomainsHelp")}>
               <input placeholder={t("pki.permittedDnsDomainsOptional")} value={domains} onChange={(e) => setDomains(e.target.value)} className={`${pkiInput} font-mono`} />
             </Field>
-            <Field label={t("pki.fieldCustomCrl")} hint={t("pki.fieldCustomCrlHelp")}>
-              <input value={customCRLs} onChange={(e) => setCustomCRLs(e.target.value)} className={`${pkiInput} font-mono`} />
-            </Field>
+            <details className="text-xs">
+              <summary className="cursor-pointer font-medium">{t("pki.customUrlsSummary")}</summary>
+              <Field label={t("pki.fieldCustomCrl")} hint={t("pki.fieldCustomCrlHelp")}>
+                <input value={customCRLs} onChange={(e) => setCustomCRLs(e.target.value)} className={`${pkiInput} font-mono`} />
+              </Field>
+            </details>
           </div>
           <button type="submit" disabled={busy} className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
             {parent ? t("pki.signActivateIssuingSub") : t("pki.generateSubCaCsr")}

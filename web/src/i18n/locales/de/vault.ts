@@ -14,7 +14,7 @@ export default {
   clientsUsingTokenLonger: "Clients mit dem Token „{desc}“ können danach keine Zertifikate mehr über den internen ACME-Server beziehen.",
   revoke: "Sperren",
   eabTokenRevoked: "EAB-Token widerrufen.",
-  certificatesTitle: "Zertifikate & Export",
+  certificatesTitle: "Zertifikate",
   centralManagementPublicInternal: "Alle öffentlichen, internen und importierten Zertifikate – zuerst die, die bald ablaufen.",
   crlPublishersAdCdp: "CRL-Publisher & AD-CDP",
   offlineRootAdCs: "Offline-Root / AD-CS CSR",

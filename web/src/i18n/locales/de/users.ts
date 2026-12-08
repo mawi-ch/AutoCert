@@ -23,4 +23,6 @@ export default {
   authAd: "Active Directory (LDAPS)",
   authEntra: "Microsoft Entra ID",
   authSsoHint: "Benutzername = UPN (z. B. max@firma.ch). Kein Passwort in AutoCert; die Rolle legst du hier fest. AD bzw. Entra ID richtest du im Tab „SSO“ ein.",
+  pageHint: "Wer sich anmelden darf, mit welcher Rolle – lokal, über Active Directory oder Entra ID.",
+  tabUsers: "Benutzer",
 } as const;

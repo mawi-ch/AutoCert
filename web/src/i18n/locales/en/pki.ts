@@ -124,6 +124,7 @@ const pki: Messages["pki"] = {
   codeSigningHint: "For signed scripts and programs (Authenticode, PowerShell). Use the publisher as common name, e.g. “Company Ltd IT”. Windows only trusts the signature if the root CA is distributed to the devices (GPO/Intune); SmartScreen reputation requires a public code signing certificate.",
   crlBaseLocalhostWarning: "The base URL for revocation lists still points to localhost. It is written into every new CA and server certificate, so clients could not check revocation. Set it before issuing.",
   crlBaseSetNow: "Set base URL",
+  customUrlsSummary: "Custom revocation list URLs (optional)",
 };
 
 export default pki;

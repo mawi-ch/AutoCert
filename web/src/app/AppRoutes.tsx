@@ -9,11 +9,8 @@ import PublicAcmeView from "../features/public-acme/PublicAcmeView";
 import VaultAndCrlView from "../features/vault/VaultAndCrlView";
 import { TargetsAndAgentsView } from "../features/targets/TargetsAndAgentsView";
 import { MonitoringAndSsoView } from "../features/monitoring/MonitoringAndSsoView";
-import { FirewallMatrixView } from "../features/firewall/FirewallMatrixView";
-import { AdEnrollmentView } from "../features/ad-enrollment/AdEnrollmentView";
-import { UsersAndRbacView } from "../features/users/UsersAndRbacView";
-import { ClientAccessView } from "../features/client-access/ClientAccessView";
-import { SsoView } from "../features/monitoring/SsoView";
+import { UsersPage } from "../features/users/UsersPage";
+import { ClientAccessPage } from "../features/client-access/ClientAccessPage";
 import { WizardView } from "../features/wizard/WizardView";
 import { ModulesView } from "../features/modules/ModulesView";
 
@@ -23,7 +20,6 @@ export function AppRoutes() {
   const {
     activeTab,
     me,
-    sys,
     tenants,
     selectedTenantId,
     cas,
@@ -90,21 +86,9 @@ export function AppRoutes() {
         />
       );
     case "client_access":
-      return <ClientAccessView />;
+      return <ClientAccessPage />;
     case "modules":
       return isSuperAdmin ? <ModulesView /> : null;
-    case "sso":
-      return (
-        <SsoView
-          tenantId={selectedTenantId}
-          isSuperAdmin={isSuperAdmin}
-          tenants={tenants}
-          certs={certs}
-          onRefresh={reload}
-          onFirewallChange={notifyFirewallChange}
-          pushToast={pushToast}
-        />
-      );
     case "monitoring":
       return (
         <MonitoringAndSsoView
@@ -117,27 +101,8 @@ export function AppRoutes() {
           pushToast={pushToast}
         />
       );
-    case "firewall":
-      return <FirewallMatrixView tenantId={selectedTenantId} pushToast={pushToast} />;
-    case "ad_enroll":
-      return (
-        <AdEnrollmentView
-          tenantId={selectedTenantId}
-          isSuperAdmin={isSuperAdmin}
-          cas={cas}
-          onFirewallChange={notifyFirewallChange}
-          pushToast={pushToast}
-        />
-      );
     case "users":
-      return (
-        <UsersAndRbacView
-          isSuperAdmin={Boolean(sys?.is_superadmin)}
-          currentUserId={me.id}
-          tenants={tenants}
-          pushToast={pushToast}
-        />
-      );
+      return <UsersPage />;
     default:
       return null;
   }
