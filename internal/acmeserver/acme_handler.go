@@ -75,6 +75,7 @@ type acmeAuthz struct {
 	Identifier acmeIdentifier
 	Token      string
 	Status     string // pending, valid, invalid
+	Error      string // Grund bei invalid (RFC 8555 §8: error im Challenge-Objekt)
 }
 
 type acmeIdentifier struct {
@@ -545,13 +546,15 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	got, err := s.fetchHTTP01(ctx, az.Identifier.Value, az.Token)
-	status := "valid"
-	if err != nil || strings.TrimSpace(got) != az.Token+"."+req.thumbprint {
-		status = "invalid"
+	status, reason := "valid", ""
+	if err != nil {
+		status, reason = "invalid", "http-01 nicht erreichbar: "+err.Error()
+	} else if strings.TrimSpace(got) != az.Token+"."+req.thumbprint {
+		status, reason = "invalid", "http-01 Key-Authorization stimmt nicht"
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	az.Status = status
+	az.Status, az.Error = status, reason
 	if status == "invalid" {
 		order.Status = "invalid"
 		return
@@ -716,12 +719,16 @@ func (s *Server) authzJSONLocked(a *acmeAuthz) map[string]any {
 }
 
 func (s *Server) challengeJSONLocked(a *acmeAuthz) map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"type":   "http-01",
 		"status": a.Status,
 		"url":    s.base(s.orders[a.OrderID].CASlug) + "/chall/" + a.ID,
 		"token":  a.Token,
 	}
+	if a.Error != "" {
+		out["error"] = map[string]any{"type": "urn:ietf:params:acme:error:incorrectResponse", "detail": a.Error, "status": http.StatusForbidden}
+	}
+	return out
 }
 
 // pruneLocked entfernt abgelaufene Orders samt Authz, damit die Maps nicht unbegrenzt wachsen.
