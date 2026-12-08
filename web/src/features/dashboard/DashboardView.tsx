@@ -58,7 +58,7 @@ export function DashboardView() {
             <Plus className="w-4 h-4" aria-hidden="true" /> {t("dashboard.newTenant")}
           </button>
           <button
-            onClick={() => navigate("pki", "setup")}
+            onClick={() => navigate("pki", "root")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer shadow-lg shadow-sky-900/20"
           >
             <Award className="w-4 h-4" aria-hidden="true" /> {t("dashboard.createCaCertificate")}

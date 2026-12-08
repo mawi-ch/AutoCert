@@ -59,7 +59,7 @@ export function ClientAccessView() {
             {pki.subCAs.length === 0 ? (
               <button
                 type="button"
-                onClick={() => navigate("pki", "setup")}
+                onClick={() => navigate("pki", "sub")}
                 className="mt-2 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
               >
                 {t("pki.goToSetup")}

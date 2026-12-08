@@ -73,8 +73,8 @@ export function useOnboarding(): { tracks: Track[]; refresh: () => void } {
       title: t("dashboard.trackInternal"),
       steps: [
         { id: "crlBase", done: crlBaseConfigured(sysSettings?.public_crl_base_url), label: t("dashboard.stepCrlBase"), tab: "system" },
-        { id: "root", done: cas.some((c) => c.ca_type === "root"), label: t("dashboard.stepRoot"), tab: "pki", sub: "setup" },
-        { id: "subCa", done: subCaActive, label: t("dashboard.stepSubCa"), tab: "pki", sub: "setup" },
+        { id: "root", done: cas.some((c) => c.ca_type === "root"), label: t("dashboard.stepRoot"), tab: "pki", sub: "root" },
+        { id: "subCa", done: subCaActive, label: t("dashboard.stepSubCa"), tab: "pki", sub: "sub" },
         {
           id: "clientAccess",
           done: counts.eab > 0 || cas.some((c) => !!c.acme_open_access),

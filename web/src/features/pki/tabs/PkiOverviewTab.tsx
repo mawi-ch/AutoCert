@@ -5,6 +5,8 @@ import { apiRequest } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
 import { CaCrlUrls } from "./CaCrlUrls";
+import { Field } from "../../../components/Field";
+import { pkiInput, countryPattern } from "./PkiRootTab";
 
 export function PkiOverviewTab() {
   const { t } = useI18n();
@@ -163,126 +165,77 @@ export function PkiOverviewTab() {
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
         <h3 className="text-base font-bold mb-3">{t("pki.issueInternalCertificate")}</h3>
         <form onSubmit={handleIssueInternalCert} className="space-y-3">
-          <select
-            value={certSubCA}
-            onChange={(e) => setCertSubCA(e.target.value)}
-            required
-            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-          >
-            <option value="">{t("common.selectActiveIssuingSub")}</option>
-            {subCAs.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.common_name} ({s.slug})
-              </option>
-            ))}
-          </select>
-          <div className="grid grid-cols-2 gap-3">
-            <input
-              placeholder={t("pki.displayNameEG")}
-              value={certName}
-              onChange={(e) => setCertName(e.target.value)}
-              required
-              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-            />
-            <select
-              value={certProfile}
-              onChange={(e) => setCertProfile(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-            >
-              <option value="tls_server">TLS Server</option>
-              <option value="tls_server_client">TLS Server + Client (mTLS)</option>
-              <option value="domain_controller">Windows DC (LDAPS + KDC)</option>
-              <option value="exchange_mail">Microsoft Exchange</option>
-              <option value="nps_radius">Windows NPS (RADIUS 802.1X)</option>
-              <option value="tls_client">TLS Client (Agent mTLS)</option>
+          <Field label={t("pki.fieldIssuingCa")}>
+            <select value={certSubCA} onChange={(e) => setCertSubCA(e.target.value)} required className={pkiInput}>
+              <option value="">{t("common.selectActiveIssuingSub")}</option>
+              {subCAs.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.common_name} ({s.slug})
+                </option>
+              ))}
             </select>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              placeholder={t("pki.commonNameFqdnE")}
-              value={certCN}
-              onChange={(e) => setCertCN(e.target.value)}
-              required
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <select
-              value={certKeyAlg}
-              onChange={(e) => setCertKeyAlg(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            >
-              <option value="ECDSA-P256">ECDSA P-256</option>
-              <option value="ECDSA-P384">ECDSA P-384</option>
-              <option value="RSA-2048">RSA 2048</option>
-              <option value="RSA-4096">RSA 4096</option>
-            </select>
-            <KeyAlgorithmHint alg={certKeyAlg} profile={certProfile} />
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <input
-              placeholder={t("pki.dnsSansCommaSeparated")}
-              value={certSANs}
-              onChange={(e) => setCertSANs(e.target.value)}
-              className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <input
-              type="number"
-              value={certDays}
-              onChange={(e) => setCertDays(Number(e.target.value))}
-              placeholder={t("pki.days")}
-              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-            />
-          </div>
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              placeholder={t("pki.ipSansEG")}
-              value={certSANIPs}
-              onChange={(e) => setCertSANIPs(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <input
-              placeholder={t("pki.emailSansEG")}
-              value={certSANEmails}
-              onChange={(e) => setCertSANEmails(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
+            <Field label={t("pki.fieldDisplayName")} hint={t("pki.fieldDisplayNameHelp")}>
+              <input placeholder={t("pki.displayNameEG")} value={certName} onChange={(e) => setCertName(e.target.value)} required className={pkiInput} />
+            </Field>
+            <Field label={t("pki.fieldProfile")}>
+              <select value={certProfile} onChange={(e) => setCertProfile(e.target.value)} className={pkiInput}>
+                <option value="tls_server">TLS Server</option>
+                <option value="tls_server_client">TLS Server + Client (mTLS)</option>
+                <option value="domain_controller">Windows DC (LDAPS + KDC)</option>
+                <option value="exchange_mail">Microsoft Exchange</option>
+                <option value="nps_radius">Windows NPS (RADIUS 802.1X)</option>
+                <option value="tls_client">TLS Client (Agent mTLS)</option>
+              </select>
+            </Field>
+            <Field label={t("pki.fieldCommonName")}>
+              <input placeholder={t("pki.commonNameFqdnE")} value={certCN} onChange={(e) => setCertCN(e.target.value)} required maxLength={64} className={`${pkiInput} font-mono`} />
+            </Field>
+            <Field label={t("pki.fieldKeyAlgorithm")}>
+              <select value={certKeyAlg} onChange={(e) => setCertKeyAlg(e.target.value)} className={`${pkiInput} font-mono`}>
+                <option value="ECDSA-P256">ECDSA P-256</option>
+                <option value="ECDSA-P384">ECDSA P-384</option>
+                <option value="RSA-2048">RSA 2048</option>
+                <option value="RSA-4096">RSA 4096</option>
+              </select>
+            </Field>
+            <KeyAlgorithmHint alg={certKeyAlg} profile={certProfile} />
+            <Field label={t("pki.fieldSanDns")} hint={t("pki.fieldSanDnsHelp")}>
+              <input placeholder={t("pki.dnsSansCommaSeparated")} value={certSANs} onChange={(e) => setCertSANs(e.target.value)} className={`${pkiInput} font-mono`} />
+            </Field>
+            <Field label={t("pki.fieldValidityDays", { max: 825 })}>
+              <input type="number" min={1} max={825} required value={certDays} onChange={(e) => setCertDays(Number(e.target.value))} className={pkiInput} />
+            </Field>
+            <Field label={t("pki.fieldSanIps")}>
+              <input placeholder={t("pki.ipSansEG")} value={certSANIPs} onChange={(e) => setCertSANIPs(e.target.value)} className={`${pkiInput} font-mono`} />
+            </Field>
+            <Field label={t("pki.fieldSanEmails")}>
+              <input placeholder={t("pki.emailSansEG")} value={certSANEmails} onChange={(e) => setCertSANEmails(e.target.value)} className={`${pkiInput} font-mono`} />
+            </Field>
           </div>
           <details className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50/70 dark:bg-slate-950/60">
             <summary className="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
               {t("pki.optionalSubjectCmdbFields")}
             </summary>
             <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                placeholder={t("pki.organizationO")}
-                value={certSubjOrg}
-                onChange={(e) => setCertSubjOrg(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
-              />
-              <input
-                placeholder={t("pki.orgUnitOu")}
-                value={certSubjOU}
-                onChange={(e) => setCertSubjOU(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
-              />
-              <input
-                placeholder={t("pki.countryCEG")}
-                value={certSubjCountry}
-                onChange={(e) => setCertSubjCountry(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
-              />
+              <Field label={t("pki.organizationO")}>
+                <input value={certSubjOrg} onChange={(e) => setCertSubjOrg(e.target.value)} maxLength={64} className={pkiInput} />
+              </Field>
+              <Field label={t("pki.orgUnitOu")}>
+                <input value={certSubjOU} onChange={(e) => setCertSubjOU(e.target.value)} maxLength={64} className={pkiInput} />
+              </Field>
+              <Field label={t("pki.fieldCountry")}>
+                <input placeholder={t("pki.countryCh")} maxLength={2} pattern={countryPattern} value={certSubjCountry} onChange={(e) => setCertSubjCountry(e.target.value.toUpperCase())} className={`${pkiInput} font-mono`} />
+              </Field>
             </div>
             <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                placeholder={t("pki.responsibleOwner")}
-                value={certOwner}
-                onChange={(e) => setCertOwner(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
-              />
-              <input
-                placeholder={t("pki.notesTicketRef")}
-                value={certNotes}
-                onChange={(e) => setCertNotes(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
-              />
+              <Field label={t("pki.responsibleOwner")}>
+                <input value={certOwner} onChange={(e) => setCertOwner(e.target.value)} className={pkiInput} />
+              </Field>
+              <Field label={t("pki.notesTicketRef")}>
+                <input value={certNotes} onChange={(e) => setCertNotes(e.target.value)} className={pkiInput} />
+              </Field>
             </div>
           </details>
           <button

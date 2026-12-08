@@ -3,6 +3,7 @@ import { Send } from "lucide-react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useMonitoringCtx } from "../MonitoringContext";
+import { Field } from "../../../components/Field";
 
 const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
 const csv = (s: string) =>
@@ -10,15 +11,6 @@ const csv = (s: string) =>
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block text-xs font-medium min-w-0">
-      <span className="block mb-1">{label}</span>
-      {children}
-    </label>
-  );
-}
 
 /** Alarmkanäle als Karten: je Kanal Status, Hilfe, Felder und ein eigener Test (speichert vorher alle Kanäle). */
 export function AlertsTab() {

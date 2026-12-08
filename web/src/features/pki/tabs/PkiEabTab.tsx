@@ -75,7 +75,7 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
               <span className="min-w-0">{t("pki.noActiveSubCaHint")}</span>
               <button
                 type="button"
-                onClick={() => navigate("pki", "setup")}
+                onClick={() => navigate("pki", "sub")}
                 className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
               >
                 {t("pki.goToSetup")}

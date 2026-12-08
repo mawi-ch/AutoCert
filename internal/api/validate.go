@@ -1,0 +1,121 @@
+package api
+
+import (
+	"net"
+	"net/http"
+	"net/mail"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+)
+
+// Eingabeprüfung für CAs und Zertifikate. Jede Funktion liefert einen i18n-Schlüssel samt Argumenten, leer = gültig.
+
+var (
+	slugRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
+	countryRe  = regexp.MustCompile(`^[A-Z]{2}$`)
+	keyAlgs    = map[string]bool{"ECDSA-P256": true, "ECDSA-P384": true, "RSA-2048": true, "RSA-4096": true}
+	hostLabel  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+	maxLeafDay = 825 // Apple-Grenze für TLS-Serverzertifikate, auch privater CAs
+)
+
+type invalid struct {
+	key  string
+	args []any
+}
+
+func bad(key string, args ...any) *invalid { return &invalid{key, args} }
+
+// validHostname prüft einen DNS-Namen; wildcard erlaubt "*." als erstes Label.
+func validHostname(name string, wildcard bool) bool {
+	name = strings.TrimSuffix(strings.ToLower(name), ".")
+	if wildcard {
+		name = strings.TrimPrefix(name, "*.")
+	}
+	if name == "" || len(name) > 253 {
+		return false
+	}
+	for _, l := range strings.Split(name, ".") {
+		if !hostLabel.MatchString(l) {
+			return false
+		}
+	}
+	return true
+}
+
+// validateCASubject prüft Slug (global eindeutig, weil er in der ACME-URL steht), Namen, Land und Algorithmus.
+func (p *Platform) validateCASubject(slug, cn, org, ou, country, locality, keyAlg string, orgRequired bool) *invalid {
+	switch {
+	case !slugRe.MatchString(slug):
+		return bad("msg.api.slug_invalid", slug)
+	case strings.TrimSpace(cn) == "" || utf8.RuneCountInString(cn) > 64:
+		return bad("msg.api.field_length", "Common Name", 1, 64)
+	case orgRequired && strings.TrimSpace(org) == "", utf8.RuneCountInString(org) > 64:
+		return bad("msg.api.field_length", "Organisation", 1, 64)
+	case utf8.RuneCountInString(ou) > 64:
+		return bad("msg.api.field_length", "OU", 0, 64)
+	case utf8.RuneCountInString(locality) > 128:
+		return bad("msg.api.field_length", "Locality", 0, 128)
+	case country != "" && !countryRe.MatchString(country):
+		return bad("msg.api.country_invalid", country)
+	case !keyAlgs[keyAlg]:
+		return bad("msg.api.key_algorithm_invalid", keyAlg)
+	}
+	if _, err := p.Repo.GetCABySlugUnauthenticated(slug); err == nil {
+		return bad("msg.api.slug_taken", slug)
+	}
+	return nil
+}
+
+func validateRange(field string, v, lo, hi int) *invalid {
+	if v != 0 && (v < lo || v > hi) {
+		return bad("msg.api.range_invalid", field, lo, hi)
+	}
+	return nil
+}
+
+// validateSANs prüft DNS-, IP- und E-Mail-SANs, statt ungültige still zu verwerfen.
+func validateSANs(dns, ips, emails []string) *invalid {
+	for _, d := range dns {
+		if !validHostname(strings.TrimSpace(d), true) {
+			return bad("msg.api.san_invalid", d)
+		}
+	}
+	for _, ip := range ips {
+		if net.ParseIP(strings.TrimSpace(ip)) == nil {
+			return bad("msg.api.san_invalid", ip)
+		}
+	}
+	for _, e := range emails {
+		a, err := mail.ParseAddress(strings.TrimSpace(e))
+		if err != nil || a.Address != strings.TrimSpace(e) || !validHostname(e[strings.LastIndex(e, "@")+1:], false) {
+			return bad("msg.api.san_invalid", e)
+		}
+	}
+	return nil
+}
+
+// validatePermittedDomains: Namensbeschränkungen der Sub-CA (RFC 5280 §4.2.1.10), optional mit führendem Punkt.
+func validatePermittedDomains(in []string) *invalid {
+	for _, d := range in {
+		if !validHostname(strings.TrimPrefix(strings.TrimSpace(d), "."), false) {
+			return bad("msg.api.san_invalid", d)
+		}
+	}
+	return nil
+}
+
+// profiles sind die Profile von pki.signEndEntity (leer = tls_server).
+var profiles = map[string]bool{"": true, "tls_server": true, "tls_client": true, "tls_server_client": true,
+	"domain_controller": true, "nps_radius": true, "exchange_mail": true}
+
+// failInvalid antwortet 400 mit der übersetzten Meldung; true, wenn die Eingabe ungültig war.
+func (p *Platform) failInvalid(w http.ResponseWriter, r *http.Request, checks ...*invalid) bool {
+	for _, c := range checks {
+		if c != nil {
+			p.fail(w, r, http.StatusBadRequest, c.key, c.args...)
+			return true
+		}
+	}
+	return false
+}

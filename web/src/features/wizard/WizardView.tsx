@@ -10,7 +10,8 @@ import { DnsProvidersTab } from "../public-acme/tabs/DnsProvidersTab";
 import { OrderCertificateTab } from "../public-acme/tabs/OrderCertificateTab";
 import { usePkiState } from "../pki/usePkiState";
 import { PkiContext } from "../pki/PkiContext";
-import { PkiSetupTab } from "../pki/tabs/PkiSetupTab";
+import { PkiRootTab } from "../pki/tabs/PkiRootTab";
+import { PkiSubCaTab } from "../pki/tabs/PkiSubCaTab";
 import { PkiOverviewTab } from "../pki/tabs/PkiOverviewTab";
 import { RootBackupModal } from "../pki/RootBackupModal";
 import { ClientAccessView } from "../client-access/ClientAccessView";
@@ -134,8 +135,9 @@ export function WizardView() {
       case "crlBase":
         return <CrlBaseStep onSaved={refresh} />;
       case "root":
+        return <PkiStep><PkiRootTab /></PkiStep>;
       case "subCa":
-        return <PkiStep><PkiSetupTab /></PkiStep>;
+        return <PkiStep><PkiSubCaTab /></PkiStep>;
       case "clientAccess":
         return <ClientAccessView />;
       case "testCert":

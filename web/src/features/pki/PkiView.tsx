@@ -3,7 +3,9 @@ import { Shield, Award, Upload, Share2 } from "lucide-react";
 import { useSubTab } from "../../app/useSubTab";
 import { SubTabBar } from "../../components/SubTabBar";
 import { useApp } from "../../app/AppContext";
-import { PkiSetupTab } from "./tabs/PkiSetupTab";
+import { useEffect } from "react";
+import { PkiRootTab } from "./tabs/PkiRootTab";
+import { PkiSubCaTab } from "./tabs/PkiSubCaTab";
 import { PkiOverviewTab } from "./tabs/PkiOverviewTab";
 import { useVaultState } from "../vault/useVaultState";
 import { VaultContext } from "../vault/VaultContext";
@@ -15,7 +17,7 @@ import { RootBackupModal } from "./RootBackupModal";
 
 export function PkiView() {
   const { t } = useI18n();
-  const { cas, certs, pushToast, selectedTenantId, token, loadTenantScopedData } = useApp();
+  const { cas, certs, pushToast, selectedTenantId, token, loadTenantScopedData, subTab, navigate } = useApp();
   const state = usePkiState();
   // Externe Sub-CA aktivieren und CRL-Publisher gehören zur CA, nutzen aber den Zustand des Zertifikats-Tresors.
   const vault = useVaultState({
@@ -25,7 +27,11 @@ export function PkiView() {
     onChanged: () => void loadTenantScopedData(selectedTenantId, token),
     pushToast,
   });
-  const [pkiSubTab, setPkiSubTab] = useSubTab(["overview", "setup", "adcs", "crl"] as const);
+  const [pkiSubTab, setPkiSubTab] = useSubTab(["overview", "root", "sub", "adcs", "crl"] as const);
+  // Alte Adresse #/pki/setup (Lesezeichen, Doku) auf die Root-CA-Seite umleiten.
+  useEffect(() => {
+    if (subTab === "setup") navigate("pki", "root");
+  }, [subTab, navigate]);
 
   return (
     <PkiContext.Provider value={state}>
@@ -46,13 +52,18 @@ export function PkiView() {
               tabs={[
                 {
                   id: "overview",
-                  label: `1. ${t("pki.casIssueCert")}`,
+                  label: t("pki.casIssueCert"),
                   count: cas.length,
                   icon: <Award className="w-3.5 h-3.5" />,
                 },
                 {
-                  id: "setup",
-                  label: `2. ${t("pki.rootSubCaSetup")}`,
+                  id: "root",
+                  label: t("pki.tabRoot"),
+                  icon: <Shield className="w-3.5 h-3.5" />,
+                },
+                {
+                  id: "sub",
+                  label: t("pki.tabSubCa"),
                   icon: <Shield className="w-3.5 h-3.5" />,
                 },
                 {
@@ -78,7 +89,7 @@ export function PkiView() {
             >
               <span className="min-w-0">{t("pki.noActiveSubCaHint")}</span>
               <button
-                onClick={() => setPkiSubTab("setup")}
+                onClick={() => setPkiSubTab("sub")}
                 className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer"
               >
                 {t("pki.goToSetup")}
@@ -86,8 +97,8 @@ export function PkiView() {
             </div>
           )}
 
-          {/* Grafische 2-Tier PKI-Hierarchie (nur im Setup-Tab) */}
-          {pkiSubTab === "setup" && <PkiSetupTab />}
+          {pkiSubTab === "root" && <PkiRootTab />}
+          {pkiSubTab === "sub" && <PkiSubCaTab />}
 
           {/* CA List (Sub-Tab overview) */}
           {pkiSubTab === "overview" && <PkiOverviewTab />}
