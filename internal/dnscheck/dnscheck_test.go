@@ -54,6 +54,14 @@ func fakeDNS(t *testing.T, caa map[string][]string, txt map[string]string, ad bo
 				a = binary.BigEndian.AppendUint16(a, uint16(len(rd)))
 				answers = append(answers, append(a, rd...))
 			}
+			if qtype == typeSOA && name == "zone.test" { // wie Docker: SOA nur für den Zonennamen selbst, keine Autorität
+				rd := append([]byte{0, 0}, make([]byte, 20)...)
+				a := []byte{0xc0, 12}
+				a = binary.BigEndian.AppendUint16(a, typeSOA)
+				a = append(a, 0, 1, 0, 0, 0, 60)
+				a = binary.BigEndian.AppendUint16(a, uint16(len(rd)))
+				answers = append(answers, append(a, rd...))
+			}
 			flags := uint16(0x8180)
 			if ad {
 				flags |= 0x20
@@ -115,5 +123,13 @@ func TestCAA(t *testing.T) {
 	}
 	if IssuerForDirectory("https://acme-staging-v02.api.letsencrypt.org/directory") != "letsencrypt.org" || IssuerForDirectory("https://pebble:14000/dir") != "" {
 		t.Error("IssuerForDirectory")
+	}
+}
+
+func TestZoneOfWithoutAuthoritySection(t *testing.T) {
+	srv := fakeDNS(t, nil, nil, false)
+	zone, err := zoneOf(context.Background(), srv, "_acme-challenge.www.zone.test")
+	if err != nil || zone != "zone.test" {
+		t.Fatalf("zoneOf = %q, %v; erwartet zone.test", zone, err)
 	}
 }

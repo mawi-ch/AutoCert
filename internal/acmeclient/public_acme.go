@@ -240,6 +240,10 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		}
 	}()
 
+	// Erst alle TXT setzen, dann gemeinsam auf die Nameserver warten, dann alle Challenges auslösen: So dauert die
+	// Propagation einmal statt einmal pro Name.
+	type pendingChallenge struct{ name, url, rec, val string }
+	var pending []pendingChallenge
 	for _, authzURL := range orderResp.Authorizations {
 		authzRaw, _, nNonce, aErr := m.signedPost(ctx, authzURL, nonce, accPriv, kidURL, nil)
 		if aErr != nil {
@@ -287,18 +291,24 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		}
 		cleanups = append(cleanups, cleanupTask{rec: effectiveRecord, val: txtVal})
 		step(ctx, subject, "txt_set", map[string]string{"record": effectiveRecord, "name": authz.Identifier.Value})
+		pending = append(pending, pendingChallenge{authz.Identifier.Value, challURL, effectiveRecord, txtVal})
+	}
 
-		// Erst auslösen, wenn alle autoritativen Nameserver den Wert liefern – sonst verbrennt die CA die Authorization.
-		if err := m.waitTXT(ctx, subject, effectiveRecord, txtVal, propagationTimeout(dnsProv)); err != nil {
+	// Erst auslösen, wenn alle autoritativen Nameserver alle Werte liefern – sonst verbrennt die CA die Authorization.
+	timeout := propagationTimeout(dnsProv)
+	deadline := time.Now().Add(timeout)
+	for _, pc := range pending {
+		if err := m.waitTXT(ctx, subject, pc.rec, pc.val, deadline, timeout); err != nil {
 			return nil, err
 		}
-
-		_, _, nNonce, err = m.signedPost(ctx, challURL, nonce, accPriv, kidURL, map[string]any{})
+	}
+	for _, pc := range pending {
+		_, _, nNonce, err := m.signedPost(ctx, pc.url, nonce, accPriv, kidURL, map[string]any{})
 		if err != nil {
 			return nil, err
 		}
 		nonce = nNonce
-		step(ctx, subject, "challenge_triggered", map[string]string{"name": authz.Identifier.Value})
+		step(ctx, subject, "challenge_triggered", map[string]string{"name": pc.name})
 	}
 
 	// RFC 8555 §7.5.1: Die CA prüft asynchron – erst finalisieren, wenn die Order "ready" ist.
@@ -466,12 +476,12 @@ func checkAlias(ctx context.Context, subject string, names []string, alias strin
 }
 
 // waitTXT wartet, bis alle autoritativen Nameserver den TXT-Wert liefern (so prüft auch die CA).
-func (m *Manager) waitTXT(ctx context.Context, subject, record, value string, timeout time.Duration) error {
+// deadline gilt für alle TXT einer Order gemeinsam; timeout steht nur in den Meldungen.
+func (m *Manager) waitTXT(ctx context.Context, subject, record, value string, deadline time.Time, timeout time.Duration) error {
 	srv, err := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).DNSServerFor(record))
 	if err != nil {
 		return err
 	}
-	deadline := time.Now().Add(timeout)
 	for first := true; ; first = false {
 		servers, missing := dnscheck.TXTVisible(ctx, srv, record, value)
 		if first {
@@ -550,7 +560,8 @@ func (m *Manager) TestDNS01(ctx context.Context, scope store.AccessScope, tenant
 		_ = solver.CleanUpTXT(context.Background(), rec, val)
 		step(ctx, domain, "cleanup", map[string]string{"count": "1"})
 	}()
-	return m.waitTXT(ctx, domain, rec, val, propagationTimeout(dnsProv))
+	timeout := propagationTimeout(dnsProv)
+	return m.waitTXT(ctx, domain, rec, val, time.Now().Add(timeout), timeout)
 }
 
 type acmeDirectory struct {

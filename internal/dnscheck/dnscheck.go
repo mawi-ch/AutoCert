@@ -176,16 +176,29 @@ func CheckDNSSEC(ctx context.Context, server, name string) Result {
 	return Result{Check: "dnssec", Status: Warn, Code: "dnssec_none", Args: map[string]string{"name": host}}
 }
 
-// zoneOf ermittelt die Zone (Besitzer des SOA) über die Antwort- oder Autoritätssektion.
+// zoneOf ermittelt die Zone (Besitzer des SOA) über die Antwort- oder Autoritätssektion. Manche Resolver (z. B.
+// Dockers 127.0.0.11) liefern bei NXDOMAIN keine Autoritätssektion; dann Label für Label nach oben fragen.
 func zoneOf(ctx context.Context, server, host string) (string, error) {
-	resp, err := query(ctx, server, host, typeSOA, true)
-	if err != nil {
-		return "", err
-	}
-	for _, r := range append(resp.Answer, resp.Authority...) {
-		if r.Type == typeSOA {
-			return r.Name, nil
+	var lastErr error
+	for name := host; name != ""; {
+		resp, err := query(ctx, server, name, typeSOA, true)
+		if err == nil {
+			for _, r := range append(resp.Answer, resp.Authority...) {
+				if r.Type == typeSOA {
+					return r.Name, nil
+				}
+			}
+		} else {
+			lastErr = err
 		}
+		_, parent, ok := strings.Cut(name, ".")
+		if !ok || !strings.Contains(parent, ".") {
+			break // nicht bis zur TLD hochfragen
+		}
+		name = parent
+	}
+	if lastErr != nil {
+		return "", lastErr
 	}
 	return "", fmt.Errorf("keine Zone für %s gefunden", host)
 }
