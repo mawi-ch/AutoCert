@@ -18,6 +18,7 @@ import (
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/pki"
+	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -49,6 +50,8 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 		Bruteforce: auth.NewBruteforceGuard(5, 15),
 		PKI:        engine,
 		Alerts:     monitor.NewAlertDispatcher(repo),
+		Revocation: revocation.NewService(repo, engine),
+		Publishers: revocation.NewPublisherDispatcher(repo, vault),
 	}
 
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}

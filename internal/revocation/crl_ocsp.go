@@ -380,7 +380,8 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byt
 		TBSResponseData:    asn1.RawValue{FullBytes: tbsDER},
 		SignatureAlgorithm: sigAlg,
 		Signature:          asn1.BitString{Bytes: sig, BitLength: len(sig) * 8},
-		Certs:              []asn1.RawValue{{FullBytes: caCert.Raw}},
+		// Keine certs: die CA signiert selbst. Ein eingebettetes Zertifikat gilt als delegierter Responder
+		// und müsste von der CA signiert sein – Go-Clients (x/crypto/ocsp) lehnen die Antwort sonst ab.
 	}
 	basicDER, err := asn1.Marshal(basic)
 	if err != nil {
