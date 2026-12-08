@@ -33,7 +33,8 @@ var (
 	forbiddenHeaders = []string{"host", "content-length", "transfer-encoding", "connection", "upgrade", "te", "trailer", "proxy-authorization"}
 	methods          = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 	certVars         = []string{"pem", "chain", "fullchain", "key", "name", "cn", "serial", "sha256", "sha1"}
-	recVars          = []string{"fqdn", "name", "value"}
+	recVars          = []string{"fqdn", "name", "value", "values"}
+	pemVars          = []string{"pem", "chain", "fullchain", "key"}
 	fieldTypes       = []string{"", "text", "textarea", "number", "checkbox"}
 )
 
@@ -57,6 +58,7 @@ type Step struct {
 	Headers      map[string]string `json:"headers,omitempty"`
 	Body         string            `json:"body,omitempty"`
 	ExpectStatus []int             `json:"expect_status,omitempty"`
+	ExpectText   string            `json:"expect_text,omitempty"`
 	Extract      map[string]string `json:"extract,omitempty"`
 }
 
@@ -238,6 +240,9 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 			return parsedStep{}, invalid("%s: expect_status %d", where, s)
 		}
 	}
+	if len(st.ExpectText) > 200 {
+		return parsedStep{}, invalid("%s: expect_text länger als 200 Zeichen", where)
+	}
 	for v, src := range st.Extract {
 		if !keyRe.MatchString(v) {
 			return parsedStep{}, invalid("%s: extract-Name %q", where, v)
@@ -255,6 +260,9 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 			if !slices.Contains(allowed, filter) {
 				return fmt.Errorf("%s: Filter %q hier nicht erlaubt (erlaubt: %s)", part, filter, strings.Join(allowed, ", "))
 			}
+			if filter == "pem" && (ns != "cert" || !slices.Contains(pemVars, name)) {
+				return fmt.Errorf("%s: Filter pem nur für {{cert.pem}}, {{cert.chain}}, {{cert.fullchain}}, {{cert.key}}", part)
+			}
 			switch ns {
 			case "cred", "cfg":
 				if !slices.Contains(declared[ns], name) {
@@ -266,7 +274,7 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 				}
 			case "rec":
 				if m.Kind != KindDNS || !slices.Contains(recVars, name) {
-					return fmt.Errorf("%s: {{rec.%s}} gibt es nur bei DNS-Modulen (fqdn, name, value)", part, name)
+					return fmt.Errorf("%s: {{rec.%s}} gibt es nur bei DNS-Modulen (fqdn, name, value, values)", part, name)
 				}
 				if name == "name" && !slices.Contains(declared["cred"], "zone") {
 					return fmt.Errorf("%s: {{rec.name}} braucht ein Feld zone", part)
@@ -300,7 +308,7 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 	if len(st.Headers) > 20 {
 		return ps, invalid("%s: höchstens 20 Header", where)
 	}
-	if ps.body, err = parseTemplate(st.Body, check("Body", []string{"json", "b64", "url"})); err != nil {
+	if ps.body, err = parseTemplate(st.Body, check("Body", []string{"json", "b64", "url", "txtlist", "pem"})); err != nil {
 		return ps, invalid("%s: %v", where, err)
 	}
 	return ps, nil

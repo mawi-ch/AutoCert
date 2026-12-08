@@ -60,6 +60,7 @@ Every step is in the audit log (`module.installed`, `module.activated`, `module.
 | `config_fields` | `target` only: non-secret target settings (e.g. `base_url`, `insecure_skip_tls`) |
 | `needs_private_key` | `target` only: allows `{{cert.key}}` |
 | `expect_status` | allowed HTTP status codes (default: 2xx) |
+| `expect_text` | text the response must contain (for APIs that answer HTTP 200 even on errors) |
 | `extract` | values from the response for later steps: `json:a.b.0.c` or `header:Name` |
 
 **Placeholders:**
@@ -69,12 +70,14 @@ Every step is in the audit log (`module.installed`, `module.activated`, `module.
 | `cred.<field>` | fields from `fields` |
 | `cfg.<field>` | fields from `config_fields` |
 | `var.<name>` | extracted in an earlier step; `cleanup` sees the values from `present` of the same TXT |
-| `rec.fqdn`, `rec.name`, `rec.value` | DNS only: full name `_acme-challenge.…`, name relative to the `zone` field (`@` for the zone itself), TXT value |
+| `rec.fqdn`, `rec.name`, `rec.value`, `rec.values` | DNS only: full name `_acme-challenge.…`, name relative to the `zone` field (`@` for the zone itself), TXT value, all TXT values that should currently exist under this name (on cleanup the remaining ones) |
 | `cert.pem`, `cert.chain`, `cert.fullchain`, `cert.key`, `cert.name`, `cert.cn`, `cert.serial`, `cert.sha256`, `cert.sha1` | targets only |
 
-**Filters** (mandatory): `json` (as a JSON string, for bodies), `url` (for paths), `b64` (Base64), `raw` (headers only, no line breaks). Paths allow only `url`, bodies `json`, `b64`, `url`, headers `raw`, `b64`, `url`.
+**Filters** (mandatory): `json` (as a JSON string, for bodies), `url` (for paths), `b64` (Base64), `raw` (headers only, no line breaks), `txtlist` (JSON list of quoted TXT contents, for `rec.values`), `pem` (unchanged, only for `cert.pem`, `cert.chain`, `cert.fullchain`, `cert.key`, e.g. in multipart bodies). Paths allow only `url`, bodies `json`, `b64`, `url`, `txtlist`, `pem`, headers `raw`, `b64`, `url`.
 
-Several TXT records of one order (several names, wildcard plus domain) are created and deleted individually.
+Several TXT records of one order (several names, wildcard plus domain) are created and deleted individually. APIs that replace all TXT values of a name at once (RRsets) send `{{rec.values|txtlist}}` in both `present` and `cleanup`; an empty list on the last cleanup removes the RRset.
+
+**Ready-made modules** are in `docs/examples/`: deSEC and DigitalOcean (DNS), Palo Alto PAN-OS (target, not yet tested on a real device) and two generic REST examples.
 
 ## 4. Create, check, sign, publish
 

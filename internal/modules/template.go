@@ -65,6 +65,18 @@ func (t tmpl) render(v Vars) (string, error) {
 			b.WriteString(url.PathEscape(val))
 		case "b64":
 			b.WriteString(base64.StdEncoding.EncodeToString([]byte(val)))
+		case "txtlist":
+			// Zeilen als JSON-Liste von TXT-Inhalten in Anführungszeichen (["\"a\"","\"b\""]), z. B. für RRset-APIs
+			list := []string{} // leer ⇒ [] (bei RRset-APIs: RRset löschen)
+			for _, line := range strings.Split(val, "\n") {
+				if line != "" {
+					list = append(list, `"`+strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(line)+`"`)
+				}
+			}
+			j, _ := json.Marshal(list)
+			b.Write(j)
+		case "pem":
+			b.WriteString(val) // nur für vom Server erzeugte PEM-Daten zugelassen (siehe parseStep)
 		case "raw":
 			if strings.ContainsAny(val, "\r\n\x00") {
 				return "", fmt.Errorf("{{%s.%s}} enthält Zeilenumbrüche und darf nicht roh in einen Header", s.ns, s.name)

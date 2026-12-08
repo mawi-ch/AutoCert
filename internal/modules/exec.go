@@ -89,7 +89,7 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 		return err
 	}
 	req.Header.Set("User-Agent", "AutoCert-Module/1")
-	if body != "" && strings.HasPrefix(strings.TrimSpace(body), "{") {
+	if t := strings.TrimSpace(body); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	for k, t := range st.headers {
@@ -109,7 +109,7 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 	if len(st.ExpectStatus) > 0 {
 		ok = slices.Contains(st.ExpectStatus, resp.StatusCode)
 	}
-	if !ok {
+	if !ok || !strings.Contains(string(data), st.ExpectText) {
 		snippet := strings.TrimSpace(string(data))
 		if len(snippet) > 300 {
 			snippet = snippet[:300] + "…"

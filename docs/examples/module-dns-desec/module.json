@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "kind": "dns",
+  "id": "autocert.desec",
+  "version": "1.0.0",
+  "name": "deSEC",
+  "publisher": "AutoCert",
+  "description": {
+    "de": "Setzt den _acme-challenge-TXT über die REST-API von deSEC (desec.io). Mehrere Werte unter demselben Namen (Wildcard + Domain) werden gemeinsam geschrieben.",
+    "en": "Sets the _acme-challenge TXT through the deSEC REST API (desec.io). Several values under one name (wildcard + domain) are written together."
+  },
+  "base_url": "https://desec.io",
+  "fields": [
+    {"key": "zone", "label": {"de": "Domain bei deSEC", "en": "Domain at deSEC"}, "placeholder": "example.com", "required": true},
+    {"key": "token", "label": {"de": "API-Token", "en": "API token"}, "secret": true, "required": true,
+     "hint": {"de": "Token unter desec.io → Token Management; am besten auf diese Domain beschränken.", "en": "Token from desec.io → Token Management; ideally restricted to this domain."}}
+  ],
+  "actions": {
+    "present": [
+      {
+        "name": "TXT setzen",
+        "method": "PATCH",
+        "path": "/api/v1/domains/{{cred.zone|url}}/rrsets/",
+        "headers": {"Authorization": "Token {{cred.token|raw}}"},
+        "body": "[{\"subname\": {{rec.name|json}}, \"type\": \"TXT\", \"ttl\": 3600, \"records\": {{rec.values|txtlist}}}]",
+        "expect_status": [200]
+      }
+    ],
+    "cleanup": [
+      {
+        "name": "TXT entfernen",
+        "method": "PATCH",
+        "path": "/api/v1/domains/{{cred.zone|url}}/rrsets/",
+        "headers": {"Authorization": "Token {{cred.token|raw}}"},
+        "body": "[{\"subname\": {{rec.name|json}}, \"type\": \"TXT\", \"ttl\": 3600, \"records\": {{rec.values|txtlist}}}]",
+        "expect_status": [200]
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "kind": "dns",
+  "id": "autocert.digitalocean",
+  "version": "1.0.0",
+  "name": "DigitalOcean DNS",
+  "publisher": "AutoCert",
+  "description": {
+    "de": "Setzt den _acme-challenge-TXT über die DigitalOcean-API (Domains) und löscht ihn danach anhand der Record-ID.",
+    "en": "Sets the _acme-challenge TXT through the DigitalOcean API (Domains) and deletes it afterwards by record ID."
+  },
+  "base_url": "https://api.digitalocean.com",
+  "fields": [
+    {"key": "zone", "label": {"de": "Domain bei DigitalOcean", "en": "Domain at DigitalOcean"}, "placeholder": "example.com", "required": true},
+    {"key": "token", "label": {"de": "API-Token", "en": "API token"}, "secret": true, "required": true,
+     "hint": {"de": "Personal Access Token mit Schreibrecht auf domain (Custom Scopes: domain read/create/delete).", "en": "Personal access token with write access to domain (custom scopes: domain read/create/delete)."}}
+  ],
+  "actions": {
+    "present": [
+      {
+        "name": "TXT anlegen",
+        "method": "POST",
+        "path": "/v2/domains/{{cred.zone|url}}/records",
+        "headers": {"Authorization": "Bearer {{cred.token|raw}}"},
+        "body": "{\"type\": \"TXT\", \"name\": {{rec.name|json}}, \"data\": {{rec.value|json}}, \"ttl\": 30}",
+        "expect_status": [201],
+        "extract": {"id": "json:domain_record.id"}
+      }
+    ],
+    "cleanup": [
+      {
+        "name": "TXT löschen",
+        "method": "DELETE",
+        "path": "/v2/domains/{{cred.zone|url}}/records/{{var.id|url}}",
+        "headers": {"Authorization": "Bearer {{cred.token|raw}}"},
+        "expect_status": [204, 404]
+      }
+    ]
+  }
+}

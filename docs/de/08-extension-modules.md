@@ -60,6 +60,7 @@ Alle Schritte stehen im Audit-Log (`module.installed`, `module.activated`, `modu
 | `config_fields` | nur `target`: nicht geheime Einstellungen des Ziels (z. B. `base_url`, `insecure_skip_tls`) |
 | `needs_private_key` | nur `target`: erlaubt `{{cert.key}}` |
 | `expect_status` | erlaubte HTTP-Status (Standard: 2xx) |
+| `expect_text` | Text, der in der Antwort vorkommen muss (für APIs, die auch bei Fehlern HTTP 200 liefern) |
 | `extract` | Werte aus der Antwort für spätere Schritte: `json:a.b.0.c` oder `header:Name` |
 
 **Platzhalter:**
@@ -69,12 +70,14 @@ Alle Schritte stehen im Audit-Log (`module.installed`, `module.activated`, `modu
 | `cred.<feld>` | Felder aus `fields` |
 | `cfg.<feld>` | Felder aus `config_fields` |
 | `var.<name>` | in einem früheren Schritt extrahiert; `cleanup` sieht die Werte aus `present` desselben TXT |
-| `rec.fqdn`, `rec.name`, `rec.value` | nur DNS: voller Name `_acme-challenge.…`, Name relativ zum Feld `zone` (`@` für die Zone selbst), TXT-Wert |
+| `rec.fqdn`, `rec.name`, `rec.value`, `rec.values` | nur DNS: voller Name `_acme-challenge.…`, Name relativ zum Feld `zone` (`@` für die Zone selbst), TXT-Wert, alle TXT-Werte, die gerade unter diesem Namen stehen sollen (beim Aufräumen die übrigen) |
 | `cert.pem`, `cert.chain`, `cert.fullchain`, `cert.key`, `cert.name`, `cert.cn`, `cert.serial`, `cert.sha256`, `cert.sha1` | nur Zielsysteme |
 
-**Filter** (Pflicht): `json` (als JSON-Zeichenkette, für Bodies), `url` (für Pfade), `b64` (Base64), `raw` (nur in Headern, ohne Zeilenumbrüche). Erlaubt sind im Pfad nur `url`, im Body `json`, `b64`, `url`, in Headern `raw`, `b64`, `url`.
+**Filter** (Pflicht): `json` (als JSON-Zeichenkette, für Bodies), `url` (für Pfade), `b64` (Base64), `raw` (nur in Headern, ohne Zeilenumbrüche), `txtlist` (JSON-Liste von TXT-Inhalten in Anführungszeichen, für `rec.values`), `pem` (unverändert, nur für `cert.pem`, `cert.chain`, `cert.fullchain`, `cert.key`, z. B. in multipart-Bodies). Erlaubt sind im Pfad nur `url`, im Body `json`, `b64`, `url`, `txtlist`, `pem`, in Headern `raw`, `b64`, `url`.
 
-Mehrere TXT-Einträge einer Bestellung (mehrere Namen, Wildcard plus Domain) werden einzeln angelegt und einzeln wieder gelöscht.
+Mehrere TXT-Einträge einer Bestellung (mehrere Namen, Wildcard plus Domain) werden einzeln angelegt und einzeln wieder gelöscht. APIs, die alle TXT-Werte eines Namens gemeinsam ersetzen (RRsets), schreiben in `present` und `cleanup` jeweils `{{rec.values|txtlist}}`; eine leere Liste beim letzten Aufräumen entfernt das RRset.
+
+**Fertige Module** liegen unter `docs/examples/`: deSEC und DigitalOcean (DNS), Palo Alto PAN-OS (Zielsystem, noch nicht an einem echten Gerät getestet) sowie zwei allgemeine REST-Beispiele.
 
 ## 4. Erstellen, prüfen, signieren, veröffentlichen
 
