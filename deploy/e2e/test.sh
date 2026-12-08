@@ -1,0 +1,75 @@
+#!/bin/sh
+# Prüfschritte der E2E-Suite; läuft im Tools-Container (curl, openssl, jq, lego) mit IP 10.77.0.20.
+set -u
+API=https://autocert:8443/api/v1
+PUB=http://autocert:8080
+export LEGO_CA_CERTIFICATES=/data/tls/server.crt
+fail=0
+TOKEN=""
+TENANT=""
+
+ok() { echo "✔ $*"; }
+bad() { echo "✘ $*"; fail=1; }
+# check <beschreibung> <befehl…>: erwartet Erfolg; refuse: erwartet Ablehnung
+check() { d=$1; shift; if "$@" >/tmp/out 2>&1; then ok "$d"; else bad "$d"; tail -15 /tmp/out | sed 's/^/    /'; fi; }
+refuse() { d=$1; shift; if "$@" >/tmp/out 2>&1; then bad "$d (unerwartet erfolgreich)"; else ok "$d"; fi; }
+api() { m=$1 p=$2; shift 2; curl -sk -X "$m" "$API$p" -H "Authorization: Bearer $TOKEN" -H "X-Tenant-ID: $TENANT" -H "Content-Type: application/json" "$@"; }
+lego_run() { dir=$1; shift; lego run --accept-tos --email e2e@e2e.test --key-type EC256 --path "$dir" --http "$@"; }
+leaf() { openssl x509 -in "$(find "$1" -name "$2.crt" ! -name '*issuer*' | head -1)" -out "$3"; }
+
+for _ in $(seq 1 90); do curl -skf "$API/healthz" >/dev/null 2>&1 && break; sleep 2; done
+
+# --- Bootstrap: Einmal-Passwort, Passwortwechsel, Mandant, Root- und Sub-CA ---
+PW=$(sed -n 2p /data/initial-admin-password.txt | sed 's/^[^:]*: //')
+TOKEN=$(curl -sk "$API/auth/login" -H 'Content-Type: application/json' -d "{\"username\":\"admin\",\"password\":\"$PW\"}" | jq -r .token)
+NEWPW="E2e-$(openssl rand -hex 10)-Aa1!"
+TOKEN=$(api POST /auth/change-password -d "{\"current_password\":\"$PW\",\"new_password\":\"$NEWPW\"}" | jq -r .token)
+TENANT=$(api GET /tenants | jq -r '.[0].id')
+[ -n "$TENANT" ] && [ "$TENANT" != null ] && ok "Bootstrap: Anmeldung und Passwortwechsel" || { bad "Bootstrap"; exit 1; }
+RP="Root-$(openssl rand -hex 10)!"
+ROOT=$(api POST /pki/root-ca -d "{\"slug\":\"e2e-root\",\"common_name\":\"E2E Root\",\"organization\":\"E2E\",\"key_algorithm\":\"ECDSA-P256\",\"root_passphrase\":\"$RP\",\"validity_years\":2}" | jq -r .id)
+SUB=$(api POST /pki/sub-ca -d "{\"root_ca_id\":\"$ROOT\",\"root_passphrase\":\"$RP\",\"slug\":\"e2e-sub\",\"common_name\":\"E2E Sub\",\"organization\":\"E2E\",\"key_algorithm\":\"ECDSA-P256\",\"validity_years\":1}" | jq -r .id)
+[ "$SUB" != null ] && ok "PKI: Root- und Sub-CA angelegt" || { bad "PKI: Root/Sub-CA"; exit 1; }
+
+# --- Interner ACME (lego, http-01) ---
+DIR=https://autocert:8444/acme/e2e-sub/directory
+EAB=$(api POST /acme/eab -d "{\"sub_ca_id\":\"$SUB\",\"description\":\"e2e\",\"allowed_domains\":[\"client.e2e.test\"]}")
+check "Intern: EAB + http-01 -> Zertifikat" lego_run /tmp/l1 --server "$DIR" --eab --eab.kid "$(echo "$EAB" | jq -r .kid)" --eab.hmac "$(echo "$EAB" | jq -r .hmac_key)" -d client.e2e.test
+refuse "Intern: ohne EAB abgelehnt" lego_run /tmp/l2 --server "$DIR" -d client.e2e.test
+api PUT "/pki/cas/$SUB/acme-access" -d '{"open_access":{"allowed_domains":["open.e2e.test"],"allowed_cidrs":["10.77.0.0/24"]}}' >/dev/null
+check "Intern: Zugang ohne EAB, erlaubte Domain" lego_run /tmp/l3 --server "$DIR" -d open.e2e.test
+refuse "Intern: Zugang ohne EAB, fremde Domain abgelehnt" lego_run /tmp/l4 --server "$DIR" -d foreign.e2e.test
+
+# --- CDP/OCSP/AIA, Sperrung ---
+leaf /tmp/l1 client.e2e.test /tmp/leaf.pem
+fetch_ca() { curl -sf "$PUB/ca/e2e-sub.crt" | openssl x509 -inform DER -out /tmp/sub.pem && curl -sf "$PUB/ca/e2e-root.pem" -o /tmp/root.pem && openssl x509 -in /tmp/root.pem -noout; }
+check "AIA: CA-Zertifikate auf :8080 abrufbar" fetch_ca
+urls() { t=$(openssl x509 -in /tmp/leaf.pem -noout -text); echo "$t" | grep -q "URI:$PUB/crl/e2e-sub.crl" && echo "$t" | grep -q "OCSP - URI:$PUB/ocsp/e2e-sub" && echo "$t" | grep -q "CA Issuers - URI:$PUB/ca/e2e-sub.crt"; }
+check "Zertifikat enthält CDP, OCSP und AIA" urls
+ocsp_is() { openssl ocsp -issuer /tmp/sub.pem -cert /tmp/leaf.pem -url "$PUB/ocsp/e2e-sub" -CAfile /tmp/root.pem -verify_other /tmp/sub.pem >/tmp/ocsp 2>&1; cat /tmp/ocsp; grep -q "Response verify OK" /tmp/ocsp && grep -q ": $1" /tmp/ocsp; }
+check "OCSP: good (Signatur geprüft)" ocsp_is good
+SERIAL=$(openssl x509 -in /tmp/leaf.pem -noout -serial | cut -d= -f2)
+ID=$(api GET /certificates | jq -r '.[] | select(.common_name=="client.e2e.test") | .id' | head -1)
+check "Sperren über die API" sh -c "[ \"\$(curl -sk -o /dev/null -w '%{http_code}' -X POST '$API/certificates/$ID/revoke' -H 'Authorization: Bearer $TOKEN' -H 'X-Tenant-ID: $TENANT' -d '{\"reason\":1}')\" = 200 ]"
+in_crl() { curl -sf "$PUB/crl/e2e-sub.crl" | openssl crl -inform DER -CAfile /tmp/sub.pem -noout -text | grep -qi "$SERIAL"; }
+check "CRL enthält die Seriennummer" in_crl
+check "OCSP: revoked" ocsp_is revoked
+
+# --- Öffentlich: Pebble + DNS-01 über BIND (RFC 2136, TSIG) ---
+ACC=$(api POST /acme/accounts -d '{"name":"pebble","preset":"custom","directory_url":"https://pebble:14000/dir","email":"e2e@e2e.test"}' | jq -r .id)
+DP=$(api POST /dns-providers -d "{\"name\":\"bind\",\"provider_code\":\"rfc2136\",\"propagation_timeout_seconds\":60,\"credentials\":{\"nameserver\":\"10.77.0.53:53\",\"zone\":\"e2e.test\",\"tsig_key_name\":\"autocert-e2e.\",\"tsig_secret_hex\":\"$(cat /certs/tsig.hex)\"}}" | jq -r .id)
+[ "$ACC" != null ] && [ "$DP" != null ] && ok "Öffentlich: ACME-Konto (Pebble) und DNS-Provider (BIND)" || bad "Öffentlich: Konto/Provider ($ACC/$DP)"
+order() {
+  api POST /certificates/public -d "{\"name\":\"www\",\"common_name\":\"www.e2e.test\",\"san_dns\":[\"www.e2e.test\"],\"key_algorithm\":\"ECDSA-P256\",\"acme_account_id\":\"$ACC\",\"dns_provider_id\":\"$DP\"}" >/tmp/order.json
+  jq -r .cert_pem /tmp/order.json | openssl x509 -noout -issuer | grep -qi pebble || { cat /tmp/order.json; return 1; }
+}
+check "Öffentlich: Bestellung über Pebble mit DNS-01" order
+PEAB=$(api POST /acme/eab -d "{\"dns_provider_id\":\"$DP\",\"description\":\"proxy\",\"allowed_domains\":[\"proxy.e2e.test\"]}")
+proxy() {
+  lego_run /tmp/l5 --server "https://autocert:8444/acme/public/$DP/directory" --eab --eab.kid "$(echo "$PEAB" | jq -r .kid)" --eab.hmac "$(echo "$PEAB" | jq -r .hmac_key)" -d proxy.e2e.test &&
+    leaf /tmp/l5 proxy.e2e.test /tmp/proxy.pem && openssl x509 -in /tmp/proxy.pem -noout -issuer | grep -qi pebble
+}
+check "Proxy: lego über AutoCert -> Pebble" proxy
+
+[ "$fail" -eq 0 ] && echo "E2E: alle Schritte bestanden" || echo "E2E: FEHLGESCHLAGEN"
+exit "$fail"

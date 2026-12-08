@@ -12,7 +12,7 @@ SBOM_ARGS  := --exclude './dist/**' --exclude './.github/**' --exclude './web/no
               --source-name AutoCert -o cyclonedx-json -q
 
 .DEFAULT_GOAL := help
-.PHONY: sbom dist-windows help check fmt vet vuln lint test web-install web-check web-build build up docker-check docker-go docker-web
+.PHONY: sbom dist-windows help check fmt vet vuln lint test web-install web-check web-build build up docker-check docker-go docker-web e2e
 
 help: ## Alle Ziele anzeigen
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -69,3 +69,6 @@ dist-windows: ## Windows-Binaries (Server, CLI, Agent) nach dist/ bauen – Dock
 	  'mkdir -p dist && for c in server cli agent; do go build -trimpath -ldflags="-s -w" -o dist/autocert-$$c.exe ./cmd/autocert-$$c || exit 1; done && cd dist && sha256sum *.exe > SHA256SUMS.txt'
 	@rm -f web/tsconfig.tsbuildinfo; rmdir web/node_modules 2>/dev/null || true
 	@echo "Fertig: dist/autocert-server.exe, autocert-cli.exe, autocert-agent.exe (+ SHA256SUMS.txt)"
+
+e2e: ## End-to-End-Suite (Docker): lego, Pebble und BIND gegen ein frisch gebautes Image
+	sh deploy/e2e/run.sh

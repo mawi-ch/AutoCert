@@ -17,6 +17,8 @@ make docker-check
 ```
 Der Docker-Build (`make build`) führt dieselben Prüfungen aus und scheitert bei Verstössen.
 
+`make e2e` (nur Docker) testet die Abläufe von aussen: Es baut ein Image und startet AutoCert mit lego, Pebble (Test-CA von Let's Encrypt) und BIND in einem eigenen Compose-Projekt ohne Host-Ports (`deploy/e2e/`). Geprüft werden interner ACME mit und ohne EAB, CDP/OCSP/AIA, Sperrung (CRL und OCSP), die öffentliche Bestellung per DNS-01 (RFC 2136) und der Public-Proxy. Danach wird alles mit `down -v` entfernt.
+
 ### Projektstruktur
 | Pfad | Inhalt |
 | :--- | :--- |
@@ -63,6 +65,8 @@ make check           # gofmt, go vet, staticcheck, Go tests, tsc, i18n check
 make docker-check
 ```
 The Docker build (`make build`) runs the same checks and fails on violations.
+
+`make e2e` (Docker only) tests the flows from the outside: it builds an image and starts AutoCert with lego, Pebble (Let's Encrypt's test CA) and BIND in a separate Compose project without host ports (`deploy/e2e/`). It checks the internal ACME with and without EAB, CDP/OCSP/AIA, revocation (CRL and OCSP), the public order via DNS-01 (RFC 2136) and the public proxy. Afterwards everything is removed with `down -v`.
 
 ### Project layout
 | Path | Content |

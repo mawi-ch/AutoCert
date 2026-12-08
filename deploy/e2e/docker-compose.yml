@@ -1,0 +1,68 @@
+# End-to-End-Suite (`make e2e`, siehe CONTRIBUTING.md): AutoCert gegen lego (interner ACME, Public-Proxy) und
+# Pebble (Test-CA von Let's Encrypt) mit echtem DNS-01 über BIND (RFC 2136 + TSIG).
+# Eigenes Compose-Projekt, eigenes Netz und Volumes, keine Host-Ports; Schlüssel entstehen zur Laufzeit (init.sh).
+name: autocert-e2e
+
+networks:
+  e2e:
+    ipam:
+      config:
+        - subnet: 10.77.0.0/24
+
+volumes:
+  data: {}
+  certs: {}
+
+services:
+  init:
+    image: autocert-e2e-tools
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM goacme/lego:v5.9.0 AS lego
+        FROM alpine:3.20
+        RUN apk add --no-cache curl openssl jq
+        COPY --from=lego /lego /usr/local/bin/lego
+    volumes: [certs:/certs, ./init.sh:/e2e/init.sh:ro]
+    command: ["sh", "/e2e/init.sh"]
+    networks: [e2e]
+
+  bind:
+    image: internetsystemsconsortium/bind9:9.20
+    entrypoint: ["/usr/sbin/named", "-u", "bind", "-g", "-c", "/certs/bind/named.conf"]
+    volumes: [certs:/certs]
+    depends_on: { init: { condition: service_completed_successfully } }
+    networks: { e2e: { ipv4_address: 10.77.0.53 } }
+
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3
+    command: ["-config", "/certs/pebble.json", "-dnsserver", "10.77.0.53:53"]
+    environment: { PEBBLE_VA_NOSLEEP: "1", PEBBLE_WFE_NONCEREJECT: "0" }
+    volumes: [certs:/certs:ro]
+    depends_on: { init: { condition: service_completed_successfully } }
+    networks: { e2e: { ipv4_address: 10.77.0.14 } }
+
+  autocert:
+    image: autocert-e2e/server
+    build: { context: ../.., dockerfile: deploy/docker/Dockerfile }
+    environment:
+      AUTOCERT_BASE_DOMAIN: autocert
+      AUTOCERT_DATA_DIR: /data
+      AUTOCERT_MASTER_KEY_FILE: /data/master.key
+      AUTOCERT_TLS_CERT_FILE: /data/tls/server.crt
+      AUTOCERT_TLS_KEY_FILE: /data/tls/server.key
+      AUTOCERT_PUBLIC_CRL_BASE_URL: http://autocert:8080
+      SSL_CERT_FILE: /certs/ca.pem # vertraut nur der Test-CA (Pebble)
+    dns: [10.77.0.53]
+    volumes: [data:/data, certs:/certs:ro]
+    depends_on: { init: { condition: service_completed_successfully } }
+    networks: { e2e: { ipv4_address: 10.77.0.10 } }
+
+  tools:
+    image: autocert-e2e-tools
+    pull_policy: never
+    profiles: [test]
+    dns: [10.77.0.53]
+    volumes: [data:/data:ro, certs:/certs:ro, ./test.sh:/e2e/test.sh:ro]
+    command: ["sh", "/e2e/test.sh"]
+    networks: { e2e: { ipv4_address: 10.77.0.20 } } # Ziel der http-01-Prüfung (client/open/foreign.e2e.test)
