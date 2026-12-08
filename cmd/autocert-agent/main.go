@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -28,22 +29,33 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/updater"
 	"github.com/mawi-ch/AutoCert/internal/version"
+	"github.com/mawi-ch/AutoCert/internal/winsvc"
 )
 
 const AgentVersion = version.Version
 
+const windowsServiceName = "AutoCertAgent"
+
 func main() {
 	var (
 		selfTest      = flag.Bool("self-test", false, "Führt den kryptografischen Selbsttest für das Auto-Update aus")
-		serverURL     = flag.String("server", os.Getenv("AUTOCERT_SERVER_URL"), "AutoCert Enrollment/Agent URL (Port 8444, z. B. https://autocert.intern.lan:8444)")
+		serverURL     = flag.String("server", os.Getenv("AUTOCERT_SERVER_URL"), "AutoCert Agent-URL (Port 8446, z. B. https://autocert.intern.lan:8446)")
 		agentID       = flag.String("agent-id", os.Getenv("AUTOCERT_AGENT_ID"), "Eindeutige Agent-UUID")
 		clientCert    = flag.String("cert", os.Getenv("AUTOCERT_AGENT_CERT"), "mTLS Client-Zertifikat (PEM)")
 		clientKey     = flag.String("key", os.Getenv("AUTOCERT_AGENT_KEY"), "mTLS Client-Private-Key (PEM)")
 		caCert        = flag.String("ca", os.Getenv("AUTOCERT_CA_CERT"), "Root/Sub-CA Zertifikat zur Serverprüfung (PEM)")
 		releasePubHex = flag.String("release-pubkey", os.Getenv("AUTOCERT_RELEASE_PUBKEY_HEX"), "Ed25519 Public Key für signierte Agent-Auto-Updates")
 		pollInterval  = flag.Duration("interval", 20*time.Second, "Abfrageintervall für neue Aufträge (rein ausgehend)")
+		serviceCmd    = flag.String("service", "", "Windows-Dienst verwalten: install (mit allen übrigen Parametern), uninstall, status")
 	)
 	flag.Parse()
+
+	if *serviceCmd != "" {
+		if err := handleServiceCommand(*serviceCmd); err != nil {
+			log.Fatalf("Dienst-Befehl fehlgeschlagen: %v", err)
+		}
+		return
+	}
 
 	if *selfTest {
 		fmt.Printf("autocert-agent %s (%s/%s) self-test OK\n", AgentVersion, runtime.GOOS, runtime.GOARCH)
@@ -71,16 +83,36 @@ func main() {
 		"cloud_webhook": &connectors.CloudWebhookConnector{},
 	}
 
+	run := func(ctx context.Context) {
+		runAgent(ctx, httpClient, strings.TrimRight(*serverURL, "/"), *agentID, *releasePubHex, *pollInterval, localInstaller, relayConnectors)
+	}
+	if winsvc.IsService() {
+		// Ein Dienst hat keine Konsole: Protokoll neben die Zertifikate schreiben.
+		// shortcut: die Datei wächst ohne Rotation, bei Bedarf auf Rotation umstellen.
+		if *clientCert != "" {
+			if f, err := os.OpenFile(filepath.Join(filepath.Dir(*clientCert), "agent.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+				log.SetOutput(f)
+			}
+		}
+		if err := winsvc.Run(windowsServiceName, run); err != nil {
+			log.Fatalf("Windows-Dienst Fehler: %v", err)
+		}
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	run(ctx)
+}
 
-	log.Printf("AutoCert Agent %s (%s/%s) gestartet – verbinde rein ausgehend zu %s", AgentVersion, runtime.GOOS, runtime.GOARCH, *serverURL)
+func runAgent(ctx context.Context, httpClient *http.Client, serverURL, agentID, releasePubHex string, pollInterval time.Duration,
+	localInstaller *agent.LocalInstaller, relayConnectors map[string]deploy.TargetConnector) {
+	log.Printf("AutoCert Agent %s (%s/%s) gestartet – verbinde rein ausgehend zu %s", AgentVersion, runtime.GOOS, runtime.GOARCH, serverURL)
 
-	ticker := time.NewTicker(*pollInterval)
+	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
 	for {
-		pollAndExecuteJobs(ctx, httpClient, strings.TrimRight(*serverURL, "/"), *agentID, *releasePubHex, localInstaller, relayConnectors)
+		pollAndExecuteJobs(ctx, httpClient, serverURL, agentID, releasePubHex, localInstaller, relayConnectors)
 		select {
 		case <-ctx.Done():
 			log.Println("AutoCert Agent wird sauber beendet.")
@@ -225,6 +257,52 @@ func pollAndExecuteJobs(
 			r.Body.Close()
 		}
 	}
+}
+
+// handleServiceCommand richtet den Windows-Dienst ein. Bei install werden alle übrigen Parameter
+// (mit absoluten Dateipfaden) in den Dienst übernommen, damit er ohne Konsole gleich startet.
+func handleServiceCommand(action string) error {
+	switch strings.ToLower(strings.TrimSpace(action)) {
+	case "install":
+		args := serviceArgs()
+		if !hasFlag(args, "server") || !hasFlag(args, "agent-id") {
+			return fmt.Errorf("install benötigt --server und --agent-id (sowie --cert, --key, --ca)")
+		}
+		return winsvc.Install(windowsServiceName, "AutoCert Agent",
+			"AutoCert Agent – installiert Zertifikate lokal, verbindet nur ausgehend (mTLS, Port 8446)", true, args...)
+	case "uninstall", "remove":
+		return winsvc.Uninstall(windowsServiceName)
+	case "status":
+		return winsvc.Status(windowsServiceName)
+	}
+	return fmt.Errorf("unbekannter --service Befehl %q (erlaubt: install, uninstall, status)", action)
+}
+
+// serviceArgs übernimmt alle gesetzten Flags außer --service; Dateipfade werden absolut.
+func serviceArgs() []string {
+	var args []string
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "service" {
+			return
+		}
+		v := f.Value.String()
+		if f.Name == "cert" || f.Name == "key" || f.Name == "ca" {
+			if abs, err := filepath.Abs(v); err == nil {
+				v = abs
+			}
+		}
+		args = append(args, "--"+f.Name+"="+v)
+	})
+	return args
+}
+
+func hasFlag(args []string, name string) bool {
+	for _, a := range args {
+		if strings.HasPrefix(a, "--"+name+"=") {
+			return true
+		}
+	}
+	return false
 }
 
 func buildMTLSClient(certFile, keyFile, caFile string) (*http.Client, error) {

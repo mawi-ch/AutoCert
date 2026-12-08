@@ -67,7 +67,7 @@ const publicAcme: Messages["publicAcme"] = {
   acmeDirectoryUrl: "ACME directory URL *",
   contactEMailCa: "Contact e-mail (for CA expiry warnings) *",
   createCaAccount: "Create CA account",
-  storedAcmeAccounts: "Stored ACME accounts (",
+  storedAcmeAccounts: "Stored ACME accounts ({count})",
   publicCaAccountYet: "No public CA account yet.",
   requestPublicFqdnWildcard: "Request a public FQDN or wildcard certificate via DNS-01",
   automaticallySets: "Automatically sets the",

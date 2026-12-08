@@ -1,16 +1,28 @@
 import React, { useState } from "react";
-import { Bot, Copy, Download, ShieldCheck, Trash2, Wifi } from "lucide-react";
+import { Bot, Download, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { AgentItem, apiRequest, downloadAuthorizedFile } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { useTargetsCtx } from "../TargetsContext";
+import { useApp } from "../../../app/AppContext";
+import { CopyButton } from "../../../components/CopyButton";
 
 export function AgentsTab() {
   const { t } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
-  const { cas, onRefresh, onFirewallChange, pushToast, busy, setBusy, agents, loadViewData } = useTargetsCtx();
+  const { navigate } = useApp();
+  const {
+    cas,
+    onRefresh,
+    onFirewallChange,
+    pushToast,
+    busy,
+    setBusy,
+    agents,
+    loadViewData,
+  } = useTargetsCtx();
   // Agent-Onboarding
   const [agentName, setAgentName] = useState("");
   const [agentHost, setAgentHost] = useState("");
@@ -22,30 +34,48 @@ export function AgentsTab() {
     enroll_url: string;
     windows_command: string;
     linux_command: string;
+    windows_script: string;
+    linux_script: string;
     mtls_cert_pem?: string;
     mtls_key_pem?: string;
     mtls_chain_pem?: string;
   } | null>(null);
-  const issuingCAs = cas.filter((c) => c.ca_type !== "root" && c.status === "active");
+  const issuingCAs = cas.filter(
+    (c) => c.ca_type !== "root" && c.status === "active",
+  );
+  // Gibt es nur eine passende CA, muss niemand wählen.
+  const caId = agentCAId || (issuingCAs.length === 1 ? issuingCAs[0].id : "");
+  const downloadBinary = (file: string) =>
+    downloadAuthorizedFile(`/api/v1/agents/releases/${file}`, file).catch(
+      (err) => pushToast("err", (err as Error).message),
+    );
   async function handleCreateAgent(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await apiRequest<NonNullable<typeof onboardingResult>>("/api/v1/agents", {
-        method: "POST",
-        body: {
-          name: agentName,
-          hostname: agentHost,
-          os_arch: agentOS,
-          is_site_relay: agentRelay,
-          issuing_ca_id: agentCAId,
+      const res = await apiRequest<NonNullable<typeof onboardingResult>>(
+        "/api/v1/agents",
+        {
+          method: "POST",
+          body: {
+            name: agentName,
+            hostname: agentHost,
+            os_arch: agentOS,
+            is_site_relay: agentRelay,
+            issuing_ca_id: caId,
+          },
         },
-      });
+      );
       setOnboardingResult(res);
       setAgentName("");
       setAgentHost("");
-      pushToast("ok", t("targets.agentCreatedStartCommand", { name: res.agent.name }));
-      onFirewallChange?.(t("targets.firewallHintAgent", { name: res.agent.name }));
+      pushToast(
+        "ok",
+        t("targets.agentCreatedStartCommand", { name: res.agent.name }),
+      );
+      onFirewallChange?.(
+        t("targets.firewallHintAgent", { name: res.agent.name }),
+      );
       await loadViewData();
       await onRefresh();
     } catch (err) {
@@ -87,8 +117,11 @@ export function AgentsTab() {
     <>
       <div className="space-y-6">
         {/* Grafische Agenten-Erklärung (Lokal vs. Site-Relay) */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <details
+          open={agents.length === 0}
+          className="group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4"
+        >
+          <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer list-none">
             <div>
               <h3 className="text-base font-bold flex items-center gap-2">
                 <Bot className="w-4 h-4 text-sky-500" />
@@ -101,15 +134,32 @@ export function AgentsTab() {
             <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
               {t("targets.outbound8446HttpsMtls")}
             </span>
-          </div>
+          </summary>
 
           <div className="overflow-x-auto">
-            <svg viewBox="0 0 920 190" className="w-full min-w-[680px] h-auto select-none">
+            <svg
+              viewBox="0 0 920 190"
+              className="w-full min-w-[680px] h-auto select-none"
+            >
               <defs>
-                <marker id="agArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <marker
+                  id="agArrow"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto"
+                >
                   <path d="M0,0 L8,4 L0,8 Z" fill="#0284c7" />
                 </marker>
-                <marker id="agArrowPurple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <marker
+                  id="agArrowPurple"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto"
+                >
                   <path d="M0,0 L8,4 L0,8 Z" fill="#9333ea" />
                 </marker>
               </defs>
@@ -124,10 +174,18 @@ export function AgentsTab() {
                 className="fill-sky-50 dark:fill-sky-950/40 stroke-sky-500"
                 strokeWidth="1.8"
               />
-              <text x="32" y="62" className="fill-sky-800 dark:fill-sky-200 text-[13px] font-bold">
+              <text
+                x="32"
+                y="62"
+                className="fill-sky-800 dark:fill-sky-200 text-[13px] font-bold"
+              >
                 AutoCert Core Server
               </text>
-              <text x="32" y="82" className="fill-slate-600 dark:fill-slate-400 text-[11px] font-mono">
+              <text
+                x="32"
+                y="82"
+                className="fill-slate-600 dark:fill-slate-400 text-[11px] font-mono"
+              >
                 :8446 Agent / mTLS API
               </text>
               <rect
@@ -138,10 +196,18 @@ export function AgentsTab() {
                 rx="8"
                 className="fill-white dark:fill-slate-900 stroke-sky-400/60"
               />
-              <text x="42" y="116" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-semibold">
+              <text
+                x="42"
+                y="116"
+                className="fill-slate-800 dark:fill-slate-200 text-[10px] font-semibold"
+              >
                 {t("targets.jobQueueVault")}
               </text>
-              <text x="42" y="131" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+              <text
+                x="42"
+                y="131"
+                className="fill-slate-500 dark:fill-slate-400 text-[10px]"
+              >
                 {t("targets.signedEncrypted")}
               </text>
 
@@ -155,13 +221,25 @@ export function AgentsTab() {
                 className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70"
                 strokeWidth="1.5"
               />
-              <text x="346" y="36" className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold">
+              <text
+                x="346"
+                y="36"
+                className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold"
+              >
                 {t("targets.modeLocalServerAgent")}
               </text>
-              <text x="346" y="54" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              <text
+                x="346"
+                y="54"
+                className="fill-slate-700 dark:fill-slate-300 text-[10px]"
+              >
                 {t("targets.runsDirectlyWindowsDc")}
               </text>
-              <text x="346" y="70" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+              <text
+                x="346"
+                y="70"
+                className="fill-slate-500 dark:fill-slate-400 text-[10px]"
+              >
                 {t("targets.importsCertStoreReloads")}
               </text>
 
@@ -175,13 +253,25 @@ export function AgentsTab() {
                 className="fill-purple-50/70 dark:fill-purple-950/20 stroke-purple-500/70"
                 strokeWidth="1.5"
               />
-              <text x="346" y="126" className="fill-purple-800 dark:fill-purple-300 text-[12px] font-bold">
+              <text
+                x="346"
+                y="126"
+                className="fill-purple-800 dark:fill-purple-300 text-[12px] font-bold"
+              >
                 {t("targets.modeBSiteRelay")}
               </text>
-              <text x="346" y="144" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              <text
+                x="346"
+                y="144"
+                className="fill-slate-700 dark:fill-slate-300 text-[10px]"
+              >
                 {t("targets.oneAgentPerRemote")}
               </text>
-              <text x="346" y="160" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+              <text
+                x="346"
+                y="160"
+                className="fill-slate-500 dark:fill-slate-400 text-[10px]"
+              >
                 {t("targets.pushesInsideCustomerLan")}
               </text>
 
@@ -195,23 +285,59 @@ export function AgentsTab() {
                 className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700"
                 strokeWidth="1.5"
               />
-              <text x="704" y="127" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-bold">
+              <text
+                x="704"
+                y="127"
+                className="fill-slate-800 dark:fill-slate-200 text-[11px] font-bold"
+              >
                 {t("targets.targetsCustomerLan")}
               </text>
-              <text x="704" y="146" className="fill-slate-600 dark:fill-slate-400 text-[10px]">
+              <text
+                x="704"
+                y="146"
+                className="fill-slate-600 dark:fill-slate-400 text-[10px]"
+              >
                 • FortiGate / Sophos / NetScaler
               </text>
-              <text x="704" y="162" className="fill-slate-600 dark:fill-slate-400 text-[10px]">
+              <text
+                x="704"
+                y="162"
+                className="fill-slate-600 dark:fill-slate-400 text-[10px]"
+              >
                 • Synology / Proxmox / ESXi / SSH
               </text>
 
               {/* Arrows: Agent -> Core (outbound poll) */}
-              <line x1="330" y1="50" x2="230" y2="74" stroke="#0284c7" strokeWidth="2" markerEnd="url(#agArrow)" />
-              <line x1="330" y1="140" x2="230" y2="118" stroke="#0284c7" strokeWidth="2" markerEnd="url(#agArrow)" />
-              <text x="242" y="54" className="fill-sky-700 dark:fill-sky-300 text-[10px] font-mono">
+              <line
+                x1="330"
+                y1="50"
+                x2="230"
+                y2="74"
+                stroke="#0284c7"
+                strokeWidth="2"
+                markerEnd="url(#agArrow)"
+              />
+              <line
+                x1="330"
+                y1="140"
+                x2="230"
+                y2="118"
+                stroke="#0284c7"
+                strokeWidth="2"
+                markerEnd="url(#agArrow)"
+              />
+              <text
+                x="242"
+                y="54"
+                className="fill-sky-700 dark:fill-sky-300 text-[10px] font-mono"
+              >
                 mTLS Poll
               </text>
-              <text x="242" y="144" className="fill-sky-700 dark:fill-sky-300 text-[10px] font-mono">
+              <text
+                x="242"
+                y="144"
+                className="fill-sky-700 dark:fill-sky-300 text-[10px] font-mono"
+              >
                 mTLS Poll
               </text>
 
@@ -225,18 +351,23 @@ export function AgentsTab() {
                 strokeWidth="2"
                 markerEnd="url(#agArrowPurple)"
               />
-              <text x="610" y="131" className="fill-purple-700 dark:fill-purple-300 text-[10px] font-mono">
+              <text
+                x="610"
+                y="131"
+                className="fill-purple-700 dark:fill-purple-300 text-[10px] font-mono"
+              >
                 LAN Push
               </text>
             </svg>
           </div>
-        </div>
+        </details>
 
         {/* Binary Download Leiste */}
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" /> {t("targets.precompiledAutocertAgentBinaries")}
+              <ShieldCheck className="w-4 h-4 text-emerald-500" />{" "}
+              {t("targets.precompiledAutocertAgentBinaries")}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               {t("targets.inboundFirewallPortsRequired")}
@@ -244,23 +375,13 @@ export function AgentsTab() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={() =>
-                downloadAuthorizedFile(
-                  "/api/v1/agents/releases/autocert-agent-windows-amd64.exe",
-                  "autocert-agent-windows-amd64.exe"
-                ).catch((err) => pushToast("err", (err as Error).message))
-              }
+              onClick={() => downloadBinary("autocert-agent-windows-amd64.exe")}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Windows Agent (.exe)
             </button>
             <button
-              onClick={() =>
-                downloadAuthorizedFile(
-                  "/api/v1/agents/releases/autocert-agent-linux-amd64",
-                  "autocert-agent-linux-amd64"
-                ).catch((err) => pushToast("err", (err as Error).message))
-              }
+              onClick={() => downloadBinary("autocert-agent-linux-amd64")}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Linux Agent (amd64)
@@ -270,7 +391,9 @@ export function AgentsTab() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 className="text-base font-bold">{t("targets.oneClickAgentOnboarding")}</h3>
+            <h3 className="text-base font-bold">
+              {t("targets.oneClickAgentOnboarding")}
+            </h3>
             <form onSubmit={handleCreateAgent} className="space-y-3">
               <input
                 value={agentName}
@@ -296,95 +419,201 @@ export function AgentsTab() {
                 </select>
               </div>
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                <input type="checkbox" checked={agentRelay} onChange={(e) => setAgentRelay(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={agentRelay}
+                  onChange={(e) => setAgentRelay(e.target.checked)}
+                />
                 {t("targets.enableSiteRelayRuns")}
               </label>
-              <div>
-                <label className="block text-xs font-medium mb-1">{t("targets.mtlsClientCertificateIssuing")}</label>
-                <select
-                  value={agentCAId}
-                  required
-                  onChange={(e) => setAgentCAId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-                >
-                  <option value="">{t("targets.selectCaAgentCertificate")}</option>
-                  {issuingCAs.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.common_name} ({c.slug})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {issuingCAs.length === 0 ? (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
+                  <p>{t("targets.noIssuingCa")}</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("pki", "sub")}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold cursor-pointer"
+                  >
+                    {t("targets.noIssuingCaAction")}
+                  </button>
+                </div>
+              ) : (
+                issuingCAs.length > 1 && (
+                  <div>
+                    <label
+                      htmlFor="agent-ca"
+                      className="block text-xs font-medium mb-1"
+                    >
+                      {t("targets.mtlsClientCertificateIssuing")}
+                    </label>
+                    <select
+                      id="agent-ca"
+                      value={caId}
+                      required
+                      onChange={(e) => setAgentCAId(e.target.value)}
+                      className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                    >
+                      <option value="">
+                        {t("targets.selectCaAgentCertificate")}
+                      </option>
+                      {issuingCAs.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.common_name} ({c.slug})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              )}
               <button
                 type="submit"
-                disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+                disabled={busy || !caId}
+                className="w-full py-2.5 disabled:opacity-50 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
               >
                 {t("targets.registerAgentGenerateStart")}
               </button>
             </form>
 
-            {onboardingResult && (
-              <div className="p-4 rounded-xl bg-slate-950 text-slate-100 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-emerald-400">
-                    {t("targets.startCommand")}
-                    {onboardingResult.agent.name})
-                  </span>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(
-                        agentOS.startsWith("windows")
-                          ? onboardingResult.windows_command
-                          : onboardingResult.linux_command
-                      );
-                      pushToast("ok", t("targets.startCommandCopied"));
-                    }}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 cursor-pointer"
-                  >
-                    <Copy className="w-3 h-3" /> {t("targets.copy")}
-                  </button>
-                </div>
-                <pre className="overflow-x-auto text-sky-300 whitespace-pre-wrap">
-                  {agentOS.startsWith("windows") ? onboardingResult.windows_command : onboardingResult.linux_command}
-                </pre>
-                {onboardingResult.mtls_cert_pem && (
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
-                    <button
-                      onClick={() => downloadTextFile("agent.crt", onboardingResult.mtls_cert_pem!)}
-                      className="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 cursor-pointer"
-                    >
-                      agent.crt
-                    </button>
-                    {onboardingResult.mtls_key_pem && (
-                      <button
-                        onClick={() => downloadTextFile("agent.key", onboardingResult.mtls_key_pem!)}
-                        className="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-600 cursor-pointer"
-                      >
-                        agent.key
-                      </button>
-                    )}
-                    {onboardingResult.mtls_chain_pem && (
-                      <button
-                        onClick={() => downloadTextFile("ca.crt", onboardingResult.mtls_chain_pem!)}
-                        className="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 cursor-pointer"
-                      >
-                        ca.crt
-                      </button>
+            {onboardingResult &&
+              (() => {
+                const isWin =
+                  onboardingResult.agent.os_arch.startsWith("windows");
+                const exe = isWin
+                  ? "autocert-agent-windows-amd64.exe"
+                  : "autocert-agent-linux-amd64";
+                const script = isWin ? "install-agent.ps1" : "install-agent.sh";
+                const cmd = isWin
+                  ? onboardingResult.windows_command
+                  : onboardingResult.linux_command;
+                const btn =
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer";
+                return (
+                  <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/30 space-y-3 text-xs">
+                    <p className="font-bold text-sm text-emerald-700 dark:text-emerald-300">
+                      {t("targets.installTitle", {
+                        name: onboardingResult.agent.name,
+                      })}
+                    </p>
+                    <ol className="list-decimal pl-5 space-y-3">
+                      <li className="space-y-1.5">
+                        <p>{t("targets.installStep1")}</p>
+                        <button
+                          type="button"
+                          onClick={() => downloadBinary(exe)}
+                          className={btn}
+                        >
+                          <Download
+                            className="w-3.5 h-3.5"
+                            aria-hidden="true"
+                          />{" "}
+                          {exe}
+                        </button>
+                      </li>
+                      <li className="space-y-1.5">
+                        <p>{t("targets.installStep2")}</p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadTextFile(
+                              script,
+                              isWin
+                                ? onboardingResult.windows_script
+                                : onboardingResult.linux_script,
+                            )
+                          }
+                          className={btn}
+                        >
+                          <Download
+                            className="w-3.5 h-3.5"
+                            aria-hidden="true"
+                          />{" "}
+                          {script}
+                        </button>
+                      </li>
+                      <li className="space-y-1.5">
+                        <p>
+                          {t(
+                            isWin
+                              ? "targets.installStep3Win"
+                              : "targets.installStep3Linux",
+                          )}
+                        </p>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <code className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 text-sky-300 font-mono [overflow-wrap:anywhere]">
+                            {cmd}
+                          </code>
+                          <CopyButton text={cmd} />
+                        </div>
+                      </li>
+                    </ol>
+                    <p className="text-slate-600 dark:text-slate-400">
+                      {t("targets.installDone")}
+                    </p>
+                    <p className="text-amber-700 dark:text-amber-300">
+                      {t("targets.installKeyWarning")}
+                    </p>
+                    {onboardingResult.mtls_cert_pem && (
+                      <details>
+                        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
+                          {t("targets.installSingleFiles")}
+                        </summary>
+                        <div className="flex flex-wrap gap-2 pt-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadTextFile(
+                                "agent.crt",
+                                onboardingResult.mtls_cert_pem!,
+                              )
+                            }
+                            className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
+                          >
+                            agent.crt
+                          </button>
+                          {onboardingResult.mtls_key_pem && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadTextFile(
+                                  "agent.key",
+                                  onboardingResult.mtls_key_pem!,
+                                )
+                              }
+                              className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
+                            >
+                              agent.key
+                            </button>
+                          )}
+                          {onboardingResult.mtls_chain_pem && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadTextFile(
+                                  "ca.crt",
+                                  onboardingResult.mtls_chain_pem!,
+                                )
+                              }
+                              className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
+                            >
+                              ca.crt
+                            </button>
+                          )}
+                        </div>
+                      </details>
                     )}
                   </div>
-                )}
-              </div>
-            )}
+                );
+              })()}
           </div>
 
           <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <h3 className="text-base font-bold mb-3">
-              {t("targets.registeredAgents")}
-              {agents.length})
+              {t("targets.registeredAgents", { count: agents.length })}
             </h3>
             {agents.length === 0 ? (
-              <p className="text-sm text-slate-500">{t("targets.agentRegisteredTenantYet")}</p>
+              <p className="text-sm text-slate-500">
+                {t("targets.agentRegisteredTenantYet")}
+              </p>
             ) : (
               <div className="space-y-3">
                 {agents.map((a) => (
@@ -405,17 +634,21 @@ export function AgentsTab() {
                         )}
                       </div>
                       <div className="text-xs text-slate-600 dark:text-slate-400 font-mono mt-1">
-                        ID: {a.id} · {a.os_arch} {a.version ? `· v${a.version}` : ""}
+                        ID: {a.id} · {a.os_arch}{" "}
+                        {a.version ? `· v${a.version}` : ""}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5">
                         {t("common.status2")} {a.status}{" "}
-                        {a.last_seen_at ? `· Zuletzt gesehen: ${a.last_seen_at.slice(0, 19).replace("T", " ")}` : ""}
+                        {a.last_seen_at
+                          ? `· ${t("targets.lastSeen", { time: a.last_seen_at.slice(0, 19).replace("T", " ") })}`
+                          : ""}
                       </div>
                     </div>
                     {can("manage_pki") && (
                       <button
                         onClick={() => handleDeleteAgent(a.id)}
                         disabled={busy}
+                        aria-label={t("targets.deleteAgent")}
                         className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />

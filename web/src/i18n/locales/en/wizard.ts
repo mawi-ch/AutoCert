@@ -35,7 +35,7 @@ const wizard: Messages["wizard"] = {
   modulePublicHint: "Let's Encrypt & co. via DNS-01 – for publicly trusted certificates.",
   modulesGuard: "A module can only be switched off while it has not issued any valid certificates. Disabled modules do not appear in the quick start.",
   helpAddress: "First the name under which AutoCert is reachable – otherwise every ACME and EAB URL would say “localhost”. The name must resolve to this server in DNS.",
-  helpModules: "Switch off what you do not need. You can change this later under System › Endpoints.",
+  helpModules: "Switch off what you do not need. You can change this later under System › Basic settings.",
   skipped: "skipped",
   resume: "Resume",
 };

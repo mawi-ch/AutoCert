@@ -3,10 +3,10 @@ import type { Messages } from "../../types";
 const adEnrollment: Messages["adEnrollment"] = {
   adAutoEnrollmentConfiguration: "AD Auto-Enrollment configuration saved.",
   modularWindowsCaAd: "Modular Windows CA / AD Auto-Enrollment Engine",
-  disabled: "DISABLED",
+  disabled: "Disabled",
   isolatedDedicated4thHttps: "Isolated on a dedicated 4th HTTPS listener ({v1}). Provides native Microsoft MS-XCEP/MS-WSTEP (CEP/CES) and GPO-based Computer & User auto-enrollment with Strong SID Mapping (KB5014754) replacing Windows AD CS.",
-  enableModule: "ENABLE Module",
-  disableModule: "DISABLE Module",
+  enableModule: "Enable module",
+  disableModule: "Disable module",
   flowWindowsAdAuto: "Flow: Windows AD Auto-Enrollment via GPO",
   n1ActiveDirectoryGpo: "1. Active Directory & GPO",
   gpoPushesCepCes: "GPO pushes CEP/CES policy URL",

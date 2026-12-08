@@ -32,8 +32,7 @@ export function VaultEabTab() {
     <>
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <h3 className="text-base font-bold mb-3">
-          {t("vault.issuedInternalAcmeEab")}
-          {eabList.length})
+          {t("vault.issuedInternalAcmeEab", { count: eabList.length })}
         </h3>
         {eabList.length === 0 ? (
           <p className="text-sm text-slate-500">{t("vault.eabTokensCreatedYet")}</p>

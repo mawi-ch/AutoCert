@@ -89,20 +89,9 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		return
 	}
 
-	winCmd := fmt.Sprintf(
-		"# Windows (PowerShell als Administrator):\n"+
-			"New-Item -ItemType Directory -Force -Path C:\\ProgramData\\AutoCert | Out-Null\n"+
-			"# Binaries & Zertifikate nach C:\\ProgramData\\AutoCert\\ ablegen, dann starten:\n"+
-			"C:\\ProgramData\\AutoCert\\autocert-agent-windows-amd64.exe --server %q --agent-id %q --cert C:\\ProgramData\\AutoCert\\agent.crt --key C:\\ProgramData\\AutoCert\\agent.key --ca C:\\ProgramData\\AutoCert\\ca.crt",
-		enrollURL, ag.ID,
-	)
-	linuxCmd := fmt.Sprintf(
-		"# Linux (als root / systemd-Dienst):\n"+
-			"sudo mkdir -p /etc/autocert && sudo chmod 700 /etc/autocert\n"+
-			"sudo chmod +x /usr/local/bin/autocert-agent-linux-amd64\n"+
-			"/usr/local/bin/autocert-agent-linux-amd64 --server %q --agent-id %q --cert /etc/autocert/agent.crt --key /etc/autocert/agent.key --ca /etc/autocert/ca.crt",
-		enrollURL, ag.ID,
-	)
+	winScript, linuxScript := agentInstallScripts(ag.Name, enrollURL, ag.ID, certPEM, keyPEM, caChainPEM)
+	winCmd := "powershell -ExecutionPolicy Bypass -File .\\install-agent.ps1"
+	linuxCmd := "sudo sh ./install-agent.sh"
 
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "agent.created", "agent", ag.ID, map[string]any{
 		"name":          ag.Name,
@@ -116,6 +105,8 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		"enroll_url":      enrollURL,
 		"windows_command": winCmd,
 		"linux_command":   linuxCmd,
+		"windows_script":  winScript,
+		"linux_script":    linuxScript,
 		"mtls_cert_pem":   certPEM,
 		"mtls_key_pem":    keyPEM,
 		"mtls_chain_pem":  caChainPEM,

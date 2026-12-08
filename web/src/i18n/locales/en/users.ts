@@ -24,7 +24,7 @@ const users: Messages["users"] = {
   authLocal: "Local account (password)",
   authAd: "Active Directory (LDAPS)",
   authEntra: "Microsoft Entra ID",
-  authSsoHint: "User name = UPN (e.g. max@company.com). No password in AutoCert; you set the role here. AD or Entra must be configured under System › SSO.",
+  authSsoHint: "User name = UPN (e.g. max@company.com). No password in AutoCert; you set the role here. Set up AD or Entra ID in the “SSO” tab.",
 };
 
 export default users;

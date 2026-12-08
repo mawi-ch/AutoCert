@@ -161,8 +161,7 @@ export function AcmeAccountsTab() {
 
         <div className="lg:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h3 className="text-base font-bold mb-3">
-            {t("publicAcme.storedAcmeAccounts")}
-            {accounts.length})
+            {t("publicAcme.storedAcmeAccounts", { count: accounts.length })}
           </h3>
           {accounts.length === 0 ? (
             <p className="text-sm text-slate-400">{t("publicAcme.publicCaAccountYet")}</p>

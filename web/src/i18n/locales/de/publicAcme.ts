@@ -65,7 +65,7 @@ export default {
   acmeDirectoryUrl: "ACME Directory URL *",
   contactEMailCa: "Kontakt-E-Mail (für Ablaufwarnungen der CA) *",
   createCaAccount: "CA-Account erstellen",
-  storedAcmeAccounts: "Hinterlegte ACME-Accounts (",
+  storedAcmeAccounts: "Hinterlegte ACME-Konten ({count})",
   publicCaAccountYet: "Noch kein öffentlicher CA-Account vorhanden.",
   requestPublicFqdnWildcard: "Öffentliches FQDN- oder Wildcard-Zertifikat per DNS-01 anfordern",
   automaticallySets: "Setzt vollautomatisch den",

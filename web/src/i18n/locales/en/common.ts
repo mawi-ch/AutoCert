@@ -5,7 +5,7 @@ const common: Messages["common"] = {
   passwordMismatch: "The passwords do not match.",
   showPassword: "Show password",
   hidePassword: "Hide password",
-  active: "ACTIVE",
+  active: "Active",
   selectActiveIssuingSub: "— Select Active Issuing Sub-CA —",
   revokeCertificate: "Revoke certificate?",
   revoke: "Revoke",
@@ -29,8 +29,8 @@ const common: Messages["common"] = {
   sessionExpired: "Session expired – please sign in again",
   requestFailed: "Request failed (HTTP {status})",
   downloadFailed: "Download failed (HTTP {status})",
-  on: "ON",
-  off: "OFF",
+  on: "On",
+  off: "Off",
   confirm: "Confirm?",
   algHintP256: "Modern default, fast. Supported from Windows 7 / Server 2008 R2, macOS/iOS, Android and current browsers. May fail on older appliances, printers, IP phones, IoT, old Java versions, VMware ESXi/vCenter and older RADIUS/802.1X clients – use RSA there.",
   algHintP384: "Like P-256 but less widespread and slightly slower; mainly useful for CAs.",
@@ -59,6 +59,7 @@ const common: Messages["common"] = {
   stCritical: "Critical",
   stUnreachable: "Unreachable",
   stUnknown: "Unknown",
+  copied: "Copied",
 };
 
 export default common;

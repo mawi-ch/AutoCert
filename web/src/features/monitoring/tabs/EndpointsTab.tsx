@@ -195,8 +195,7 @@ export function EndpointsTab() {
           <div className={`${formOpen ? "lg:col-span-7" : "lg:col-span-12"} p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800`}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="text-base font-bold">
-                {t("monitoring.monitoredTlsEndpoints")}
-                {endpoints.length})
+                {t("monitoring.monitoredTlsEndpoints", { count: endpoints.length })}
               </h3>
               {endpoints.length > 0 && (
                 <button
@@ -263,8 +262,7 @@ export function EndpointsTab() {
         {/* Incidents */}
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h3 className="text-base font-bold mb-3 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-amber-500" /> {t("monitoring.incidentsAlertHistory")}
-            {incidents.length})
+            <ShieldAlert className="w-4 h-4 text-amber-500" /> {t("monitoring.incidentsAlertHistory", { count: incidents.length })}
           </h3>
           {incidents.length === 0 ? (
             <p className="text-sm text-slate-500">{t("monitoring.incidentsMonitoredCertificatesHealthy")}</p>

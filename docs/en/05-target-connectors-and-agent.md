@@ -52,13 +52,23 @@ Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMas
 
 ## 3. Windows Tier-0/Tier-1 Installation via `autocert-agent`
 
-Installing the Windows service (PowerShell as administrator):
+The easiest way is the UI: **Distribution › Agents › Register agent**. AutoCert then offers three downloads: the program, an install script (`install-agent.ps1` or `install-agent.sh`, containing certificate, key and CA chain) and the matching command. Put both files in one folder and run it there:
+
 ```powershell
-New-Item -ItemType Directory -Path "C:\Program Files\AutoCert" -Force
-Copy-Item .\autocert-agent-windows-amd64.exe "C:\Program Files\AutoCert\autocert-agent.exe"
-sc.exe create AutoCertAgent binPath= "\"C:\Program Files\AutoCert\autocert-agent.exe\" --server https://autocert.company.ch:8446 --agent-id <UUID> --cert C:\ProgramData\AutoCert\agent.crt --key C:\ProgramData\AutoCert\agent.key --ca C:\ProgramData\AutoCert\ca.crt" start= auto
-Start-Service AutoCertAgent
+# PowerShell as administrator
+powershell -ExecutionPolicy Bypass -File .\install-agent.ps1
 ```
+
+The script stores everything under `C:\ProgramData\AutoCert\` (accessible to SYSTEM and administrators only) and sets up the service **AutoCertAgent** with automatic start and restart on failure. The log is written to `C:\ProgramData\AutoCert\agent.log`. The script contains the agent's private key – delete it after installation.
+
+Manual installation: place `agent.crt`, `agent.key` and `ca.crt`, then let the agent create its own service (`--service install` keeps all other parameters):
+
+```powershell
+C:\ProgramData\AutoCert\autocert-agent-windows-amd64.exe --server https://autocert.company.ch:8446 --agent-id <UUID> --cert C:\ProgramData\AutoCert\agent.crt --key C:\ProgramData\AutoCert\agent.key --ca C:\ProgramData\AutoCert\ca.crt --service install
+# Remove: autocert-agent-windows-amd64.exe --service uninstall
+```
+
+The agent needs **no credentials**: it signs in with its client certificate (mTLS) and runs as LocalSystem. On Linux, `install-agent.sh` sets up a systemd service `autocert-agent`.
 
 Supported local Windows modules (store import without plaintext key files on disk):
 - **`agent_windows_dc`:** Installs the certificate (profile `domain_controller` including the Kerberos KDC OID) into `LocalMachine\My` (optionally `NTDS\MY`) and triggers `renewServerCertificate=1` via RootDSE for an **immediate reload of LDAPS port 636 without restart**.
