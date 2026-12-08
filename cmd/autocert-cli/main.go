@@ -161,6 +161,21 @@ func main() {
 		}
 	case "audit-verify":
 		call(http.MethodGet, "/api/v1/audit/verify", nil)
+	case "module-keygen", "module-sign", "module-check":
+		var err error
+		switch {
+		case args[0] == "module-keygen" && len(args) == 2:
+			err = moduleKeygen(args[1])
+		case args[0] == "module-sign" && len(args) == 3:
+			err = moduleSign(args[1], args[2])
+		case args[0] == "module-check" && len(args) == 2:
+			err = moduleCheck(args[1])
+		default:
+			fatalf("Aufruf: module-keygen <schlüssel> | module-sign <schlüssel> <module.json> | module-check <module.json>")
+		}
+		if err != nil {
+			fatalf("%v", err)
+		}
 	default:
 		printUsage()
 		os.Exit(1)
@@ -185,7 +200,10 @@ Befehle:
   backup-verify <datei.enc>           Backup offline entschlüsseln und prüfen (AUTOCERT_MASTER_KEY_FILE)
   backup-extract <datei.enc> <out>    Backup entschlüsseln und als JSON ablegen (0600)
   backup-restore <datei.acbk> [dir]   Backup-Download in leeres Datenverzeichnis wiederherstellen (Server gestoppt;
-                                      Passwort aus AUTOCERT_BACKUP_PASSWORD_FILE oder stdin)`)
+                                      Passwort aus AUTOCERT_BACKUP_PASSWORD_FILE oder stdin)
+  module-check <module.json>          Modul lokal prüfen (gleiche Regeln wie der Server)
+  module-keygen <schlüsseldatei>      Ed25519-Schlüssel für Modul-Herausgeber erzeugen (gibt den öffentlichen aus)
+  module-sign <schlüssel> <module.json>  module.json prüfen und module.json.sig daneben schreiben`)
 }
 
 func envOr(k, def string) string {
