@@ -34,4 +34,6 @@ export default {
   modulesGuard: "Ein Modul lässt sich nur ausschalten, solange es keine gültigen Zertifikate ausgestellt hat. Ausgeschaltete Module erscheinen nicht im Schnellstart.",
   helpAddress: "Zuerst der Name, unter dem AutoCert erreichbar ist – sonst stünde in jeder ACME- und EAB-URL „localhost“. Der Name muss im DNS auf diesen Server zeigen.",
   helpModules: "Schalte aus, was du nicht brauchst. Du kannst das später unter System › Endpunkte ändern.",
+  skipped: "übersprungen",
+  resume: "Wieder aufnehmen",
 } as const;

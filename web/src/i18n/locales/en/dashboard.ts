@@ -41,6 +41,9 @@ const dashboard: Messages["dashboard"] = {
   trackBasic: "Basic setup",
   stepAddress: "Set the server address",
   stepModules: "Choose modules",
+  stepSkipped: "skipped",
+  stepSkip: "Skip {step}",
+  stepResume: "Resume {step}",
 };
 
 export default dashboard;

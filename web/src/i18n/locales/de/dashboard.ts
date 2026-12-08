@@ -39,4 +39,7 @@ export default {
   trackBasic: "Grundeinrichtung",
   stepAddress: "Server-Adresse festlegen",
   stepModules: "Module wählen",
+  stepSkipped: "übersprungen",
+  stepSkip: "{step} überspringen",
+  stepResume: "{step} wieder aufnehmen",
 } as const;

@@ -1,41 +1,103 @@
-import { Activity, Award, Check, Circle, Plus } from "lucide-react";
+import {
+  Activity,
+  Award,
+  Check,
+  Circle,
+  Plus,
+  RotateCcw,
+  SkipForward,
+} from "lucide-react";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { RestartHint } from "../../components/RestartHint";
 import { useOnboarding } from "../wizard/useOnboarding";
 import { LocalhostHint } from "../wizard/LocalhostHint";
 
-const card = "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
+const card =
+  "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
-function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: string;
+}) {
   return (
     <div className={card}>
-      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
-      <div className={`text-3xl font-extrabold mt-2 tabular-nums ${tone}`}>{value}</div>
+      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        {label}
+      </div>
+      <div className={`text-3xl font-extrabold mt-2 tabular-nums ${tone}`}>
+        {value}
+      </div>
     </div>
   );
 }
 
 export function DashboardView() {
   const { t } = useI18n();
-  const { sys, sysSettings, navigate, tenants, selectedTenantId, summary, cas, audits } = useApp();
+  const {
+    sys,
+    sysSettings,
+    navigate,
+    tenants,
+    selectedTenantId,
+    summary,
+    cas,
+    audits,
+  } = useApp();
   const activeTenant = tenants.find((x) => x.id === selectedTenantId);
-  const { tracks } = useOnboarding();
+  const { tracks, setSkipped } = useOnboarding();
   const steps = tracks.flatMap((tr) => tr.steps);
-  const stepsDone = steps.filter((s) => s.done).length;
+  const stepsDone = steps.filter((s) => s.done || s.skipped).length;
 
-  const listeners: { label: string; proto: string; addr?: string; tone: string; enabled: boolean }[] = [
-    { label: t("dashboard.adminWebguiCliRest"), proto: "HTTPS", addr: sys?.listeners.admin_https, tone: "text-sky-500", enabled: true },
-    { label: t("dashboard.acmeServer"), proto: "HTTPS", addr: sys?.listeners.enroll_acme, tone: "text-sky-500", enabled: true },
+  const listeners: {
+    label: string;
+    proto: string;
+    addr?: string;
+    tone: string;
+    enabled: boolean;
+  }[] = [
+    {
+      label: t("dashboard.adminWebguiCliRest"),
+      proto: "HTTPS",
+      addr: sys?.listeners.admin_https,
+      tone: "text-sky-500",
+      enabled: true,
+    },
+    {
+      label: t("dashboard.acmeServer"),
+      proto: "HTTPS",
+      addr: sys?.listeners.enroll_acme,
+      tone: "text-sky-500",
+      enabled: true,
+    },
     {
       label: t("dashboard.windowsCaAdGpo"),
       proto: "HTTPS",
       addr: sys?.listeners.win_ca_https || ":8445",
       tone: "text-purple-500",
-      enabled: Boolean(sysSettings?.win_ca_enabled ?? sys?.modules?.win_ca_enabled),
+      enabled: Boolean(
+        sysSettings?.win_ca_enabled ?? sys?.modules?.win_ca_enabled,
+      ),
     },
-    { label: t("dashboard.agentMtls"), proto: "HTTPS", addr: sys?.listeners.agent_mtls, tone: "text-amber-500", enabled: true },
-    { label: t("dashboard.readOnlyRfc5280"), proto: "HTTP", addr: sys?.listeners.crl_ocsp_http, tone: "text-emerald-500", enabled: true },
+    {
+      label: t("dashboard.agentMtls"),
+      proto: "HTTPS",
+      addr: sys?.listeners.agent_mtls,
+      tone: "text-amber-500",
+      enabled: true,
+    },
+    {
+      label: t("dashboard.readOnlyRfc5280"),
+      proto: "HTTP",
+      addr: sys?.listeners.crl_ocsp_http,
+      tone: "text-emerald-500",
+      enabled: true,
+    },
   ];
 
   return (
@@ -48,7 +110,8 @@ export function DashboardView() {
             {activeTenant ? activeTenant.name : t("dashboard.systemOverview")}
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400 break-words">
-            {t("dashboard.activeTenant")} <code className="text-sky-500">{activeTenant?.slug}</code> ·{" "}
+            {t("dashboard.activeTenant")}{" "}
+            <code className="text-sky-500">{activeTenant?.slug}</code> ·{" "}
             {t("common.contact")} {activeTenant?.contact_email}
           </p>
         </div>
@@ -57,28 +120,38 @@ export function DashboardView() {
             onClick={() => navigate("tenants")}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-medium cursor-pointer"
           >
-            <Plus className="w-4 h-4" aria-hidden="true" /> {t("dashboard.newTenant")}
+            <Plus className="w-4 h-4" aria-hidden="true" />{" "}
+            {t("dashboard.newTenant")}
           </button>
           <button
             onClick={() => navigate("pki", "root")}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer shadow-lg shadow-sky-900/20"
           >
-            <Award className="w-4 h-4" aria-hidden="true" /> {t("dashboard.createCaCertificate")}
+            <Award className="w-4 h-4" aria-hidden="true" />{" "}
+            {t("dashboard.createCaCertificate")}
           </button>
         </div>
       </div>
 
       {stepsDone < steps.length && (
-        <section aria-labelledby="first-steps" className={`${card} border-sky-500/30 bg-sky-500/5 dark:bg-sky-500/5`}>
+        <section
+          aria-labelledby="first-steps"
+          className={`${card} border-sky-500/30 bg-sky-500/5 dark:bg-sky-500/5`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 id="first-steps" className="font-semibold">
                 {t("dashboard.firstSteps")}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t("dashboard.firstStepsHint")}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t("dashboard.firstStepsHint")}
+              </p>
             </div>
             <span className="text-xs font-semibold text-sky-600 dark:text-sky-300">
-              {t("dashboard.stepsDone", { done: stepsDone, total: steps.length })}
+              {t("dashboard.stepsDone", {
+                done: stepsDone,
+                total: steps.length,
+              })}
             </span>
           </div>
           <div
@@ -88,14 +161,19 @@ export function DashboardView() {
             aria-valuemax={steps.length}
             aria-valuenow={stepsDone}
           >
-            <div className="h-full bg-sky-500 transition-all" style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
+            <div
+              className="h-full bg-sky-500 transition-all"
+              style={{ width: `${(stepsDone / steps.length) * 100}%` }}
+            />
           </div>
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
             {tracks.map((tr) => {
-              const next = tr.steps.find((s) => !s.done);
+              const next = tr.steps.find((s) => !s.done && !s.skipped);
               return (
                 <div key={tr.id} className="min-w-0">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">{tr.title}</h4>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                    {tr.title}
+                  </h4>
                   <ol className="space-y-2">
                     {tr.steps.map((s) => (
                       <li
@@ -104,20 +182,78 @@ export function DashboardView() {
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           {s.done ? (
-                            <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                            <Check
+                              className="w-4 h-4 text-emerald-500 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : s.skipped ? (
+                            <SkipForward
+                              className="w-4 h-4 text-slate-400 shrink-0"
+                              aria-hidden="true"
+                            />
                           ) : (
-                            <Circle className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                            <Circle
+                              className="w-4 h-4 text-slate-400 shrink-0"
+                              aria-hidden="true"
+                            />
                           )}
-                          <span className={`break-words ${s.done ? "line-through text-slate-400" : ""}`}>{s.label}</span>
-                        </span>
-                        {s === next && (
-                          <button
-                            onClick={() => navigate("wizard", `${tr.id}/${tr.steps.indexOf(s)}`)}
-                            className="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                          <span
+                            className={`break-words ${s.done ? "line-through text-slate-400" : s.skipped ? "italic text-slate-500 dark:text-slate-400" : ""}`}
                           >
-                            {t("dashboard.stepOpen")}
-                          </button>
-                        )}
+                            {s.label}
+                            {s.skipped && (
+                              <span className="ml-1.5 text-xs not-italic">
+                                ({t("dashboard.stepSkipped")})
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-1 shrink-0">
+                          {!s.done && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSkipped(tr.id, s.id, !s.skipped)
+                              }
+                              aria-label={
+                                s.skipped
+                                  ? t("dashboard.stepResume", { step: s.label })
+                                  : t("dashboard.stepSkip", { step: s.label })
+                              }
+                              title={
+                                s.skipped
+                                  ? t("dashboard.stepResume", { step: s.label })
+                                  : t("dashboard.stepSkip", { step: s.label })
+                              }
+                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              {s.skipped ? (
+                                <RotateCcw
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <SkipForward
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          )}
+                          {s === next && (
+                            <button
+                              onClick={() =>
+                                navigate(
+                                  "wizard",
+                                  `${tr.id}/${tr.steps.indexOf(s)}`,
+                                )
+                              }
+                              className="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              {t("dashboard.stepOpen")}
+                            </button>
+                          )}
+                        </span>
                       </li>
                     ))}
                   </ol>
@@ -129,31 +265,58 @@ export function DashboardView() {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Stat label={t("dashboard.validCertificates")} value={summary?.valid_certificates ?? 0} tone="text-emerald-500" />
-        <Stat label={t("dashboard.expiringWarning21d")} value={summary?.expiring_warning ?? 0} tone="text-amber-400" />
+        <Stat
+          label={t("dashboard.validCertificates")}
+          value={summary?.valid_certificates ?? 0}
+          tone="text-emerald-500"
+        />
+        <Stat
+          label={t("dashboard.expiringWarning21d")}
+          value={summary?.expiring_warning ?? 0}
+          tone="text-amber-400"
+        />
         <Stat
           label={t("dashboard.criticalMismatch")}
-          value={(summary?.expiring_critical ?? 0) + (summary?.unhealthy_targets ?? 0)}
+          value={
+            (summary?.expiring_critical ?? 0) +
+            (summary?.unhealthy_targets ?? 0)
+          }
           tone="text-rose-500"
         />
-        <Stat label={t("dashboard.internalCasSubCas")} value={cas.length} tone="text-sky-400" />
+        <Stat
+          label={t("dashboard.internalCasSubCas")}
+          value={cas.length}
+          tone="text-sky-400"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className={`${card} p-6 space-y-4`}>
           <h3 className="font-semibold text-base flex items-center gap-2">
-            <Activity className="w-4 h-4 text-sky-400" aria-hidden="true" /> {t("dashboard.listenerIsolation")}
+            <Activity className="w-4 h-4 text-sky-400" aria-hidden="true" />{" "}
+            {t("dashboard.listenerIsolation")}
           </h3>
           <ul className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
             {listeners.map((l) => (
-              <li key={l.label} className="py-2.5 flex items-center justify-between gap-3">
+              <li
+                key={l.label}
+                className="py-2.5 flex items-center justify-between gap-3"
+              >
                 <span className="flex items-center gap-2 min-w-0">
                   <span
                     className={`w-2 h-2 rounded-full shrink-0 ${l.enabled ? "bg-emerald-500" : "bg-slate-400"}`}
                     role="img"
-                    aria-label={l.enabled ? t("dashboard.listenerActive") : t("dashboard.moduleOff")}
+                    aria-label={
+                      l.enabled
+                        ? t("dashboard.listenerActive")
+                        : t("dashboard.moduleOff")
+                    }
                   />
-                  <span className={`break-words ${l.enabled ? "" : "text-slate-400"}`}>{l.label}</span>
+                  <span
+                    className={`break-words ${l.enabled ? "" : "text-slate-400"}`}
+                  >
+                    {l.label}
+                  </span>
                 </span>
                 <code
                   className={`shrink-0 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 ${l.enabled ? l.tone : "text-slate-400 line-through"}`}
@@ -166,9 +329,13 @@ export function DashboardView() {
         </section>
 
         <section className={`${card} p-6 space-y-3`}>
-          <h3 className="font-semibold text-base">{t("dashboard.recentAuditEventsSha")}</h3>
+          <h3 className="font-semibold text-base">
+            {t("dashboard.recentAuditEventsSha")}
+          </h3>
           {audits.length === 0 ? (
-            <p className="text-sm text-slate-500">{t("dashboard.entriesSelectedContextYet")}</p>
+            <p className="text-sm text-slate-500">
+              {t("dashboard.entriesSelectedContextYet")}
+            </p>
           ) : (
             <ul className="space-y-2">
               {audits.slice(0, 5).map((a) => (
@@ -177,13 +344,17 @@ export function DashboardView() {
                   className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
                 >
                   <div className="min-w-0 break-words">
-                    <span className="font-semibold text-sky-400 mr-2">#{a.seq}</span>
+                    <span className="font-semibold text-sky-400 mr-2">
+                      #{a.seq}
+                    </span>
                     <code className="font-semibold">{a.action}</code>
                     <span className="text-slate-400 ml-2">
                       {t("dashboard.by")} {a.actor}
                     </span>
                   </div>
-                  <code className="text-slate-500">{a.entry_hash.slice(0, 12)}…</code>
+                  <code className="text-slate-500">
+                    {a.entry_hash.slice(0, 12)}…
+                  </code>
                 </li>
               ))}
             </ul>
