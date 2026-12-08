@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "kind": "dns",
+  "id": "autocert-examples.generic-rest-dns",
+  "version": "1.0.0",
+  "name": "Generic REST DNS (example)",
+  "publisher": "AutoCert examples",
+  "description": {
+    "de": "Beispiel: setzt den _acme-challenge-TXT über eine einfache REST-API (POST /records, DELETE /records/{id}).",
+    "en": "Example: sets the _acme-challenge TXT through a simple REST API (POST /records, DELETE /records/{id})."
+  },
+  "fields": [
+    {"key": "base_url", "label": {"de": "API-Adresse", "en": "API address"}, "placeholder": "https://dns-api.example.com", "required": true},
+    {"key": "api_key", "label": {"de": "API-Schlüssel", "en": "API key"}, "secret": true, "required": true},
+    {"key": "insecure_skip_tls", "label": {"de": "TLS-Zertifikat nicht prüfen (nur Test)", "en": "Do not verify the TLS certificate (test only)"}, "type": "checkbox"}
+  ],
+  "actions": {
+    "present": [
+      {
+        "name": "TXT anlegen",
+        "method": "POST",
+        "path": "/records",
+        "headers": {"X-Api-Key": "{{cred.api_key|raw}}"},
+        "body": "{\"fqdn\": {{rec.fqdn|json}}, \"value\": {{rec.value|json}}}",
+        "expect_status": [200, 201],
+        "extract": {"id": "json:id"}
+      }
+    ],
+    "cleanup": [
+      {
+        "name": "TXT löschen",
+        "method": "DELETE",
+        "path": "/records/{{var.id|url}}",
+        "headers": {"X-Api-Key": "{{cred.api_key|raw}}"},
+        "expect_status": [200, 204, 404]
+      }
+    ]
+  }
+}

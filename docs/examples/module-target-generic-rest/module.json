@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "kind": "target",
+  "id": "autocert-examples.generic-rest-target",
+  "version": "1.0.0",
+  "name": "Generic REST appliance (example)",
+  "publisher": "AutoCert examples",
+  "description": {
+    "de": "Beispiel: meldet sich mit Benutzer und Passwort an und lädt Zertifikat, Kette und Schlüssel per PUT hoch.",
+    "en": "Example: signs in with user and password and uploads certificate, chain and key via PUT."
+  },
+  "needs_private_key": true,
+  "config_fields": [
+    {"key": "base_url", "label": {"de": "Adresse des Geräts", "en": "Device address"}, "placeholder": "https://appliance.example.com:8443", "required": true},
+    {"key": "insecure_skip_tls", "label": {"de": "TLS-Zertifikat nicht prüfen", "en": "Do not verify the TLS certificate"}, "type": "checkbox", "default": false,
+     "hint": {"de": "Nur für Geräte mit selbstsigniertem Zertifikat, bis das erste Zertifikat ausgerollt ist.", "en": "Only for devices with a self-signed certificate until the first certificate is deployed."}}
+  ],
+  "fields": [
+    {"key": "username", "label": {"de": "Benutzer", "en": "User"}, "required": true},
+    {"key": "password", "label": {"de": "Passwort", "en": "Password"}, "secret": true, "required": true}
+  ],
+  "actions": {
+    "deploy": [
+      {
+        "name": "Anmelden",
+        "method": "POST",
+        "path": "/api/login",
+        "body": "{\"username\": {{cred.username|json}}, \"password\": {{cred.password|json}}}",
+        "extract": {"token": "json:token"}
+      },
+      {
+        "name": "Zertifikat hochladen",
+        "method": "PUT",
+        "path": "/api/certificates/{{cert.name|url}}",
+        "headers": {"Authorization": "Bearer {{var.token|raw}}"},
+        "body": "{\"certificate\": {{cert.pem|json}}, \"chain\": {{cert.chain|json}}, \"private_key\": {{cert.key|json}}}",
+        "expect_status": [200, 201, 204]
+      }
+    ]
+  }
+}
