@@ -87,10 +87,8 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 		if !inDir {
 			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "Konto gehört nicht zu diesem Verzeichnis")
 		}
-		s.mu.Lock()
-		acc, ok := s.accounts[accID]
-		s.mu.Unlock()
-		if !ok || acc.CASlug != caSlug {
+		acc := s.loadAccount(accID)
+		if acc == nil || acc.CASlug != caSlug {
 			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "unbekanntes ACME-Konto")
 		}
 		out.acc, out.key, out.thumbprint = acc, acc.Key, acc.Thumbprint

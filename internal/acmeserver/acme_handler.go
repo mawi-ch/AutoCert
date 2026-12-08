@@ -48,7 +48,8 @@ type Server struct {
 	authzs   map[string]*acmeAuthz
 }
 
-// acmeAccountSession lebt nur im Speicher; nach einem Neustart registrieren Clients ihr Konto neu.
+// acmeAccountSession ist ein Konto mit geparstem Schlüssel; dauerhaft gespeichert als store.ACMEServerAccount,
+// s.accounts ist nur der Cache.
 type acmeAccountSession struct {
 	ID         string
 	TenantID   string
@@ -278,15 +279,10 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 	}
 
 	// RFC 8555 §7.3.1: gleicher Schlüssel unter gleicher Quelle → bestehendes Konto.
-	s.mu.Lock()
 	var existing *acmeAccountSession
-	for _, a := range s.accounts {
-		if a.CASlug == src.slug && a.Thumbprint == req.thumbprint {
-			existing = a
-			break
-		}
+	if stored, ok := s.repo.FindACMEServerAccountByKey(src.slug, req.thumbprint); ok {
+		existing = s.loadAccount(stored.ID)
 	}
-	s.mu.Unlock()
 	if existing != nil {
 		w.Header().Set("Location", s.base(src.slug)+"/acct/"+existing.ID)
 		writeJSON(w, http.StatusOK, s.accountJSON(existing))
@@ -314,6 +310,12 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 		return
 	}
 
+	if err := s.repo.SaveACMEServerAccount(store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}, &store.ACMEServerAccount{
+		ID: acc.ID, TenantID: acc.TenantID, CASlug: acc.CASlug, EABKID: acc.EABKID, JWK: req.jwkRaw, Thumbprint: acc.Thumbprint,
+	}); err != nil {
+		writeACMEError(w, http.StatusInternalServerError, "serverInternal", "Konto konnte nicht gespeichert werden")
+		return
+	}
 	s.mu.Lock()
 	s.accounts[acc.ID] = acc
 	s.mu.Unlock()
@@ -814,4 +816,27 @@ func writeACMEError(w http.ResponseWriter, code int, errType, detail string) {
 		"detail": detail,
 		"status": code,
 	})
+}
+
+// loadAccount liefert ein Konto aus dem Cache oder aus dem Repository (nach einem Neustart); nil, wenn unbekannt.
+func (s *Server) loadAccount(id string) *acmeAccountSession {
+	s.mu.Lock()
+	acc, ok := s.accounts[id]
+	s.mu.Unlock()
+	if ok {
+		return acc
+	}
+	stored, err := s.repo.FindACMEServerAccount(id)
+	if err != nil {
+		return nil
+	}
+	key, thumb, err := parseJWK(stored.JWK)
+	if err != nil || thumb != stored.Thumbprint {
+		return nil
+	}
+	acc = &acmeAccountSession{ID: stored.ID, TenantID: stored.TenantID, CASlug: stored.CASlug, EABKID: stored.EABKID, Key: key, Thumbprint: thumb}
+	s.mu.Lock()
+	s.accounts[id] = acc
+	s.mu.Unlock()
+	return acc
 }

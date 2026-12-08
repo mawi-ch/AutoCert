@@ -236,6 +236,26 @@ func TestACMEServerFlows(t *testing.T) {
 		owner, issued = c, o
 	})
 
+	t.Run("Konto übersteht einen Neustart", func(t *testing.T) {
+		if owner == nil {
+			t.Skip("vorheriger Test fehlgeschlagen")
+		}
+		s.mu.Lock()
+		s.accounts = map[string]*acmeAccountSession{} // Cache weg wie nach einem Neustart
+		s.mu.Unlock()
+		if code, _ := owner.order("www.alpha.intern"); code != http.StatusCreated {
+			t.Fatalf("Order nach Neustart: %d %s", code, owner.last)
+		}
+		s.mu.Lock()
+		s.accounts = map[string]*acmeAccountSession{}
+		s.mu.Unlock()
+		kid := owner.kid
+		owner.kid = "" // new-account mit jwk: gleicher Schlüssel muss das gespeicherte Konto liefern
+		if code := owner.register(nil); code != http.StatusOK || owner.kid != kid {
+			t.Fatalf("bestehendes Konto nach Neustart nicht gefunden: %d %s", code, owner.last)
+		}
+	})
+
 	t.Run("fremdes Konto sieht weder Zertifikat noch andere CA", func(t *testing.T) {
 		if owner == nil {
 			t.Skip("vorheriger Test fehlgeschlagen")

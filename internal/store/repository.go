@@ -33,42 +33,44 @@ type Repository struct {
 }
 
 type persistedState struct {
-	Tenants        map[string]*Tenant               `json:"tenants"`
-	Users          map[string]*User                 `json:"users"`
-	CAs            map[string]*CertificateAuthority `json:"cas"`
-	DNSProviders   map[string]*DNSProvider          `json:"dns_providers"`
-	ACMEAccounts   map[string]*ACMEAccount          `json:"acme_accounts"`
-	Certificates   map[string]*Certificate          `json:"certificates"`
-	EABTokens      map[string]*EABToken             `json:"eab_tokens"`
-	Publishers     map[string]*CRLPublisher         `json:"publishers"`
-	Agents         map[string]*Agent                `json:"agents"`
-	Targets        map[string]*Target               `json:"targets"`
-	AgentJobs      map[string]*AgentJob             `json:"agent_jobs"`
-	Endpoints      map[string]*MonitoredEndpoint    `json:"endpoints"`
-	Incidents      map[string]*Incident             `json:"incidents"`
-	AlertConfigs   map[string]*AlertChannelConfig   `json:"alert_configs"`
-	SSOConfig      *SSOProviderConfig               `json:"sso_config,omitempty"`
-	WinCAEnabled   bool                             `json:"win_ca_enabled"`
-	ADEnrollCfg    *ADEnrollmentConfig              `json:"ad_enroll_cfg,omitempty"`
-	SystemSettings *SystemRuntimeSettings           `json:"system_settings,omitempty"`
+	Tenants            map[string]*Tenant               `json:"tenants"`
+	Users              map[string]*User                 `json:"users"`
+	CAs                map[string]*CertificateAuthority `json:"cas"`
+	DNSProviders       map[string]*DNSProvider          `json:"dns_providers"`
+	ACMEAccounts       map[string]*ACMEAccount          `json:"acme_accounts"`
+	ACMEServerAccounts map[string]*ACMEServerAccount    `json:"acme_server_accounts"`
+	Certificates       map[string]*Certificate          `json:"certificates"`
+	EABTokens          map[string]*EABToken             `json:"eab_tokens"`
+	Publishers         map[string]*CRLPublisher         `json:"publishers"`
+	Agents             map[string]*Agent                `json:"agents"`
+	Targets            map[string]*Target               `json:"targets"`
+	AgentJobs          map[string]*AgentJob             `json:"agent_jobs"`
+	Endpoints          map[string]*MonitoredEndpoint    `json:"endpoints"`
+	Incidents          map[string]*Incident             `json:"incidents"`
+	AlertConfigs       map[string]*AlertChannelConfig   `json:"alert_configs"`
+	SSOConfig          *SSOProviderConfig               `json:"sso_config,omitempty"`
+	WinCAEnabled       bool                             `json:"win_ca_enabled"`
+	ADEnrollCfg        *ADEnrollmentConfig              `json:"ad_enroll_cfg,omitempty"`
+	SystemSettings     *SystemRuntimeSettings           `json:"system_settings,omitempty"`
 }
 
 func newEmptyState() persistedState {
 	return persistedState{
-		Tenants:      make(map[string]*Tenant),
-		Users:        make(map[string]*User),
-		CAs:          make(map[string]*CertificateAuthority),
-		DNSProviders: make(map[string]*DNSProvider),
-		ACMEAccounts: make(map[string]*ACMEAccount),
-		Certificates: make(map[string]*Certificate),
-		EABTokens:    make(map[string]*EABToken),
-		Publishers:   make(map[string]*CRLPublisher),
-		Agents:       make(map[string]*Agent),
-		Targets:      make(map[string]*Target),
-		AgentJobs:    make(map[string]*AgentJob),
-		Endpoints:    make(map[string]*MonitoredEndpoint),
-		Incidents:    make(map[string]*Incident),
-		AlertConfigs: make(map[string]*AlertChannelConfig),
+		Tenants:            make(map[string]*Tenant),
+		Users:              make(map[string]*User),
+		CAs:                make(map[string]*CertificateAuthority),
+		DNSProviders:       make(map[string]*DNSProvider),
+		ACMEAccounts:       make(map[string]*ACMEAccount),
+		ACMEServerAccounts: make(map[string]*ACMEServerAccount),
+		Certificates:       make(map[string]*Certificate),
+		EABTokens:          make(map[string]*EABToken),
+		Publishers:         make(map[string]*CRLPublisher),
+		Agents:             make(map[string]*Agent),
+		Targets:            make(map[string]*Target),
+		AgentJobs:          make(map[string]*AgentJob),
+		Endpoints:          make(map[string]*MonitoredEndpoint),
+		Incidents:          make(map[string]*Incident),
+		AlertConfigs:       make(map[string]*AlertChannelConfig),
 	}
 }
 
@@ -87,6 +89,9 @@ func (s *persistedState) ensureMaps() {
 	}
 	if s.ACMEAccounts == nil {
 		s.ACMEAccounts = make(map[string]*ACMEAccount)
+	}
+	if s.ACMEServerAccounts == nil {
+		s.ACMEServerAccounts = make(map[string]*ACMEServerAccount)
 	}
 	if s.Certificates == nil {
 		s.Certificates = make(map[string]*Certificate)
