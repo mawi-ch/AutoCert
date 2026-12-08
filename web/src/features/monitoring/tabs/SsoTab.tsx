@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useMonitoringCtx } from "../MonitoringContext";
+import { secretInputProps } from "../../../lib/noAutofill";
 
 export function SsoTab() {
   const { t } = useI18n();
@@ -124,7 +125,7 @@ export function SsoTab() {
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
             />
             <input
-              type="password"
+              type="password" {...secretInputProps}
               placeholder={t("monitoring.clientSecretOptionalPublic")}
               value={sso.entra_client_secret || ""}
               onChange={(e) => setSso({ ...sso, entra_client_secret: e.target.value })}
@@ -156,7 +157,7 @@ export function SsoTab() {
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
             />
             <input
-              type="password"
+              type="password" {...secretInputProps}
               placeholder={t("monitoring.testPassword")}
               value={adTestPass}
               onChange={(e) => setAdTestPass(e.target.value)}

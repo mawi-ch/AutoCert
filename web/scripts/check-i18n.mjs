@@ -97,6 +97,13 @@ for (const file of sourceFiles) {
         if (hasWords(t) && !allow.has(t)) report(a, "Toast", t);
       }
     }
+    // Passwortfelder brauchen autoComplete oder {...secretInputProps}, sonst füllen Browser das Login-Passwort ein
+    if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(sf) === "input") {
+      const props = n.attributes.properties;
+      const type = props.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === "type");
+      if (type?.initializer?.getText(sf).includes('"password"') && !props.some((a) => ts.isJsxSpreadAttribute(a) || a.name.getText(sf) === "autoComplete"))
+        errors.push(`${rel}:${line(n)} Passwortfeld ohne autoComplete/secretInputProps`);
+    }
     ts.forEachChild(n, visit);
   })(sf);
 }

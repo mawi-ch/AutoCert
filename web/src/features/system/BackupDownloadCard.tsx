@@ -5,6 +5,7 @@ import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { Field } from "../../components/Field";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
+import { secretInputProps } from "../../lib/noAutofill";
 
 const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
 
@@ -45,7 +46,7 @@ export function BackupDownloadCard() {
         <PasswordConfirmFields minLength={12} placeholder={t("system.backupPassword")} value={password} onChange={setPassword} className={input} />
       </div>
       <Field label={t("system.backupCurrentPassword")}>
-        <input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} className={input} />
+        <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={input} />
       </Field>
       <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
         {t("system.backupDownloadButton")}

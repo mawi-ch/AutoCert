@@ -10,6 +10,7 @@ import { VaultCertificatesTab } from "./tabs/VaultCertificatesTab";
 import { VaultContext } from "./VaultContext";
 import { CertMetaForm } from "./CertMetaForm";
 import { CertRenewForm } from "./CertRenewForm";
+import { secretInputProps } from "../../lib/noAutofill";
 
 export default function VaultAndCrlView(props: Props) {
   const { t } = useI18n();
@@ -237,7 +238,7 @@ export default function VaultAndCrlView(props: Props) {
                   </div>
                   <div className="flex flex-wrap gap-2.5">
                     <input
-                      type="password"
+                      type="password" {...secretInputProps}
                       minLength={6}
                       value={pfxExportPass}
                       onChange={(e) => setPfxExportPass(e.target.value)}
@@ -344,7 +345,7 @@ export default function VaultAndCrlView(props: Props) {
                       className="w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold"
                     />
                     <input
-                      type="password"
+                      type="password" {...secretInputProps}
                       value={impPfxPass}
                       onChange={(e) => setImpPfxPass(e.target.value)}
                       placeholder={t("vault.pfxPasswordDecryption")}

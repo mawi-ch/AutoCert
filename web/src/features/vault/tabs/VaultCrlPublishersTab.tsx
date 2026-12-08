@@ -5,6 +5,7 @@ import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { useVaultCtx } from "../VaultContext";
+import { secretInputProps } from "../../../lib/noAutofill";
 
 export function VaultCrlPublishersTab() {
   const { t } = useI18n();
@@ -212,7 +213,7 @@ export function VaultCrlPublishersTab() {
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
                 <input
-                  type="password"
+                  type="password" {...secretInputProps}
                   placeholder={t("vault.hmacSha256SignatureSecret")}
                   value={pubFields.hmac_secret || ""}
                   onChange={(e) => setPubFields({ ...pubFields, hmac_secret: e.target.value })}

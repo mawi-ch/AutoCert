@@ -5,6 +5,7 @@ import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { useTargetsCtx } from "../TargetsContext";
+import { plainInputProps, secretInputProps } from "../../../lib/noAutofill";
 
 export function TargetsTab() {
   const { t } = useI18n();
@@ -239,6 +240,7 @@ export function TargetsTab() {
                 ) : (
                   <input
                     type={f.input_type === "password" ? "password" : "text"}
+                    {...(f.input_type === "password" ? secretInputProps : plainInputProps)}
                     required={f.required}
                     placeholder={f.placeholder || ""}
                     value={credValues[f.key] || ""}

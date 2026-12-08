@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Copy, Download, Laptop, Power, ShieldCheck } from "lucide-react";
 import { CAItem, apiRequest, downloadAuthorizedFile } from "../../api";
 import { useI18n } from "../../i18n";
+import { secretInputProps } from "../../lib/noAutofill";
 
 interface Props {
   tenantId: string;
@@ -271,7 +272,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   {cfg.has_provisioner_pass ? t("adEnrollment.setLeaveBlankKeep") : "*"}
                 </label>
                 <input
-                  type="password"
+                  type="password" {...secretInputProps}
                   value={provPass}
                   onChange={(e) => setProvPass(e.target.value)}
                   placeholder={t("adEnrollment.setStrongGpoCep")}

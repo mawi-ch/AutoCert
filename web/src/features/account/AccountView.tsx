@@ -5,6 +5,7 @@ import { KeyRound } from "lucide-react";
 import { apiRequest, adoptSessionToken } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
+import { secretInputProps } from "../../lib/noAutofill";
 
 export function AccountView() {
   const { t } = useI18n();
@@ -138,7 +139,7 @@ export function AccountView() {
         <p className="text-xs text-slate-400 mb-4">{t("account.hashedUsingArgon2id64")}</p>
         <form onSubmit={handleChangePassword} className="space-y-3">
           <input
-            type="password"
+            type="password" {...secretInputProps}
             placeholder={t("account.currentPassword")}
             value={oldPassword}
             onChange={(e) => setOldPassword(e.target.value)}
@@ -212,7 +213,7 @@ export function AccountView() {
             <p className="text-xs text-slate-400">{t("account.recoveryCodesLeft", { count: me.recovery_codes_left ?? 0 })}</p>
             <div className="flex gap-3">
               <input
-                type="password"
+                type="password" {...secretInputProps}
                 value={regenPassword}
                 onChange={(e) => setRegenPassword(e.target.value)}
                 placeholder={t("account.currentPassword")}

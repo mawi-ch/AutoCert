@@ -4,6 +4,7 @@ import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useMonitoringCtx } from "../MonitoringContext";
 import { Field } from "../../../components/Field";
+import { secretInputProps } from "../../../lib/noAutofill";
 
 const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
 const csv = (s: string) =>
@@ -117,7 +118,7 @@ export function AlertsTab() {
               <input value={s.m365ClientId} onChange={(e) => s.setM365ClientId(e.target.value)} className={`${input} font-mono`} />
             </Field>
             <Field label={t("monitoring.clientSecret")}>
-              <input type="password" value={s.m365ClientSecret} onChange={(e) => s.setM365ClientSecret(e.target.value)} className={`${input} font-mono`} />
+              <input type="password" {...secretInputProps} value={s.m365ClientSecret} onChange={(e) => s.setM365ClientSecret(e.target.value)} className={`${input} font-mono`} />
             </Field>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -142,7 +143,7 @@ export function AlertsTab() {
             <input value={s.ticketUrl} onChange={(e) => s.setTicketUrl(e.target.value)} placeholder="https://psa.firma.ch/api/autocert-webhook" className={`${input} font-mono`} />
           </Field>
           <Field label={t("monitoring.webhookHmacSha256Secret")}>
-            <input type="password" value={s.ticketKey} onChange={(e) => s.setTicketKey(e.target.value)} placeholder={t("monitoring.signatureSecretXAutocert")} className={`${input} font-mono`} />
+            <input type="password" {...secretInputProps} value={s.ticketKey} onChange={(e) => s.setTicketKey(e.target.value)} placeholder={t("monitoring.signatureSecretXAutocert")} className={`${input} font-mono`} />
           </Field>
         </div>
       ),

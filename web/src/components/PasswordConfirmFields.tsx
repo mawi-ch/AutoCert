@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { useI18n } from "../i18n";
+import { secretInputProps } from "../lib/noAutofill";
 
 interface Props {
   value: string;
@@ -36,7 +37,7 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
       <div className="flex gap-2">
         <input
           type={type}
-          autoComplete="new-password"
+          {...secretInputProps}
           minLength={minLength}
           required
           aria-label={placeholder}
@@ -58,7 +59,7 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
       <input
         ref={repeatRef}
         type={type}
-        autoComplete="new-password"
+        {...secretInputProps}
         required
         aria-label={t("common.passwordRepeat")}
         aria-invalid={touched && mismatch}

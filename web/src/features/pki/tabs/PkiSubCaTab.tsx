@@ -5,6 +5,7 @@ import { apiRequest, previewSlug, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { Field } from "../../../components/Field";
 import { pkiInput, slugPattern, countryPattern } from "./PkiRootTab";
+import { secretInputProps } from "../../../lib/noAutofill";
 
 const splitCSV = (raw: string) =>
   raw
@@ -94,7 +95,7 @@ export function PkiSubCaTab() {
           )}
           {parent && (
             <Field label={t("pki.passphraseSelectedRootCa")}>
-              <input type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} required className={pkiInput} />
+              <input type="password" {...secretInputProps} value={pass} onChange={(e) => setPass(e.target.value)} required className={pkiInput} />
             </Field>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
