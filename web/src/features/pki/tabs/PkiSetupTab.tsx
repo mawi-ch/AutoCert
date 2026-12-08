@@ -5,11 +5,12 @@ import { Award } from "lucide-react";
 import { apiRequest, previewSlug, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
+import { crlBaseConfigured } from "../../wizard/useOnboarding";
 import { PasswordConfirmFields } from "../../../components/PasswordConfirmFields";
 
 export function PkiSetupTab() {
   const { t } = useI18n();
-  const { token, busy, setBusy, selectedTenantId, cas, pushToast, loadTenantScopedData } = useApp();
+  const { token, busy, setBusy, selectedTenantId, cas, pushToast, loadTenantScopedData, sysSettings, navigate } = useApp();
   const { setRootBackupCard, setShowRootPass } = usePkiCtx();
   // Forms: PKI & Certs
   const [rcaSlug, setRcaSlug] = useState("");
@@ -209,6 +210,14 @@ export function PkiSetupTab() {
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h3 className="text-base font-bold mb-1">{t("pki.n1CreateOwnRoot")}</h3>
           <p className="text-xs text-slate-400 mb-4">{t("pki.lockedRootPassphraseArgon2id")}</p>
+          {sysSettings && !crlBaseConfigured(sysSettings.public_crl_base_url) && (
+            <p role="note" className="mb-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100">
+              {t("wizard.crlBaseLocalhost")}{" "}
+              <button type="button" onClick={() => navigate("wizard", "internal/0")} className="underline font-semibold cursor-pointer">
+                {t("dashboard.stepCrlBase")}
+              </button>
+            </p>
+          )}
           <form onSubmit={handleCreateRootCA} className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <input

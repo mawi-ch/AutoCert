@@ -14,6 +14,7 @@ export const TAB_KEYS = [
   "sso",
   "system",
   "account",
+  "wizard",
 ] as const;
 
 export type TabKey = (typeof TAB_KEYS)[number];

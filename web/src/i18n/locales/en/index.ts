@@ -16,5 +16,6 @@ import targets from "./targets";
 import tenants from "./tenants";
 import users from "./users";
 import vault from "./vault";
+import wizard from "./wizard";
 
-export const en: Messages = { common, account, adEnrollment, app, confirm, dashboard, firewall, help, login, monitoring, pki, publicAcme, system, targets, tenants, users, vault };
+export const en: Messages = { common, account, adEnrollment, app, confirm, dashboard, firewall, help, login, monitoring, pki, publicAcme, system, targets, tenants, users, vault, wizard };

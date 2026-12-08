@@ -14,6 +14,7 @@ import { AdEnrollmentView } from "../features/ad-enrollment/AdEnrollmentView";
 import { UsersAndRbacView } from "../features/users/UsersAndRbacView";
 import { ClientAccessView } from "../features/client-access/ClientAccessView";
 import { SsoView } from "../features/monitoring/SsoView";
+import { WizardView } from "../features/wizard/WizardView";
 
 /** Wählt anhand des aktiven Tabs die passende Fachansicht. */
 export function AppRoutes() {
@@ -41,6 +42,8 @@ export function AppRoutes() {
   switch (activeTab) {
     case "dashboard":
       return <DashboardView />;
+    case "wizard":
+      return <WizardView />;
     case "tenants":
       return <TenantsView />;
     case "pki":

@@ -15,6 +15,7 @@ import targets from "./targets";
 import tenants from "./tenants";
 import users from "./users";
 import vault from "./vault";
+import wizard from "./wizard";
 
 /** Referenzsprache: Struktur und Schlüssel aller anderen Sprachen leiten sich hiervon ab. */
-export const de = { common, account, adEnrollment, app, confirm, dashboard, firewall, help, login, monitoring, pki, publicAcme, system, targets, tenants, users, vault } as const;
+export const de = { common, account, adEnrollment, app, confirm, dashboard, firewall, help, login, monitoring, pki, publicAcme, system, targets, tenants, users, vault, wizard } as const;

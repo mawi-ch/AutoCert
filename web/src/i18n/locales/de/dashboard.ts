@@ -33,4 +33,7 @@ export default {
   stepRoot: "Root-CA erstellen",
   stepSubCa: "Issuing Sub-CA aktivieren",
   stepClientAccess: "EAB-Token für ACME-Clients erzeugen",
+  stepCrlBase: "Öffentliche CRL-Basis-URL festlegen",
+  stepTestCert: "Testzertifikat ausstellen",
+  stepAlerting: "Alarmierung einrichten",
 } as const;

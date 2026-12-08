@@ -35,6 +35,9 @@ const dashboard: Messages["dashboard"] = {
   stepRoot: "Create the root CA",
   stepSubCa: "Activate an issuing sub-CA",
   stepClientAccess: "Create an EAB token for ACME clients",
+  stepCrlBase: "Set the public CRL base URL",
+  stepTestCert: "Issue a test certificate",
+  stepAlerting: "Set up alerting",
 };
 
 export default dashboard;

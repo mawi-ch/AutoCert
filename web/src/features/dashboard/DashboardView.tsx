@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
 import { Activity, Award, Check, Circle, Plus } from "lucide-react";
-import { apiRequest, asArray } from "../../api";
 import { useApp } from "../../app/AppContext";
-import type { TabKey } from "../../app/types";
 import { useI18n } from "../../i18n";
 import { RestartHint } from "../../components/RestartHint";
+import { useOnboarding } from "../wizard/useOnboarding";
 
 const card = "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
@@ -19,49 +17,9 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: stri
 
 export function DashboardView() {
   const { t } = useI18n();
-  const { me, sys, sysSettings, navigate, tenants, selectedTenantId, summary, cas, certs, targets, audits } = useApp();
+  const { sys, sysSettings, navigate, tenants, selectedTenantId, summary, cas, audits } = useApp();
   const activeTenant = tenants.find((x) => x.id === selectedTenantId);
-  // Mengen, die nur das Onboarding braucht; Fehler (z. B. fehlende Rechte) lassen den Schritt einfach offen.
-  const [counts, setCounts] = useState({ accounts: 0, providers: 0, eab: 0 });
-  useEffect(() => {
-    if (!selectedTenantId) return;
-    const n = (path: string, active?: (x: { revoked?: boolean }) => boolean) =>
-      apiRequest<{ revoked?: boolean }[]>(path)
-        .then((l) => asArray(l).filter(active ?? (() => true)).length)
-        .catch(() => 0);
-    void Promise.all([n("/api/v1/acme/accounts"), n("/api/v1/dns-providers"), n("/api/v1/acme/eab", (x) => !x.revoked)]).then(
-      ([accounts, providers, eab]) => setCounts({ accounts, providers, eab })
-    );
-  }, [selectedTenantId, certs.length, cas.length]);
-
-  type Step = { done: boolean; label: string; tab: TabKey; sub?: string };
-  const deployed = targets.length > 0;
-  const tracks: { title: string; steps: Step[] }[] = [
-    {
-      title: t("dashboard.trackPublic"),
-      steps: [
-        { done: counts.accounts > 0, label: t("dashboard.stepAcmeAccount"), tab: "public_acme", sub: "accounts" },
-        { done: counts.providers > 0, label: t("dashboard.stepDnsProvider"), tab: "public_acme", sub: "dns" },
-        { done: certs.some((c) => c.source_type === "public_acme"), label: t("dashboard.stepOrder"), tab: "public_acme", sub: "order" },
-        { done: deployed, label: t("dashboard.stepDeploy"), tab: "targets" },
-      ],
-    },
-    {
-      title: t("dashboard.trackInternal"),
-      steps: [
-        { done: cas.some((c) => c.ca_type === "root"), label: t("dashboard.stepRoot"), tab: "pki", sub: "setup" },
-        {
-          done: cas.some((c) => c.ca_type !== "root" && c.status === "active"),
-          label: t("dashboard.stepSubCa"),
-          tab: "pki",
-          sub: "setup",
-        },
-        { done: counts.eab > 0, label: t("dashboard.stepClientAccess"), tab: "client_access" },
-        { done: deployed, label: t("dashboard.stepDeploy"), tab: "targets" },
-      ],
-    },
-    { title: t("dashboard.trackSecurity"), steps: [{ done: Boolean(me?.totp_enabled), label: t("dashboard.stepMfa"), tab: "account" }] },
-  ];
+  const { tracks } = useOnboarding();
   const steps = tracks.flatMap((tr) => tr.steps);
   const stepsDone = steps.filter((s) => s.done).length;
 
@@ -134,7 +92,7 @@ export function DashboardView() {
             {tracks.map((tr) => {
               const next = tr.steps.find((s) => !s.done);
               return (
-                <div key={tr.title} className="min-w-0">
+                <div key={tr.id} className="min-w-0">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">{tr.title}</h4>
                   <ol className="space-y-2">
                     {tr.steps.map((s) => (
@@ -152,7 +110,7 @@ export function DashboardView() {
                         </span>
                         {s === next && (
                           <button
-                            onClick={() => navigate(s.tab, s.sub)}
+                            onClick={() => navigate("wizard", `${tr.id}/${tr.steps.indexOf(s)}`)}
                             className="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                           >
                             {t("dashboard.stepOpen")}

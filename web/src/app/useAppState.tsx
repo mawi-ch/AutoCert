@@ -17,9 +17,10 @@ import {
 } from "../api";
 import { TAB_KEYS, type TabKey, type ToastMsg } from "./types";
 
-/** Liest `#/<tab>/<untertab>`; andere Anker (z. B. der Skip-Link `#main`) ändern die Route nicht (null). */
+/** Liest `#/<tab>/<untertab…>`; andere Anker (z. B. der Skip-Link `#main`) ändern die Route nicht (null). */
 function parseHash(): { tab: TabKey; sub: string } | null {
-  const [prefix, tab, sub = ""] = window.location.hash.split("/");
+  const [prefix, tab, ...rest] = window.location.hash.split("/");
+  const sub = rest.join("/");
   if (prefix !== "#") return null;
   return (TAB_KEYS as readonly string[]).includes(tab) ? { tab: tab as TabKey, sub } : { tab: "dashboard", sub: "" };
 }
