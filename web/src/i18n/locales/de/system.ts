@@ -80,4 +80,12 @@ export default {
   acmeDnsResolver: "DNS-Server für dns-01-Prüfungen",
   acmeDnsResolverPlaceholder: "leer = System-Resolver, z. B. 10.0.0.53",
   acmeDnsResolverHelp: "Der interne ACME-Server sucht hier die TXT-Einträge _acme-challenge.<name>. Nötig, wenn interne Zonen nur auf einem bestimmten DNS-Server stehen.",
+  backupDownloadTitle: "Backup herunterladen",
+  backupDownloadHint: "Eine Datei mit allem, was AutoCert zum Wiederherstellen braucht: Zustand, Audit-Kette und Master-Key. Verschlüsselt mit Argon2id und AES-256-GCM.",
+  backupPasswordWarning: "Ohne dieses Passwort ist das Backup wertlos – niemand kann es wiederherstellen. Bewahre es getrennt von der Datei auf (z. B. im Passwort-Manager).",
+  backupPassword: "Backup-Passwort (mind. 12 Zeichen)",
+  backupCurrentPassword: "Dein aktuelles Anmeldepasswort (Bestätigung)",
+  backupDownloadButton: "Backup erstellen und herunterladen",
+  backupDownloaded: "Backup heruntergeladen.",
+  backupRestoreHint: "Wiederherstellen bei gestopptem Server in ein leeres Datenverzeichnis:",
 } as const;

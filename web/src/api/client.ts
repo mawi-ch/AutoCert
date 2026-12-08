@@ -91,13 +91,15 @@ export async function apiRequest<T>(
   return data as T;
 }
 
-export async function downloadAuthorizedFile(path: string, filename: string): Promise<void> {
-  const headers: Record<string, string> = {};
+/** Lädt eine Datei mit Sitzungstoken herunter; mit body als POST (z. B. Backup mit Passwort). */
+export async function downloadAuthorizedFile(path: string, filename: string, body?: unknown): Promise<void> {
+  const headers: Record<string, string> = { "Accept-Language": currentLang() };
   const tok = sessionStorage.getItem("autocert_token") ?? "";
   const tid = sessionStorage.getItem("autocert_tenant") ?? "";
   if (tok) headers["Authorization"] = `Bearer ${tok}`;
   if (tid) headers["X-Tenant-ID"] = tid;
-  const res = await fetch(path, { headers });
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) });
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.error || translate(currentLang(), "common.downloadFailed", { status: res.status }));

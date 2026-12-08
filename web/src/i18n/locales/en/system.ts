@@ -82,6 +82,14 @@ const system: Messages["system"] = {
   acmeDnsResolver: "DNS server for dns-01 checks",
   acmeDnsResolverPlaceholder: "empty = system resolver, e.g. 10.0.0.53",
   acmeDnsResolverHelp: "The internal ACME server looks up the TXT records _acme-challenge.<name> here. Needed when internal zones only exist on a specific DNS server.",
+  backupDownloadTitle: "Download backup",
+  backupDownloadHint: "One file with everything AutoCert needs for a restore: state, audit chain and master key. Encrypted with Argon2id and AES-256-GCM.",
+  backupPasswordWarning: "Without this password the backup is worthless – nobody can restore it. Keep it separate from the file (e.g. in a password manager).",
+  backupPassword: "Backup password (at least 12 characters)",
+  backupCurrentPassword: "Your current sign-in password (confirmation)",
+  backupDownloadButton: "Create and download backup",
+  backupDownloaded: "Backup downloaded.",
+  backupRestoreHint: "Restore with the server stopped, into an empty data directory:",
 };
 
 export default system;

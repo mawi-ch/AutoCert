@@ -88,6 +88,7 @@ var de = map[string]string{
 	"msg.api.not_signed_in":                     "Nicht angemeldet (Bearer-Token fehlt)",
 	"msg.api.session_expired_relogin":           "Sitzung abgelaufen – bitte erneut anmelden",
 	"msg.api.current_password_wrong":            "Aktuelles Passwort ist falsch",
+	"msg.api.backup_password_short":             "Das Backup-Passwort muss mindestens 12 Zeichen lang sein",
 	"msg.api.mfa_disable_password_wrong":        "Aktuelles Passwort zur MFA-Deaktivierung ist falsch",
 	"msg.api.password_changed":                  "Passwort erfolgreich geändert (alle anderen Sitzungen wurden abgemeldet)",
 	"msg.api.ad_bind_ok":                        "Active Directory LDAPS Bind erfolgreich!",

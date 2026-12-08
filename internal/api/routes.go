@@ -98,6 +98,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/system/modules", p.withSession(p.handleGetModules))
 	mux.HandleFunc("POST /api/v1/system/modules", p.withSession(p.handleToggleModules))
 	mux.HandleFunc("POST /api/v1/system/encryption", p.withSession(p.handleToggleDBEncryption))
+	mux.HandleFunc("POST /api/v1/system/backup/download", p.withSession(p.handleBackupDownload))
 	mux.HandleFunc("GET /api/v1/network/firewall-rules", p.withAuth(auth.PermReadTenant, p.handleGetFirewallRules))
 
 	mux.HandleFunc("GET /api/v1/ad/enrollment/config", p.withSession(p.handleGetADEnrollmentConfig))

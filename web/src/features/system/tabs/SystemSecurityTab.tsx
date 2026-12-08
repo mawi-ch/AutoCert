@@ -4,6 +4,7 @@ import { useConfirm } from "../../../components/ConfirmDialog";
 import { apiRequest, asArray, type Tenant, type SchedulerStatusItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { useSystemCtx } from "../SystemContext";
+import { BackupDownloadCard } from "../BackupDownloadCard";
 
 export function SystemSecurityTab() {
   const { t } = useI18n();
@@ -126,6 +127,7 @@ export function SystemSecurityTab() {
           </button>
         </div>
       </div>
+      {sys?.is_superadmin && <BackupDownloadCard />}
     </>
   );
 }

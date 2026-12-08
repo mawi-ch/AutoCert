@@ -144,6 +144,21 @@ func main() {
 		if err := backupExtract(args[1], args[2]); err != nil {
 			fatalf("%v", err)
 		}
+	case "backup-restore":
+		if len(args) < 2 {
+			fatalf("Aufruf: backup-restore <datei.acbk> [datenverzeichnis]")
+		}
+		dataDir := envOr("AUTOCERT_DATA_DIR", "./data")
+		if len(args) > 2 {
+			dataDir = args[2]
+		}
+		pw, err := backupPassword()
+		if err == nil {
+			err = backupRestore(args[1], dataDir, pw)
+		}
+		if err != nil {
+			fatalf("%v", err)
+		}
 	case "audit-verify":
 		call(http.MethodGet, "/api/v1/audit/verify", nil)
 	default:
@@ -168,7 +183,9 @@ Befehle:
   monitoring                          PRTG / Checkmk / Zabbix JSON-Zusammenfassung abrufen
   audit-verify                        Kryptografische SHA-256 Audit-Hashkette verifizieren
   backup-verify <datei.enc>           Backup offline entschlüsseln und prüfen (AUTOCERT_MASTER_KEY_FILE)
-  backup-extract <datei.enc> <out>    Backup entschlüsseln und als JSON ablegen (0600)`)
+  backup-extract <datei.enc> <out>    Backup entschlüsseln und als JSON ablegen (0600)
+  backup-restore <datei.acbk> [dir]   Backup-Download in leeres Datenverzeichnis wiederherstellen (Server gestoppt;
+                                      Passwort aus AUTOCERT_BACKUP_PASSWORD_FILE oder stdin)`)
 }
 
 func envOr(k, def string) string {

@@ -84,6 +84,7 @@
   "Slug:",
   "TLS Client (Agent mTLS)",
   "Code Signing (Authenticode)",
+  "autocert-cli backup-restore autocert-backup.acbk /data",
   "TLS Server",
   "TLS Server + Client (mTLS)",
   "TenantAdmin",

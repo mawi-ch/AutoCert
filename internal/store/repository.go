@@ -239,6 +239,20 @@ func (r *Repository) ExportSnapshot() ([]byte, error) {
 	return json.MarshalIndent(r.state, "", "  ")
 }
 
+// RestoreSnapshot ersetzt den Zustand durch einen Backup-Snapshot und speichert ihn (inkl. Audit-Kette des Loggers).
+// Nur für die Offline-Wiederherstellung in ein leeres Datenverzeichnis gedacht.
+func (r *Repository) RestoreSnapshot(raw []byte) error {
+	loaded := newEmptyState()
+	if err := json.Unmarshal(raw, &loaded); err != nil {
+		return fmt.Errorf("Snapshot nicht lesbar: %w", err)
+	}
+	loaded.ensureMaps()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.state = loaded
+	return r.persistLocked()
+}
+
 func (r *Repository) persistLocked() error {
 	if r.backend != nil {
 		var auditEntries []audit.Entry
