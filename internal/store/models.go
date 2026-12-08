@@ -332,6 +332,8 @@ type SystemRuntimeSettings struct {
 	BruteforceLockoutMinutes int    `json:"bruteforce_lockout_minutes"`
 	BackupScheduleHours      int    `json:"backup_schedule_hours"`
 	BackupRetentionDays      int    `json:"backup_retention_days"`
+	// ACMEDNSResolver: DNS-Server (host[:port]) für dns-01-Prüfungen des internen ACME; leer = System-Resolver.
+	ACMEDNSResolver string `json:"acme_dns_resolver,omitempty"`
 	// RevokeReplacedAfterDays: automatisch ersetzte Zertifikate nach so vielen Tagen sperren (0 = nicht sperren).
 	RevokeReplacedAfterDays int       `json:"revoke_replaced_after_days"`
 	UpdatedAt               time.Time `json:"updated_at"`

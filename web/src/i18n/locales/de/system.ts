@@ -77,4 +77,7 @@ export default {
   encryptionDisabledToast: "Feldverschlüsselung AUSGESCHALTET ({count} Objekte in lesbaren Klartext migriert).",
   revokeReplacedAfterDays: "Ersetzte Zertifikate sperren nach (Tagen)",
   revokeReplacedHelp: "Gilt für automatische Erneuerungen interner Zertifikate. 0 = nicht sperren.",
+  acmeDnsResolver: "DNS-Server für dns-01-Prüfungen",
+  acmeDnsResolverPlaceholder: "leer = System-Resolver, z. B. 10.0.0.53",
+  acmeDnsResolverHelp: "Der interne ACME-Server sucht hier die TXT-Einträge _acme-challenge.<name>. Nötig, wenn interne Zonen nur auf einem bestimmten DNS-Server stehen.",
 } as const;

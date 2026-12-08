@@ -14,6 +14,7 @@ JSON
 
 openssl rand -out tsig.bin 32
 od -An -tx1 tsig.bin | tr -d ' \n' > tsig.hex
+base64 -w0 tsig.bin > tsig.b64
 mkdir -p bind
 cat > bind/named.conf <<CONF
 options { directory "/certs/bind"; listen-on { any; }; listen-on-v6 { none; }; recursion no; allow-query { any; }; pid-file none; };
@@ -29,6 +30,6 @@ client  A   10.77.0.20
 open    A   10.77.0.20
 foreign A   10.77.0.20
 ZONE
-chmod 644 ./*.pem ./*.key ./*.json tsig.hex
+chmod 644 ./*.pem ./*.key ./*.json tsig.hex tsig.b64
 chmod -R a+rwX bind
 echo "init: Test-CA, Pebble-Zertifikat, TSIG und Zone erzeugt"

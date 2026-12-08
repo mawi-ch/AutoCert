@@ -92,6 +92,7 @@ export interface SystemSettingsItem {
   backup_schedule_hours: number;
   backup_retention_days: number;
   revoke_replaced_after_days?: number;
+  acme_dns_resolver?: string;
 }
 
 export interface CAItem {

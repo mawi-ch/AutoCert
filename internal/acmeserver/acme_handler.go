@@ -40,7 +40,9 @@ type Server struct {
 	publicProxyFn func(ctx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error)
 	// fetchHTTP01 liefert den Inhalt von http://<domain>/.well-known/acme-challenge/<token>; in Tests ersetzbar.
 	fetchHTTP01 func(ctx context.Context, domain, token string) (string, error)
-	now         func() time.Time
+	// lookupTXT liefert die TXT-Einträge eines Namens für dns-01; in Tests ersetzbar.
+	lookupTXT func(ctx context.Context, name string) ([]string, error)
+	now       func() time.Time
 
 	mu       sync.Mutex
 	nonces   map[string]time.Time
@@ -75,10 +77,17 @@ type acmeAuthz struct {
 	ID         string
 	OrderID    string
 	Identifier acmeIdentifier
-	Token      string
+	Token      string // http-01
+	DNSToken   string // dns-01 (eigenes Token je Challenge, RFC 8555 §8)
 	Status     string // pending, valid, invalid
+	Tried      string // Challenge-Typ, der geprüft wurde
 	Error      string // Grund bei invalid (RFC 8555 §8: error im Challenge-Objekt)
 }
+
+const (
+	challHTTP01 = "http-01"
+	challDNS01  = "dns-01"
+)
 
 type acmeIdentifier struct {
 	Type  string `json:"type"`
@@ -109,6 +118,7 @@ func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVa
 		pki:         pkiEngine,
 		audit:       auditLog,
 		fetchHTTP01: fetchHTTP01,
+		lookupTXT:   lookupTXTVia(repo),
 		now:         time.Now,
 		nonces:      make(map[string]time.Time),
 		accounts:    make(map[string]*acmeAccountSession),
@@ -434,10 +444,6 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 			writeACMEError(w, http.StatusForbidden, "rejectedIdentifier", fmt.Sprintf("Domain %q ist durch die Richtlinie nicht freigegeben", fqdn))
 			return
 		}
-		if strings.HasPrefix(fqdn, "*.") && !pol.preauth {
-			writeACMEError(w, http.StatusForbidden, "rejectedIdentifier", "Wildcards brauchen ein EAB-Token mit Vorab-Freigabe (http-01 kann sie nicht prüfen)")
-			return
-		}
 	}
 
 	now := s.now().UTC()
@@ -453,12 +459,10 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 	if pol.preauth {
 		authzStatus, order.Status = "valid", "ready"
 	}
-	tokenBytes := make([]byte, 32)
 	s.mu.Lock()
 	s.pruneLocked(now)
 	for _, ident := range body.Identifiers {
-		_, _ = rand.Read(tokenBytes)
-		a := &acmeAuthz{ID: store.NewUUID(), OrderID: order.ID, Identifier: ident, Token: base64.RawURLEncoding.EncodeToString(tokenBytes), Status: authzStatus}
+		a := &acmeAuthz{ID: store.NewUUID(), OrderID: order.ID, Identifier: ident, Token: newToken(), DNSToken: newToken(), Status: authzStatus}
 		s.authzs[a.ID] = a
 		order.AuthzIDs = append(order.AuthzIDs, a.ID)
 	}
@@ -488,6 +492,17 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		return
 	}
 
+	// Challenge-URLs heissen chall/<authz-id>.<typ>; ohne Typ http-01 (ältere URLs).
+	challType := challHTTP01
+	if action == "chall" {
+		if aid, t, ok := strings.Cut(id, "."); ok {
+			id, challType = aid, t
+		}
+		if challType != challHTTP01 && challType != challDNS01 {
+			notFound()
+			return
+		}
+	}
 	s.mu.Lock()
 	var order *acmeOrderSession
 	var az *acmeAuthz
@@ -516,9 +531,13 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		s.mu.Unlock()
 		writeJSON(w, http.StatusOK, out)
 	case "chall":
-		s.validateChallenge(r.Context(), req, order, az)
+		if !offers(az, challType) {
+			writeACMEError(w, http.StatusBadRequest, "malformed", "Challenge-Typ für diese Authz nicht angeboten")
+			return
+		}
+		s.validateChallenge(r.Context(), req, order, az, challType)
 		s.mu.Lock()
-		out := s.challengeJSONLocked(az)
+		out := s.challengeJSONLocked(az, challType)
 		s.mu.Unlock()
 		w.Header().Set("Link", fmt.Sprintf("<%s/authz/%s>;rel=\"up\"", s.base(src.slug), az.ID))
 		writeJSON(w, http.StatusOK, out)
@@ -538,8 +557,8 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 	}
 }
 
-// validateChallenge prüft http-01 (RFC 8555 §8.3) synchron; der Client fragt danach die Authz ab.
-func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *acmeOrderSession, az *acmeAuthz) {
+// validateChallenge prüft http-01 (RFC 8555 §8.3) bzw. dns-01 (§8.4) synchron; der Client fragt danach die Authz ab.
+func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *acmeOrderSession, az *acmeAuthz, challType string) {
 	s.mu.Lock()
 	pending := az.Status == "pending"
 	s.mu.Unlock()
@@ -548,16 +567,29 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	got, err := s.fetchHTTP01(ctx, az.Identifier.Value, az.Token)
 	status, reason := "valid", ""
-	if err != nil {
-		status, reason = "invalid", "http-01 nicht erreichbar: "+err.Error()
-	} else if strings.TrimSpace(got) != az.Token+"."+req.thumbprint {
-		status, reason = "invalid", "http-01 Key-Authorization stimmt nicht"
+	if challType == challDNS01 {
+		sum := sha256.Sum256([]byte(az.DNSToken + "." + req.thumbprint))
+		want := base64.RawURLEncoding.EncodeToString(sum[:])
+		name := "_acme-challenge." + strings.TrimPrefix(az.Identifier.Value, "*.")
+		txts, err := s.lookupTXT(ctx, name)
+		switch {
+		case err != nil:
+			status, reason = "invalid", "dns-01: "+name+" nicht auflösbar: "+err.Error()
+		case !slices.Contains(txts, want):
+			status, reason = "invalid", "dns-01: kein passender TXT-Eintrag unter "+name
+		}
+	} else {
+		got, err := s.fetchHTTP01(ctx, az.Identifier.Value, az.Token)
+		if err != nil {
+			status, reason = "invalid", "http-01 nicht erreichbar: "+err.Error()
+		} else if strings.TrimSpace(got) != az.Token+"."+req.thumbprint {
+			status, reason = "invalid", "http-01 Key-Authorization stimmt nicht"
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	az.Status, az.Error = status, reason
+	az.Status, az.Error, az.Tried = status, reason, challType
 	if status == "invalid" {
 		order.Status = "invalid"
 		return
@@ -570,12 +602,26 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 	order.Status = "ready"
 }
 
+// http01Client folgt Weiterleitungen nur auf http/https an Port 80/443, höchstens 10 (RFC 8555 §8.3).
+var http01Client = &http.Client{
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("zu viele Weiterleitungen")
+		}
+		port := req.URL.Port()
+		if (req.URL.Scheme != "http" && req.URL.Scheme != "https") || (port != "" && port != "80" && port != "443") {
+			return fmt.Errorf("Weiterleitung auf %s nicht erlaubt (nur http/https an Port 80/443)", req.URL.Redacted())
+		}
+		return nil
+	},
+}
+
 func fetchHTTP01(ctx context.Context, domain, token string) (string, error) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+domain+"/.well-known/acme-challenge/"+token, nil)
 	if err != nil {
 		return "", err
 	}
-	resp, err := http.DefaultClient.Do(r)
+	resp, err := http01Client.Do(r)
 	if err != nil {
 		return "", err
 	}
@@ -717,18 +763,40 @@ func (s *Server) authzJSONLocked(a *acmeAuthz) map[string]any {
 		"identifier": ident,
 		"wildcard":   wildcard,
 		"expires":    s.orders[a.OrderID].Expires.Format(time.RFC3339),
-		"challenges": []map[string]any{s.challengeJSONLocked(a)},
+		"challenges": s.challengesJSONLocked(a),
 	}
 }
 
-func (s *Server) challengeJSONLocked(a *acmeAuthz) map[string]any {
-	out := map[string]any{
-		"type":   "http-01",
-		"status": a.Status,
-		"url":    s.base(s.orders[a.OrderID].CASlug) + "/chall/" + a.ID,
-		"token":  a.Token,
+// offers: Wildcards nur per dns-01 (RFC 8555 §7.1.3), sonst http-01 und dns-01.
+func offers(a *acmeAuthz, challType string) bool {
+	return challType == challDNS01 || !strings.HasPrefix(a.Identifier.Value, "*.")
+}
+
+func (s *Server) challengesJSONLocked(a *acmeAuthz) []map[string]any {
+	out := []map[string]any{}
+	for _, t := range []string{challHTTP01, challDNS01} {
+		if offers(a, t) {
+			out = append(out, s.challengeJSONLocked(a, t))
+		}
 	}
-	if a.Error != "" {
+	return out
+}
+
+func (s *Server) challengeJSONLocked(a *acmeAuthz, challType string) map[string]any {
+	status, token := a.Status, a.Token
+	if challType == challDNS01 {
+		token = a.DNSToken
+	}
+	if a.Tried != "" && a.Tried != challType {
+		status = "pending" // der andere Typ wurde geprüft
+	}
+	out := map[string]any{
+		"type":   challType,
+		"status": status,
+		"url":    s.base(s.orders[a.OrderID].CASlug) + "/chall/" + a.ID + "." + challType,
+		"token":  token,
+	}
+	if a.Error != "" && a.Tried == challType {
 		out["error"] = map[string]any{"type": "urn:ietf:params:acme:error:incorrectResponse", "detail": a.Error, "status": http.StatusForbidden}
 	}
 	return out
@@ -869,4 +937,28 @@ func (s *Server) loadAccount(id string) *acmeAccountSession {
 	s.accounts[id] = acc
 	s.mu.Unlock()
 	return acc
+}
+
+func newToken() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// lookupTXTVia fragt TXT-Einträge über den in den Systemeinstellungen gewählten DNS-Server ab
+// (leer = System-Resolver), damit dns-01 auch interne Zonen sieht.
+func lookupTXTVia(repo *store.Repository) func(ctx context.Context, name string) ([]string, error) {
+	return func(ctx context.Context, name string) ([]string, error) {
+		res := net.DefaultResolver
+		if addr := strings.TrimSpace(repo.GetSystemSettings(store.SystemRuntimeSettings{}).ACMEDNSResolver); addr != "" {
+			if _, _, err := net.SplitHostPort(addr); err != nil {
+				addr = net.JoinHostPort(addr, "53")
+			}
+			res = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, network, addr)
+			}}
+		}
+		return res.LookupTXT(ctx, name)
+	}
 }

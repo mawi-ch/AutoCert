@@ -40,6 +40,16 @@ api PUT "/pki/cas/$SUB/acme-access" -d '{"open_access":{"allowed_domains":["open
 check "Intern: Zugang ohne EAB, erlaubte Domain" lego_run /tmp/l3 --server "$DIR" -d open.e2e.test
 refuse "Intern: Zugang ohne EAB, fremde Domain abgelehnt" lego_run /tmp/l4 --server "$DIR" -d foreign.e2e.test
 
+# dns-01 über BIND (lego RFC 2136), Wildcard ohne Vorab-Freigabe
+DEAB=$(api POST /acme/eab -d "{\"sub_ca_id\":\"$SUB\",\"description\":\"dns\",\"allowed_domains\":[\"*.dns.e2e.test\"]}")
+dns01() {
+  DNSUPDATE_NAMESERVER=10.77.0.53:53 DNSUPDATE_TSIG_ALGORITHM=hmac-sha256. DNSUPDATE_TSIG_KEY=autocert-e2e. DNSUPDATE_TSIG_SECRET="$(cat /certs/tsig.b64)" DNSUPDATE_ZONES=e2e.test \
+    lego run --accept-tos --email e2e@e2e.test --key-type EC256 --path /tmp/l7 --server "$DIR" --dns dnsupdate --dns.resolvers 10.77.0.53:53 \
+    --eab --eab.kid "$(echo "$DEAB" | jq -r .kid)" --eab.hmac "$(echo "$DEAB" | jq -r .hmac_key)" -d '*.dns.e2e.test' &&
+    openssl x509 -in "$(find /tmp/l7 -name '*.crt' ! -name '*issuer*' | head -1)" -noout -ext subjectAltName | grep -q 'DNS:\*.dns.e2e.test'
+}
+check "Intern: dns-01 (RFC 2136) -> Wildcard-Zertifikat" dns01
+
 # --- CDP/OCSP/AIA, Sperrung ---
 leaf /tmp/l1 client.e2e.test /tmp/leaf.pem
 fetch_ca() { curl -sf "$PUB/ca/e2e-sub.crt" | openssl x509 -inform DER -out /tmp/sub.pem && curl -sf "$PUB/ca/e2e-root.pem" -o /tmp/root.pem && openssl x509 -in /tmp/root.pem -noout; }

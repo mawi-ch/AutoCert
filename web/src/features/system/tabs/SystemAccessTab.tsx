@@ -343,6 +343,16 @@ export function SystemAccessTab() {
               />
               <span className="block mt-1 font-normal text-slate-500">{t("system.revokeReplacedHelp")}</span>
             </label>
+            <label className="block text-xs font-medium">
+              <span className="block mb-1">{t("system.acmeDnsResolver")}</span>
+              <input
+                value={sysSettings.acme_dns_resolver ?? ""}
+                onChange={(e) => setSysSettings({ ...sysSettings, acme_dns_resolver: e.target.value })}
+                placeholder={t("system.acmeDnsResolverPlaceholder")}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+              <span className="block mt-1 font-normal text-slate-500">{t("system.acmeDnsResolverHelp")}</span>
+            </label>
           </div>
 
           <div className="flex justify-end">

@@ -79,6 +79,9 @@ const system: Messages["system"] = {
   encryptionDisabledToast: "Field encryption DISABLED ({count} objects migrated to readable plaintext).",
   revokeReplacedAfterDays: "Revoke replaced certificates after (days)",
   revokeReplacedHelp: "Applies to automatic renewals of internal certificates. 0 = do not revoke.",
+  acmeDnsResolver: "DNS server for dns-01 checks",
+  acmeDnsResolverPlaceholder: "empty = system resolver, e.g. 10.0.0.53",
+  acmeDnsResolverHelp: "The internal ACME server looks up the TXT records _acme-challenge.<name> here. Needed when internal zones only exist on a specific DNS server.",
 };
 
 export default system;

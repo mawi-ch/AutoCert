@@ -12,6 +12,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -306,8 +307,40 @@ func TestACMEServerFlows(t *testing.T) {
 		if code, _ := c.order("evil.example"); code != http.StatusForbidden {
 			t.Fatalf("fremde Domain akzeptiert: %d", code)
 		}
-		if code, _ := c.order("*.alpha.intern"); code != http.StatusForbidden {
-			t.Fatalf("Wildcard ohne Vorab-Freigabe akzeptiert: %d", code)
+		// Wildcard: nur dns-01; falscher TXT → invalid, richtiger TXT → valid
+		thumbJSON0, _ := json.Marshal(c.jwk())
+		_, thumb0, _ := parseJWK(thumbJSON0)
+		for _, good := range []bool{false, true} {
+			code, wo := c.order("*.alpha.intern")
+			if code != http.StatusCreated || wo["status"] != "pending" {
+				t.Fatalf("Wildcard-Order: %d %v", code, wo)
+			}
+			_, waz := c.post(wo["authorizations"].([]any)[0].(string), nil)
+			chs := waz["challenges"].([]any)
+			wch := chs[0].(map[string]any)
+			if len(chs) != 1 || wch["type"] != "dns-01" || waz["wildcard"] != true {
+				t.Fatalf("Wildcard muss genau dns-01 anbieten: %v", waz)
+			}
+			sum := sha256.Sum256([]byte(wch["token"].(string) + "." + thumb0))
+			txt := base64.RawURLEncoding.EncodeToString(sum[:])
+			if !good {
+				txt = "falsch"
+			}
+			s.lookupTXT = func(_ context.Context, name string) ([]string, error) {
+				if name != "_acme-challenge.alpha.intern" {
+					return nil, fmt.Errorf("unerwarteter Name %s", name)
+				}
+				return []string{"anderes", txt}, nil
+			}
+			_, res := c.post(wch["url"].(string), map[string]any{})
+			if want := map[bool]string{false: "invalid", true: "valid"}[good]; res["status"] != want {
+				t.Fatalf("dns-01 (gut=%v): %v", good, res)
+			}
+			if good {
+				if code, fo := c.finalize(wo, "*.alpha.intern"); code != http.StatusOK || fo["status"] != "valid" {
+					t.Fatalf("Finalize Wildcard: %d %v", code, fo)
+				}
+			}
 		}
 		code, o := c.order("app.alpha.intern")
 		if code != http.StatusCreated || o["status"] != "pending" {
