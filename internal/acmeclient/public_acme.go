@@ -282,6 +282,29 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		nonce = nNonce
 	}
 
+	// RFC 8555 §7.5.1: Die CA prüft asynchron – erst finalisieren, wenn die Order "ready" ist.
+	for i := 0; orderResp.Status != "ready"; i++ {
+		if orderResp.Status == "invalid" {
+			return nil, errors.New("ACME-Order ungültig: die CA konnte die DNS-01-Challenge nicht bestätigen (TXT-Eintrag, CNAME-Delegation, Propagation prüfen)")
+		}
+		if i >= 30 {
+			return nil, fmt.Errorf("ACME-Order nach 60 s noch nicht bereit (Status %s)", orderResp.Status)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+		pollRaw, _, nNonce, pErr := m.signedPost(ctx, orderURL, nonce, accPriv, kidURL, nil)
+		if pErr != nil {
+			return nil, pErr
+		}
+		nonce = nNonce
+		if err := json.Unmarshal(pollRaw, &orderResp); err != nil {
+			return nil, err
+		}
+	}
+
 	// 6. CSR des Clients übernehmen oder Schlüsselpaar & CSR erzeugen, dann Order finalisieren
 	var certKeyPEM, csrDER []byte
 	if clientCSR != nil {
