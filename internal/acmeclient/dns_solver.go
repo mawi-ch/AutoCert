@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -106,11 +107,35 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 	}
 }
 
+// recordIDs merkt sich die Record-ID je TXT (Name + Wert): Eine Order mit mehreren Namen legt mehrere Records an,
+// und jeder muss beim Aufräumen wieder gelöscht werden.
+type recordIDs struct {
+	mu  sync.Mutex
+	ids map[string]string
+}
+
+func (r *recordIDs) put(fqdn, value, id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ids == nil {
+		r.ids = map[string]string{}
+	}
+	r.ids[fqdn+"|"+value] = id
+}
+
+func (r *recordIDs) take(fqdn, value string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id := r.ids[fqdn+"|"+value]
+	delete(r.ids, fqdn+"|"+value)
+	return id
+}
+
 // --- 1. Cloudflare DNS v4 Solver ---
 type cloudflareSolver struct {
 	APIToken string `json:"api_token"`
 	ZoneID   string `json:"zone_id"`
-	recID    string
+	recIDs   recordIDs
 }
 
 func (c *cloudflareSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
@@ -141,15 +166,16 @@ func (c *cloudflareSolver) PresentTXT(ctx context.Context, fqdn, txtValue string
 		} `json:"result"`
 	}
 	_ = json.NewDecoder(resp.Body).Decode(&out)
-	c.recID = out.Result.ID
+	c.recIDs.put(fqdn, txtValue, out.Result.ID)
 	return nil
 }
 
-func (c *cloudflareSolver) CleanUpTXT(ctx context.Context, fqdn, _ string) error {
-	if c.recID == "" {
+func (c *cloudflareSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) error {
+	recID := c.recIDs.take(fqdn, txtValue)
+	if recID == "" {
 		return nil
 	}
-	url := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", c.ZoneID, c.recID)
+	url := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", c.ZoneID, recID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
 	if err != nil {
 		return err
@@ -168,7 +194,7 @@ type hetznerSolver struct {
 	APIToken string `json:"api_token"`
 	ZoneID   string `json:"zone_id"`
 	ZoneName string `json:"zone_name"`
-	recID    string
+	recIDs   recordIDs
 }
 
 func (h *hetznerSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
@@ -200,15 +226,16 @@ func (h *hetznerSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) e
 		} `json:"record"`
 	}
 	_ = json.NewDecoder(resp.Body).Decode(&out)
-	h.recID = out.Record.ID
+	h.recIDs.put(fqdn, txtValue, out.Record.ID)
 	return nil
 }
 
-func (h *hetznerSolver) CleanUpTXT(ctx context.Context, _, _ string) error {
-	if h.recID == "" {
+func (h *hetznerSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) error {
+	recID := h.recIDs.take(fqdn, txtValue)
+	if recID == "" {
 		return nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, "https://dns.hetzner.com/api/v1/records/"+h.recID, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, "https://dns.hetzner.com/api/v1/records/"+recID, nil)
 	if err != nil {
 		return err
 	}
@@ -503,7 +530,7 @@ func (w *webhookDNSSolver) call(ctx context.Context, targetURL, fqdn, txtValue s
 type infomaniakSolver struct {
 	APIToken string `json:"api_token"`
 	ZoneName string `json:"zone_name"`
-	recID    string
+	recIDs   recordIDs
 }
 
 func (ik *infomaniakSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
@@ -540,16 +567,17 @@ func (ik *infomaniakSolver) PresentTXT(ctx context.Context, fqdn, txtValue strin
 		} `json:"data"`
 	}
 	_ = json.NewDecoder(resp.Body).Decode(&out)
-	ik.recID = out.Data.ID
+	ik.recIDs.put(fqdn, txtValue, out.Data.ID)
 	return nil
 }
 
-func (ik *infomaniakSolver) CleanUpTXT(ctx context.Context, _, _ string) error {
-	if ik.recID == "" {
+func (ik *infomaniakSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) error {
+	recID := ik.recIDs.take(fqdn, txtValue)
+	if recID == "" {
 		return nil
 	}
 	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(ik.ZoneName)), ".")
-	u := fmt.Sprintf("https://api.infomaniak.com/2/zones/%s/records/%s", zone, ik.recID)
+	u := fmt.Sprintf("https://api.infomaniak.com/2/zones/%s/records/%s", zone, recID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u, nil)
 	if err != nil {
 		return err
@@ -570,7 +598,7 @@ type exoscaleSolver struct {
 	APISecret    string `json:"api_secret"`
 	DomainID     string `json:"domain_id"`
 	ZoneEndpoint string `json:"zone_endpoint"`
-	recID        string
+	recIDs       recordIDs
 }
 
 func (ex *exoscaleSolver) endpoint() string {
@@ -598,15 +626,16 @@ func (ex *exoscaleSolver) PresentTXT(ctx context.Context, fqdn, txtValue string)
 		} `json:"reference"`
 	}
 	_ = json.Unmarshal(respBody, &out)
-	ex.recID = out.Reference.ID
+	ex.recIDs.put(fqdn, txtValue, out.Reference.ID)
 	return nil
 }
 
-func (ex *exoscaleSolver) CleanUpTXT(ctx context.Context, _, _ string) error {
-	if ex.recID == "" {
+func (ex *exoscaleSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) error {
+	recID := ex.recIDs.take(fqdn, txtValue)
+	if recID == "" {
 		return nil
 	}
-	path := fmt.Sprintf("/v2/dns-domain/%s/record/%s", ex.DomainID, ex.recID)
+	path := fmt.Sprintf("/v2/dns-domain/%s/record/%s", ex.DomainID, recID)
 	_, _ = ex.doSignedV2(ctx, http.MethodDelete, path, nil)
 	return nil
 }
