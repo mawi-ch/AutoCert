@@ -197,6 +197,7 @@ func runServer(ctx context.Context) {
 	deployEngine.Register(&connectors.SSHWebserverConnector{ServerKind: "ssh_nginx"})
 	deployEngine.Register(&connectors.SSHWebserverConnector{ServerKind: "ssh_apache"})
 	deployEngine.Register(&connectors.WinRMJEAConnector{})
+	deployEngine.Register(&connectors.WinRMConnector{})
 	deployEngine.Register(&connectors.CloudWebhookConnector{})
 	deployEngine.Register(&connectors.ProxmoxConnector{Kind: "proxmox_ve"})
 	deployEngine.Register(&connectors.ProxmoxConnector{Kind: "proxmox_pbs"})

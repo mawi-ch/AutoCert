@@ -50,8 +50,26 @@
 ---
 
 
+### Windows Server ohne Agent (`winrm`)
+Installiert das Zertifikat über WinRM (WS-Management über HTTPS, Port 5986) direkt vom AutoCert-Server aus – ohne Software auf dem Windows-Server. Übertragen wird ein PFX mit Einmalpasswort; der private Schlüssel liegt nie als Klartext-Datei auf dem Server, die Temp-Datei wird nach dem Import gelöscht. Danach bindet AutoCert das Zertifikat je nach Auswahl an eine IIS-Website oder an RDP, oder importiert es nur in `LocalMachine\My`.
+
+**Vorbereitung auf dem Windows-Server (einmalig, PowerShell als Administrator):**
+```powershell
+winrm quickconfig -transport:https    # HTTPS-Listener mit dem Maschinenzertifikat
+New-NetFirewallRule -DisplayName "WinRM HTTPS" -Direction Inbound -Protocol TCP -LocalPort 5986 -Action Allow
+```
+Ohne Maschinenzertifikat kann ein selbstsigniertes dienen (`New-SelfSignedCertificate -DnsName <fqdn> -CertStoreLocation Cert:\LocalMachine\My`, dann `winrm create winrm/config/Listener?Address=*+Transport=HTTPS '@{Hostname="<fqdn>";CertificateThumbprint="<thumbprint>"}'`). Dann im Zielsystem den **SHA-256-Fingerabdruck** dieses Zertifikats eintragen (`certutil -store My <thumbprint>` zeigt ihn als „Zertifikathash(sha256)“); AutoCert prüft die Verbindung dann gegen genau dieses Zertifikat.
+
+**In AutoCert:** Verteilung › Zielsysteme › Kategorie „Windows/Linux“ › „Windows Server per WinRM (ohne Agent)“. Zugangsdaten: ein Konto mit lokalen Administratorrechten auf dem Server (Domänenkonto `FIRMA\benutzer` bzw. `benutzer@firma.ch` oder lokales Konto). Die Anmeldung erfolgt per NTLM innerhalb von HTTPS; Basic-Anmeldung wird nie verwendet. Liegt der Server in einem anderen Netz, führt ein Site-Relay-Agent die Verbindung aus.
+
+**Agent oder WinRM?**
+- **Agent:** keine gespeicherten Zugangsdaten, keine eingehenden Ports auf dem Server, unterstützt zusätzlich Exchange, NPS und Domain Controller. Empfohlen für Tier-0-Systeme.
+- **WinRM:** keine Installation, aber AutoCert speichert (verschlüsselt) ein Konto mit Administratorrechten und braucht Port 5986 zum Server.
+
+---
+
 ### Weitere Konnektoren
-Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMaster, Sophos SFOS, Synology DSM, F5 BIG-IP, WinRM-JEA sowie eine signierte Cloud-/Webhook-Schnittstelle stehen als geführte Vorlagen bereit; die benötigten Felder zeigt das WebGUI an.
+Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMaster, Sophos SFOS, Synology DSM, F5 BIG-IP sowie eine signierte Cloud-/Webhook-Schnittstelle stehen als geführte Vorlagen bereit; die benötigten Felder zeigt das WebGUI an.
 
 ---
 

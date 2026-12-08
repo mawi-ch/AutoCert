@@ -79,7 +79,7 @@ func main() {
 		"netscaler":     &connectors.NetScalerConnector{},
 		"ssh_nginx":     &connectors.SSHWebserverConnector{ServerKind: "ssh_nginx"},
 		"ssh_apache":    &connectors.SSHWebserverConnector{ServerKind: "ssh_apache"},
-		"winrm_jea":     &connectors.WinRMJEAConnector{},
+		"winrm":         &connectors.WinRMConnector{},
 		"cloud_webhook": &connectors.CloudWebhookConnector{},
 	}
 

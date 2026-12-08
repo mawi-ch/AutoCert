@@ -396,8 +396,12 @@ func extractTargetHostPort(connectorType string, rawCfg json.RawMessage) (dest, 
 			}
 			return h, p + "/TCP (SSH)"
 		}
-		if connectorType == "winrm_jea" {
-			return h, "5986/TCP (WinRM HTTPS)"
+		if connectorType == "winrm" || connectorType == "winrm_jea" {
+			p := "5986"
+			if pNum, okP := m["port"].(float64); okP && pNum > 0 {
+				p = fmt.Sprintf("%d", int(pNum))
+			}
+			return h, p + "/TCP (WinRM HTTPS)"
 		}
 		return h, "443/TCP"
 	}

@@ -245,6 +245,32 @@ export function TargetsTab() {
                       />
                       {f.label}
                     </label>
+                  ) : f.input_type === "select" ? (
+                    <>
+                      <label
+                        htmlFor={`cfg-${f.key}`}
+                        className="block text-xs font-medium mb-1"
+                      >
+                        {f.label} {f.required ? "*" : ""}
+                      </label>
+                      <select
+                        id={`cfg-${f.key}`}
+                        value={String(cfgValues[f.key] ?? "")}
+                        onChange={(e) =>
+                          setCfgValues({
+                            ...cfgValues,
+                            [f.key]: e.target.value,
+                          })
+                        }
+                        className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      >
+                        {f.options?.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </>
                   ) : (
                     <>
                       <label className="block text-xs font-medium mb-1">

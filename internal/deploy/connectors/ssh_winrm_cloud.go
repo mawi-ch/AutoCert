@@ -155,46 +155,21 @@ fi
 }
 
 // =============================================================================
-// WinRM (JEA) Konnektor für optionale agentenlose Windows-Member-Server
+// WinRM (JEA) – ersetzt durch WinRMConnector ("winrm")
 // =============================================================================
 
+// WinRMJEAConnector bleibt registriert, damit bestehende Zielsysteme eine klare Meldung erhalten:
+// die frühere Variante übergab nur den Fingerabdruck und konnte nie ein Zertifikat installieren.
 type WinRMJEAConnector struct{}
+
+var errWinRMJEAReplaced = errors.New("der Typ winrm_jea wird nicht mehr unterstützt – bitte das Zielsystem mit der Vorlage „Windows Server per WinRM (ohne Agent)“ neu anlegen")
 
 func (w *WinRMJEAConnector) Type() string { return "winrm_jea" }
 
-func (w *WinRMJEAConnector) ValidateConfig(raw json.RawMessage) error {
-	var cfg struct {
-		Host        string `json:"host"`
-		JEAEndpoint string `json:"jea_endpoint"`
-	}
-	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.Host == "" {
-		return errors.New("winrm_jea erfordert host")
-	}
-	return nil
-}
+func (w *WinRMJEAConnector) ValidateConfig(json.RawMessage) error { return errWinRMJEAReplaced }
 
-func (w *WinRMJEAConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage, _ json.RawMessage) (*deploy.DeployResult, error) {
-	var cfg struct {
-		Host        string `json:"host"`
-		JEAEndpoint string `json:"jea_endpoint"`
-		IISSiteName string `json:"iis_site_name"`
-	}
-	_ = json.Unmarshal(rawCfg, &cfg)
-	if cfg.JEAEndpoint == "" {
-		cfg.JEAEndpoint = "AutoCertJEA"
-	}
-	ps := fmt.Sprintf("Invoke-Command -ComputerName '%s' -UseSSL -ConfigurationName '%s' -ScriptBlock { Install-AutoCertBundle -Site '%s' -Thumbprint '%s' }",
-		sanitizePS(cfg.Host), sanitizePS(cfg.JEAEndpoint), sanitizePS(cfg.IISSiteName), sanitizePS(bundle.ThumbprintSHA1))
-	cmd := exec.CommandContext(ctx, "pwsh", "-NoProfile", "-NonInteractive", "-Command", ps)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("winrm_jea fehler: %w (%s)", err, string(out))
-	}
-	return &deploy.DeployResult{
-		ObjectName: cfg.Host + ":" + cfg.JEAEndpoint,
-		Message:    "Zertifikat über eingeschränkten WinRM-JEA-Endpunkt installiert",
-		DeployedAt: time.Now().UTC(),
-	}, nil
+func (w *WinRMJEAConnector) Deploy(context.Context, deploy.CertBundle, json.RawMessage, json.RawMessage) (*deploy.DeployResult, error) {
+	return nil, errWinRMJEAReplaced
 }
 
 // =============================================================================
@@ -268,8 +243,4 @@ func (c *CloudWebhookConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 		Message:    "Cloud-/Webhook-Zertifikatsimport erfolgreich ausgeführt",
 		DeployedAt: time.Now().UTC(),
 	}, nil
-}
-
-func sanitizePS(s string) string {
-	return strings.ReplaceAll(s, "'", "''")
 }

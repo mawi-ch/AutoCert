@@ -45,8 +45,26 @@
 - Transfers certificate & key atomically with file mode `0600`, checks beforehand with `sudo nginx -t` or `sudo apachectl configtest` and automatically rolls back to the previous certificate if the configuration is faulty!
 - **Configuration:** `{"host": "10.0.20.15", "port": 22, "user": "autocert", "fullchain_path": "/etc/nginx/ssl/fullchain.pem", "privkey_path": "/etc/nginx/ssl/privkey.pem"}`
 
+### Windows Server without agent (`winrm`)
+Installs the certificate via WinRM (WS-Management over HTTPS, port 5986) directly from the AutoCert server – no software on the Windows server. A PFX with a one-time password is transferred; the private key never lands on the server as a plaintext file, and the temporary file is deleted after import. AutoCert then binds the certificate to an IIS site or to RDP, or only imports it into `LocalMachine\My`.
+
+**Preparing the Windows server (once, PowerShell as administrator):**
+```powershell
+winrm quickconfig -transport:https    # HTTPS listener using the machine certificate
+New-NetFirewallRule -DisplayName "WinRM HTTPS" -Direction Inbound -Protocol TCP -LocalPort 5986 -Action Allow
+```
+Without a machine certificate a self-signed one works (`New-SelfSignedCertificate -DnsName <fqdn> -CertStoreLocation Cert:\LocalMachine\My`, then `winrm create winrm/config/Listener?Address=*+Transport=HTTPS '@{Hostname="<fqdn>";CertificateThumbprint="<thumbprint>"}'`). Enter that certificate's **SHA-256 fingerprint** in the target (`certutil -store My <thumbprint>` shows it as "Cert Hash(sha256)"); AutoCert then accepts exactly this certificate.
+
+**In AutoCert:** Distribution › Targets › category "Windows/Linux" › "Windows Server per WinRM (ohne Agent)". Credentials: an account with local administrator rights on the server (domain account `COMPANY\user` or `user@company.com`, or a local account). Sign-in uses NTLM inside HTTPS; Basic authentication is never used. If the server is in another network, a site-relay agent makes the connection.
+
+**Agent or WinRM?**
+- **Agent:** no stored credentials, no inbound ports on the server, additionally supports Exchange, NPS and domain controllers. Recommended for tier-0 systems.
+- **WinRM:** nothing to install, but AutoCert stores (encrypted) an account with administrator rights and needs port 5986 to the server.
+
+---
+
 ### Further Connectors
-Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMaster, Sophos SFOS, Synology DSM, F5 BIG-IP, WinRM-JEA and a signed cloud/webhook interface are available as guided templates; the required fields are listed in the web UI.
+Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMaster, Sophos SFOS, Synology DSM, F5 BIG-IP and a signed cloud/webhook interface are available as guided templates; the required fields are listed in the web UI.
 
 ---
 

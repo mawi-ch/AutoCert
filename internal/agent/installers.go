@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/deploy/winps"
 )
 
 // LocalInstaller führt privilegierte Zertifikatsinstallationen LOKAL auf Windows- und Linux-Servern aus
@@ -56,7 +57,11 @@ func (li *LocalInstaller) installWindowsDomainController(ctx context.Context, bu
 	}
 	_ = json.Unmarshal(rawCfg, &cfg)
 
-	script := buildWinCertImportPrelude(bundle) + fmt.Sprintf(`
+	prelude, err := buildWinCertImportPrelude(bundle)
+	if err != nil {
+		return nil, err
+	}
+	script := prelude + fmt.Sprintf(`
 if ($%t) {
     $ntdsStore = New-Object System.Security.Cryptography.X509Certificates.X509Store("MY", "LocalMachine")
     $ntdsStore.Open("ReadWrite")
@@ -91,7 +96,11 @@ func (li *LocalInstaller) installMicrosoftExchange(ctx context.Context, bundle d
 		cfg.Services = "SMTP,IIS"
 	}
 
-	script := buildWinCertImportPrelude(bundle) + fmt.Sprintf(`
+	prelude, err := buildWinCertImportPrelude(bundle)
+	if err != nil {
+		return nil, err
+	}
+	script := prelude + fmt.Sprintf(`
 Add-PSSnapin Microsoft.Exchange.Management.PowerShell.SnapIn -ErrorAction SilentlyContinue
 Enable-ExchangeCertificate -Thumbprint $importedCert.Thumbprint -Services %s -Force -Confirm:$false
 Write-Output ("EXCHANGE_OK:" + $importedCert.Thumbprint)
@@ -115,7 +124,11 @@ func (li *LocalInstaller) installWindowsNPS(ctx context.Context, bundle deploy.C
 	}
 	_ = json.Unmarshal(rawCfg, &cfg)
 
-	script := buildWinCertImportPrelude(bundle) + fmt.Sprintf(`
+	prelude, err := buildWinCertImportPrelude(bundle)
+	if err != nil {
+		return nil, err
+	}
+	script := prelude + fmt.Sprintf(`
 $exportXml = Join-Path $env:TEMP ("autocert_nps_" + [guid]::NewGuid().ToString() + ".xml")
 netsh nps export filename="$exportXml" exportPSK=YES | Out-Null
 [string]$xmlText = Get-Content -Raw -Path $exportXml
@@ -149,28 +162,12 @@ func (li *LocalInstaller) installWindowsRDS(ctx context.Context, bundle deploy.C
 		ConnectionBroker string   `json:"connection_broker"`
 	}
 	_ = json.Unmarshal(rawCfg, &cfg)
-	if len(cfg.Roles) == 0 {
-		cfg.Roles = []string{"RDSessionHost"}
-	}
 
-	var roleCmds strings.Builder
-	for _, role := range cfg.Roles {
-		switch role {
-		case "RDSessionHost":
-			roleCmds.WriteString(`
-$ts = Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'"
-Set-CimInstance -InputObject $ts -Property @{SSLCertificateSHA1Hash=$importedCert.Thumbprint}
-`)
-		case "RDGateway", "RDWebAccess", "RDPublishing", "RDRedirector":
-			cb := sanitizeHexOrFQDN(cfg.ConnectionBroker)
-			roleCmds.WriteString(fmt.Sprintf(`
-Import-Module RemoteDesktop
-Set-RDCertificate -Role %s -Thumbprint $importedCert.Thumbprint -ConnectionBroker '%s' -Force
-`, role, cb))
-		}
+	prelude, err := buildWinCertImportPrelude(bundle)
+	if err != nil {
+		return nil, err
 	}
-
-	script := buildWinCertImportPrelude(bundle) + roleCmds.String() + `Write-Output ("RDS_OK:" + $importedCert.Thumbprint)`
+	script := prelude + winps.RDSRoles(cfg.Roles, cfg.ConnectionBroker) + `Write-Output ("RDS_OK:" + $importedCert.Thumbprint)`
 	out, err := runPowerShell(ctx, script)
 	if err != nil {
 		return nil, err
@@ -190,25 +187,11 @@ func (li *LocalInstaller) installWindowsIIS(ctx context.Context, bundle deploy.C
 		Port       int    `json:"port"`
 	}
 	_ = json.Unmarshal(rawCfg, &cfg)
-	if cfg.SiteName == "" {
-		cfg.SiteName = "Default Web Site"
+	prelude, err := buildWinCertImportPrelude(bundle)
+	if err != nil {
+		return nil, err
 	}
-	if cfg.Port == 0 {
-		cfg.Port = 443
-	}
-
-	script := buildWinCertImportPrelude(bundle) + fmt.Sprintf(`
-Import-Module WebAdministration
-$binding = Get-WebBinding -Name '%s' -Protocol "https" -Port %d -HostHeader '%s' -ErrorAction SilentlyContinue
-if (-not $binding) {
-    New-WebBinding -Name '%s' -Protocol "https" -Port %d -HostHeader '%s' -SslFlags 1 | Out-Null
-    $binding = Get-WebBinding -Name '%s' -Protocol "https" -Port %d -HostHeader '%s'
-}
-$binding.AddSslCertificate($importedCert.Thumbprint, "my")
-Write-Output ("IIS_OK:" + $importedCert.Thumbprint)
-`, sanitizeHexOrFQDN(cfg.SiteName), cfg.Port, sanitizeHexOrFQDN(cfg.HostHeader),
-		sanitizeHexOrFQDN(cfg.SiteName), cfg.Port, sanitizeHexOrFQDN(cfg.HostHeader),
-		sanitizeHexOrFQDN(cfg.SiteName), cfg.Port, sanitizeHexOrFQDN(cfg.HostHeader))
+	script := prelude + winps.IISBinding(cfg.SiteName, cfg.HostHeader, cfg.Port) + `Write-Output ("IIS_OK:" + $importedCert.Thumbprint)`
 
 	out, err := runPowerShell(ctx, script)
 	if err != nil {
@@ -260,23 +243,14 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 	}, nil
 }
 
-// buildWinCertImportPrelude importiert PEM-Zertifikat + Private Key via .NET X509Certificate2::CreateFromPem direkt
-// im Speicher in Cert:\LocalMachine\My (ohne ungeschützte Klartext-Keydateien auf der Festplatte!).
-func buildWinCertImportPrelude(bundle deploy.CertBundle) string {
-	certB64 := base64.StdEncoding.EncodeToString([]byte(bundle.FullChainPEM))
-	keyB64 := base64.StdEncoding.EncodeToString([]byte(bundle.PrivateKeyPEM))
-	return fmt.Sprintf(`$ErrorActionPreference = "Stop"
-$certPem = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("%s"))
-$keyPem  = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("%s"))
-$ephemeral = [System.Security.Cryptography.X509Certificates.X509Certificate2]::CreateFromPem($certPem, $keyPem)
-$pfxBytes = $ephemeral.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx)
-$flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::MachineKeySet -bor [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::PersistKeySet -bor [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable
-$importedCert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxBytes, "", $flags)
-$store = New-Object System.Security.Cryptography.X509Certificates.X509Store("My", "LocalMachine")
-$store.Open("ReadWrite")
-$store.Add($importedCert)
-$store.Close()
-`, certB64, keyB64)
+// buildWinCertImportPrelude importiert Zertifikat und Schlüssel im Speicher (ohne Klartext-Schlüsseldatei)
+// nach LocalMachine\My; danach steht das Zertifikat in $importedCert.
+func buildWinCertImportPrelude(bundle deploy.CertBundle) (string, error) {
+	pfx, pw, err := winps.PFX(bundle.CertPEM, bundle.ChainPEM, bundle.PrivateKeyPEM)
+	if err != nil {
+		return "", err
+	}
+	return "$pfxB64 = " + winps.Quote(base64.StdEncoding.EncodeToString(pfx)) + "\n$pfxPw = " + winps.Quote(pw) + "\n" + winps.ImportScript, nil
 }
 
 func runPowerShell(ctx context.Context, script string) (string, error) {
@@ -313,8 +287,4 @@ func sanitizeHex(s string) string {
 		}
 	}
 	return string(clean)
-}
-
-func sanitizeHexOrFQDN(s string) string {
-	return strings.ReplaceAll(s, "'", "")
 }

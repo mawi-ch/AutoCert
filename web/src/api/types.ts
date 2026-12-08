@@ -172,11 +172,12 @@ export interface TargetItem {
 export interface TargetFieldSpec {
   key: string;
   label: string;
-  input_type: "text" | "password" | "number" | "checkbox" | "textarea";
+  input_type: "text" | "password" | "number" | "checkbox" | "textarea" | "select";
   required: boolean;
   default_val?: string | number | boolean;
   placeholder?: string;
   hint?: string;
+  options?: { value: string; label: string }[];
 }
 
 export interface TargetTemplate {

@@ -10,11 +10,18 @@ import (
 type targetFieldSpec struct {
 	Key         string `json:"key"`
 	Label       string `json:"label"`
-	InputType   string `json:"input_type"` // text, password, number, checkbox, textarea
+	InputType   string `json:"input_type"` // text, password, number, checkbox, textarea, select
 	Required    bool   `json:"required"`
 	DefaultVal  any    `json:"default_val,omitempty"`
 	Placeholder string `json:"placeholder,omitempty"`
 	Hint        string `json:"hint,omitempty"`
+	// Options gilt nur für input_type "select".
+	Options []targetFieldOption `json:"options,omitempty"`
+}
+
+type targetFieldOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
 type targetTemplate struct {
@@ -138,20 +145,6 @@ func buildTargetTemplates() []targetTemplate {
 			CredentialFields: []targetFieldSpec{
 				{Key: "private_key_pem", Label: "SSH Private Key (PEM / OpenSSH)", InputType: "textarea", Required: true, Placeholder: "-----BEGIN OPENSSH PRIVATE KEY-----"},
 			},
-		},
-		{
-			Type:              "winrm_jea",
-			Name:              "Windows Server via WinRM JEA (Agentless)",
-			Category:          "webserver_cloud",
-			DefaultMode:       "direct",
-			SupportsSiteRelay: true,
-			Description:       "Nutzt einen eingeschränkten WinRM Just-Enough-Administration (JEA) Endpunkt ohne volle Domain-Admin-Rechte.",
-			ConfigFields: []targetFieldSpec{
-				{Key: "host", Label: "Windows Server FQDN", InputType: "text", Required: true, Placeholder: "iis01.firma.intern"},
-				{Key: "jea_endpoint", Label: "JEA Configuration Name", InputType: "text", DefaultVal: "AutoCertJEA"},
-				{Key: "iis_site_name", Label: "IIS Site Name", InputType: "text", DefaultVal: "Default Web Site"},
-			},
-			CredentialFields: []targetFieldSpec{},
 		},
 		{
 			Type:              "cloud_webhook",
@@ -336,6 +329,33 @@ func buildTargetTemplates() []targetTemplate {
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "private_key_pem", Label: "SSH Private Key (PEM / OpenSSH)", InputType: "textarea", Required: true},
+			},
+		},
+		{
+			Type:              "winrm",
+			Name:              "Windows Server per WinRM (ohne Agent)",
+			Category:          "agent_local",
+			DefaultMode:       "direct",
+			SupportsSiteRelay: true,
+			Description:       "Installiert das Zertifikat ohne Agent über WinRM (HTTPS, Port 5986) und bindet es optional an IIS oder RDP. Auf dem Server einmalig: winrm quickconfig -transport:https.",
+			ConfigFields: []targetFieldSpec{
+				{Key: "host", Label: "Windows-Server (FQDN oder IP)", InputType: "text", Required: true, Placeholder: "iis01.firma.intern"},
+				{Key: "port", Label: "WinRM-Port (HTTPS)", InputType: "number", DefaultVal: 5986},
+				{Key: "cert_sha256", Label: "Fingerabdruck des WinRM-Zertifikats (SHA-256, optional)", InputType: "text", Placeholder: "z. B. 3F9A…",
+					Hint: "Nur nötig, wenn das WinRM-Zertifikat selbstsigniert ist. Auf dem Server: certutil -store My <Thumbprint> zeigt „Zertifikathash(sha256)“."},
+				{Key: "role", Label: "Verwendung", InputType: "select", DefaultVal: "iis", Options: []targetFieldOption{
+					{Value: "iis", Label: "IIS-Website (HTTPS-Bindung)"},
+					{Value: "rdp", Label: "Remotedesktop (RDP)"},
+					{Value: "store", Label: "Nur in den Zertifikatsspeicher importieren"},
+				}},
+				{Key: "iis_site", Label: "IIS-Site (bei IIS)", InputType: "text", DefaultVal: "Default Web Site"},
+				{Key: "host_header", Label: "Host-Header (SNI, optional)", InputType: "text", Placeholder: "app.firma.intern"},
+				{Key: "iis_port", Label: "HTTPS-Port der Website", InputType: "number", DefaultVal: 443},
+			},
+			CredentialFields: []targetFieldSpec{
+				{Key: "username", Label: "Benutzer", InputType: "text", Required: true, Placeholder: "FIRMA\\svc-autocert",
+					Hint: "Domänenkonto (FIRMA\\benutzer oder benutzer@firma.ch) oder lokales Konto mit Administratorrechten auf dem Server. Anmeldung per NTLM über HTTPS."},
+				{Key: "password", Label: "Passwort", InputType: "password", Required: true},
 			},
 		},
 		{
