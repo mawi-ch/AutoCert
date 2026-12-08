@@ -37,6 +37,8 @@ var de = map[string]string{
 	"msg.api.listener_acl_invalid":              "Ungültige Listener IP-ACL: %s",
 	"msg.api.invalid_json":                      "Ungültiges JSON-Format",
 	"msg.api.cert_metadata_too_long":            "Verantwortlich höchstens 200, Notiz höchstens 2000 Zeichen",
+	"msg.api.alert_channel_not_configured":      "Kanal ist nicht eingerichtet – zuerst speichern",
+	"msg.api.alert_test_failed":                 "Test fehlgeschlagen: %s",
 	"msg.api.crl_urls_invalid":                  "CRL-URLs: höchstens 10 absolute http(s)-URLs mit Host oder ldap-URLs (je max. 512 Zeichen)",
 	"msg.api.acme_open_access_invalid":          "ACME-Zugang ohne EAB braucht mindestens eine Domain und ein gültiges Quell-Netz (CIDR); ein gewähltes Konto muss zum Mandanten gehören",
 	"msg.api.agent_cert_failed":                 "mTLS Client-Zertifikat konnte nicht ausgestellt werden: %s",

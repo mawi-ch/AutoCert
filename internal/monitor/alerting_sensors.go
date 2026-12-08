@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/smtp"
@@ -61,41 +62,79 @@ func (a *AlertDispatcher) ReportRecovery(ctx context.Context, scope store.Access
 	}
 }
 
-func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, inc *store.Incident) {
-	teamsURL := a.TeamsWebhookURL
-	ticketURL := a.TicketHookURL
-	ticketKey := a.TicketHMACKey
-	smtpHost := a.SMTPHostPort
-	smtpFrom := a.SMTPFrom
-	smtpTo := a.SMTPTo
-	var m365Cfg *store.AlertChannelConfig
+// AlertChannels sind die Alarmkanäle in fester Reihenfolge.
+var AlertChannels = []string{"ticket", "teams", "smtp", "m365"}
 
-	if a.repo != nil && inc.TenantID != "" {
-		if cfg := a.repo.GetAlertConfig(store.AccessScope{IsSuperAdmin: true}, inc.TenantID); cfg != nil {
-			m365Cfg = cfg
-			if cfg.TeamsWebhookURL != "" {
-				teamsURL = cfg.TeamsWebhookURL
-			}
-			if cfg.TicketHookURL != "" {
-				ticketURL = cfg.TicketHookURL
-			}
-			if cfg.TicketHMACKey != "" {
-				ticketKey = cfg.TicketHMACKey
-			}
-			if cfg.SMTPHostPort != "" {
-				smtpHost = cfg.SMTPHostPort
-			}
-			if cfg.SMTPFrom != "" {
-				smtpFrom = cfg.SMTPFrom
-			}
-			if len(cfg.SMTPTo) > 0 {
-				smtpTo = cfg.SMTPTo
-			}
+// ErrChannelNotConfigured: der Kanal ist für den Mandanten nicht eingerichtet.
+var ErrChannelNotConfigured = errors.New("Alarmkanal nicht eingerichtet")
+
+// channelConfig vereint globale Vorgaben und die Mandanten-Konfiguration (Mandant gewinnt pro Feld).
+func (a *AlertDispatcher) channelConfig(tenantID string) store.AlertChannelConfig {
+	c := store.AlertChannelConfig{TeamsWebhookURL: a.TeamsWebhookURL, TicketHookURL: a.TicketHookURL, TicketHMACKey: a.TicketHMACKey,
+		SMTPHostPort: a.SMTPHostPort, SMTPFrom: a.SMTPFrom, SMTPTo: a.SMTPTo}
+	if a.repo == nil || tenantID == "" {
+		return c
+	}
+	cfg := a.repo.GetAlertConfig(store.AccessScope{IsSuperAdmin: true}, tenantID)
+	if cfg == nil {
+		return c
+	}
+	pick := func(dst *string, v string) {
+		if v != "" {
+			*dst = v
 		}
 	}
+	pick(&c.TeamsWebhookURL, cfg.TeamsWebhookURL)
+	pick(&c.TicketHookURL, cfg.TicketHookURL)
+	pick(&c.TicketHMACKey, cfg.TicketHMACKey)
+	pick(&c.SMTPHostPort, cfg.SMTPHostPort)
+	pick(&c.SMTPFrom, cfg.SMTPFrom)
+	if len(cfg.SMTPTo) > 0 {
+		c.SMTPTo = cfg.SMTPTo
+	}
+	c.M365Enabled, c.M365TenantID, c.M365ClientID, c.M365ClientSecret, c.M365SenderUPN, c.M365Recipients =
+		cfg.M365Enabled, cfg.M365TenantID, cfg.M365ClientID, cfg.M365ClientSecret, cfg.M365SenderUPN, cfg.M365Recipients
+	return c
+}
 
-	// 1. PSA / Ticketsystem Webhook (mit Korrelations-ID & HMAC-SHA256 Signatur)
-	if ticketURL != "" {
+func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, inc *store.Incident) {
+	c := a.channelConfig(inc.TenantID)
+	for _, ch := range AlertChannels {
+		_ = sendChannel(ctx, c, ch, eventType, inc) // Alarmierung ist best effort; Fehler zeigt der Kanal-Test
+	}
+}
+
+// SendTest schickt einen Test-Alarm nur über einen Kanal und meldet dessen Fehler.
+func (a *AlertDispatcher) SendTest(ctx context.Context, channel string, inc *store.Incident) error {
+	return sendChannel(ctx, a.channelConfig(inc.TenantID), channel, "incident.test", inc)
+}
+
+func postJSON(ctx context.Context, target string, body []byte, hdr map[string]string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func sendChannel(ctx context.Context, c store.AlertChannelConfig, channel, eventType string, inc *store.Incident) error {
+	switch channel {
+	case "ticket": // PSA / Ticketsystem Webhook (mit Korrelations-ID & HMAC-SHA256 Signatur)
+		if c.TicketHookURL == "" {
+			return ErrChannelNotConfigured
+		}
 		payload, _ := json.Marshal(map[string]any{
 			"event":          eventType,
 			"correlation_id": inc.ID,
@@ -107,22 +146,17 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 			"state":          inc.State,
 			"timestamp":      time.Now().UTC(),
 		})
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, ticketURL, bytes.NewReader(payload))
-		if err == nil {
-			req.Header.Set("Content-Type", "application/json")
-			if ticketKey != "" {
-				mac := hmac.New(sha256.New, []byte(ticketKey))
-				mac.Write(payload)
-				req.Header.Set("X-AutoCert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
-			}
-			if resp, dErr := (&http.Client{Timeout: 10 * time.Second}).Do(req); dErr == nil {
-				resp.Body.Close()
-			}
+		hdr := map[string]string{}
+		if c.TicketHMACKey != "" {
+			mac := hmac.New(sha256.New, []byte(c.TicketHMACKey))
+			mac.Write(payload)
+			hdr["X-AutoCert-Signature"] = "sha256=" + hex.EncodeToString(mac.Sum(nil))
 		}
-	}
-
-	// 2. Microsoft Teams Workflow / Adaptive Card Webhook
-	if teamsURL != "" {
+		return postJSON(ctx, c.TicketHookURL, payload, hdr)
+	case "teams": // Microsoft Teams Workflow / Adaptive Card Webhook
+		if c.TeamsWebhookURL == "" {
+			return ErrChannelNotConfigured
+		}
 		card, _ := json.Marshal(map[string]any{
 			"type": "message",
 			"attachments": []map[string]any{
@@ -145,28 +179,21 @@ func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, i
 				},
 			},
 		})
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, teamsURL, bytes.NewReader(card))
-		if err == nil {
-			req.Header.Set("Content-Type", "application/json")
-			if resp, dErr := (&http.Client{Timeout: 10 * time.Second}).Do(req); dErr == nil {
-				resp.Body.Close()
-			}
+		return postJSON(ctx, c.TeamsWebhookURL, card, nil)
+	case "smtp": // Klassischer SMTP-Alarm
+		if c.SMTPHostPort == "" || len(c.SMTPTo) == 0 {
+			return ErrChannelNotConfigured
 		}
-	}
-
-	// 3. Klassischer SMTP-Alarm
-	if smtpHost != "" && len(smtpTo) > 0 {
-		subject := fmt.Sprintf("Subject: [AutoCert %s] %s (%s)\r\n\r\n%s\r\n", strings.ToUpper(inc.Severity), inc.Title, eventType, inc.Details)
-		_ = smtp.SendMail(smtpHost, nil, smtpFrom, smtpTo, []byte(subject))
-	}
-
-	// 4. Microsoft 365 Graph API OAuth2 Mail.Send (ohne Basic-Auth SMTP)
-	if m365Cfg != nil && m365Cfg.M365Enabled && m365Cfg.M365TenantID != "" && m365Cfg.M365ClientID != "" &&
-		m365Cfg.M365ClientSecret != "" && m365Cfg.M365SenderUPN != "" && len(m365Cfg.M365Recipients) > 0 {
+		msg := fmt.Sprintf("Subject: [AutoCert %s] %s (%s)\r\n\r\n%s\r\n", strings.ToUpper(inc.Severity), inc.Title, eventType, inc.Details)
+		return smtp.SendMail(c.SMTPHostPort, nil, c.SMTPFrom, c.SMTPTo, []byte(msg))
+	case "m365": // Microsoft 365 Graph API OAuth2 Mail.Send (ohne Basic-Auth SMTP)
+		if !c.M365Enabled || c.M365TenantID == "" || c.M365ClientID == "" || c.M365ClientSecret == "" || c.M365SenderUPN == "" || len(c.M365Recipients) == 0 {
+			return ErrChannelNotConfigured
+		}
 		subj := fmt.Sprintf("[AutoCert %s] %s (%s)", strings.ToUpper(inc.Severity), inc.Title, eventType)
-		_ = sendM365GraphMail(ctx, m365Cfg.M365TenantID, m365Cfg.M365ClientID, m365Cfg.M365ClientSecret,
-			m365Cfg.M365SenderUPN, m365Cfg.M365Recipients, subj, inc.Details)
+		return sendM365GraphMail(ctx, c.M365TenantID, c.M365ClientID, c.M365ClientSecret, c.M365SenderUPN, c.M365Recipients, subj, inc.Details)
 	}
+	return ErrChannelNotConfigured
 }
 
 func sendM365GraphMail(ctx context.Context, tenantID, clientID, clientSecret, senderUPN string, recipients []string, subject, body string) error {

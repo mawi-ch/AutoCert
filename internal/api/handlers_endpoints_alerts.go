@@ -3,10 +3,12 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -225,6 +227,29 @@ func (p *Platform) handleSaveAlertConfig(w http.ResponseWriter, r *http.Request,
 }
 
 func (p *Platform) handleSendTestAlert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	var req struct {
+		Channel string `json:"channel"` // leer = alle Kanäle über einen Test-Incident
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&req)
+	if req.Channel != "" {
+		if !slices.Contains(monitor.AlertChannels, req.Channel) {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_request")
+			return
+		}
+		inc := &store.Incident{ID: "test", TenantID: scope.TenantID, DedupKey: "test", Severity: "info", State: "open", Title: "AutoCert Test-Alarm",
+			Details: fmt.Sprintf("Ausgelöst durch %s über die WebGUI (Kanal %s).", claims.Username, req.Channel)}
+		err := p.Alerts.SendTest(r.Context(), req.Channel, inc)
+		if errors.Is(err, monitor.ErrChannelNotConfigured) {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.alert_channel_not_configured")
+			return
+		}
+		if err != nil {
+			p.fail(w, r, http.StatusBadGateway, "msg.api.alert_test_failed", err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "sent"})
+		return
+	}
 	dedup := fmt.Sprintf("test-alert-%d", time.Now().UnixNano())
 	inc, err := p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, dedup, "info", "AutoCert Test-Alarm",
 		fmt.Sprintf("Ausgelöst durch %s über die WebGUI (Teams / PSA-Webhook / SMTP).", claims.Username))
