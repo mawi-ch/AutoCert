@@ -26,7 +26,7 @@ Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hint
 
 ## 3. Schnellstart mit Docker Compose
 
-1. `.env` aus `.env.example` anlegen (`POSTGRES_PASSWORD`, `AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`).
+1. `.env` aus `.env.example` anlegen (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). Standard ist die eingebettete SQLite-Datenbank; für PostgreSQL 17 in `.env` `COMPOSE_PROFILES=postgres`, `POSTGRES_PASSWORD` und `AUTOCERT_DATABASE_URL` setzen.
 2. 32-Byte-Master-KEK erzeugen: `openssl rand -hex 32 > secrets/autocert_master_key && chmod 600 secrets/autocert_master_key`.
 3. Den gehärteten Stack starten (`distroless/static-debian12:nonroot`, read-only Root-Dateisystem, `cap_drop: ALL`):
    ```bash

@@ -38,7 +38,7 @@ cd AutoCert
 mkdir -p secrets data backups
 openssl rand -hex 32 > secrets/autocert_master_key
 chmod 600 secrets/autocert_master_key
-cp .env.example .env            # adjust POSTGRES_PASSWORD etc.
+cp .env.example .env            # adjust (default: SQLite, PostgreSQL optional)
 
 docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
 ```

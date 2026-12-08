@@ -1,12 +1,14 @@
 name: autocert
 
 services:
+  # Optional: nur mit COMPOSE_PROFILES=postgres (in .env); ohne nutzt der Server SQLite in autocert_data
   postgres:
+    profiles: [postgres]
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-autocert}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Bitte POSTGRES_PASSWORD in .env setzen}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB:-autocert}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -38,6 +40,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+        required: false
     env_file:
       - ../../.env
     environment:

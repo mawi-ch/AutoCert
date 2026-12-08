@@ -26,7 +26,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
 
 ## 3. Quick Start with Docker Compose
 
-1. Create `.env` from `.env.example` (`POSTGRES_PASSWORD`, `AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`).
+1. Create `.env` from `.env.example` (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). The embedded SQLite database is the default; for PostgreSQL 17 set `COMPOSE_PROFILES=postgres`, `POSTGRES_PASSWORD` and `AUTOCERT_DATABASE_URL` in `.env`.
 2. Generate the 32-byte master KEK: `openssl rand -hex 32 > secrets/autocert_master_key && chmod 600 secrets/autocert_master_key`.
 3. Start the hardened stack (`distroless/static-debian12:nonroot`, read-only root file system, `cap_drop: ALL`):
    ```bash

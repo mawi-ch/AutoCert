@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **PostgreSQL is optional in Docker Compose (action required):** the embedded SQLite database is now the default. Existing PostgreSQL installations must add `COMPOSE_PROFILES=postgres` to `.env` before updating. `autocert-update.sh` backs up via `pg_dump` or as a copy of `/data`, depending on the database.
+
 ---
 
 ## [0.9.5-alpha] – 2026-12-08
