@@ -40,6 +40,10 @@ jobs:
       - name: Binaries bauen
         env:
           CGO_ENABLED: "0"
+          # Optional: ohne diese Secrets bleiben die Windows-Binaries unsigniert.
+          WINDOWS_SIGN_PFX_B64: ${{ secrets.WINDOWS_SIGN_PFX_B64 }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+          SIGN_TIMESTAMP_URL: ${{ vars.SIGN_TIMESTAMP_URL }}
         run: |
           mkdir -p dist
           for target in windows/amd64 linux/amd64; do
@@ -48,6 +52,13 @@ jobs:
               GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/autocert-$c-$os-$arch$ext" "./cmd/autocert-$c"
             done
           done
+          if [ -n "$WINDOWS_SIGN_PFX_B64" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+            echo "$WINDOWS_SIGN_PFX_B64" | base64 -d > "$RUNNER_TEMP/sign.pfx"
+            printf '%s' "$WINDOWS_SIGN_PASSWORD" > "$RUNNER_TEMP/sign.pass"
+            sh deploy/sign-windows.sh "$RUNNER_TEMP/sign.pfx" "$RUNNER_TEMP/sign.pass" dist/*.exe
+            rm -f "$RUNNER_TEMP/sign.pfx" "$RUNNER_TEMP/sign.pass"
+          fi
           docker run --rm -v "$PWD:/src:ro" anchore/syft:v1.57.2 scan dir:/src \
             --exclude './dist/**' --exclude './.github/**' --exclude './web/node_modules/**' --exclude './internal/ui/dist/**' \
             --source-name AutoCert --source-version "${GITHUB_REF_NAME#v}" -o cyclonedx-json -q > dist/SBOM.cdx.json

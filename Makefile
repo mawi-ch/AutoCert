@@ -6,6 +6,10 @@ NODE_IMAGE ?= node:22-alpine
 STATICCHECK_VERSION ?= v0.6.1
 COMPOSE    ?= docker compose -f deploy/docker/docker-compose.yml --env-file .env
 SYFT_IMAGE ?= anchore/syft:v1.57.2
+# Optionale Authenticode-Signatur der Windows-Binaries (make dist-windows SIGN_PFX=... SIGN_PASS_FILE=...).
+SIGN_PFX           ?=
+SIGN_PASS_FILE     ?=
+SIGN_TIMESTAMP_URL ?=
 VERSION    := $(shell sed -n 's/.*Version = "\(.*\)"/\1/p' internal/version/version.go)
 # Gleiche Ausschlüsse in .github/workflows/release.yml: nur Quellen (go.mod, package-lock.json) zählen, keine Build-Artefakte.
 SBOM_ARGS  := --exclude './dist/**' --exclude './.github/**' --exclude './web/node_modules/**' --exclude './internal/ui/dist/**' \
@@ -66,7 +70,13 @@ sbom: ## SBOM.cdx.json (CycloneDX) aus go.mod und web/package-lock.json neu erze
 dist-windows: ## Windows-Binaries (Server, CLI, Agent) nach dist/ bauen – Docker + make (Linux, macOS, WSL)
 	docker run --rm -v "$(CURDIR):/repo" -v /repo/web/node_modules -w /repo/web $(NODE_IMAGE) sh -c 'npm ci --no-audit --no-fund && npm run build'
 	docker run --rm -v "$(CURDIR):/repo" -w /repo -e CGO_ENABLED=0 -e GOOS=windows -e GOARCH=amd64 $(GO_IMAGE) sh -c \
-	  'mkdir -p dist && for c in server cli agent; do go build -trimpath -ldflags="-s -w" -o dist/autocert-$$c.exe ./cmd/autocert-$$c || exit 1; done && cd dist && sha256sum *.exe > SHA256SUMS.txt'
+	  'mkdir -p dist && for c in server cli agent; do go build -trimpath -ldflags="-s -w" -o dist/autocert-$$c.exe ./cmd/autocert-$$c || exit 1; done'
+	@if [ -n "$(SIGN_PFX)" ]; then \
+	  docker run --rm -v "$(CURDIR):/repo" -v "$(abspath $(SIGN_PFX)):/sign/cert.pfx:ro" -v "$(abspath $(SIGN_PASS_FILE)):/sign/pass:ro" \
+	    -e SIGN_TIMESTAMP_URL="$(SIGN_TIMESTAMP_URL)" -w /repo debian:bookworm-slim \
+	    sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq osslsigncode >/dev/null && sh deploy/sign-windows.sh /sign/cert.pfx /sign/pass dist/*.exe'; \
+	else echo "Hinweis: unsigniert (SIGN_PFX nicht gesetzt)"; fi
+	docker run --rm -v "$(CURDIR):/repo" -w /repo/dist $(GO_IMAGE) sh -c 'sha256sum *.exe > SHA256SUMS.txt'
 	@rm -f web/tsconfig.tsbuildinfo; rmdir web/node_modules 2>/dev/null || true
 	@echo "Fertig: dist/autocert-server.exe, autocert-cli.exe, autocert-agent.exe (+ SHA256SUMS.txt)"
 
