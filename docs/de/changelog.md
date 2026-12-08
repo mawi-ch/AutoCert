@@ -48,6 +48,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **`make e2e`:** End-to-End-Tests mit Docker – AutoCert mit lego, Pebble und BIND: interner ACME mit/ohne EAB, CDP/OCSP/AIA, Sperrung über CRL und OCSP, öffentliche Bestellung per DNS-01 und Public-Proxy.
 
 ### Behoben
+- **Heller Modus:** Bestätigungsdialoge (Sperren, Erneuern, Löschen …) zeigten weissen Text auf weissem Grund, weil sie die dunkle Textfarbe von `<body>` erbten. Helle Akzent- und Grautöne (z. B. Warnungen in Bernstein) werden im hellen Modus abgedunkelt; alle Texte erreichen mindestens 3:1 Kontrast.
 - **Automatische Erneuerung lief nie:** Der Scheduler erneuerte nur Status `active`, ausgestellt wird aber `issued`; öffentliche Zertifikate wurden gar nicht automatisch erneuert. Beides funktioniert jetzt.
 - **Public-ACME-Proxy:** bestellte mit eigenem Schlüssel statt mit dem CSR des Clients – der Client erhielt ein Zertifikat für einen Schlüssel, den er nicht besass.
 - **CRL-Aktualisierung im Scheduler** verwendete die Mandanten- statt der CA-ID.

@@ -48,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`make e2e`:** end-to-end tests with Docker – AutoCert with lego, Pebble and BIND: internal ACME with/without EAB, CDP/OCSP/AIA, revocation via CRL and OCSP, public DNS-01 order and the public proxy.
 
 ### Fixed
+- **Light mode:** confirmation dialogs (revoke, renew, delete …) showed white text on white because they inherited the dark text colour of `<body>`. Light accent and grey shades (e.g. amber warnings) are darkened in light mode; all text reaches at least 3:1 contrast.
 - **Automatic renewal never ran:** the scheduler only renewed status `active`, but certificates are issued as `issued`; public certificates were never renewed automatically. Both work now.
 - **Public ACME proxy:** ordered with its own key instead of the client's CSR – the client received a certificate for a key it did not hold.
 - **CRL refresh in the scheduler** used the tenant ID instead of the CA ID.
