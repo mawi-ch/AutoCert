@@ -72,8 +72,8 @@ AutoCert benötigt im Einzelserver-Betrieb **kein Docker und keinen externen Dat
    `sudo cp deploy/systemd/autocert.service /etc/systemd/system/ && sudo systemctl enable --now autocert`
 
 ### Windows Server (Nativer Windows-Dienst)
-0. Binaries beschaffen: mit `make dist-windows` bauen (nur Docker nötig; Ergebnis in `dist/` mit `SHA256SUMS.txt`) oder aus dem GitHub-Release eines Versions-Tags nehmen (gebaut von `.github/workflows/release.yml`, unsigniert – Prüfsumme kontrollieren; Windows SmartScreen warnt).
-1. `autocert-server.exe` und `.env` in einen geschützten Ordner (z. B. `C:\Program Files\AutoCert\`) legen (`AUTOCERT_DATABASE_URL` leer lassen für SQLite).
+0. Binaries beschaffen: mit `make dist-windows` bauen (benötigt Docker und `make`, also Linux, macOS oder WSL; Ergebnis in `dist/` mit `SHA256SUMS.txt`) oder aus dem GitHub-Release eines Versions-Tags nehmen (gebaut von `.github/workflows/release.yml`, unsigniert – Prüfsumme kontrollieren; Windows SmartScreen warnt).
+1. `autocert-server.exe` (die Release-Datei `autocert-server-windows-amd64.exe` entsprechend umbenennen) und `.env` in einen geschützten Ordner (z. B. `C:\Program Files\AutoCert\`) legen (`AUTOCERT_DATABASE_URL` leer lassen für SQLite).
 2. Als Administrator installieren & starten:
    - `autocert-server.exe --service install`
    - `sc start AutoCert`

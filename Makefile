@@ -55,9 +55,9 @@ docker-web: ## Web-Prüfungen im Container (tsc + i18n)
 
 docker-check: docker-go docker-web ## Alle Prüfungen nur mit Docker
 
-dist-windows: ## Windows-Binaries (Server, CLI, Agent) nach dist/ bauen – nur Docker nötig
+dist-windows: ## Windows-Binaries (Server, CLI, Agent) nach dist/ bauen – Docker + make (Linux, macOS, WSL)
 	docker run --rm -v "$(CURDIR):/repo" -v /repo/web/node_modules -w /repo/web $(NODE_IMAGE) sh -c 'npm ci --no-audit --no-fund && npm run build'
 	docker run --rm -v "$(CURDIR):/repo" -w /repo -e CGO_ENABLED=0 -e GOOS=windows -e GOARCH=amd64 $(GO_IMAGE) sh -c \
 	  'mkdir -p dist && for c in server cli agent; do go build -trimpath -ldflags="-s -w" -o dist/autocert-$$c.exe ./cmd/autocert-$$c || exit 1; done && cd dist && sha256sum *.exe > SHA256SUMS.txt'
-	@rm -rf web/node_modules web/tsconfig.tsbuildinfo && touch internal/ui/dist/.gitkeep
+	@rm -f web/tsconfig.tsbuildinfo; rmdir web/node_modules 2>/dev/null || true
 	@echo "Fertig: dist/autocert-server.exe, autocert-cli.exe, autocert-agent.exe (+ SHA256SUMS.txt)"
