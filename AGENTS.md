@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents (and humans) working in this repository. Human-oriented docs: [README.md](./README.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [docs/](./docs).
+Guidance for AI coding agents (and humans) working in this repository. Human-oriented docs: [README.de.md](./README.de.md) / [README.en.md](./README.en.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [docs/](./docs).
 
 ## What this is
 
