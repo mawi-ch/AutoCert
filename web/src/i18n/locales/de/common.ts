@@ -65,4 +65,5 @@ export default {
   stUnreachable: "Nicht erreichbar",
   stUnknown: "Unbekannt",
   copied: "Kopiert",
+  loading: "Wird geladen …",
 } as const;

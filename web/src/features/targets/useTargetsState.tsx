@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AgentItem, CAItem, CertItem, TargetItem, TargetTemplate, apiRequest, asArray } from "../../api";
+import { AgentItem, CAItem, CertItem, TargetItem, TargetTemplate, apiRequest, asArray, isAbortError } from "../../api";
 
 export interface Props {
   tenantId: string;
@@ -20,24 +20,28 @@ export function useTargetsState(props: Props) {
   const [execMode, setExecMode] = useState<"direct" | "site_relay" | "agent_local">("direct");
   const [cfgValues, setCfgValues] = useState<Record<string, string | number | boolean>>({});
   const [credValues, setCredValues] = useState<Record<string, string>>({});
-  async function loadViewData() {
+  async function loadViewData(signal?: AbortSignal) {
+    if (!tenantId) return;
     try {
       const [tplList, agentList] = await Promise.all([
-        apiRequest<TargetTemplate[]>("/api/v1/targets/templates"),
-        apiRequest<AgentItem[]>("/api/v1/agents"),
+        apiRequest<TargetTemplate[]>("/api/v1/targets/templates", { signal }),
+        apiRequest<AgentItem[]>("/api/v1/agents", { signal }),
       ]);
+      if (signal?.aborted) return;
       const tpls = asArray(tplList);
       setTemplates(tpls);
       setAgents(asArray(agentList));
       if (tpls.length > 0 && !tpls.some((t) => t.type === selectedType)) {
         applyTemplateDefaults(tpls[0]);
       }
-    } catch {
-      // ignore on the first render
+    } catch (err) {
+      if (!isAbortError(err)) pushToast("err", (err as Error).message);
     }
   }
   useEffect(() => {
-    void loadViewData();
+    const ac = new AbortController();
+    void loadViewData(ac.signal);
+    return () => ac.abort();
   }, [tenantId]);
   function applyTemplateDefaults(tpl: TargetTemplate) {
     setSelectedType(tpl.type);

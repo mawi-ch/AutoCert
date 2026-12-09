@@ -5,8 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"os"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -18,12 +16,13 @@ import (
 type HAProxyConnector struct{}
 
 type haProxyConfig struct {
-	Host          string `json:"host"`
-	Port          int    `json:"port"`
-	User          string `json:"user"`
-	BundlePath    string `json:"bundle_path"`
-	TestCommand   string `json:"test_command"`
-	ReloadCommand string `json:"reload_command"`
+	Host               string `json:"host"`
+	Port               int    `json:"port"`
+	User               string `json:"user"`
+	BundlePath         string `json:"bundle_path"`
+	TestCommand        string `json:"test_command"`
+	ReloadCommand      string `json:"reload_command"`
+	HostKeyFingerprint string `json:"host_key_fingerprint,omitempty"`
 }
 
 func (h *HAProxyConnector) Type() string { return "haproxy" }
@@ -94,27 +93,18 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 		return nil, err
 	}
 
-	tmpKeyPath, err := writeTempSSHKey("autocert-haproxy-*", creds.PrivateKeyPEM)
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(tmpKeyPath)
-
 	combined := strings.TrimSpace(bundle.FullChainPEM) + "\n" + strings.TrimSpace(bundle.PrivateKeyPEM) + "\n"
 	b64 := base64.StdEncoding.EncodeToString([]byte(combined))
 	remoteCmd := fmt.Sprintf("echo %s | base64 -d | sudo tee %s >/dev/null && sudo chmod 600 %s && %s && %s",
 		b64, cfg.BundlePath, cfg.BundlePath, cfg.TestCommand, cfg.ReloadCommand)
 
-	cmd := exec.CommandContext(ctx, "ssh",
-		"-i", tmpKeyPath,
-		"-p", fmt.Sprintf("%d", cfg.Port),
-		"-o", "BatchMode=yes",
-		"-o", "StrictHostKeyChecking=accept-new",
-		"--",
-		fmt.Sprintf("%s@%s", cfg.User, cfg.Host),
-		remoteCmd,
-	)
-	out, err := cmd.CombinedOutput()
+	out, err := sshutil.Run(ctx, sshutil.ClientConfig{
+		User:               cfg.User,
+		Host:               cfg.Host,
+		Port:               cfg.Port,
+		PrivateKeyPEM:      creds.PrivateKeyPEM,
+		HostKeyFingerprint: cfg.HostKeyFingerprint,
+	}, remoteCmd, nil)
 	if err != nil {
 		return nil, fmt.Errorf("haproxy SSH deploy failed (%v): %s", err, strings.TrimSpace(string(out)))
 	}

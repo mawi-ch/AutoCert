@@ -7,6 +7,7 @@ import { useCan } from "../../../lib/permissions";
 import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { CopyButton } from "../../../components/CopyButton";
+import { triggerTextDownload } from "../../../lib/download";
 
 const DOCKER_CMD =
   "chmod +x autocert-agent-linux-amd64 && chmod 600 docker-compose.yml && docker compose up -d";
@@ -109,13 +110,7 @@ export function AgentsTab() {
     }
   }
   function downloadTextFile(filename: string, content: string) {
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerTextDownload(filename, content);
   }
   return (
     <>

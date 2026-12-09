@@ -16,7 +16,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -270,14 +269,15 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 	return nil
 }
 
-// 4. SFTP / SCP upload via OpenSSH BatchMode to a DMZ/web server
+// 4. Native SFTP/SSH file upload to a DMZ/web server (works inside distroless containers)
 func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, secrets map[string]string, bundle *CRLBundle) error {
 	var cfg struct {
-		Host       string `json:"host"`
-		Port       int    `json:"port"`
-		User       string `json:"user"`
-		KeyPath    string `json:"ssh_key_path"`
-		RemotePath string `json:"remote_path"`
+		Host               string `json:"host"`
+		Port               int    `json:"port"`
+		User               string `json:"user"`
+		KeyPath            string `json:"ssh_key_path"`
+		RemotePath         string `json:"remote_path"`
+		HostKeyFingerprint string `json:"host_key_fingerprint,omitempty"`
 	}
 	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.Host == "" || cfg.RemotePath == "" {
 		return errors.New("sftp_scp requires host and remote_path")
@@ -288,52 +288,24 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, secrets map[stri
 	if cfg.User == "" {
 		cfg.User = "autocert"
 	}
-	if err := sshutil.ValidateTarget(cfg.User, cfg.Host, cfg.Port); err != nil {
-		return err
-	}
-	if err := sshutil.ValidatePath(cfg.RemotePath); err != nil {
-		return err
-	}
-	tmpFile, err := os.CreateTemp("", "autocert-crl-*.crl")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmpFile.Name())
-	if _, err := tmpFile.Write(bundle.DER); err != nil {
-		tmpFile.Close()
-		return err
-	}
-	tmpFile.Close()
-
-	args := []string{"-B", "-o", "StrictHostKeyChecking=accept-new", "-P", fmt.Sprintf("%d", cfg.Port)}
-	if privKey := secrets["ssh_private_key"]; privKey != "" {
-		keyFile, kErr := os.CreateTemp("", "autocert-scp-key-*")
-		if kErr != nil {
-			return kErr
+	privKey := secrets["ssh_private_key"]
+	if privKey == "" && cfg.KeyPath != "" {
+		rawKey, err := os.ReadFile(cfg.KeyPath)
+		if err != nil {
+			return fmt.Errorf("sftp_scp key read failed: %w", err)
 		}
-		defer os.Remove(keyFile.Name())
-		if err := keyFile.Chmod(0o600); err != nil {
-			_ = keyFile.Close()
-			return err
-		}
-		if _, err := keyFile.WriteString(privKey); err != nil {
-			_ = keyFile.Close()
-			return err
-		}
-		_ = keyFile.Close()
-		args = append(args, "-i", keyFile.Name())
-	} else if cfg.KeyPath != "" {
-		args = append(args, "-i", cfg.KeyPath)
+		privKey = string(rawKey)
 	}
-	target := fmt.Sprintf("%s@%s:%s", cfg.User, cfg.Host, cfg.RemotePath)
-	args = append(args, "--", tmpFile.Name(), target)
-
-	cmd := exec.CommandContext(ctx, "scp", args...)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("scp error: %w (%s)", err, string(out))
+	if strings.TrimSpace(privKey) == "" {
+		return errors.New("sftp_scp requires ssh_private_key")
 	}
-	return nil
+	return sshutil.UploadFile(ctx, sshutil.ClientConfig{
+		User:               cfg.User,
+		Host:               cfg.Host,
+		Port:               cfg.Port,
+		PrivateKeyPEM:      privKey,
+		HostKeyFingerprint: cfg.HostKeyFingerprint,
+	}, cfg.RemotePath, bundle.DER, 0o644)
 }
 
 // 5. Active Directory LDAP CRL distribution point (LDAPS modify on certificateRevocationList;binary)

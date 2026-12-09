@@ -101,4 +101,12 @@ export default {
     "Meldet, wenn der Server ein anderes Zertifikat ausliefert.",
   addEndpoint: "Endpunkt hinzufügen",
   closeForm: "Formular schliessen",
+  adLdapsHostLabel: "LDAPS-Host & Port",
+  adDomainSuffixLabel: "Standard-UPN-Domänensuffix",
+  defaultTenantLabel: "Standard-Mandant",
+  defaultRoleLabel: "Standard-Rolle",
+  entraTenantIdLabel: "Entra Directory (Tenant) ID",
+  entraClientIdLabel: "Application (Client) ID",
+  entraRedirectUrlLabel: "Redirect URL",
+  adTestUserLabel: "Test-Benutzer (UPN)",
 } as const;

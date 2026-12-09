@@ -1,6 +1,6 @@
 # 06 – Monitoring (PRTG / Checkmk / Prometheus), PSA Tickets & Operations
 
-> **As of `0.6.0-alpha`:** Permanent live endpoints, incident history, alert channels (Teams adaptive cards, PSA webhook, SMTP) as well as the AD LDAPS and Entra ID OIDC configuration are available directly in the **"Monitoring, Alerts & SSO"** tab of the web UI.
+> **Monitoring & sign-in:** Persistent live endpoints, ad-hoc checks ("Check once"), incident history and alert channels (Teams adaptive cards, PSA webhook, SMTP/M365) live under **"Monitoring"**, while AD LDAPS and Entra ID OIDC configuration are managed under **"Users & Sign-in"**.
 
 ## 1. Active Live TLS & STARTTLS Validation
 

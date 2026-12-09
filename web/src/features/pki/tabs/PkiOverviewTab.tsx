@@ -8,6 +8,7 @@ import { CaCrlUrls } from "./CaCrlUrls";
 import { Field } from "../../../components/Field";
 import { pkiInput, countryPattern } from "./PkiRootTab";
 import { statusLabel } from "../../../lib/labels";
+import { triggerTextDownload } from "../../../lib/download";
 
 export function PkiOverviewTab() {
   const { t } = useI18n();
@@ -28,13 +29,7 @@ export function PkiOverviewTab() {
   const [certNotes, setCertNotes] = useState("");
   const [certDays, setCertDays] = useState(90);
   function downloadPEMFile(filename: string, content: string) {
-    const blob = new Blob([content], { type: "application/x-x509-ca-cert" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerTextDownload(filename, content, "application/x-x509-ca-cert");
   }
   async function handleIssueInternalCert(e: React.FormEvent) {
     e.preventDefault();

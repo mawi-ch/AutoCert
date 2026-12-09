@@ -8,6 +8,7 @@ import {
   Tenant,
   apiRequest,
   asArray,
+  isAbortError,
 } from "../../api";
 
 export interface Props {
@@ -54,13 +55,15 @@ export function useMonitoringState(props: Props) {
     entra_default_tenant_id: "",
     entra_default_role: "TenantAuditor",
   });
-  async function loadAll() {
+  async function loadAll(signal?: AbortSignal) {
+    if (!tenantId) return;
     try {
       const [epList, incList, alertCfg] = await Promise.all([
-        apiRequest<MonitoredEndpointItem[]>("/api/v1/monitoring/endpoints"),
-        apiRequest<IncidentItem[]>("/api/v1/monitoring/incidents"),
-        apiRequest<AlertChannelConfigItem>("/api/v1/monitoring/alerts/config"),
+        apiRequest<MonitoredEndpointItem[]>("/api/v1/monitoring/endpoints", { signal }),
+        apiRequest<IncidentItem[]>("/api/v1/monitoring/incidents", { signal }),
+        apiRequest<AlertChannelConfigItem>("/api/v1/monitoring/alerts/config", { signal }),
       ]);
+      if (signal?.aborted) return;
       setEndpoints(asArray(epList));
       setIncidents(asArray(incList));
       if (alertCfg) {
@@ -78,15 +81,17 @@ export function useMonitoringState(props: Props) {
         setM365Recipients(asArray(alertCfg.m365_recipients).join(", "));
       }
       if (isSuperAdmin) {
-        const ssoCfg = await apiRequest<SSOProviderConfigItem>("/api/v1/auth/sso/config");
-        if (ssoCfg) setSso(ssoCfg);
+        const ssoCfg = await apiRequest<SSOProviderConfigItem>("/api/v1/auth/sso/config", { signal });
+        if (!signal?.aborted && ssoCfg) setSso(ssoCfg);
       }
-    } catch {
-      // initial render
+    } catch (err) {
+      if (!isAbortError(err)) pushToast("err", (err as Error).message);
     }
   }
   useEffect(() => {
-    void loadAll();
+    const ac = new AbortController();
+    void loadAll(ac.signal);
+    return () => ac.abort();
   }, [tenantId, isSuperAdmin]);
   return {
     isSuperAdmin,

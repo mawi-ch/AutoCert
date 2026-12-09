@@ -4,6 +4,7 @@ import { FirewallMatrix, FirewallRule, apiRequest, asArray } from "../../api";
 import { useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 import { RestartHint } from "../../components/RestartHint";
+import { triggerTextDownload } from "../../lib/download";
 
 interface Props {
   tenantId: string;
@@ -45,13 +46,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
         .join(";")
     );
     const csv = "\uFEFF" + [header.join(";"), ...rows].join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "autocert-firewall-rules.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerTextDownload("autocert-firewall-rules.csv", csv, "text/csv;charset=utf-8");
     pushToast("ok", t("firewall.firewallRuleListExported"));
   }
 

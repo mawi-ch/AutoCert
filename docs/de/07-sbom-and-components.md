@@ -14,7 +14,9 @@ Die maschinenlesbare **CycloneDX-SBOM** (mit exakten Versionen, erzeugt durch `m
 | :--- | :--- | :--- |
 | **Go Standard Library** | `BSD-3-Clause` | AES-256-GCM, ECDSA/RSA/Ed25519, X.509 PKI, RFC-5280 CRL, RFC-6960 OCSP, TLS 1.2/1.3, HTTP/HTTPS |
 | `modernc.org/sqlite` | `BSD-3-Clause` | Eingebettetes Pure-Go SQLite für den Einzelserver-Betrieb |
-| `golang.org/x/crypto` | `BSD-3-Clause` | `Argon2id` Memory-Hard Passwort- und Root-CA-Passphrase-Ableitung |
+| `golang.org/x/crypto` | `BSD-3-Clause` | `Argon2id` Key-Derivation sowie nativer SSH-Client (`ssh`) für NGINX/Apache/HAProxy/SFTP |
+| `github.com/Azure/go-ntlmssp` | `MIT` | NTLM-Authentisierung für agentenlose Windows-WinRM-Ziele (HTTPS Port 5986) |
+| `golang.org/x/sys` | `BSD-3-Clause` | Systemaufrufe für Datei-/Dienst-Funktionen unter Windows und Linux |
 | `software.sslmate.com/src/go-pkcs12` | `BSD-2-Clause` | Passwortgeschützter PKCS#12 (`.pfx` / `.p12`) Export & Zertifikats-Import |
 
 

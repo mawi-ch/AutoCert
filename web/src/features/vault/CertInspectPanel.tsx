@@ -6,7 +6,7 @@ import {
   AlertTriangle,
   RefreshCw,
 } from "lucide-react";
-import { apiRequest } from "../../api";
+import { apiRequest, isAbortError } from "../../api";
 import { useI18n, type MessageKey } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 import { CopyButton } from "../../components/CopyButton";
@@ -90,23 +90,27 @@ export function CertInspectPanel({ certId }: { certId: string }) {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function load(online: boolean) {
+  async function load(online: boolean, signal?: AbortSignal) {
     setLoading(true);
     try {
-      setData(
-        await apiRequest<Inspection>(
-          `/api/v1/certificates/${certId}/inspect${online ? "?online=1" : ""}`,
-        ),
+      const res = await apiRequest<Inspection>(
+        `/api/v1/certificates/${certId}/inspect${online ? "?online=1" : ""}`,
+        { signal },
       );
+      if (signal?.aborted) return;
+      setData(res);
       setErr("");
     } catch (e) {
+      if (isAbortError(e)) return;
       setErr((e as Error).message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
   useEffect(() => {
-    void load(false);
+    const ac = new AbortController();
+    void load(false, ac.signal);
+    return () => ac.abort();
   }, [certId]);
 
   if (err)

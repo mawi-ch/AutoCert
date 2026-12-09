@@ -3,6 +3,7 @@ import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useMonitoringCtx } from "../MonitoringContext";
 import { secretInputProps } from "../../../lib/noAutofill";
+import { Field } from "../../../components/Field";
 
 export function SsoTab() {
   const { t } = useI18n();
@@ -64,41 +65,49 @@ export function SsoTab() {
               />
               {t("monitoring.enableAdLdapsSign")}
             </label>
-            <input
-              placeholder={t("common.ldapsHostPortE")}
-              value={sso.ad_ldaps_host_port}
-              onChange={(e) => setSso({ ...sso, ad_ldaps_host_port: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <input
-              placeholder={t("monitoring.defaultUpnDomainSuffix")}
-              value={sso.ad_domain_suffix}
-              onChange={(e) => setSso({ ...sso, ad_domain_suffix: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
+            <Field label={t("monitoring.adLdapsHostLabel")}>
+              <input
+                placeholder={t("common.ldapsHostPortE")}
+                value={sso.ad_ldaps_host_port}
+                onChange={(e) => setSso({ ...sso, ad_ldaps_host_port: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </Field>
+            <Field label={t("monitoring.adDomainSuffixLabel")}>
+              <input
+                placeholder={t("monitoring.defaultUpnDomainSuffix")}
+                value={sso.ad_domain_suffix}
+                onChange={(e) => setSso({ ...sso, ad_domain_suffix: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </Field>
             <div className="grid grid-cols-2 gap-3">
-              <select
-                value={sso.ad_default_tenant_id}
-                onChange={(e) => setSso({ ...sso, ad_default_tenant_id: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-              >
-                <option value="">{t("monitoring.defaultTenant")}</option>
-                {tenants.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={sso.ad_default_role}
-                onChange={(e) => setSso({ ...sso, ad_default_role: e.target.value })}
-                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-              >
-                <option value="TenantAuditor">{t("monitoring.tenantauditorReadOnly")}</option>
-                <option value="DeployOperator">DeployOperator</option>
-                <option value="PKIOperator">PKIOperator</option>
-                <option value="TenantAdmin">TenantAdmin</option>
-              </select>
+              <Field label={t("monitoring.defaultTenantLabel")}>
+                <select
+                  value={sso.ad_default_tenant_id}
+                  onChange={(e) => setSso({ ...sso, ad_default_tenant_id: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="">{t("monitoring.defaultTenant")}</option>
+                  {tenants.map((ten) => (
+                    <option key={ten.id} value={ten.id}>
+                      {ten.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("monitoring.defaultRoleLabel")}>
+                <select
+                  value={sso.ad_default_role}
+                  onChange={(e) => setSso({ ...sso, ad_default_role: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="TenantAuditor">{t("monitoring.tenantauditorReadOnly")}</option>
+                  <option value="DeployOperator">DeployOperator</option>
+                  <option value="PKIOperator">PKIOperator</option>
+                  <option value="TenantAdmin">TenantAdmin</option>
+                </select>
+              </Field>
             </div>
 
             <hr className="border-slate-200 dark:border-slate-800" />
@@ -112,31 +121,39 @@ export function SsoTab() {
               />
               {t("monitoring.enableMicrosoftEntraId")}
             </label>
-            <input
-              placeholder="Entra Directory (Tenant) ID"
-              value={sso.entra_tenant_id}
-              onChange={(e) => setSso({ ...sso, entra_tenant_id: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <input
-              placeholder="Application (Client) ID"
-              value={sso.entra_client_id}
-              onChange={(e) => setSso({ ...sso, entra_client_id: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <input
-              type="password" {...secretInputProps}
-              placeholder={t("monitoring.clientSecretOptionalPublic")}
-              value={sso.entra_client_secret || ""}
-              onChange={(e) => setSso({ ...sso, entra_client_secret: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <input
-              placeholder={t("monitoring.redirectUrlEG")}
-              value={sso.entra_redirect_url}
-              onChange={(e) => setSso({ ...sso, entra_redirect_url: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
+            <Field label={t("monitoring.entraTenantIdLabel")}>
+              <input
+                placeholder="Entra Directory (Tenant) ID"
+                value={sso.entra_tenant_id}
+                onChange={(e) => setSso({ ...sso, entra_tenant_id: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </Field>
+            <Field label={t("monitoring.entraClientIdLabel")}>
+              <input
+                placeholder="Application (Client) ID"
+                value={sso.entra_client_id}
+                onChange={(e) => setSso({ ...sso, entra_client_id: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </Field>
+            <Field label={t("monitoring.clientSecret")}>
+              <input
+                type="password" {...secretInputProps}
+                placeholder={t("monitoring.clientSecretOptionalPublic")}
+                value={sso.entra_client_secret || ""}
+                onChange={(e) => setSso({ ...sso, entra_client_secret: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </Field>
+            <Field label={t("monitoring.entraRedirectUrlLabel")}>
+              <input
+                placeholder={t("monitoring.redirectUrlEG")}
+                value={sso.entra_redirect_url}
+                onChange={(e) => setSso({ ...sso, entra_redirect_url: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </Field>
 
             <button
               type="submit"
@@ -150,19 +167,23 @@ export function SsoTab() {
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 h-fit">
             <h3 className="text-base font-bold">{t("monitoring.adLdapsConnectionTest")}</h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">{t("monitoring.testsTls12")}</p>
-            <input
-              placeholder={t("monitoring.testUserUpnE")}
-              value={adTestUser}
-              onChange={(e) => setAdTestUser(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-            />
-            <input
-              type="password" {...secretInputProps}
-              placeholder={t("monitoring.testPassword")}
-              value={adTestPass}
-              onChange={(e) => setAdTestPass(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-            />
+            <Field label={t("monitoring.adTestUserLabel")}>
+              <input
+                placeholder={t("monitoring.testUserUpnE")}
+                value={adTestUser}
+                onChange={(e) => setAdTestUser(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              />
+            </Field>
+            <Field label={t("monitoring.testPassword")}>
+              <input
+                type="password" {...secretInputProps}
+                placeholder={t("monitoring.testPassword")}
+                value={adTestPass}
+                onChange={(e) => setAdTestPass(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              />
+            </Field>
             <button
               type="button"
               onClick={handleTestAD}

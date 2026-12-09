@@ -3,6 +3,8 @@ package store
 import (
 	"errors"
 	"fmt"
+	"log"
+	"sort"
 	"strings"
 	"time"
 
@@ -95,6 +97,12 @@ func (r *Repository) LookupAgentIdentity(agentID, thumbprintSHA256 string) (agen
 	return &cp, cas, certRevoked, nil
 }
 
+const (
+	agentHeartbeatPersistInterval = 5 * time.Minute
+	agentJobRetention             = 7 * 24 * time.Hour
+	maxFinishedAgentJobs          = 200
+)
+
 func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -102,7 +110,11 @@ func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
 	if !ok {
 		return
 	}
-	a.LastSeenAt = time.Now().UTC()
+	now := time.Now().UTC()
+	changedMeta := a.Status != "online" ||
+		(version != "" && a.Version != version) ||
+		(osArch != "" && a.OSArch != osArch)
+	a.LastSeenAt = now
 	a.Status = "online"
 	if version != "" {
 		a.Version = version
@@ -110,7 +122,17 @@ func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
 	if osArch != "" {
 		a.OSArch = osArch
 	}
-	_ = r.persistLocked()
+	if r.lastHeartbeatPersist == nil {
+		r.lastHeartbeatPersist = make(map[string]time.Time)
+	}
+	lastPersist := r.lastHeartbeatPersist[agentID]
+	if !changedMeta && !lastPersist.IsZero() && now.Sub(lastPersist) < agentHeartbeatPersistInterval {
+		return
+	}
+	r.lastHeartbeatPersist[agentID] = now
+	if err := r.persistLocked(); err != nil {
+		log.Printf("[store] heartbeat persist failed for agent %s: %v", agentID, err)
+	}
 }
 
 func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
@@ -202,8 +224,13 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 		changed = true
 		out = append(out, &cp)
 	}
+	if r.pruneAgentJobsLocked(now) {
+		changed = true
+	}
 	if changed {
-		_ = r.persistLocked()
+		if err := r.persistLocked(); err != nil {
+			log.Printf("[store] lease persist failed for agent %s: %v", agentID, err)
+		}
 	}
 	return out
 }
@@ -242,7 +269,45 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 			tg.LastDeployStatus = "error: " + message
 		}
 	}
+	r.pruneAgentJobsLocked(now)
 	return r.persistLocked()
+}
+
+func (r *Repository) pruneAgentJobsLocked(now time.Time) bool {
+	pruned := false
+	var finished []*AgentJob
+	for id, j := range r.state.AgentJobs {
+		if j.State != "completed" && j.State != "failed" && j.State != "expired" {
+			continue
+		}
+		ref := j.CreatedAt
+		if j.CompletedAt != nil {
+			ref = *j.CompletedAt
+		}
+		if now.Sub(ref) > agentJobRetention {
+			delete(r.state.AgentJobs, id)
+			pruned = true
+			continue
+		}
+		finished = append(finished, j)
+	}
+	if len(finished) > maxFinishedAgentJobs {
+		sort.Slice(finished, func(a, b int) bool {
+			ta, tb := finished[a].CreatedAt, finished[b].CreatedAt
+			if finished[a].CompletedAt != nil {
+				ta = *finished[a].CompletedAt
+			}
+			if finished[b].CompletedAt != nil {
+				tb = *finished[b].CompletedAt
+			}
+			return ta.After(tb)
+		})
+		for _, j := range finished[maxFinishedAgentJobs:] {
+			delete(r.state.AgentJobs, j.ID)
+			pruned = true
+		}
+	}
+	return pruned
 }
 
 // GetAgentJob returns state and result of a job (without payload).

@@ -67,6 +67,7 @@ const common: Messages["common"] = {
   stUnreachable: "Unreachable",
   stUnknown: "Unknown",
   copied: "Copied",
+  loading: "Loading …",
 };
 
 export default common;

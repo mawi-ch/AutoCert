@@ -79,6 +79,7 @@ Die Dokumentation liegt zweisprachig unter [`docs/de`](./docs/de) und [`docs/en`
 | 05 Konnektoren, Agent & Site-Relay | [de](./docs/de/05-target-connectors-and-agent.md) | [en](./docs/en/05-target-connectors-and-agent.md) |
 | 06 Monitoring & Betrieb | [de](./docs/de/06-monitoring-and-operations.md) | [en](./docs/en/06-monitoring-and-operations.md) |
 | 07 SBOM & Komponenten | [de](./docs/de/07-sbom-and-components.md) | [en](./docs/en/07-sbom-and-components.md) |
+| 08 Erweiterungsmodule | [de](./docs/de/08-extension-modules.md) | [en](./docs/en/08-extension-modules.md) |
 | Changelog | [de](./docs/de/changelog.md) | [en](./docs/en/changelog.md) |
 
 ---

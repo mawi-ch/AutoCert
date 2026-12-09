@@ -12,8 +12,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -31,13 +29,14 @@ type SSHWebserverConnector struct {
 }
 
 type sshWebConfig struct {
-	Host          string `json:"host"`
-	Port          int    `json:"port"`
-	User          string `json:"user"`
-	FullChainPath string `json:"fullchain_path"` // e.g. /etc/nginx/ssl/app.fullchain.pem
-	PrivKeyPath   string `json:"privkey_path"`   // e.g. /etc/nginx/ssl/app.key
-	TestCommand   string `json:"test_command"`   // default: "sudo nginx -t" or "sudo apachectl configtest"
-	ReloadCommand string `json:"reload_command"` // default: "sudo systemctl reload nginx"
+	Host               string `json:"host"`
+	Port               int    `json:"port"`
+	User               string `json:"user"`
+	FullChainPath      string `json:"fullchain_path"` // e.g. /etc/nginx/ssl/app.fullchain.pem
+	PrivKeyPath        string `json:"privkey_path"`   // e.g. /etc/nginx/ssl/app.key
+	TestCommand        string `json:"test_command"`   // default: "sudo nginx -t" or "sudo apachectl configtest"
+	ReloadCommand      string `json:"reload_command"` // default: "sudo systemctl reload nginx"
+	HostKeyFingerprint string `json:"host_key_fingerprint,omitempty"`
 }
 
 type sshCreds struct {
@@ -45,29 +44,6 @@ type sshCreds struct {
 }
 
 func (s *SSHWebserverConnector) Type() string { return s.ServerKind }
-
-func writeTempSSHKey(prefix, pemData string) (string, error) {
-	f, err := os.CreateTemp("", prefix)
-	if err != nil {
-		return "", err
-	}
-	name := f.Name()
-	if err := f.Chmod(0o600); err != nil {
-		_ = f.Close()
-		_ = os.Remove(name)
-		return "", err
-	}
-	if _, err := f.WriteString(pemData); err != nil {
-		_ = f.Close()
-		_ = os.Remove(name)
-		return "", err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(name)
-		return "", err
-	}
-	return name, nil
-}
 
 func (s *SSHWebserverConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg sshWebConfig
@@ -149,12 +125,6 @@ func (s *SSHWebserverConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 		return nil, err
 	}
 
-	keyPath, err := writeTempSSHKey("autocert-sshkey-*", creds.PrivateKeyPEM)
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(keyPath)
-
 	// Atomic remote script with backup, file permissions 0600, pre-reload config test and automatic rollback!
 	certB64 := base64.StdEncoding.EncodeToString([]byte(bundle.FullChainPEM))
 	privB64 := base64.StdEncoding.EncodeToString([]byte(bundle.PrivateKeyPEM))
@@ -187,19 +157,15 @@ fi
 		cfg.ReloadCommand,
 	)
 
-	cmd := exec.CommandContext(ctx, "ssh",
-		"-o", "BatchMode=yes",
-		"-o", "StrictHostKeyChecking=accept-new",
-		"-p", fmt.Sprintf("%d", cfg.Port),
-		"-i", keyPath,
-		"--",
-		fmt.Sprintf("%s@%s", cfg.User, cfg.Host),
-		"sh -s",
-	)
-	cmd.Stdin = strings.NewReader(remoteScript)
-	out, err := cmd.CombinedOutput()
+	out, err := sshutil.Run(ctx, sshutil.ClientConfig{
+		User:               cfg.User,
+		Host:               cfg.Host,
+		Port:               cfg.Port,
+		PrivateKeyPEM:      creds.PrivateKeyPEM,
+		HostKeyFingerprint: cfg.HostKeyFingerprint,
+	}, "sh -s", []byte(remoteScript))
 	if err != nil {
-		return nil, fmt.Errorf("%s rollout failed (automatic rollback done): %w (%s)", s.ServerKind, err, string(out))
+		return nil, fmt.Errorf("%s rollout failed (automatic rollback done): %w (%s)", s.ServerKind, err, strings.TrimSpace(string(out)))
 	}
 
 	return &deploy.DeployResult{

@@ -1,6 +1,6 @@
 # 06 – Monitoring (PRTG / Checkmk / Prometheus), PSA-Tickets & Betrieb
 
-> **Stand `0.6.0-alpha`:** Dauerhafte Live-Endpunkte, Incident-Historie, Alarmkanäle (Teams Adaptive Cards, PSA-Webhook, SMTP) sowie die AD-LDAPS- und Entra-ID-OIDC-Konfiguration stehen direkt im Reiter **„Monitoring, Alerts & SSO“** der WebGUI bereit.
+> **Überwachung & Anmeldung:** Dauerhafte Live-Endpunkte, Einmal-Prüfungen (`Einmal prüfen`), Incident-Historie und Alarmkanäle (Teams Adaptive Cards, PSA-Webhook, SMTP/M365) stehen unter **„Überwachung“**, die AD-LDAPS- und Entra-ID-OIDC-Konfiguration unter **„Benutzer & Anmeldung“** bereit.
 
 ## 1. Aktive Live-TLS- & STARTTLS-Validierung
 

@@ -1,6 +1,6 @@
 # 05 – Zielsystem-Konnektoren, Windows/Linux-Agent & Site-Relay
 
-> **Stand `0.5.0-alpha`:** Alle 14 Zielsystem-Konnektoren sowie das 1-Klick Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) und mTLS-Client-Zertifikatserzeugung sind vollständig über den Reiter **„Zielsysteme & Live-Scan“** in der WebGUI (ohne manuelles JSON) bedienbar.
+> **Konnektoren, Module & Agent:** Eingebaute Konnektoren (SSH für NGINX/Apache/HAProxy nativ über `golang.org/x/crypto/ssh`, WinRM, Webhook, Agent) sowie aktivierte Erweiterungsmodule und das Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) und mTLS-Client-Zertifikatserzeugung stehen unter **„Ziele & Agenten“** bereit.
 
 ## 1. Übersicht der Verteilmodelle
 
@@ -25,7 +25,7 @@ FortiGate, FortiMail, FortiPAM, Citrix NetScaler, Palo Alto PAN-OS, Sophos SFOS,
 - **Fehlt ein System?** Im Modulkatalog nachsehen oder selbst ein Modul schreiben (Kapitel 8).
 
 ### NGINX & Apache (`ssh_nginx` / `ssh_apache`)
-- Überträgt Zertifikat & Schlüssel atomar mit Dateirecht `0600`, prüft vorab per `sudo nginx -t` bzw. `sudo apachectl configtest` und rollt bei fehlerhafter Konfiguration automatisch auf das vorherige Zertifikat zurück!
+- Überträgt Zertifikat & Schlüssel nativ über `golang.org/x/crypto/ssh` (auch im Distroless-Container ohne externes `ssh`-Binary) atomar mit Dateirecht `0600` (optional mit `host_key_fingerprint`-Pinning), prüft vorab per `sudo nginx -t` bzw. `sudo apachectl configtest` und rollt bei fehlerhafter Konfiguration automatisch auf das vorherige Zertifikat zurück!
 - **Konfiguration:** `{"host": "10.0.20.15", "port": 22, "user": "autocert", "fullchain_path": "/etc/nginx/ssl/fullchain.pem", "privkey_path": "/etc/nginx/ssl/privkey.pem"}`
 
 ---

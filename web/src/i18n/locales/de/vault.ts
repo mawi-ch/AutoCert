@@ -203,4 +203,13 @@ export default {
   certDownloaded: "Zertifikat {filename} heruntergeladen.",
   eabRevoked: "Widerrufen",
   eabActive: "Aktiv",
+  ldapsHostLabel: "LDAPS-Host & Port",
+  cdpDnLabel: "CDP-Objekt-DN",
+  sshHostLabel: "SSH-Host",
+  sshPortLabel: "Port",
+  sshUserLabel: "SSH-Benutzer",
+  remotePathLabel: "Zielpfad auf dem Server",
+  s3EndpointLabel: "S3 / Blob PUT-URL",
+  webhookUrlLabel: "Ziel-Webhook-URL",
+  hmacSecretLabel: "HMAC-SHA256-Signatur-Secret",
 } as const;

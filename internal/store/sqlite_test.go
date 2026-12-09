@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/crypto"
@@ -183,5 +184,67 @@ func TestSetDatabaseEncryptionModeIncludesTOTPAndAgentJobs(t *testing.T) {
 	gotSSO := repo.GetSSOConfig()
 	if gotSSO.EntraClientSecret != "SSO_ENTRA_SECRET" {
 		t.Fatalf("SSO secret roundtrip failed: %q", gotSSO.EntraClientSecret)
+	}
+}
+
+func TestStoreIsolationHeartbeatThrottlingAndPruning(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "autocert.db")
+	sq, err := NewSQLiteBackend(ctx, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sq.Close()
+
+	kek := make([]byte, crypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := crypto.NewEnvelopeVault(kek)
+	repo, _ := NewRepository(vault, "")
+	if err := repo.AttachBackend(ctx, sq, "sqlite", audit.NewLogger("", "")); err != nil {
+		t.Fatal(err)
+	}
+
+	super := AccessScope{IsSuperAdmin: true, Actor: "test"}
+	ten, err := repo.CreateTenant(super, "iso-test", "Iso Test", "a@b.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ten.Name = "MutatedOutside"
+	if stored, _ := repo.GetTenant(super, ten.ID); stored.Name == "MutatedOutside" {
+		t.Fatal("CreateTenant leaked internal state pointer")
+	}
+
+	scope := AccessScope{TenantID: ten.ID, IsSuperAdmin: true, Actor: "test"}
+	ag := &Agent{TenantID: ten.ID, Name: "ag-hb"}
+	if err := repo.SaveAgent(scope, ag); err != nil {
+		t.Fatal(err)
+	}
+	// First heartbeat switches status to online -> persists
+	repo.TouchAgentHeartbeat(ag.ID, "1.0.0", "linux/amd64")
+	// Second immediate heartbeat with same metadata should update LastSeenAt in RAM without triggering a DB write
+	repo.mu.Lock()
+	firstPersist := repo.lastHeartbeatPersist[ag.ID]
+	repo.mu.Unlock()
+	time.Sleep(5 * time.Millisecond)
+	repo.TouchAgentHeartbeat(ag.ID, "1.0.0", "linux/amd64")
+	repo.mu.Lock()
+	secondPersist := repo.lastHeartbeatPersist[ag.ID]
+	repo.mu.Unlock()
+	if !secondPersist.Equal(firstPersist) {
+		t.Fatalf("expected heartbeat persistence to be throttled (%v vs %v)", secondPersist, firstPersist)
+	}
+
+	// Verify old finished jobs and old resolved incidents are pruned
+	old := time.Now().UTC().Add(-40 * 24 * time.Hour)
+	repo.mu.Lock()
+	repo.state.AgentJobs["old-job"] = &AgentJob{ID: "old-job", TenantID: ten.ID, AgentID: ag.ID, State: "completed", CompletedAt: &old, CreatedAt: old}
+	repo.state.Incidents["old-inc"] = &Incident{ID: "old-inc", TenantID: ten.ID, DedupKey: "old", State: "resolved", ResolvedAt: &old, OpenedAt: old}
+	repo.pruneAgentJobsLocked(time.Now().UTC())
+	repo.pruneResolvedIncidentsLocked(time.Now().UTC())
+	_, jobExists := repo.state.AgentJobs["old-job"]
+	_, incExists := repo.state.Incidents["old-inc"]
+	repo.mu.Unlock()
+	if jobExists || incExists {
+		t.Fatalf("expected old finished records to be pruned: jobExists=%v incExists=%v", jobExists, incExists)
 	}
 }

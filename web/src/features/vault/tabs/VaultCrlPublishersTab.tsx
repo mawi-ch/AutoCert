@@ -6,6 +6,7 @@ import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { useVaultCtx } from "../VaultContext";
 import { secretInputProps } from "../../../lib/noAutofill";
+import { Field } from "../../../components/Field";
 
 export function VaultCrlPublishersTab() {
   const { t } = useI18n();
@@ -186,106 +187,126 @@ export function VaultCrlPublishersTab() {
             )}
 
             {pubType === "ad_ldap_cdp" && (
-              <>
-                <input
-                  placeholder={t("common.ldapsHostPortE")}
-                  value={pubFields.ldaps_host_port || ""}
-                  onChange={(e) =>
-                    setPubFields({
-                      ...pubFields,
-                      ldaps_host_port: e.target.value,
-                    })
-                  }
-                  required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-                />
-                <input
-                  placeholder={t("vault.cdpObjectDnCn")}
-                  value={pubFields.cdp_dn || ""}
-                  onChange={(e) =>
-                    setPubFields({ ...pubFields, cdp_dn: e.target.value })
-                  }
-                  required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-                />
-              </>
+              <div className="space-y-2.5">
+                <Field label={t("vault.ldapsHostLabel")}>
+                  <input
+                    placeholder={t("common.ldapsHostPortE")}
+                    value={pubFields.ldaps_host_port || ""}
+                    onChange={(e) =>
+                      setPubFields({
+                        ...pubFields,
+                        ldaps_host_port: e.target.value,
+                      })
+                    }
+                    required
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  />
+                </Field>
+                <Field label={t("vault.cdpDnLabel")}>
+                  <input
+                    placeholder={t("vault.cdpObjectDnCn")}
+                    value={pubFields.cdp_dn || ""}
+                    onChange={(e) =>
+                      setPubFields({ ...pubFields, cdp_dn: e.target.value })
+                    }
+                    required
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  />
+                </Field>
+              </div>
             )}
 
             {pubType === "sftp_scp" && (
               <div className="space-y-2.5">
                 <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <Field label={t("vault.sshHostLabel")}>
+                      <input
+                        placeholder="SSH Host"
+                        value={pubFields.host || ""}
+                        onChange={(e) =>
+                          setPubFields({ ...pubFields, host: e.target.value })
+                        }
+                        required
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                      />
+                    </Field>
+                  </div>
+                  <Field label={t("vault.sshPortLabel")}>
+                    <input
+                      placeholder="Port (22)"
+                      value={pubFields.port || "22"}
+                      onChange={(e) =>
+                        setPubFields({ ...pubFields, port: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                    />
+                  </Field>
+                </div>
+                <Field label={t("vault.sshUserLabel")}>
                   <input
-                    placeholder="SSH Host"
-                    value={pubFields.host || ""}
+                    placeholder={t("vault.sshUserEG")}
+                    value={pubFields.user || ""}
                     onChange={(e) =>
-                      setPubFields({ ...pubFields, host: e.target.value })
+                      setPubFields({ ...pubFields, user: e.target.value })
                     }
                     required
-                    className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                   />
+                </Field>
+                <Field label={t("vault.remotePathLabel")}>
                   <input
-                    placeholder="Port (22)"
-                    value={pubFields.port || "22"}
+                    placeholder={t("vault.targetPathWebServer")}
+                    value={pubFields.remote_path || ""}
                     onChange={(e) =>
-                      setPubFields({ ...pubFields, port: e.target.value })
+                      setPubFields({ ...pubFields, remote_path: e.target.value })
                     }
-                    className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                    required
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                   />
-                </div>
-                <input
-                  placeholder={t("vault.sshUserEG")}
-                  value={pubFields.user || ""}
-                  onChange={(e) =>
-                    setPubFields({ ...pubFields, user: e.target.value })
-                  }
-                  required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-                />
-                <input
-                  placeholder={t("vault.targetPathWebServer")}
-                  value={pubFields.remote_path || ""}
-                  onChange={(e) =>
-                    setPubFields({ ...pubFields, remote_path: e.target.value })
-                  }
-                  required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-                />
+                </Field>
               </div>
             )}
 
             {pubType === "s3_blob" && (
-              <input
-                placeholder="Presigned / Bucket PUT URL (https://s3.../subca.crl)"
-                value={pubFields.endpoint_url || ""}
-                onChange={(e) =>
-                  setPubFields({ ...pubFields, endpoint_url: e.target.value })
-                }
-                required
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-              />
-            )}
-
-            {pubType === "webhook_rest" && (
-              <div className="space-y-2.5">
+              <Field label={t("vault.s3EndpointLabel")}>
                 <input
-                  placeholder={t("vault.targetWebhookUrlHttps")}
-                  value={pubFields.url || ""}
+                  placeholder="Presigned / Bucket PUT URL (https://s3.../subca.crl)"
+                  value={pubFields.endpoint_url || ""}
                   onChange={(e) =>
-                    setPubFields({ ...pubFields, url: e.target.value })
+                    setPubFields({ ...pubFields, endpoint_url: e.target.value })
                   }
                   required
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
-                <input
-                  type="password"
-                  {...secretInputProps}
-                  placeholder={t("vault.hmacSha256SignatureSecret")}
-                  value={pubFields.hmac_secret || ""}
-                  onChange={(e) =>
-                    setPubFields({ ...pubFields, hmac_secret: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
-                />
+              </Field>
+            )}
+
+            {pubType === "webhook_rest" && (
+              <div className="space-y-2.5">
+                <Field label={t("vault.webhookUrlLabel")}>
+                  <input
+                    placeholder={t("vault.targetWebhookUrlHttps")}
+                    value={pubFields.url || ""}
+                    onChange={(e) =>
+                      setPubFields({ ...pubFields, url: e.target.value })
+                    }
+                    required
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  />
+                </Field>
+                <Field label={t("vault.hmacSecretLabel")}>
+                  <input
+                    type="password"
+                    {...secretInputProps}
+                    placeholder={t("vault.hmacSha256SignatureSecret")}
+                    value={pubFields.hmac_secret || ""}
+                    onChange={(e) =>
+                      setPubFields({ ...pubFields, hmac_secret: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  />
+                </Field>
               </div>
             )}
 

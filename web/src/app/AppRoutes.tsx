@@ -1,18 +1,20 @@
+import { type ReactNode, Suspense, lazy } from "react";
 import { useI18n } from "../i18n";
 import { useApp } from "./AppContext";
-import { DashboardView } from "../features/dashboard/DashboardView";
-import { TenantsView } from "../features/tenants/TenantsView";
-import { PkiView } from "../features/pki/PkiView";
-import { AccountView } from "../features/account/AccountView";
-import { SystemView } from "../features/system/SystemView";
-import PublicAcmeView from "../features/public-acme/PublicAcmeView";
-import VaultAndCrlView from "../features/vault/VaultAndCrlView";
-import { TargetsAndAgentsView } from "../features/targets/TargetsAndAgentsView";
-import { MonitoringAndSsoView } from "../features/monitoring/MonitoringAndSsoView";
-import { UsersPage } from "../features/users/UsersPage";
-import { ClientAccessPage } from "../features/client-access/ClientAccessPage";
-import { WizardView } from "../features/wizard/WizardView";
-import { ModulesView } from "../features/modules/ModulesView";
+
+const DashboardView = lazy(() => import("../features/dashboard/DashboardView").then((m) => ({ default: m.DashboardView })));
+const TenantsView = lazy(() => import("../features/tenants/TenantsView").then((m) => ({ default: m.TenantsView })));
+const PkiView = lazy(() => import("../features/pki/PkiView").then((m) => ({ default: m.PkiView })));
+const AccountView = lazy(() => import("../features/account/AccountView").then((m) => ({ default: m.AccountView })));
+const SystemView = lazy(() => import("../features/system/SystemView").then((m) => ({ default: m.SystemView })));
+const PublicAcmeView = lazy(() => import("../features/public-acme/PublicAcmeView"));
+const VaultAndCrlView = lazy(() => import("../features/vault/VaultAndCrlView"));
+const TargetsAndAgentsView = lazy(() => import("../features/targets/TargetsAndAgentsView").then((m) => ({ default: m.TargetsAndAgentsView })));
+const MonitoringAndSsoView = lazy(() => import("../features/monitoring/MonitoringAndSsoView").then((m) => ({ default: m.MonitoringAndSsoView })));
+const UsersPage = lazy(() => import("../features/users/UsersPage").then((m) => ({ default: m.UsersPage })));
+const ClientAccessPage = lazy(() => import("../features/client-access/ClientAccessPage").then((m) => ({ default: m.ClientAccessPage })));
+const WizardView = lazy(() => import("../features/wizard/WizardView").then((m) => ({ default: m.WizardView })));
+const ModulesView = lazy(() => import("../features/modules/ModulesView").then((m) => ({ default: m.ModulesView })));
 
 /** Picks the matching feature view based on the active tab. */
 export function AppRoutes() {
@@ -36,21 +38,28 @@ export function AppRoutes() {
   };
   const isSuperAdmin = me.global_role === "GlobalSuperAdmin";
 
+  let view: ReactNode = null;
   switch (activeTab) {
     case "dashboard":
-      return <DashboardView />;
+      view = <DashboardView />;
+      break;
     case "wizard":
-      return <WizardView />;
+      view = <WizardView />;
+      break;
     case "tenants":
-      return <TenantsView />;
+      view = <TenantsView />;
+      break;
     case "pki":
-      return <PkiView />;
+      view = <PkiView />;
+      break;
     case "account":
-      return <AccountView />;
+      view = <AccountView />;
+      break;
     case "system":
-      return <SystemView />;
+      view = <SystemView />;
+      break;
     case "public_acme":
-      return (
+      view = (
         <PublicAcmeView
           tenantId={selectedTenantId}
           onChanged={() => {
@@ -60,8 +69,9 @@ export function AppRoutes() {
           pushToast={pushToast}
         />
       );
+      break;
     case "vault":
-      return (
+      view = (
         <VaultAndCrlView
           tenantId={selectedTenantId}
           cas={cas}
@@ -73,8 +83,9 @@ export function AppRoutes() {
           pushToast={pushToast}
         />
       );
+      break;
     case "targets":
-      return (
+      view = (
         <TargetsAndAgentsView
           tenantId={selectedTenantId}
           certs={certs}
@@ -85,12 +96,15 @@ export function AppRoutes() {
           pushToast={pushToast}
         />
       );
+      break;
     case "client_access":
-      return <ClientAccessPage />;
+      view = <ClientAccessPage />;
+      break;
     case "modules":
-      return isSuperAdmin ? <ModulesView /> : null;
+      view = isSuperAdmin ? <ModulesView /> : null;
+      break;
     case "monitoring":
-      return (
+      view = (
         <MonitoringAndSsoView
           tenantId={selectedTenantId}
           isSuperAdmin={isSuperAdmin}
@@ -101,9 +115,17 @@ export function AppRoutes() {
           pushToast={pushToast}
         />
       );
+      break;
     case "users":
-      return <UsersPage />;
+      view = <UsersPage />;
+      break;
     default:
-      return null;
+      view = null;
   }
+
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-slate-500">{t("common.loading")}</div>}>
+      {view}
+    </Suspense>
+  );
 }

@@ -23,13 +23,14 @@ var validSlugRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 // Repository provides tenant-isolated access to all domain objects with persistent
 // storage via a StateBackend (and an optional file fallback for isolated unit tests).
 type Repository struct {
-	mu          sync.RWMutex
-	vault       *crypto.EnvelopeVault
-	dataPath    string
-	backend     StateBackend
-	backendType string
-	auditLog    *audit.Logger
-	state       persistedState
+	mu                   sync.RWMutex
+	vault                *crypto.EnvelopeVault
+	dataPath             string
+	backend              StateBackend
+	backendType          string
+	auditLog             *audit.Logger
+	lastHeartbeatPersist map[string]time.Time
+	state                persistedState
 }
 
 type persistedState struct {

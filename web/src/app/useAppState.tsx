@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useI18n } from "../i18n";
 import { setSessionRoles } from "../lib/permissions";
 import {
   apiRequest,
   asArray,
+  isAbortError,
   setOnUnauthorized,
   type Tenant,
   type UserMe,
@@ -92,17 +93,22 @@ export function useAppState() {
       setLoginError(t("app.sessionHasExpiredPlease"));
     });
   }, [t]);
-  const loadTenantScopedData = useCallback(
-    async (tid: string, tok: string) => {
-      if (!tid || !tok) return;
+  const tenantFetchAbortRef = useRef<AbortController | null>(null);
+  const fetchTenantScopedData = useCallback(
+    async (tid: string, tok: string): Promise<boolean> => {
+      if (!tid || !tok) return false;
+      tenantFetchAbortRef.current?.abort();
+      const ac = new AbortController();
+      tenantFetchAbortRef.current = ac;
       try {
         const [sum, caList, certList, tgList, auList] = await Promise.all([
-          apiRequest<MonitoringSummary>("/api/v1/monitoring/summary", { token: tok, tenantId: tid }),
-          apiRequest<CAItem[]>("/api/v1/pki/cas", { token: tok, tenantId: tid }),
-          apiRequest<CertItem[]>("/api/v1/certificates", { token: tok, tenantId: tid }),
-          apiRequest<TargetItem[]>("/api/v1/targets", { token: tok, tenantId: tid }),
-          apiRequest<AuditEntry[]>("/api/v1/audit", { token: tok, tenantId: tid }),
+          apiRequest<MonitoringSummary>("/api/v1/monitoring/summary", { token: tok, tenantId: tid, signal: ac.signal }),
+          apiRequest<CAItem[]>("/api/v1/pki/cas", { token: tok, tenantId: tid, signal: ac.signal }),
+          apiRequest<CertItem[]>("/api/v1/certificates", { token: tok, tenantId: tid, signal: ac.signal }),
+          apiRequest<TargetItem[]>("/api/v1/targets", { token: tok, tenantId: tid, signal: ac.signal }),
+          apiRequest<AuditEntry[]>("/api/v1/audit", { token: tok, tenantId: tid, signal: ac.signal }),
         ]);
+        if (ac.signal.aborted) return false;
         setSummary(sum);
         const safeCAs = asArray(caList);
         setCas(safeCAs);
@@ -111,11 +117,20 @@ export function useAppState() {
         setCerts(safeCerts);
         setTargets(safeTargets);
         setAudits(asArray(auList));
+        return true;
       } catch (err) {
+        if (isAbortError(err)) return false;
         pushToast("err", (err as Error).message);
+        return false;
       }
     },
     [pushToast]
+  );
+  const loadTenantScopedData = useCallback(
+    async (tid: string, tok: string): Promise<void> => {
+      await fetchTenantScopedData(tid, tok);
+    },
+    [fetchTenantScopedData]
   );
   const bootstrapSession = useCallback(
     async (tok: string) => {
@@ -164,8 +179,8 @@ export function useAppState() {
   async function handleSelectTenant(newTid: string) {
     setSelectedTenantId(newTid);
     sessionStorage.setItem("autocert_tenant", newTid);
-    await loadTenantScopedData(newTid, token);
-    pushToast("ok", t("app.tenantContextSwitched"));
+    const ok = await fetchTenantScopedData(newTid, token);
+    if (ok) pushToast("ok", t("app.tenantContextSwitched"));
   }
   return {
     token,

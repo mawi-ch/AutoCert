@@ -1,4 +1,9 @@
 import { currentLang, translate } from "../i18n";
+import { triggerBlobDownload } from "../lib/download";
+
+export function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === "AbortError";
+}
 
 export function asArray<T>(val: T[] | null | undefined): T[] {
   return Array.isArray(val) ? val : [];
@@ -55,7 +60,7 @@ async function refreshSessionIfDue(path: string): Promise<void> {
 
 export async function apiRequest<T>(
   path: string,
-  options: { method?: string; body?: unknown; token?: string; tenantId?: string } = {}
+  options: { method?: string; body?: unknown; token?: string; tenantId?: string; signal?: AbortSignal } = {}
 ): Promise<T> {
   await refreshSessionIfDue(path);
   const headers: Record<string, string> = {
@@ -72,6 +77,7 @@ export async function apiRequest<T>(
     method: options.method ?? "GET",
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
   });
 
   const data = await res.json().catch(() => ({}));
@@ -93,6 +99,7 @@ export async function apiRequest<T>(
 
 /** Downloads a file with the session token; with body as POST (e.g. backup with password). */
 export async function downloadAuthorizedFile(path: string, filename: string, body?: unknown): Promise<void> {
+  await refreshSessionIfDue(path);
   const headers: Record<string, string> = { "Accept-Language": currentLang() };
   const tok = sessionStorage.getItem("autocert_token") ?? "";
   const tid = sessionStorage.getItem("autocert_tenant") ?? "";
@@ -100,17 +107,17 @@ export async function downloadAuthorizedFile(path: string, filename: string, bod
   if (tid) headers["X-Tenant-ID"] = tid;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const res = await fetch(path, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) });
+  if (res.status === 401) {
+    const errData = await res.json().catch(() => ({}));
+    if (onUnauthorizedHandler) onUnauthorizedHandler();
+    throw new Error(errData.error || translate(currentLang(), "common.sessionExpired"));
+  }
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.error || translate(currentLang(), "common.downloadFailed", { status: res.status }));
   }
   const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, filename);
 }
 
 export function previewSlug(raw: string): string {

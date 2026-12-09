@@ -203,6 +203,15 @@ const vault: Messages["vault"] = {
   certDownloaded: "Certificate {filename} downloaded.",
   eabRevoked: "Revoked",
   eabActive: "Active",
+  ldapsHostLabel: "LDAPS host & port",
+  cdpDnLabel: "CDP object DN",
+  sshHostLabel: "SSH host",
+  sshPortLabel: "Port",
+  sshUserLabel: "SSH user",
+  remotePathLabel: "Target path on server",
+  s3EndpointLabel: "S3 / Blob PUT URL",
+  webhookUrlLabel: "Target webhook URL",
+  hmacSecretLabel: "HMAC-SHA256 signature secret",
 };
 
 export default vault;

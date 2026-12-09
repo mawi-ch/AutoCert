@@ -47,7 +47,8 @@ func (r *Repository) CreateTenant(scope AccessScope, slug, name, email string) (
 		CreatedAt:         time.Now().UTC(),
 	}
 	r.state.Tenants[id] = t
-	return t, r.persistLocked()
+	cp := *t
+	return &cp, r.persistLocked()
 }
 
 func (r *Repository) GetTenant(scope AccessScope, tenantID string) (*Tenant, error) {

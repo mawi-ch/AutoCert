@@ -1,9 +1,15 @@
 package store
 
 import (
+	"sort"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+)
+
+const (
+	resolvedIncidentRetention = 30 * 24 * time.Hour
+	maxResolvedIncidents      = 500
 )
 
 func (r *Repository) SaveEndpoint(scope AccessScope, ep *MonitoredEndpoint) error {
@@ -80,6 +86,7 @@ func (r *Repository) ResolveIncidentByID(scope AccessScope, id string) (*Inciden
 	inc.State = "resolved"
 	inc.ResolvedAt = &now
 	cp := *inc
+	r.pruneResolvedIncidentsLocked(now)
 	return &cp, r.persistLocked()
 }
 
@@ -100,12 +107,15 @@ func (r *Repository) UpsertIncident(scope AccessScope, inc *Incident) (*Incident
 		}
 	}
 
+	now := time.Now().UTC()
 	inc.ID = NewUUID()
 	inc.State = "open"
-	inc.OpenedAt = time.Now().UTC()
+	inc.OpenedAt = now
 	cp := *inc
 	r.state.Incidents[inc.ID] = &cp
-	return &cp, true, r.persistLocked()
+	r.pruneResolvedIncidentsLocked(now)
+	ret := cp
+	return &ret, true, r.persistLocked()
 }
 
 func (r *Repository) ResolveIncidentByDedupKey(scope AccessScope, tenantID, dedupKey string) (*Incident, bool, error) {
@@ -121,10 +131,44 @@ func (r *Repository) ResolveIncidentByDedupKey(scope AccessScope, tenantID, dedu
 			existing.State = "resolved"
 			existing.ResolvedAt = &now
 			cp := *existing
+			r.pruneResolvedIncidentsLocked(now)
 			return &cp, true, r.persistLocked()
 		}
 	}
 	return nil, false, nil
+}
+
+func (r *Repository) pruneResolvedIncidentsLocked(now time.Time) {
+	var resolved []*Incident
+	for id, inc := range r.state.Incidents {
+		if inc.State != "resolved" {
+			continue
+		}
+		ref := inc.OpenedAt
+		if inc.ResolvedAt != nil {
+			ref = *inc.ResolvedAt
+		}
+		if now.Sub(ref) > resolvedIncidentRetention {
+			delete(r.state.Incidents, id)
+			continue
+		}
+		resolved = append(resolved, inc)
+	}
+	if len(resolved) > maxResolvedIncidents {
+		sort.Slice(resolved, func(a, b int) bool {
+			ta, tb := resolved[a].OpenedAt, resolved[b].OpenedAt
+			if resolved[a].ResolvedAt != nil {
+				ta = *resolved[a].ResolvedAt
+			}
+			if resolved[b].ResolvedAt != nil {
+				tb = *resolved[b].ResolvedAt
+			}
+			return ta.After(tb)
+		})
+		for _, inc := range resolved[maxResolvedIncidents:] {
+			delete(r.state.Incidents, inc.ID)
+		}
+	}
 }
 
 func (r *Repository) ListIncidents(scope AccessScope) []*Incident {

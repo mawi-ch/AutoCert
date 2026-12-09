@@ -76,7 +76,10 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
         headers: { Authorization: `Bearer ${tok}` },
       }).catch(() => undefined);
     }
-    sessionStorage.clear();
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith("autocert_")) sessionStorage.removeItem(k);
+    }
     setToken("");
     setMe(null);
   }

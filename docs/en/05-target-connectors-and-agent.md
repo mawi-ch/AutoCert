@@ -1,6 +1,6 @@
 # 05 – Target Connectors, Windows/Linux Agent & Site Relay
 
-> **As of `0.5.0-alpha`:** All target connectors as well as the one-click agent onboarding including binary download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) and mTLS client certificate generation can be operated completely through the **"Targets & Live Scan"** tab of the web UI (no manual JSON).
+> **Connectors, modules & agent:** Built-in connectors (native SSH for NGINX/Apache/HAProxy via `golang.org/x/crypto/ssh`, WinRM, webhook, agent) as well as enabled extension modules and one-click agent onboarding including binary download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) and mTLS client certificate issuance are available under **"Targets & Agents"** in the web UI.
 
 ## 1. Overview of the Distribution Models
 
@@ -23,7 +23,7 @@ FortiGate, FortiMail, FortiPAM, Citrix NetScaler, Palo Alto PAN-OS, Sophos SFOS,
 - **System missing?** Check the module catalog or write your own module (chapter 8).
 
 ### NGINX & Apache (`ssh_nginx` / `ssh_apache`)
-- Transfers certificate & key atomically with file mode `0600`, checks beforehand with `sudo nginx -t` or `sudo apachectl configtest` and automatically rolls back to the previous certificate if the configuration is faulty!
+- Transfers certificate & key natively over `golang.org/x/crypto/ssh` (works inside the distroless container without an external `ssh` binary) atomically with file mode `0600` (optionally pinned via `host_key_fingerprint`), checks beforehand with `sudo nginx -t` or `sudo apachectl configtest` and automatically rolls back to the previous certificate if the configuration is faulty!
 - **Configuration:** `{"host": "10.0.20.15", "port": 22, "user": "autocert", "fullchain_path": "/etc/nginx/ssl/fullchain.pem", "privkey_path": "/etc/nginx/ssl/privkey.pem"}`
 
 ### Windows Server without agent (`winrm`)

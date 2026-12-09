@@ -79,6 +79,7 @@ The documentation is bilingual under [`docs/de`](./docs/de) and [`docs/en`](./do
 | 05 Connectors, agent & site relay | [de](./docs/de/05-target-connectors-and-agent.md) | [en](./docs/en/05-target-connectors-and-agent.md) |
 | 06 Monitoring & operations | [de](./docs/de/06-monitoring-and-operations.md) | [en](./docs/en/06-monitoring-and-operations.md) |
 | 07 SBOM & components | [de](./docs/de/07-sbom-and-components.md) | [en](./docs/en/07-sbom-and-components.md) |
+| 08 Extension modules | [de](./docs/de/08-extension-modules.md) | [en](./docs/en/08-extension-modules.md) |
 | Changelog | [de](./docs/de/changelog.md) | [en](./docs/en/changelog.md) |
 
 ---

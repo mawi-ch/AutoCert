@@ -100,6 +100,14 @@ const monitoring: Messages["monitoring"] = {
     "Reports when the server presents a different certificate.",
   addEndpoint: "Add endpoint",
   closeForm: "Close form",
+  adLdapsHostLabel: "LDAPS host & port",
+  adDomainSuffixLabel: "Default UPN domain suffix",
+  defaultTenantLabel: "Default tenant",
+  defaultRoleLabel: "Default role",
+  entraTenantIdLabel: "Entra Directory (Tenant) ID",
+  entraClientIdLabel: "Application (Client) ID",
+  entraRedirectUrlLabel: "Redirect URL",
+  adTestUserLabel: "Test user (UPN)",
 };
 
 export default monitoring;
