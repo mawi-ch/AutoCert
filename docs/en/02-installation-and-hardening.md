@@ -17,7 +17,7 @@ For minimal maintenance at maximum security, **AutoCert** runs on a lean **Debia
 | **Inbound `8443`** | HTTPS (TLS 1.2/1.3) | Admin web UI & admin CLI | **Only** from the admin/jump-host subnet; IP allow-list, Argon2id, TOTP MFA, rate limit |
 | **Inbound `8444`** | HTTPS | Internal ACME server (incl. public ACME proxy) | Internal server network; EAB HMAC-SHA256 |
 | **Inbound `8445`** | HTTPS | Optional: Windows CA / AD auto-enrollment (CEP/CES & GPO) | Module switch (`HTTP 503` when disabled) |
-| **Inbound `8446`** | HTTPS + **mandatory mTLS** | `autocert-agent` & site relay (`/agent/v1/...`) | Client certificate of a tenant CA, bound to the agent ID; outbound from the customer relay |
+| **Inbound `8446`** | HTTPS + **mandatory mTLS** | `autocert-agent` & site relay (`/agent/v1/...`) | Client certificate of a tenant CA, bound to the agent ID; outbound from the agent or site relay in the other network |
 | **Inbound `8080`** | Plain HTTP (read-only) | RFC 5280 CRL (`.crl`, `.pem`, `.json`, `.csv`) & OCSP | All internal clients for revocation checking |
 
 Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + loopback). In addition, a rate limiter (setting *Rate limit RPS*) throttles requests per source address and listener (`HTTP 429`).

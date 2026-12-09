@@ -20,12 +20,12 @@ Im WebGUI unter **Öffentl. SSL & DNS-01** stehen sowohl direkte API-Treiber (DA
 
 ## 2. Was ist CNAME-Delegation und warum ist sie so sicher?
 
-Viele Webhoster bieten im Standard-Kundenpanel **keine API** für automatische TXT-Einträge an — oder ein API-Key würde Vollzugriff auf alle DNS-Records (inkl. `MX`, `A`, `SPF`) Ihrer Hauptdomain geben.
+Viele Webhoster bieten im Standard-Kundenpanel **keine API** für automatische TXT-Einträge an — oder ein API-Key würde Vollzugriff auf alle DNS-Records (inkl. `MX`, `A`, `SPF`) deiner Hauptdomain geben.
 
-Die Lösung ist ein **einmaliger CNAME-Eintrag** auf Ihrer Hauptdomain (`example.org`):
-1. Sie legen bei einem API-fähigen Provider (z. B. **Cloudflare**, **Hetzner**, **Infomaniak** oder **Exoscale**) eine kleine, isolierte **Challenge-Zone** an (z. B. `acme-auth.example.com`).
-2. In AutoCert hinterlegen Sie die API-Zugangsdaten **nur für diese Challenge-Zone** (`acme-auth.example.com`). Ihre produktive Hauptdomain bleibt komplett unangetastet!
-3. Im Panel Ihres Hosters setzen Sie einmalig folgenden CNAME-Record:
+Die Lösung ist ein **einmaliger CNAME-Eintrag** auf deiner Hauptdomain (`example.org`):
+1. Du legst bei einem API-fähigen Provider (z. B. **Cloudflare**, **Hetzner**, **Infomaniak** oder **Exoscale**) eine kleine, isolierte **Challenge-Zone** an (z. B. `acme-auth.example.com`).
+2. In AutoCert hinterlegst du die API-Zugangsdaten **nur für diese Challenge-Zone** (`acme-auth.example.com`). Deine produktive Hauptdomain bleibt komplett unangetastet!
+3. Im Panel deines Hosters setzt du einmalig folgenden CNAME-Record:
    ```dns
    _acme-challenge.app.example.org.  600  IN  CNAME  _acme-challenge.app.example.org.acme-auth.example.com.
    ```

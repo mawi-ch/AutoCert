@@ -20,7 +20,7 @@ Ad-hoc-Prüfungen beliebiger Hosts erfordern die Berechtigung `monitoring:probe`
 ## 2. Einbindung in PRTG, Checkmk, Zabbix & Prometheus
 
 ### Paessler PRTG (`REST Custom v2` Sensor)
-Richten Sie in PRTG einen Sensor auf `https://<autocert>:8443/api/v1/monitoring/summary` mit Bearer-Token (und optional Header `X-Tenant-ID` für mandantenspezifische Sensoren) ein. Das Feld `$.prtg.result` liefert fertige Kanäle inkl. Schwellenwerten:
+Richte in PRTG einen Sensor auf `https://<autocert>:8443/api/v1/monitoring/summary` mit Bearer-Token (und optional Header `X-Tenant-ID` für mandantenspezifische Sensoren) ein. Das Feld `$.prtg.result` liefert fertige Kanäle inkl. Schwellenwerten:
 - `Gueltige Zertifikate`
 - `Warnung Ablauf (<=21d)`
 - `Kritisch Ablauf (<=7d)`
@@ -36,8 +36,8 @@ Exportiert u. a. `autocert_certificates_total{state=...}`, `autocert_min_days_re
 
 ## 3. Zustandsbasierte PSA-/Ticket-Integration & SIEM/Syslog
 
-- **Keine Ticket-Fluten:** Jeder Fehler erzeugt anhand eines deterministischen `dedup_key` genau **einen** offenen Incident (`incident.created` Webhook mit HMAC-SHA256 Signatur `X-AutoCert-Signature`). Sobald die Erneuerung oder der Rollout erfolgreich nachgeholt wurde, sendet AutoCert automatisch `incident.resolved` mit derselben `correlation_id`, sodass Ihr PSA-/Ticketsystem das Ticket automatisch schliessen kann.
-- **SIEM / FortiAnalyzer:** Setzen Sie `AUTOCERT_SYSLOG_ADDR=10.0.0.20:514` und `AUTOCERT_SYSLOG_FORMAT=cef`, um alle Ereignisse im Common Event Format in Echtzeit weiterzuleiten.
+- **Keine Ticket-Fluten:** Jeder Fehler erzeugt anhand eines deterministischen `dedup_key` genau **einen** offenen Incident (`incident.created` Webhook mit HMAC-SHA256 Signatur `X-AutoCert-Signature`). Sobald die Erneuerung oder der Rollout erfolgreich nachgeholt wurde, sendet AutoCert automatisch `incident.resolved` mit derselben `correlation_id`, sodass dein PSA-/Ticketsystem das Ticket automatisch schliessen kann.
+- **SIEM / FortiAnalyzer:** Setze `AUTOCERT_SYSLOG_ADDR=10.0.0.20:514` und `AUTOCERT_SYSLOG_FORMAT=cef`, um alle Ereignisse im Common Event Format in Echtzeit weiterzuleiten.
 
 ---
 

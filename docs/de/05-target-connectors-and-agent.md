@@ -4,8 +4,10 @@
 
 ## 1. Übersicht der Verteilmodelle
 
+Wie die drei Modelle im Netzwerk zusammenspielen (Segmente, Filialen, Firewall-Freigaben) und wann ein Standard-ACME-Client die bessere Wahl ist, zeigt die Netzwerkkarte in Kapitel 1.
+
 1. **`direct` (Agentless Push):** AutoCert installiert das Zertifikat direkt per HTTPS-REST-API oder SSH (ideal für Appliances im selben Netz/VPN).
-2. **`site_relay` (Kundennetz ohne VPN & ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` im Kundennetz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8446` (Agent-Listener, mTLS-Client-Zertifikat Pflicht) und führt dort lokal im LAN die Push-Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
+2. **`site_relay` (anderes Netzwerk – Segment, Filiale, Partner- oder Kundennetz – auch ohne VPN und ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` in diesem Netz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8446` (Agent-Listener, mTLS-Client-Zertifikat Pflicht) und führt dort lokal im LAN die Push-Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
 3. **`agent_local` (Tier-0/Tier-1 Schutz):** Der `autocert-agent` läuft lokal als Windows-Dienst auf Domain Controllern, Exchange-, NPS- oder RDS-Servern. **AutoCert speichert keinerlei Domain-Admin-Zugangsdaten!**
 
 ---

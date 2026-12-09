@@ -25,7 +25,7 @@ export default {
   requiredFirewallRules: "Erforderliche Firewall-Regeln",
   all: "Alle",
   inboundServer: "Eingehend (Server)",
-  siteRelayLan2: "Site-Relay (Kunden-LAN)",
+  siteRelayLan2: "Site-Relay (anderes Netz)",
   direction: "Richtung",
   source: "Quelle",
   destination: "Ziel",

@@ -25,7 +25,7 @@ import (
 )
 
 // PublisherDispatcher verteilt neu erzeugte Sperrlisten (DER, PEM, JSON, CSV) automatisiert an Drittsysteme
-// (entweder direkt vom AutoCert-Server oder via Job-Queue über den Site-Relay-Agenten im Kundennetz).
+// (entweder direkt vom AutoCert-Server oder via Job-Queue über den Site-Relay-Agenten im anderen Netz).
 type PublisherDispatcher struct {
 	repo  *store.Repository
 	vault *acrypto.EnvelopeVault
@@ -46,7 +46,7 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 		}
 		var err error
 		if pub.RelayAgentID != "" {
-			// Entferntes Kundennetz ohne eingehende Ports: Übergabe an Site-Relay-Agent!
+			// Anderes Netz ohne eingehende Ports: Übergabe an Site-Relay-Agent!
 			payload, _ := json.Marshal(map[string]any{
 				"publisher_type": pub.PublisherType,
 				"config":         pub.ConfigJSON,

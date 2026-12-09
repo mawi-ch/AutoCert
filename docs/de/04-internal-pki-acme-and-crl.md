@@ -2,18 +2,18 @@
 
 ## 1. Zweistufige CA-Hierarchie & Anbindung an Offline-Root-CAs (XCA / OpenSSL / AD CS)
 
-AutoCert unterstützt zwei Betriebsmodelle für Ihre interne PKI:
+AutoCert unterstützt zwei Betriebsmodelle für deine interne PKI:
 
 1. **Eigene 2-stufige PKI in AutoCert:**
-   - **Root-CA (`ECDSA-P384` / `RSA-4096`):** Wird mit Ihrer Admin-Passphrase (`Argon2id`) versiegelt und bleibt im Normalbetrieb gesperrt (`locked_offline`).
+   - **Root-CA (`ECDSA-P384` / `RSA-4096`):** Wird mit deiner Admin-Passphrase (`Argon2id`) versiegelt und bleibt im Normalbetrieb gesperrt (`locked_offline`).
    - **Issuing Sub-CA:** Wird einmalig mit der Root-CA signiert und übernimmt den täglichen ACME-, Zertifikats-, CRL- und OCSP-Betrieb.
 2. **Betrieb als Issuing Sub-CA unter einer bestehenden Offline-Root-CA (z. B. XCA, OpenSSL, Easy-RSA, EJBCA oder Microsoft AD CS):**
-   - Unter **Interne CA & Zertifikate** lassen Sie das Feld *Übergeordnete Root-CA* leer und erzeugen einen **externen Sub-CA-CSR** (`pending_csr`).
-   - Diesen CSR signieren Sie in Ihrer bestehenden Offline-Root-CA:
+   - Unter **Interne CA & Zertifikate** lässt du das Feld *Übergeordnete Root-CA* leer und erzeugst einen **externen Sub-CA-CSR** (`pending_csr`).
+   - Diesen CSR signierst du in deiner bestehenden Offline-Root-CA:
      - **In XCA (X Certificate and Key Management):** CSR importieren → Tab *Sign* → Vorlage **`[default] CA`** wählen (wichtig: `Basic Constraints: CA=TRUE`, `Key Usage: Certificate Sign, CRL Sign`, `Path Length` beachten).
      - **In Microsoft AD CS:** `certreq -submit -attrib "CertificateTemplate:SubCA" subca.csr subca.cer`
      - **Mit OpenSSL / Easy-RSA:** Mit der `v3_intermediate_ca` Extension signieren.
-   - Anschliessend laden Sie das signierte Sub-CA-Zertifikat samt Root-CA-Kette im WebGUI unter **Zertifikatsspeicher (.pfx) & Sperrlisten → Sub-CA CSR aktivieren** hoch.
+   - Anschliessend lädst du das signierte Sub-CA-Zertifikat samt Root-CA-Kette im WebGUI unter **Zertifikatsspeicher (.pfx) & Sperrlisten → Sub-CA CSR aktivieren** hoch.
 
 ---
 

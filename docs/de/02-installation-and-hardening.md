@@ -17,7 +17,7 @@ Für minimalen Wartungsaufwand bei maximaler Sicherheit wird **AutoCert** auf ei
 | **Eingehend `8443`** | HTTPS (TLS 1.2/1.3) | Admin WebGUI & Admin-CLI | **Nur** aus Admin-/Jump-Host-Subnetz; IP-Allowlist, Argon2id, TOTP-MFA, Rate-Limit |
 | **Eingehend `8444`** | HTTPS | Interner ACME-Server (inkl. Public-ACME-Proxy) | Internes Servernetz; EAB HMAC-SHA256 |
 | **Eingehend `8445`** | HTTPS | Optional: Windows CA / AD Auto-Enrollment (CEP/CES & GPO) | Modul-Schalter (`HTTP 503` wenn deaktiviert) |
-| **Eingehend `8446`** | HTTPS + **mTLS Pflicht** | `autocert-agent` & Site-Relay (`/agent/v1/...`) | Client-Zertifikat einer Mandanten-CA, an die Agent-ID gebunden; ausgehend vom Kunden-Relay |
+| **Eingehend `8446`** | HTTPS + **mTLS Pflicht** | `autocert-agent` & Site-Relay (`/agent/v1/...`) | Client-Zertifikat einer Mandanten-CA, an die Agent-ID gebunden; ausgehend vom Agent bzw. Site-Relay im anderen Netz |
 | **Eingehend `8080`** | Plain HTTP (Read-Only) | RFC-5280 CRL (`.crl`, `.pem`, `.json`, `.csv`) & OCSP | Alle internen Clients zur Sperrlistenprüfung |
 
 Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hinterlegen (Standard: RFC 1918 + Loopback). Zusätzlich begrenzt ein Rate-Limiter (Einstellung *Rate-Limit RPS*) die Anfragen pro Quelladresse und Listener (`HTTP 429`).

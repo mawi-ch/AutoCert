@@ -252,11 +252,11 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			if tg.ExecutionMode == "site_relay" {
 				add(FirewallRule{
 					Direction:   "site_relay",
-					Source:      "Site-Relay-Agent (Kunden-LAN)",
+					Source:      "Site-Relay-Agent (anderes Netz)",
 					Destination: dest,
 					PortProto:   port,
 					Category:    "Site-Relay Rollout (" + tg.ConnectorType + ")",
-					Purpose:     fmt.Sprintf("Lokales Zertifikats-Deployment auf %s (ohne VPN)", tg.Name),
+					Purpose:     fmt.Sprintf("Lokales Zertifikats-Deployment auf %s (über Site-Relay)", tg.Name),
 					Status:      "active",
 				})
 			} else if tg.ExecutionMode == "direct" {
@@ -282,8 +282,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			cat := "Externer Agent (mTLS)"
 			purpose := "Holt lokale Zertifikate rein ausgehend ab (keine eingehenden Ports auf dem Client)"
 			if ag.IsSiteRelay {
-				cat = "Site-Relay-Agent (Kundennetz)"
-				purpose = "Pollt rein ausgehend :8446 und verteilt Zertifikate/CRLs im Kunden-LAN ohne VPN"
+				cat = "Site-Relay-Agent (anderes Netz)"
+				purpose = "Pollt rein ausgehend :8446 und verteilt Zertifikate/CRLs im lokalen Netz (Segment, Filiale, auch ohne VPN)"
 			}
 			add(FirewallRule{
 				Direction:   "inbound",

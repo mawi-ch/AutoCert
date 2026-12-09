@@ -4,8 +4,10 @@
 
 ## 1. Overview of the Distribution Models
 
+How the three models fit into the network (segments, branch offices, firewall rules) and when a standard ACME client is the better choice is shown by the network map in chapter 1.
+
 1. **`direct` (agentless push):** AutoCert installs the certificate directly via HTTPS REST API or SSH (ideal for appliances in the same network/VPN).
-2. **`site_relay` (customer network without VPN & without inbound firewall ports):** A single `autocert-agent` in the customer network connects **outbound only** via HTTPS/mTLS to port `8446` (agent listener, client certificate mandatory) and executes the push connectors (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) and AD CRL updates locally in the LAN.
+2. **`site_relay` (another network – segment, branch office, partner or customer network – even without VPN and without inbound firewall ports):** A single `autocert-agent` in that network connects **outbound only** via HTTPS/mTLS to port `8446` (agent listener, client certificate mandatory) and executes the push connectors (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) and AD CRL updates locally in the LAN.
 3. **`agent_local` (tier-0/tier-1 protection):** The `autocert-agent` runs locally as a Windows service on domain controllers, Exchange, NPS or RDS servers. **AutoCert stores no domain admin credentials whatsoever!**
 
 **Agent authentication:** When creating an agent you must pick an issuing CA – AutoCert issues a dedicated mTLS client certificate. On port `8446` every call is checked: certificate chain against the tenant CAs (EKU `clientAuth`), revocation status and binding of the certificate fingerprint to the agent ID in the URL. Job payloads (private key, credentials) are sealed at rest, decrypted only on delivery and deleted after acknowledgement; jobs that are never fetched expire after 24 h.

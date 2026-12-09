@@ -127,7 +127,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		PrivateKeyPEM:    string(privPEM),
 	}
 
-	// Modus 1: Lokaler Agent (Windows DC, Exchange, NPS, RDS, IIS) ODER Site-Relay im Kundennetz ohne VPN!
+	// Modus 1: Lokaler Agent (Windows DC, Exchange, NPS, RDS, IIS) ODER Site-Relay in einem anderen Netz (Segment, Filiale, auch ohne VPN)
 	if target.ExecutionMode == "agent_local" || target.ExecutionMode == "site_relay" {
 		if target.AgentID == "" {
 			return nil, i18n.New("msg.deploy.agent_required")

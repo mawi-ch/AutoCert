@@ -27,7 +27,7 @@ const firewall: Messages["firewall"] = {
   requiredFirewallRules: "Required Firewall Rules",
   all: "All",
   inboundServer: "Inbound (Server)",
-  siteRelayLan2: "Site-Relay (LAN)",
+  siteRelayLan2: "Site relay (other network)",
   direction: "Direction",
   source: "Source",
   destination: "Destination",
