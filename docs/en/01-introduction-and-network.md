@@ -174,3 +174,9 @@ EAB tokens, domain patterns and access without EAB: chapter 4.
 - **Traceability:** audit log with an HMAC hash chain that can be verified for audits (chapter 6).
 - **Operation:** container without a shell, running as an unprivileged user with a read-only file system; SBOM for all components (chapter 7).
 - **Extensions:** modules are declarative (no code), strictly validated and only active after approval; optionally signed (chapter 8).
+
+## 8. Test status and disclaimer
+
+AutoCert is **alpha software and many functions have not been tested** – in particular, many connectors, DNS providers and integrations have not yet been checked against real systems. Try AutoCert in a test environment first and back up certificates, keys and the database regularly.
+
+AutoCert is provided "as is", without warranty of any kind. To the extent permitted by applicable law, the author accepts no liability for any damage arising from or in connection with its use – for example from expired, wrongly issued or revoked certificates, service outages, data loss or exposed keys. The Apache License 2.0 applies (file `LICENSE` in the repository).

@@ -47,6 +47,14 @@ Alle sichtbaren Texte sind zweisprachig (Deutsch = Referenz, Englisch). **Keine*
 **Dokumentation**
 - Jede Datei in `docs/de/` braucht dieselbe Datei in `docs/en/` (Test `docs/embed_test.go`). Dateinamen sind englisch und sprachneutral.
 
+**Weitere Sprache ergänzen**
+1. Web-UI: Ordner `web/src/i18n/locales/<code>/` als Kopie von `de/` anlegen und übersetzen; in `web/src/i18n/types.ts` den Code in `SUPPORTED_LANGS` und `LOCALE_LABELS` eintragen und den Katalog in `web/src/i18n/translate.ts` registrieren. Der Sprachumschalter wechselt reihum durch alle Sprachen; Datumsangaben folgen der gewählten Sprache.
+2. Backend: `internal/i18n/messages_<code>.go` mit denselben Schlüsseln und Formatverben anlegen und in `catalogs` (`internal/i18n/i18n.go`) eintragen. Optional einen Katalog für die Zielsystem- und DNS-Vorlagen in `templateCatalogs` (`internal/api/catalog_en.go`).
+3. Handbuch: Ordner `docs/<code>/` mit denselben Dateinamen anlegen und im `//go:embed`-Muster in `docs/embed.go` ergänzen.
+Fehlende Texte fallen auf Deutsch zurück; die Tests prüfen Schlüssel und Platzhalter für alle Sprachen.
+
+**Kommentare im Code** sind Englisch (Go, TypeScript, Skripte). Log- und Audit-Meldungen bleiben unverändert.
+
 ### Sicherheit
 - API-Antworten dürfen keine versiegelten Geheimnisse enthalten (`internal/api/sanitize.go`).
 - Neue Berechtigungen in `internal/auth/providers.go` **und** `web/src/lib/permissions.ts` pflegen; Tests in `internal/api/rbac_test.go` ergänzen.
@@ -95,6 +103,14 @@ All visible text is bilingual (German = reference, English). **Never** hard-code
 
 **Documentation**
 - Every file in `docs/de/` needs the same file in `docs/en/` (test `docs/embed_test.go`). File names are English and language-neutral.
+
+**Adding a language**
+1. Web UI: create `web/src/i18n/locales/<code>/` as a copy of `de/` and translate it; add the code to `SUPPORTED_LANGS` and `LOCALE_LABELS` in `web/src/i18n/types.ts` and register the catalog in `web/src/i18n/translate.ts`. The language toggle cycles through all languages; dates follow the selected language.
+2. Backend: create `internal/i18n/messages_<code>.go` with the same keys and format verbs and add it to `catalogs` (`internal/i18n/i18n.go`). Optionally add a catalog for the target and DNS templates to `templateCatalogs` (`internal/api/catalog_en.go`).
+3. Manual: create `docs/<code>/` with the same file names and add it to the `//go:embed` pattern in `docs/embed.go`.
+Missing texts fall back to German; the tests check keys and placeholders for every language.
+
+**Code comments** are written in English (Go, TypeScript, scripts). Log and audit messages stay unchanged.
 
 ### Security
 - API responses must never contain sealed secrets (`internal/api/sanitize.go`).

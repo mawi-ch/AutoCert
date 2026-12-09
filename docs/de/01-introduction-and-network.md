@@ -174,3 +174,9 @@ Details zu EAB-Tokens, Domain-Mustern und Zugang ohne EAB: Kapitel 4.
 - **Nachvollziehbarkeit:** Audit-Protokoll mit HMAC-Hashkette, prüfbar für Revisionen (Kapitel 6).
 - **Betrieb:** Container ohne Shell, als unprivilegierter Benutzer, mit schreibgeschütztem Dateisystem; SBOM für alle Komponenten (Kapitel 7).
 - **Erweiterungen:** Module sind deklarativ (kein Code), werden streng geprüft und erst nach Freigabe aktiv; optional signiert (Kapitel 8).
+
+## 8. Teststand und Haftungsausschluss
+
+AutoCert ist **Alpha-Software, und viele Funktionen sind nicht getestet** – insbesondere viele Konnektoren, DNS-Provider und Integrationen wurden noch nicht gegen echte Systeme geprüft. Probiere AutoCert zuerst in einer Testumgebung aus und sichere Zertifikate, Schlüssel und Datenbank regelmässig.
+
+AutoCert wird „wie besehen“ (as is) ohne jede Gewährleistung bereitgestellt. Soweit gesetzlich zulässig, lehnt der Autor jede Haftung für Schäden ab, die aus der Nutzung oder im Zusammenhang damit entstehen – etwa durch abgelaufene, falsch ausgestellte oder gesperrte Zertifikate, Betriebsunterbrüche, Datenverlust oder offengelegte Schlüssel. Es gilt die Apache License 2.0 (Datei `LICENSE` im Repository).

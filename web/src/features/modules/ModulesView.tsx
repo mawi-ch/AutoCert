@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../../api";
 import { useApp } from "../../app/AppContext";
-import { useI18n } from "../../i18n";
+import { currentLang, useI18n } from "../../i18n";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { Field } from "../../components/Field";
 import { plainInputProps } from "../../lib/noAutofill";
@@ -426,7 +426,7 @@ export function ModulesView() {
                   </dt>
                   <dd className="font-mono break-all">
                     {m.source} · {m.installed_by} ·{" "}
-                    {new Date(m.installed_at).toLocaleString()}
+                    {new Date(m.installed_at).toLocaleString(currentLang())}
                   </dd>
                   <dt className="text-slate-500 dark:text-slate-400">
                     {t("system.modUsage")}

@@ -167,21 +167,34 @@ var catalogEN = map[string]string{
 	"Mit HMAC-Secret signiert AutoCert jede Anfrage im Header X-AutoCert-Signature (sha256=<HMAC-SHA256 des Bodys als Hex>).":                                                                  "With an HMAC secret, AutoCert signs every request in the X-AutoCert-Signature header (sha256=<HMAC-SHA256 of the body as hex>).",
 }
 
-func en(s string) string {
-	if v, ok := catalogEN[s]; ok {
-		return v
-	}
-	return s
+// templateCatalogs ordnet jeder weiteren Sprache ihren Katalog zu (Deutsch ist die Quelle der Vorlagen).
+// Eine neue Sprache braucht nur einen weiteren Eintrag hier.
+var templateCatalogs = map[string]map[string]string{
+	"en": catalogEN,
 }
 
-func localizeFields(fs []targetFieldSpec) []targetFieldSpec {
+// templateTranslator liefert die Übersetzungsfunktion für lang; ok ist false, wenn es keinen Katalog gibt.
+func templateTranslator(lang string) (tr func(string) string, ok bool) {
+	cat, ok := templateCatalogs[lang]
+	if !ok {
+		return nil, false
+	}
+	return func(s string) string {
+		if v, found := cat[s]; found {
+			return v
+		}
+		return s
+	}, true
+}
+
+func localizeFields(fs []targetFieldSpec, tr func(string) string) []targetFieldSpec {
 	out := make([]targetFieldSpec, len(fs))
 	for i, f := range fs {
-		f.Label, f.Hint, f.Placeholder = en(f.Label), en(f.Hint), en(f.Placeholder)
+		f.Label, f.Hint, f.Placeholder = tr(f.Label), tr(f.Hint), tr(f.Placeholder)
 		if len(f.Options) > 0 {
 			opts := make([]targetFieldOption, len(f.Options))
 			for j, o := range f.Options {
-				opts[j] = targetFieldOption{Value: o.Value, Label: en(o.Label)}
+				opts[j] = targetFieldOption{Value: o.Value, Label: tr(o.Label)}
 			}
 			f.Options = opts
 		}
@@ -192,31 +205,33 @@ func localizeFields(fs []targetFieldSpec) []targetFieldSpec {
 
 // localizeTargetTemplates liefert die Vorlagen in der Sprache der Anfrage (Deutsch ist die Quelle).
 func localizeTargetTemplates(ts []targetTemplate, lang string) []targetTemplate {
-	if lang != "en" {
+	tr, ok := templateTranslator(lang)
+	if !ok {
 		return ts
 	}
 	for i := range ts {
-		ts[i].Name, ts[i].Description = en(ts[i].Name), en(ts[i].Description)
-		ts[i].ConfigFields = localizeFields(ts[i].ConfigFields)
-		ts[i].CredentialFields = localizeFields(ts[i].CredentialFields)
+		ts[i].Name, ts[i].Description = tr(ts[i].Name), tr(ts[i].Description)
+		ts[i].ConfigFields = localizeFields(ts[i].ConfigFields, tr)
+		ts[i].CredentialFields = localizeFields(ts[i].CredentialFields, tr)
 	}
 	return ts
 }
 
 func localizeProviderTemplates(ts []acmeclient.ProviderTemplate, lang string) []acmeclient.ProviderTemplate {
-	if lang != "en" {
+	tr, ok := templateTranslator(lang)
+	if !ok {
 		return ts
 	}
 	for i := range ts {
-		ts[i].Name, ts[i].Summary = en(ts[i].Name), en(ts[i].Summary)
+		ts[i].Name, ts[i].Summary = tr(ts[i].Name), tr(ts[i].Summary)
 		steps := make([]string, len(ts[i].PanelSteps))
 		for j, s := range ts[i].PanelSteps {
-			steps[j] = en(s)
+			steps[j] = tr(s)
 		}
 		ts[i].PanelSteps = steps
 		fields := make([]acmeclient.ProviderField, len(ts[i].Fields))
 		for j, f := range ts[i].Fields {
-			f.Label, f.Placeholder = en(f.Label), en(f.Placeholder)
+			f.Label, f.Placeholder = tr(f.Label), tr(f.Placeholder)
 			fields[j] = f
 		}
 		ts[i].Fields = fields

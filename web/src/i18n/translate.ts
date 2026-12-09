@@ -49,3 +49,9 @@ export function interpolate(message: string, params?: MessageParams): string {
 export function translate(lang: Lang, key: MessageKey, params?: MessageParams): string {
   return interpolate(lookup(lang, key) ?? lookup(DEFAULT_LANG, key) ?? key, params);
 }
+
+/** Returns the language after `lang` in SUPPORTED_LANGS (wraps around), used by the language toggle. */
+export function nextLang(lang: Lang): Lang {
+  const i = SUPPORTED_LANGS.indexOf(lang);
+  return SUPPORTED_LANGS[(i + 1) % SUPPORTED_LANGS.length];
+}

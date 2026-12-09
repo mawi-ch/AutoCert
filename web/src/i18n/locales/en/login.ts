@@ -5,6 +5,8 @@ const login: Messages["login"] = {
   enterprisePkiAcmeAutomation: "Enterprise PKI & ACME Automation",
   usernameUpn: "Username / UPN",
   password: "Password",
+  disclaimer:
+    "Alpha software, many functions have not been tested. Provided as is under the Apache License 2.0; to the extent permitted by law, all liability is excluded.",
   authenticatorTotpCode: "Authenticator / TOTP Code",
   ifEnabled: "(if enabled)",
   signingIn: "Signing in...",

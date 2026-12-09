@@ -22,24 +22,38 @@ func verbs(s string) []string {
 	return out
 }
 
+// Every catalog has exactly the keys of the reference language with the same format verbs.
 func TestCatalogsHaveSameKeysAndVerbs(t *testing.T) {
-	for key, deMsg := range de {
-		enMsg, ok := en[key]
-		if !ok {
-			t.Errorf("Schlüssel %q fehlt in English", key)
+	ref := catalogs[Default]
+	for lang, cat := range catalogs {
+		if lang == Default {
 			continue
 		}
-		if a, b := strings.Join(verbs(deMsg), ""), strings.Join(verbs(enMsg), ""); a != b {
-			t.Errorf("%s: Platzhalter weichen ab (de %q / en %q)", key, a, b)
+		for key, refMsg := range ref {
+			msg, ok := cat[key]
+			if !ok {
+				t.Errorf("key %q missing in %s", key, lang)
+				continue
+			}
+			if a, b := strings.Join(verbs(refMsg), ""), strings.Join(verbs(msg), ""); a != b {
+				t.Errorf("%s: format verbs differ (%s %q / %s %q)", key, Default, a, lang, b)
+			}
+			if strings.TrimSpace(msg) == "" {
+				t.Errorf("%s: empty text in %s", key, lang)
+			}
 		}
-		if strings.TrimSpace(enMsg) == "" {
-			t.Errorf("%s: englischer Text leer", key)
+		for key := range cat {
+			if _, ok := ref[key]; !ok {
+				t.Errorf("key %q only exists in %s", key, lang)
+			}
 		}
 	}
-	for key := range en {
-		if _, ok := de[key]; !ok {
-			t.Errorf("Schlüssel %q existiert nur in English", key)
-		}
+}
+
+func TestSupportedStartsWithDefault(t *testing.T) {
+	s := Supported()
+	if len(s) != len(catalogs) || s[0] != Default {
+		t.Fatalf("Supported() = %v", s)
 	}
 }
 

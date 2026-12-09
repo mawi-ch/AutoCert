@@ -3,6 +3,8 @@ export default {
   enterprisePkiAcmeAutomation: "Enterprise PKI & ACME-Automatisierung",
   usernameUpn: "Benutzername / UPN",
   password: "Passwort",
+  disclaimer:
+    "Alpha-Software, viele Funktionen sind nicht getestet. Bereitgestellt ohne Gewähr unter der Apache License 2.0; soweit gesetzlich zulässig wird jede Haftung abgelehnt.",
   authenticatorTotpCode: "Authenticator / TOTP-Code",
   ifEnabled: "(falls aktiviert)",
   signingIn: "Prüfe Anmeldung...",

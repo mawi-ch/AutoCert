@@ -1,5 +1,5 @@
 import { HelpCircle, LogOut, Menu, Moon, RefreshCw, Search, Sun, Unlock, UserCheck } from "lucide-react";
-import { useI18n } from "../../i18n";
+import { nextLang, useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 
 interface TopbarProps {
@@ -93,7 +93,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           <RefreshCw className="w-4 h-4" />
         </button>
         <button
-          onClick={() => setLang(lang === "de" ? "en" : "de")}
+          onClick={() => setLang(nextLang(lang))}
           aria-label={t("app.switchLanguage")}
           title={t("app.switchLanguage")}
           className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, XCircle, History } from "lucide-react";
 import { apiRequest } from "../../api";
-import { useI18n, type MessageKey } from "../../i18n";
+import { currentLang, useI18n, type MessageKey } from "../../i18n";
 
 export interface AcmeJob {
   id: string;
@@ -33,7 +33,7 @@ const stepTexts: Record<string, MessageKey> = {
   cleanup: "publicAcme.stepCleanup",
 };
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString();
+const time = (iso: string) => new Date(iso).toLocaleTimeString(currentLang());
 
 /** Schrittverlauf eines Bestell- oder DNS-Test-Jobs; der Fehler (mit Begründung der CA) steht hervorgehoben am Ende. */
 export function AcmeJobSteps({ job }: { job: AcmeJob }) {
@@ -134,7 +134,7 @@ export function AcmeJobHistory({ kind, refreshKey }: { kind: AcmeJob["kind"]; re
             <li key={j.id}>
               <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
                 <summary className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs cursor-pointer">
-                  <span className="font-mono text-slate-500 dark:text-slate-400">{new Date(j.started).toLocaleString()}</span>
+                  <span className="font-mono text-slate-500 dark:text-slate-400">{new Date(j.started).toLocaleString(currentLang())}</span>
                   <span className="font-mono font-semibold break-all">{j.subject}</span>
                   <span className={`font-semibold ${color[j.status]}`}>{label[j.status]}</span>
                 </summary>

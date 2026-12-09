@@ -6,6 +6,9 @@
 
 > **Project status:** Active alpha development. All changes are documented in the [**changelog**](./docs/en/changelog.md); the bill of materials is available as a CycloneDX 1.5 SBOM at [**SBOM.cdx.json**](./SBOM.cdx.json).
 
+> [!WARNING]
+> **Alpha software – many functions have not been tested.** Many connectors, DNS providers and integrations have not yet been tested against real systems. Try AutoCert in a test environment first and keep backups of your certificates and keys. Use is at your own risk – see the [disclaimer](#disclaimer).
+
 ---
 
 ## Highlights & Core Features
@@ -69,6 +72,7 @@ The documentation is bilingual under [`docs/de`](./docs/de) and [`docs/en`](./do
 | :--- | :--- | :--- |
 | 00 Design interview & decisions | [de](./docs/de/00-design-interview.md) | [en](./docs/en/00-design-interview.md) |
 | 01 Architecture & implementation plan | [de](./docs/de/01-implementation-plan.md) | [en](./docs/en/01-implementation-plan.md) |
+| 01 Introduction & network map | [de](./docs/de/01-introduction-and-network.md) | [en](./docs/en/01-introduction-and-network.md) |
 | 02 Installation, hardening & updates | [de](./docs/de/02-installation-and-hardening.md) | [en](./docs/en/02-installation-and-hardening.md) |
 | 03 Public certificates & DNS | [de](./docs/de/03-public-certificates-and-dns.md) | [en](./docs/en/03-public-certificates-and-dns.md) |
 | 04 Internal PKI, ACME & CRL | [de](./docs/de/04-internal-pki-acme-and-crl.md) | [en](./docs/en/04-internal-pki-acme-and-crl.md) |
@@ -76,3 +80,15 @@ The documentation is bilingual under [`docs/de`](./docs/de) and [`docs/en`](./do
 | 06 Monitoring & operations | [de](./docs/de/06-monitoring-and-operations.md) | [en](./docs/en/06-monitoring-and-operations.md) |
 | 07 SBOM & components | [de](./docs/de/07-sbom-and-components.md) | [en](./docs/en/07-sbom-and-components.md) |
 | Changelog | [de](./docs/de/changelog.md) | [en](./docs/en/changelog.md) |
+
+---
+
+## License
+
+Copyright 2026 Marco Widmer. Licensed under the [Apache License, Version 2.0](./LICENSE) – see also [NOTICE](./NOTICE).
+
+## Disclaimer
+
+AutoCert is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and non-infringement. To the extent permitted by applicable law, the author accepts **no liability** for any damage or loss arising from or in connection with the use of this software – in particular for expired, wrongly issued or revoked certificates, service outages, data loss, security incidents or exposed keys.
+
+AutoCert is alpha software and many of its functions have not been tested. You are responsible for checking whether it is suitable for your environment, for testing it before production use and for keeping backups.

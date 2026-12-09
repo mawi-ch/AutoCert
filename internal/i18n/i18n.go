@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 )
 
@@ -22,10 +23,20 @@ const (
 	Default      = DE
 )
 
+// catalogs enthält alle Sprachen; eine neue Sprache braucht eine Datei messages_<code>.go und einen Eintrag hier.
 var catalogs = map[Lang]map[string]string{DE: de, EN: en}
 
-// Supported listet die unterstützten Sprachen.
-func Supported() []Lang { return []Lang{DE, EN} }
+// Supported listet die unterstützten Sprachen (Standardsprache zuerst, dann alphabetisch).
+func Supported() []Lang {
+	out := []Lang{Default}
+	for l := range catalogs {
+		if l != Default {
+			out = append(out, l)
+		}
+	}
+	sort.Slice(out[1:], func(i, j int) bool { return out[1+i] < out[1+j] })
+	return out
+}
 
 // Parse ermittelt aus einem Accept-Language-Header die bevorzugte unterstützte Sprache
 // (erste passende Angabe; q-Werte werden nicht gewichtet, Browser sortieren bereits nach Präferenz).

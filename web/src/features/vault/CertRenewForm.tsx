@@ -3,7 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { apiRequest, type CertItem } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useConfirm } from "../../components/ConfirmDialog";
-import { useI18n } from "../../i18n";
+import { currentLang, useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 
 /** Erneuern mit denselben Werten; das alte Zertifikat wird optional nach n Tagen gesperrt (leer = nie). */
@@ -22,7 +22,7 @@ export function CertRenewForm({ cert }: { cert: CertItem }) {
         <button type="button" onClick={() => navigate("vault", cert.renewed_by_id)} className="underline text-sky-600 dark:text-sky-400 cursor-pointer">
           {t("vault.openSuccessor")}
         </button>
-        {cert.revoke_at && cert.status !== "revoked" && ` · ${t("vault.revokeScheduled", { date: new Date(cert.revoke_at).toLocaleDateString() })}`}
+        {cert.revoke_at && cert.status !== "revoked" && ` · ${t("vault.revokeScheduled", { date: new Date(cert.revoke_at).toLocaleDateString(currentLang()) })}`}
       </p>
     );
   }

@@ -6,6 +6,9 @@
 
 > **Projektstatus:** Aktive Alpha-Entwicklung. Alle Änderungen sind im [**Changelog**](./docs/de/changelog.md) dokumentiert; die Komponentenstückliste liegt als CycloneDX-1.5-SBOM unter [**SBOM.cdx.json**](./SBOM.cdx.json) vor.
 
+> [!WARNING]
+> **Alpha-Software – viele Funktionen sind nicht getestet.** Viele Konnektoren, DNS-Provider und Integrationen wurden noch nicht gegen echte Systeme geprüft. Probiere AutoCert zuerst in einer Testumgebung aus und sichere deine Zertifikate und Schlüssel. Die Nutzung erfolgt auf eigenes Risiko – siehe [Haftungsausschluss](#haftungsausschluss).
+
 ---
 
 ## Highlights & Kernfunktionen
@@ -69,6 +72,7 @@ Die Dokumentation liegt zweisprachig unter [`docs/de`](./docs/de) und [`docs/en`
 | :--- | :--- | :--- |
 | 00 Design-Interview & Entscheidungen | [de](./docs/de/00-design-interview.md) | [en](./docs/en/00-design-interview.md) |
 | 01 Architektur- & Implementierungsplan | [de](./docs/de/01-implementation-plan.md) | [en](./docs/en/01-implementation-plan.md) |
+| 01 Einführung & Netzwerkkarte | [de](./docs/de/01-introduction-and-network.md) | [en](./docs/en/01-introduction-and-network.md) |
 | 02 Installation, Härtung & Updates | [de](./docs/de/02-installation-and-hardening.md) | [en](./docs/en/02-installation-and-hardening.md) |
 | 03 Öffentliche Zertifikate & DNS | [de](./docs/de/03-public-certificates-and-dns.md) | [en](./docs/en/03-public-certificates-and-dns.md) |
 | 04 Interne PKI, ACME & CRL | [de](./docs/de/04-internal-pki-acme-and-crl.md) | [en](./docs/en/04-internal-pki-acme-and-crl.md) |
@@ -76,3 +80,17 @@ Die Dokumentation liegt zweisprachig unter [`docs/de`](./docs/de) und [`docs/en`
 | 06 Monitoring & Betrieb | [de](./docs/de/06-monitoring-and-operations.md) | [en](./docs/en/06-monitoring-and-operations.md) |
 | 07 SBOM & Komponenten | [de](./docs/de/07-sbom-and-components.md) | [en](./docs/en/07-sbom-and-components.md) |
 | Changelog | [de](./docs/de/changelog.md) | [en](./docs/en/changelog.md) |
+
+---
+
+## Lizenz
+
+Copyright 2026 Marco Widmer. Lizenziert unter der [Apache License, Version 2.0](./LICENSE) – siehe auch [NOTICE](./NOTICE).
+
+## Haftungsausschluss
+
+AutoCert wird „wie besehen“ (as is) bereitgestellt, ohne jede ausdrückliche oder stillschweigende Gewährleistung, insbesondere ohne Gewähr für Marktgängigkeit, Eignung für einen bestimmten Zweck oder Nichtverletzung von Rechten Dritter. Soweit gesetzlich zulässig, lehnt der Autor **jede Haftung** für Schäden oder Verluste ab, die aus der Nutzung dieser Software oder im Zusammenhang damit entstehen – insbesondere für abgelaufene, falsch ausgestellte oder gesperrte Zertifikate, Betriebsunterbrüche, Datenverlust, Sicherheitsvorfälle oder offengelegte Schlüssel.
+
+AutoCert ist Alpha-Software, und viele Funktionen sind nicht getestet. Du bist selbst dafür verantwortlich, die Eignung für deine Umgebung zu prüfen, AutoCert vor dem produktiven Einsatz zu testen und Sicherungen anzulegen.
+
+Massgeblich ist der englische Lizenztext in [LICENSE](./LICENSE).

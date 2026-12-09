@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
@@ -91,10 +92,21 @@ func invalid(key string, args ...any) error {
 	return i18n.New("msg.module.invalid", i18n.New(key, args...))
 }
 
-// Text liefert einen Text in der Sprache lang, sonst Deutsch, sonst Englisch.
+// Text liefert einen Text in der Sprache lang, sonst in der Standardsprache, sonst Englisch, sonst in der ersten vorhandenen Sprache.
 func Text(m map[string]string, lang string) string {
-	for _, l := range []string{lang, "de", "en"} {
+	for _, l := range []string{lang, string(i18n.Default), "en"} {
 		if s := strings.TrimSpace(m[l]); s != "" {
+			return s
+		}
+	}
+	// Sonst die erste vorhandene Sprache (alphabetisch, damit das Ergebnis stabil ist).
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if s := strings.TrimSpace(m[k]); s != "" {
 			return s
 		}
 	}

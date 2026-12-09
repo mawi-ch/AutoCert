@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, Shield } from "lucide-react";
 import { apiRequest } from "../../api";
 import { useApp } from "../../app/AppContext";
-import { useI18n } from "../../i18n";
+import { nextLang, useI18n } from "../../i18n";
 
 const inputClass =
   "w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500";
@@ -85,7 +85,7 @@ export function LoginView() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setLang(lang === "de" ? "en" : "de")}
+              onClick={() => setLang(nextLang(lang))}
               aria-label={t("app.switchLanguage")}
               className="px-2 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
             >
@@ -181,6 +181,7 @@ export function LoginView() {
           <span>{t("login.isolatedListeners8443")}</span>
           <span>{t("login.securityFeatures")}</span>
         </div>
+        <p className="mt-3 text-[11px] leading-snug text-slate-500 break-words">{t("login.disclaimer")}</p>
       </div>
       {toasts.length > 0 && (
         <div className="sr-only" aria-live="polite">

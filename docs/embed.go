@@ -13,14 +13,27 @@ import (
 	"strings"
 )
 
+// Eine neue Sprache: Ordner docs/<sprache>/ mit denselben Dateinamen anlegen und hier ergänzen.
+//
 //go:embed de/*.md en/*.md
 var embeddedFS embed.FS
 
 // DefaultLang ist die Fallback-Sprache für fehlende Übersetzungen.
 const DefaultLang = "de"
 
-// Supported listet die verfügbaren Dokumentationssprachen.
-var Supported = []string{"de", "en"}
+// Supported listet die verfügbaren Dokumentationssprachen (die eingebetteten Ordner, Standardsprache zuerst).
+var Supported = embeddedLangs()
+
+func embeddedLangs() []string {
+	entries, _ := embeddedFS.ReadDir(".")
+	langs := []string{DefaultLang}
+	for _, e := range entries {
+		if e.IsDir() && e.Name() != DefaultLang {
+			langs = append(langs, e.Name())
+		}
+	}
+	return langs
+}
 
 type DocEntry struct {
 	ID      string `json:"id"`
