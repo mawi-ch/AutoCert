@@ -28,7 +28,7 @@ export default {
   europeanRegionalDnsProviders: "Europäische & DACH DNS-Provider",
   directApi: "Direkt-API",
   cnameDelegation: "CNAME-Delegation",
-  globalDns01Apis: "Globale DNS-01 APIs (Cloudflare, Route53, Hetzner, …)",
+  globalDns01Apis: "Globale DNS-01 APIs",
   cnameDelegationWizard: "CNAME-Delegations-Assistent",
   guideFor: "Anleitung für",
   displayNameAutocert: "Anzeigename in AutoCert *",

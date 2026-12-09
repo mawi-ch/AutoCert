@@ -7,6 +7,8 @@ import { useCan } from "../../../lib/permissions";
 import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { plainInputProps, secretInputProps } from "../../../lib/noAutofill";
+import { ModuleCatalogHint } from "../../modules/ModuleCatalogHint";
+import { CATEGORY_ORDER, useModuleLabels } from "../../modules/labels";
 
 export function TargetsTab() {
   const { t } = useI18n();
@@ -43,7 +45,27 @@ export function TargetsTab() {
     (t) => t.category === selectedCategory,
   );
   const currentTpl =
-    templates.find((t) => t.type === selectedType) || filteredTemplates[0];
+    filteredTemplates.find((t) => t.type === selectedType) ||
+    filteredTemplates[0];
+  // After loading, show the category of the preselected template.
+  useEffect(() => {
+    const cur = templates.find((t) => t.type === selectedType);
+    if (cur) setSelectedCategory(cur.category);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templates]);
+  const moduleLabels = useModuleLabels();
+  // Built-in templates first, then module templates grouped by their module category.
+  const groupRank = (g?: string) =>
+    g ? CATEGORY_ORDER.indexOf(g) + 1 || 99 : 0;
+  const templateGroups: [string, TargetTemplate[]][] = [];
+  for (const tpl of [...filteredTemplates].sort(
+    (a, b) => groupRank(a.group) - groupRank(b.group),
+  )) {
+    const g = tpl.group ?? "";
+    const last = templateGroups[templateGroups.length - 1];
+    if (last && last[0] === g) last[1].push(tpl);
+    else templateGroups.push([g, [tpl]]);
+  }
   function handleCategoryChange(cat: TargetTemplate["category"]) {
     setSelectedCategory(cat);
     const first = templates.find((t) => t.category === cat);
@@ -167,9 +189,6 @@ export function TargetsTab() {
                   ["appliance", t("targets.firewallsHypervisors")],
                   ["webserver_cloud", t("targets.webCloud")],
                   ["agent_local", "Windows/Linux"],
-                  ...(templates.some((x) => x.category === "module")
-                    ? ([["module", t("targets.modulesCategory")]] as const)
-                    : []),
                 ] as const
               ).map(([cat, label]) => (
                 <button
@@ -202,17 +221,37 @@ export function TargetsTab() {
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 >
-                  {filteredTemplates.map((t) => (
-                    <option key={t.type} value={t.type}>
-                      {t.name}
-                    </option>
-                  ))}
+                  {templateGroups.map(([group, list]) =>
+                    group ? (
+                      <optgroup key={group} label={moduleLabels.category(group)}>
+                        {list.map((tpl) => (
+                          <option key={tpl.type} value={tpl.type}>
+                            {tpl.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : (
+                      list.map((tpl) => (
+                        <option key={tpl.type} value={tpl.type}>
+                          {tpl.name}
+                        </option>
+                      ))
+                    ),
+                  )}
                 </select>
-                {currentTpl && (
+                {filteredTemplates.length === 0 && (
+                  <p className="text-xs text-amber-800 dark:text-amber-300 mt-1.5">
+                    {t("system.modNoTemplates")}
+                  </p>
+                )}
+                {currentTpl && filteredTemplates.length > 0 && (
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
                     {currentTpl.description}
                   </p>
                 )}
+                <div className="mt-1.5">
+                  <ModuleCatalogHint />
+                </div>
               </div>
 
               <div>

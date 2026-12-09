@@ -16,7 +16,7 @@ export function useTargetsState(props: Props) {
   const [busy, setBusy] = useState(false);
   const [templates, setTemplates] = useState<TargetTemplate[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
-  const [selectedType, setSelectedType] = useState<string>("fortigate");
+  const [selectedType, setSelectedType] = useState<string>("");
   const [execMode, setExecMode] = useState<"direct" | "site_relay" | "agent_local">("direct");
   const [cfgValues, setCfgValues] = useState<Record<string, string | number | boolean>>({});
   const [credValues, setCredValues] = useState<Record<string, string>>({});

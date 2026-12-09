@@ -20,6 +20,7 @@ import { useApp } from "../../../app/AppContext";
 import { acmeBaseUrl } from "../../../lib/acmeUrl";
 import { DnsProviderTools } from "../DnsProviderTools";
 import { plainInputProps, secretInputProps } from "../../../lib/noAutofill";
+import { ModuleCatalogHint } from "../../modules/ModuleCatalogHint";
 
 export function DnsProvidersTab() {
   const { t } = useI18n();
@@ -29,7 +30,7 @@ export function DnsProvidersTab() {
     usePublicAcmeCtx();
   const { sys } = useApp();
   // Selected template & dynamic credential form
-  const [selectedCode, setSelectedCode] = useState<string>("infomaniak");
+  const [selectedCode, setSelectedCode] = useState<string>("");
   const [provName, setProvName] = useState<string>("");
   const [aliasDomain, setAliasDomain] = useState<string>("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
@@ -43,8 +44,12 @@ export function DnsProvidersTab() {
   const toolsProvider = providers.find((x) => x.id === toolsId);
   const activeTemplate =
     templates.find((t) => t.code === selectedCode) || templates[0];
-  const chTemplates = templates.filter((t) => t.region === "CH");
-  const otherTemplates = templates.filter((t) => t.region !== "CH");
+  const chTemplates = templates.filter(
+    (t) => t.region === "CH" || t.region === "DACH",
+  );
+  const otherTemplates = templates.filter(
+    (t) => t.region !== "CH" && t.region !== "DACH",
+  );
   const cleanCustDom = testDomain
     .trim()
     .toLowerCase()
@@ -62,7 +67,7 @@ export function DnsProvidersTab() {
         method: "POST",
         body: {
           name: provName,
-          provider_code: selectedCode,
+          provider_code: activeTemplate?.code ?? "",
           challenge_alias_domain: aliasDomain,
           propagation_timeout_seconds: 90,
           credentials: fieldValues,
@@ -252,7 +257,7 @@ export function DnsProvidersTab() {
                         setFieldValues({});
                       }}
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition cursor-pointer flex items-center justify-between ${
-                        selectedCode === tpl.code
+                        activeTemplate?.code === tpl.code
                           ? "bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300 font-semibold"
                           : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-700"
                       }`}
@@ -287,7 +292,7 @@ export function DnsProvidersTab() {
                         setFieldValues({});
                       }}
                       className={`text-left px-3 py-2 rounded-xl border text-xs transition cursor-pointer ${
-                        selectedCode === t.code
+                        activeTemplate?.code === t.code
                           ? "bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300 font-semibold"
                           : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-700"
                       }`}
@@ -297,6 +302,7 @@ export function DnsProvidersTab() {
                   ))}
                 </div>
               </div>
+              <ModuleCatalogHint />
             </div>
 
             {/* Right: Dynamic Template Form OR Swiss CNAME Guide */}
@@ -309,9 +315,11 @@ export function DnsProvidersTab() {
                         {activeTemplate.name}
                       </h3>
                       <span className="px-2 py-0.5 text-[11px] rounded-full bg-sky-500/15 text-sky-400 font-semibold">
-                        {activeTemplate.mode === "native_api"
-                          ? "Native Go DNS-01 API"
-                          : t("publicAcme.cnameDelegationWizard")}
+                        {activeTemplate.module
+                          ? t("system.modBadge")
+                          : activeTemplate.mode === "native_api"
+                            ? "Native Go DNS-01 API"
+                            : t("publicAcme.cnameDelegationWizard")}
                       </span>
                     </div>
                     <p className="text-xs text-slate-400 mt-1">

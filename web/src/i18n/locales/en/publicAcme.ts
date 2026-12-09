@@ -30,7 +30,7 @@ const publicAcme: Messages["publicAcme"] = {
   europeanRegionalDnsProviders: "European & Regional DNS Providers",
   directApi: "Direct API",
   cnameDelegation: "CNAME Delegation",
-  globalDns01Apis: "Global DNS-01 APIs (Cloudflare, Route53, Hetzner, …)",
+  globalDns01Apis: "Global DNS-01 APIs",
   cnameDelegationWizard: "CNAME Delegation Wizard",
   guideFor: "Guide for",
   displayNameAutocert: "Display Name in AutoCert *",
