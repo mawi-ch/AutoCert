@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.9.7-alpha] – 2026-12-09
+
 ### Changed
 - **Handle expiring certificates faster:** a filter “Expiring soon (≤ 21 days)” in the certificate list (`#/vault/expiring`), which the dashboard tiles “Expiry warning” and “Critical” now open. Renewable certificates that expire soon get a “Renew” button in the list (opens the detail view with the revocation delay). The API certificate list now includes `renewable`. “Connect a target or agent” counts as one step in both setup tracks; Escape closes the “New certificate” menu.
 - **Windows agent as a service in one command:** `autocert-agent --service install|uninstall|status` sets the agent up as a Windows service (auto start, restart on failure). After registration the UI offers an install script (`install-agent.ps1`, or `install-agent.sh` with systemd) that embeds certificate, key and CA – no credentials needed. The issuing CA is selected automatically when there is exactly one; the target form only offers matching agents.

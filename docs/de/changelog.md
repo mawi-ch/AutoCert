@@ -7,6 +7,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+---
+
+## [0.9.7-alpha] – 2026-12-09
+
 ### Geändert
 - **Ablaufende Zertifikate schneller erledigen:** Filter „Läuft bald ab (≤ 21 Tage)“ in der Zertifikatsliste (`#/vault/expiring`), auf den die Dashboard-Kacheln „Ablauf-Warnung“ und „Kritisch“ führen. Bald ablaufende, erneuerbare Zertifikate haben in der Liste eine Schaltfläche „Erneuern“ (öffnet die Detailansicht mit der Sperrfrist). Die Zertifikatsliste der API liefert dafür `renewable` mit. „Zielsystem oder Agent anbinden“ gilt in beiden Einrichtungsspuren als ein Schritt; Escape schliesst das Menü „Neues Zertifikat“.
 - **Windows-Agent als Dienst mit einem Befehl:** `autocert-agent --service install|uninstall|status` richtet den Agent als Windows-Dienst ein (Autostart, Neustart bei Fehler). Nach der Registrierung bietet die Oberfläche ein Installationsskript an (`install-agent.ps1` bzw. `install-agent.sh` mit systemd), das Zertifikat, Schlüssel und CA einbettet – keine Zugangsdaten nötig. Die ausstellende CA wird automatisch gewählt, wenn es genau eine gibt; das Zielsystem-Formular bietet nur passende Agenten an.
