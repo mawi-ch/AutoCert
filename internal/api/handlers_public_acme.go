@@ -18,7 +18,8 @@ import (
 )
 
 func (p *Platform) handleListDNSTemplates(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
-	writeJSON(w, http.StatusOK, append(acmeclient.GetProviderTemplates(), moduleDNSTemplates(string(i18n.FromRequest(r)))...))
+	lang := string(i18n.FromRequest(r))
+	writeJSON(w, http.StatusOK, append(localizeProviderTemplates(acmeclient.GetProviderTemplates(), lang), moduleDNSTemplates(lang)...))
 }
 
 func (p *Platform) handleListDNSProviders(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {

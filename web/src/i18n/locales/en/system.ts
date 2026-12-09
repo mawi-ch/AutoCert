@@ -2,31 +2,41 @@ import type { Messages } from "../../types";
 
 const system: Messages["system"] = {
   disableFieldEncryption: "Disable field encryption?",
-  privateKeysTenantKeys: "All private keys, tenant keys and credentials will be stored in plaintext in the database. Anyone with database or backup access can read them. Only sensible for tests or migrations.",
+  privateKeysTenantKeys:
+    "All private keys, tenant keys and credentials will be stored in plaintext in the database. Anyone with database or backup access can read them. Only sensible for tests or migrations.",
   switchPlaintext: "Switch to plaintext",
   modulesListenerPorts: "Modules & Listener Ports",
-  settingsSavedNoteChanged: "Settings saved. Note: Changed listener ports take effect after server restart.",
+  settingsSavedNoteChanged:
+    "Settings saved. Note: Changed listener ports take effect after server restart.",
   systemSettingsModulesSaved: "System settings and modules saved.",
-  schedulerRunCompletedProbes: "Scheduler run completed (Probes: {last_probes_count}, Renewals: {last_renewed_count}, CRLs: {last_crls_count}).",
-  sha256HashChain: "SHA-256 hash chain verified ({verified_entries} entries valid).",
-  centralManagement5Listener: "Address, features, ports, security, backup and audit log.",
+  schedulerRunCompletedProbes:
+    "Scheduler run completed (Probes: {last_probes_count}, Renewals: {last_renewed_count}, CRLs: {last_crls_count}).",
+  sha256HashChain:
+    "SHA-256 hash chain verified ({verified_entries} entries valid).",
+  centralManagement5Listener:
+    "Address, features, ports, security, backup and audit log.",
   endpointsParameters: "Basic settings",
   securityScheduler: "Security & backup",
   auditLog: "Audit Log",
   automatedBackgroundScheduler: "Automated Background Scheduler",
   everyMin: "Every {interval_minutes} min",
-  automaticallyRunsLiveTls: "Automatically runs live TLS probes (with alerting), certificate auto-renewals (with target re-deploy), and CRL refreshes.",
+  automaticallyRunsLiveTls:
+    "Automatically runs TLS checks (with alerting), renewals (redeploying to the targets) and CRL refreshes.",
   runs: "Runs:",
   probes: "· Probes:",
   renewals: "· Renewals:",
   lastRun: "Last run:",
   runSchedulerNow: "Run Scheduler Now",
   modularPkiFeaturesEndpoints: "Modular PKI Features, Endpoints & Parameters",
-  togglePkiModulesGlobally: "Toggle PKI modules globally and configure each listener endpoint together with its IP ACL.",
-  restartDockerHint: "Changed ports are saved but only take effect after the server restarts. In Docker, also adjust the port mapping in docker-compose.yml.",
-  modulesEndpointsIpAccess: "Modules, Endpoints & IP Access Control (CIDR Allowlists)",
-  toggleModulesCentrallyReflected: "Toggle modules centrally (reflected directly in the Firewall Matrix) and configure port & IP ACL per endpoint.",
-  resetRfc1918Loopback: "Reset All to RFC 1918 + Loopback",
+  togglePkiModulesGlobally:
+    "Toggle PKI modules globally and configure each listener endpoint together with its IP ACL.",
+  restartDockerHint:
+    "Changed ports are saved but only take effect after the server restarts. In Docker, also adjust the port mapping in docker-compose.yml.",
+  modulesEndpointsIpAccess:
+    "Modules, Endpoints & IP Access Control (CIDR Allowlists)",
+  toggleModulesCentrallyReflected:
+    "Toggle modules centrally (reflected directly in the Firewall Matrix) and configure port & IP ACL per endpoint.",
+  resetRfc1918Loopback: "Set all to private networks + loopback",
   adminWebUi: "Admin Web-UI",
   adminUiRestApi: "Admin UI, REST API & MFA",
   coreActive: "Core (active)",
@@ -55,7 +65,8 @@ const system: Messages["system"] = {
   crlOcspHttpIp: "CRL / OCSP HTTP IP ACL",
   baseDomainFqdn: "Base Domain (FQDN)",
   publicCrlOcspBase: "Public CRL/OCSP Base URLs (comma-separated)",
-  warningAlreadyIssuedCertificates: "Warning: Already-issued certificates retain their previous CRL Distribution Point (CDP) URI until renewal. Newly issued certificates will embed the updated URIs immediately.",
+  warningAlreadyIssuedCertificates:
+    "Warning: Already-issued certificates retain their previous CRL Distribution Point (CDP) URI until renewal. Newly issued certificates will embed the updated URIs immediately.",
   rateLimitReqS: "Rate Limit (Req/s)",
   maxFailedLogins: "Max Failed Logins",
   lockoutDurationMin: "Lockout Duration (Min)",
@@ -64,7 +75,8 @@ const system: Messages["system"] = {
   dbFieldEncryption: "Database field encryption:",
   aes256GcmEnvelope: "ON (AES-256-GCM Envelope)",
   offPlaintextDb: "OFF (Plaintext in DB)",
-  controlsWhetherPrivateKeys: "Controls whether private keys, tenant DEKs and API credentials are stored AES-256-GCM encrypted (v=1) or plaintext (v=0) in the database. Toggling losslessly migrates all existing records.",
+  controlsWhetherPrivateKeys:
+    "Controls whether private keys, tenant DEKs and API credentials are stored AES-256-GCM encrypted (v=1) or plaintext (v=0) in the database. Toggling losslessly migrates all existing records.",
   enableEncryptionAes256: "Enable encryption (AES-256)",
   disableEncryptionPlaintext: "Disable encryption (plaintext)",
   tamperEvidentSha256: "Tamper-Evident SHA-256 Audit Log",
@@ -74,23 +86,31 @@ const system: Messages["system"] = {
   timestampUtc: "Timestamp (UTC)",
   actor: "Actor",
   resource: "Resource",
-  encryptionEnabledToast: "Field encryption enabled ({count} objects migrated to AES-256-GCM).",
-  encryptionDisabledToast: "Field encryption DISABLED ({count} objects migrated to readable plaintext).",
+  encryptionEnabledToast:
+    "Field encryption enabled ({count} objects migrated to AES-256-GCM).",
+  encryptionDisabledToast:
+    "Field encryption DISABLED ({count} objects migrated to readable plaintext).",
   revokeReplacedAfterDays: "Revoke replaced certificates after (days)",
-  revokeReplacedHelp: "Applies to automatic renewals of internal certificates. 0 = do not revoke.",
+  revokeReplacedHelp:
+    "Applies to automatic renewals of internal certificates. 0 = do not revoke.",
   acmeDnsResolver: "DNS server for dns-01 checks",
   acmeDnsResolverPlaceholder: "empty = system resolver, e.g. 10.0.0.53",
-  acmeDnsResolverHelp: "The internal ACME server looks up the TXT records _acme-challenge.<name> here. Needed when internal zones only exist on a specific DNS server.",
+  acmeDnsResolverHelp:
+    "The internal ACME server looks up the TXT records _acme-challenge.<name> here. Needed when internal zones only exist on a specific DNS server.",
   backupDownloadTitle: "Download backup",
-  backupDownloadHint: "One file with everything AutoCert needs for a restore: state, audit chain and master key. Encrypted with Argon2id and AES-256-GCM.",
-  backupPasswordWarning: "Without this password the backup is worthless – nobody can restore it. Keep it separate from the file (e.g. in a password manager).",
+  backupDownloadHint:
+    "One file with everything AutoCert needs for a restore: state, audit chain and master key. Encrypted with Argon2id and AES-256-GCM.",
+  backupPasswordWarning:
+    "Without this password the backup is worthless – nobody can restore it. Keep it separate from the file (e.g. in a password manager).",
   backupPassword: "Backup password (at least 12 characters)",
   backupCurrentPassword: "Your current sign-in password (confirmation)",
   backupDownloadButton: "Create and download backup",
   backupDownloaded: "Backup downloaded.",
-  backupRestoreHint: "Restore with the server stopped, into an empty data directory:",
+  backupRestoreHint:
+    "Restore with the server stopped, into an empty data directory:",
   dnsZoneServers: "DNS server per zone",
-  dnsZoneServersHelp: "For split DNS: names in these zones (and all subzones) are looked up at the given server – for internal ACME (dns-01: the client sets the TXT itself, AutoCert only reads it) and for CAA, propagation and DNS checks. The longest matching zone wins, otherwise the DNS server above applies.",
+  dnsZoneServersHelp:
+    "For split DNS: names in these zones (and all subzones) are looked up at the given server – for internal ACME (dns-01: the client sets the TXT itself, AutoCert only reads it) and for CAA, propagation and DNS checks. The longest matching zone wins, otherwise the DNS server above applies.",
   dnsZone: "Zone",
   dnsZonePlaceholder: "e.g. corp.local",
   dnsZoneServer: "DNS server",
@@ -98,13 +118,16 @@ const system: Messages["system"] = {
   dnsZoneRemove: "Remove zone {zone}",
   dnsZoneAdd: "Add zone",
   modTitle: "Extension modules",
-  modIntro: "Additional targets and DNS providers without a new release: a module describes form fields and a fixed sequence of HTTPS calls to exactly one host – no code. New modules and versions stay inactive until you have reviewed and approved them here.",
+  modIntro:
+    "Additional targets and DNS providers without a new release: a module describes form fields and a fixed sequence of HTTPS calls to exactly one host – no code. New modules and versions stay inactive until you have reviewed and approved them here.",
   modInstall: "Install a module",
   modUpload: "Upload ZIP",
-  modUploadHint: "autocert-module.zip with module.json, optionally module.json.sig and README.md (at most 1 MB).",
+  modUploadHint:
+    "autocert-module.zip with module.json, optionally module.json.sig and README.md (at most 1 MB).",
   modChooseZip: "Choose ZIP",
   modGitHub: "Import from a GitHub release",
-  modGitHubHint: "Downloads the release asset autocert-module.zip (github.com only, HTTPS only).",
+  modGitHubHint:
+    "Downloads the release asset autocert-module.zip (github.com only, HTTPS only).",
   modRepo: "Repository",
   modTag: "Release tag",
   modImport: "Import",
@@ -118,9 +141,12 @@ const system: Messages["system"] = {
   modStatusUpdate: "new version waiting",
   modSignedBy: "signed: {name}",
   modUnsigned: "not signed",
-  modUpdateHint: "Version {active} is active; version {next} runs only after you approve it.",
-  modPrivateKeyWarning: "This module sends the certificate's private key to the target.",
-  modUnsignedWarning: "The module is not signed by a trusted publisher. Only activate it if you have reviewed its calls.",
+  modUpdateHint:
+    "Version {active} is active; version {next} runs only after you approve it.",
+  modPrivateKeyWarning:
+    "This module sends the certificate's private key to the target.",
+  modUnsignedWarning:
+    "The module is not signed by a trusted publisher. Only activate it if you have reviewed its calls.",
   modReview: "Review: calls, fields, origin",
   modPublisher: "Publisher",
   modHost: "Target host",
@@ -135,35 +161,43 @@ const system: Messages["system"] = {
   modActivate: "Activate",
   modActivateUpdate: "Approve new version",
   modActivateTitle: "Activate {name}?",
-  modActivateMessage: "The module makes {count} HTTPS calls to {host}. Afterwards it is available to all tenants.",
+  modActivateMessage:
+    "The module makes {count} HTTPS calls to {host}. Afterwards it is available to all tenants.",
   modActivated: "{name} is active",
   modDeactivate: "Deactivate",
   modDeactivateTitle: "Deactivate {name}?",
   modRemove: "Remove",
   modRemoveTitle: "Remove {name}?",
-  modDeactivateMessage: "The module will no longer be available for new targets or DNS providers.",
+  modDeactivateMessage:
+    "The module will no longer be available for new targets or DNS providers.",
   modDeactivated: "{name} deactivated",
   modRemoved: "{name} removed",
   modInUse: "Used by {count} targets or DNS providers",
   modKeys: "Trusted publisher keys",
-  modKeysHint: "Ed25519 keys (64 hex characters). Modules with a valid signature from one of these keys count as signed; create and sign with autocert-cli module-keygen / module-sign.",
+  modKeysHint:
+    "Ed25519 keys (64 hex characters). Modules with a valid signature from one of these keys count as signed; create and sign with autocert-cli module-keygen / module-sign.",
   modKeyName: "Publisher",
   modKeyHex: "Public key (hex)",
   modKeyAdd: "Add key",
   modKeyAdded: "Key of {name} added",
   modKeyRemoveTitle: "Remove key of {name}?",
-  modKeyRemoveMessage: "Modules with this signature then count as unsigned; running modules stay active.",
+  modKeyRemoveMessage:
+    "Modules with this signature then count as unsigned; running modules stay active.",
   modKeyRemoved: "Key of {name} removed",
-  modActivateMessageField: "The module makes {count} HTTPS calls to the address entered per target or DNS provider. Afterwards it is available to all tenants.",
+  modActivateMessageField:
+    "The module makes {count} HTTPS calls to the address entered per target or DNS provider. Afterwards it is available to all tenants.",
   modUnused: "not used",
   tabNetwork: "Network & firewall",
   secAddress: "Address & revocation lists",
   secFeatures: "Features, ports & IP allowlists",
   secSecurity: "Security",
   secOperations: "Operations",
-  riskCrlBase: "Revocation list URL changed: certificates already issued keep the old URL. It has to stay reachable until they are renewed – otherwise revocation checks on clients fail.",
-  riskAdminAccess: "Port or IP allowlist of the admin UI changed: if the value is wrong, you lock yourself out after the restart.",
-  riskModuleOff: "Being turned off: {modules}. Clients and targets that use it no longer get certificates.",
+  riskCrlBase:
+    "Revocation list URL changed: certificates already issued keep the old URL. It has to stay reachable until they are renewed – otherwise revocation checks on clients fail.",
+  riskAdminAccess:
+    "Port or IP allowlist of the admin UI changed: if the value is wrong, you lock yourself out after the restart.",
+  riskModuleOff:
+    "Being turned off: {modules}. Clients and targets that use it no longer get certificates.",
   riskConfirmTitle: "Save a far-reaching change?",
   riskConfirmSave: "Save anyway",
   modulePublicAcme: "Public certificates",

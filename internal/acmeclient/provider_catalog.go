@@ -126,6 +126,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "GLOBAL",
 			Mode:    "native_api",
 			Summary: "Weltweit schnellste Anycast-Propagation – ideal sowohl direkt als auch als kostenlose CNAME-Challenge-Zone.",
+			PanelSteps: []string{
+				"Im Cloudflare-Dashboard unter Mein Profil -> API-Token ein Token mit der Vorlage 'Zone-DNS bearbeiten' erstellen und auf die eine Zone beschränken.",
+				"Die Zonen-ID steht in der Übersicht der Domain rechts unter 'API'.",
+			},
 			Fields: []ProviderField{
 				{Key: "api_token", Label: "Cloudflare Scoped API Token (Zone:DNS:Edit)", Placeholder: "cf_...", Secret: true, Required: true},
 				{Key: "zone_id", Label: "Cloudflare Zone ID (32 Zeichen)", Placeholder: "023e105f4ecef8ad9ca31a8372d0c353", Secret: false, Required: true},
@@ -137,6 +141,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "GLOBAL",
 			Mode:    "native_api",
 			Summary: "Direkte Anbindung an Azure Public DNS Zones per Managed Identity / Service Principal Token.",
+			PanelSteps: []string{
+				"Einen Service Principal (App-Registrierung) anlegen und ihm auf der DNS-Zone nur die Rolle 'DNS Zone Contributor' geben.",
+				"Ein Zugriffstoken für https://management.azure.com/ beziehen (z. B. az account get-access-token) – es läuft nach etwa einer Stunde ab und muss erneuert werden.",
+			},
 			Fields: []ProviderField{
 				{Key: "subscription_id", Label: "Azure Subscription ID", Placeholder: "00000000-0000-...", Secret: false, Required: true},
 				{Key: "resource_group", Label: "Resource Group", Placeholder: "rg-dns-prod", Secret: false, Required: true},
@@ -150,6 +158,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "DACH",
 			Mode:    "native_api",
 			Summary: "Direkte Hetzner DNS REST-API für Domains und dedizierte Challenge-Subzonen.",
+			PanelSteps: []string{
+				"In der Hetzner DNS Console unter API-Token ein neues Token erstellen.",
+				"Die Zonen-ID steht in der Adresszeile der Zone (dns.hetzner.com/zone/<ID>).",
+			},
 			Fields: []ProviderField{
 				{Key: "api_token", Label: "Hetzner Auth-API-Token", Placeholder: "...", Secret: true, Required: true},
 				{Key: "zone_id", Label: "Hetzner Zone ID", Placeholder: "...", Secret: false, Required: true},
@@ -162,6 +174,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "DACH",
 			Mode:    "native_api",
 			Summary: "Offizielle IONOS Developer DNS API v1 (X-API-Key: prefix.secret).",
+			PanelSteps: []string{
+				"Im IONOS Developer-Portal einen API-Key erstellen; er besteht aus Präfix und Geheimnis (präfix.geheimnis).",
+				"Die Zonen-UUID über GET https://api.hosting.ionos.com/dns/v1/zones ermitteln.",
+			},
 			Fields: []ProviderField{
 				{Key: "api_key", Label: "IONOS API Key (publicprefix.secret)", Placeholder: "prefix.secret", Secret: true, Required: true},
 				{Key: "zone_id", Label: "IONOS Zone UUID", Placeholder: "...", Secret: false, Required: true},
@@ -173,6 +189,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "DACH",
 			Mode:    "native_api",
 			Summary: "Direkte Anbindung an das netcup Customer Control Panel JSON-API.",
+			PanelSteps: []string{
+				"Im netcup Customer Control Panel unter Stammdaten -> API einen API-Key und ein API-Passwort erzeugen.",
+				"Die Kundennummer steht oben rechts im CCP.",
+			},
 			Fields: []ProviderField{
 				{Key: "customer_number", Label: "Kundennummer", Placeholder: "123456", Secret: false, Required: true},
 				{Key: "api_key", Label: "API-Key", Placeholder: "...", Secret: false, Required: true},
@@ -186,6 +206,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "GLOBAL",
 			Mode:    "native_api",
 			Summary: "Standardisiertes DNS-UPDATE-Protokoll (Port 53 + HMAC-SHA256 TSIG) für eigene Nameserver.",
+			PanelSteps: []string{
+				"Auf dem Nameserver einen TSIG-Schlüssel anlegen (BIND: tsig-keygen -a hmac-sha256 autocert-tsig) und ihm nur 'update-policy' für _acme-challenge-Einträge der Zone erlauben.",
+				"Das Geheimnis wird hier als Hex erwartet: base64 -d | xxd -p wandelt den BIND-Wert um.",
+			},
 			Fields: []ProviderField{
 				{Key: "nameserver", Label: "Autoritativer Nameserver (IP:Port)", Placeholder: "195.186.1.10:53", Secret: false, Required: true},
 				{Key: "zone", Label: "DNS-Zone", Placeholder: "acme-auth.firma.ch", Secret: false, Required: true},
@@ -199,6 +223,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "GLOBAL",
 			Mode:    "native_api",
 			Summary: "Für selbstbetriebene PowerDNS Authoritative Server oder Infoblox DDI Appliances.",
+			PanelSteps: []string{
+				"In der PowerDNS-Konfiguration api=yes und einen api-key setzen; die API läuft standardmässig auf Port 8081.",
+				"Der Zonenname wird mit abschliessendem Punkt verwendet; AutoCert ergänzt ihn bei Bedarf.",
+			},
 			Fields: []ProviderField{
 				{Key: "server_url", Label: "API Basis-URL", Placeholder: "https://ns1.firma.ch:8081", Secret: false, Required: true},
 				{Key: "zone", Label: "Zone", Placeholder: "firma.ch", Secret: false, Required: true},
@@ -211,6 +239,10 @@ func GetProviderTemplates() []ProviderTemplate {
 			Region:  "GLOBAL",
 			Mode:    "native_api",
 			Summary: "Ruft ein eigenes internes Skript / Gateway mit HMAC-SHA256-Signatur auf.",
+			PanelSteps: []string{
+				"Der Webhook erhält per POST JSON mit fqdn und value und muss den TXT-Eintrag setzen bzw. wieder löschen.",
+				"Mit HMAC-Secret signiert AutoCert jede Anfrage im Header X-AutoCert-Signature (sha256=<HMAC-SHA256 des Bodys als Hex>).",
+			},
 			Fields: []ProviderField{
 				{Key: "present_url", Label: "Present URL (POST)", Placeholder: "https://dns-hook.intern/present", Secret: false, Required: true},
 				{Key: "cleanup_url", Label: "Cleanup URL (POST)", Placeholder: "https://dns-hook.intern/cleanup", Secret: false, Required: true},

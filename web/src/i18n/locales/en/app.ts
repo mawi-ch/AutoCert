@@ -13,18 +13,20 @@ const app: Messages["app"] = {
   systemStatus: "System Status",
   activeVersion: "Active Version:",
   tenant: "Tenant:",
-  dbPlaintextV0: "DB: plaintext (v=0)",
+  dbPlaintextV0: "DB: not encrypted",
   helpChangelog: "Help & Changelog",
   refreshData: "Refresh data",
   signOut: "Sign out",
   firewallMatrixReviewRequired: "Firewall Matrix Review Required:",
-  systemChangePleaseReview: "System change ({fwHint}) – please review and acknowledge new or updated firewall rules.",
+  systemChangePleaseReview:
+    "System change ({fwHint}) – please review and acknowledge new or updated firewall rules.",
   openFirewallMatrix: "Open Firewall Matrix",
   acknowledge: "Acknowledge",
   publicAcmeDns01: "Public ACME / DNS-01",
-  vaultCrlPublisher: "Vault / CRL Publisher",
+  vaultCrlPublisher: "Certificates / CRL publisher",
   rootCaEmergencyBackup: "Root CA Emergency Backup (Store Securely!)",
-  storeTheseRootCa: "Store these Root CA details including the passphrase offline in a secure location (safe / password manager). The passphrase will not be shown again after closing.",
+  storeTheseRootCa:
+    "Store these Root CA details including the passphrase offline in a secure location (safe / password manager). The passphrase will not be shown again after closing.",
   commonName: "Common Name:",
   algorithm: "Algorithm:",
   rootPassphrase: "Root passphrase:",
@@ -48,17 +50,22 @@ const app: Messages["app"] = {
   navAdministration: "Administration",
   clientAccessNav: "ACME & EAB tokens",
   ssoNav: "Sign-in & SSO",
-  clientAccessHint: "How servers and devices talk to AutoCert: internal ACME (your own CA) and the public ACME proxy (public certificates through your DNS providers). Both run on the ACME port; per source you decide whether an EAB token is required.",
+  clientAccessHint:
+    "How servers and devices talk to AutoCert: internal ACME (your own CA) and the public ACME proxy (public certificates through your DNS providers). Both run on the ACME port; per source you decide whether an EAB token is required.",
   publicProxyTitle: "Public ACME proxy",
-  publicProxyHint: "Internal ACME clients get public certificates without knowing DNS credentials themselves. There is one directory URL per DNS provider; the public CA validates via DNS-01.",
+  publicProxyHint:
+    "Internal ACME clients get public certificates without knowing DNS credentials themselves. There is one directory URL per DNS provider; the public CA validates via DNS-01.",
   publicProxyEmpty: "Create a DNS provider first",
   internalAcmeTitle: "Internal ACME (own CA)",
-  internalAcmeHint: "One directory URL per issuing sub-CA. Default: sign-up only with an EAB token. Without EAB only from defined networks and for defined domains; every name is then validated via http-01 (port 80 on the target).",
+  internalAcmeHint:
+    "One directory URL per issuing sub-CA. Default: sign-up only with an EAB token. Without EAB only from defined networks and for defined domains; every name is then validated via http-01 (port 80 on the target).",
   acmeAccessSaved: "ACME access for {name} saved.",
   directoryUrlCopied: "Directory URL copied.",
   requireEab: "Require EAB",
-  requireEabOn: "Only clients with an EAB token (see below) can create an account.",
-  requireEabOff: "Also without EAB – but only from these networks and for these domains (both required).",
+  requireEabOn:
+    "Only clients with an EAB token (see below) can create an account.",
+  requireEabOff:
+    "Also without EAB – but only from these networks and for these domains (both required).",
   openDomains: "Allowed domains, e.g. *.intern.lan",
   openCidrs: "Allowed source networks, e.g. 10.10.0.0/16",
   proxyAccount: "Public ACME account for the proxy",
@@ -68,7 +75,8 @@ const app: Messages["app"] = {
   modulesNav: "Extension modules",
   navOperations: "Operations",
   setupNav: "Setup",
-  clientAccessPageHint: "How servers, devices and Windows computers request certificates from AutoCert themselves: via ACME (optionally with an EAB token) or via auto-enrollment through group policy.",
+  clientAccessPageHint:
+    "How servers, devices and Windows computers request certificates from AutoCert themselves: via ACME (optionally with an EAB token) or via auto-enrollment through group policy.",
 };
 
 export default app;

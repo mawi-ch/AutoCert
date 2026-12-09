@@ -2,33 +2,40 @@ import type { Messages } from "../../types";
 
 const vault: Messages["vault"] = {
   exportPrivateKey: "Export private key?",
-  privateKeyLeavesVault: "The private key of \"{common_name}\" leaves the vault. The export is recorded with user and time in the audit log. Protect the file and delete it after use.",
+  privateKeyLeavesVault:
+    'The private key of "{common_name}" leaves the vault. The export is recorded with user and time in the audit log. Protect the file and delete it after use.',
   export: "Export",
-  reasonRevokedIrreversiblyCrl: "\"{common_name}\" (reason {revokeReason}) will be revoked irreversibly. The CRL is regenerated immediately and pushed to all publishers.",
-  certificateRevokedRevocationLists: "Certificate revoked & revocation lists (CRL/OCSP) updated.",
-  certificateImportedVaultSuccessfully: "Certificate imported into the vault successfully!",
+  reasonRevokedIrreversiblyCrl:
+    '"{common_name}" (reason {revokeReason}) will be revoked irreversibly. The CRL is regenerated immediately and pushed to all publishers.',
+  certificateRevokedRevocationLists:
+    "Certificate revoked & revocation lists (CRL/OCSP) updated.",
+  certificateImportedVaultSuccessfully: "Certificate imported.",
   externalAdCsRoot: "External AD CS / root CA sub-CA activated successfully!",
   crlPublisherSaved: "CRL publisher saved.",
   deleteCrlPublisher: "Delete CRL publisher?",
-  removedCrlLongerPushed: "\"{name}\" will be removed. The CRL will no longer be pushed to this target automatically – clients fetching only from there will miss new revocations.",
+  removedCrlLongerPushed:
+    '"{name}" will be removed. The CRL will no longer be pushed to this target automatically – clients fetching only from there will miss new revocations.',
   crlPublisherDeleted: "CRL publisher deleted.",
   revokeEabToken: "Revoke EAB token?",
-  clientsUsingTokenLonger: "Clients using the token \"{desc}\" can no longer obtain certificates from the internal ACME server.",
+  clientsUsingTokenLonger:
+    'Clients using the token "{desc}" can no longer obtain certificates from the internal ACME server.',
   revoke: "Revoke",
   eabTokenRevoked: "EAB token revoked.",
   certificatesTitle: "Certificates",
-  centralManagementPublicInternal: "All public, internal and imported certificates – the ones expiring soonest first.",
+  centralManagementPublicInternal:
+    "All public, internal and imported certificates – the ones expiring soonest first.",
   crlPublishersAdCdp: "CRL Publishers & AD CDP",
   offlineRootAdCs: "Offline Root / AD-CS CSR",
   searchFqdnNameSerial: "Search by FQDN, name, serial number, profile...",
   importExistingCertificatePfx: "Import Existing Certificate (.pfx / PEM)",
-  matchingCertificatesFoundVault: "No matching certificates found in vault.",
+  matchingCertificatesFoundVault: "No matching certificates found.",
   name: "Name",
   sourceProfile: "Source / Profile",
   detailsExport: "Details / Export",
   detailsPfx: "Details & .pfx",
   addNewCrlPublisher: "Add New CRL Publisher",
-  automaticallyPushesUpdatedCrls: "Automatically pushes updated CRLs (DER, PEM, JSON, CSV) to external systems on every certificate revocation.",
+  automaticallyPushesUpdatedCrls:
+    "Automatically pushes updated CRLs (DER, PEM, JSON, CSV) to external systems on every certificate revocation.",
   issuingSubCa: "Issuing sub-CA *",
   eGAdCorp: "e.g. AD Corp CDP",
   targetType: "Target type",
@@ -38,9 +45,11 @@ const vault: Messages["vault"] = {
   signedRestWebhook: "Signed REST webhook",
   targetFolderUncPath: "Target folder / UNC path *",
   backupsCrlExportDc01: "/backups/crl-export or \\\\dc01.intern\\PKI\\CRL",
-  cdpObjectDnCn: "CDP object DN (CN=SubCA,CN=Server,CN=CDP,CN=Public Key Services,...)",
+  cdpObjectDnCn:
+    "CDP object DN (CN=SubCA,CN=Server,CN=CDP,CN=Public Key Services,...)",
   sshUserEG: "SSH user (e.g. crlpush)",
-  targetPathWebServer: "Target path on web server (e.g. /var/www/html/pki/subca.crl)",
+  targetPathWebServer:
+    "Target path on web server (e.g. /var/www/html/pki/subca.crl)",
   targetWebhookUrlHttps: "Target webhook URL (https://...)",
   hmacSha256SignatureSecret: "HMAC-SHA256 signature secret (optional)",
   createCrlPublisher: "Create CRL publisher",
@@ -48,14 +57,17 @@ const vault: Messages["vault"] = {
   thirdPartyCrlPublisher: "No third-party CRL publisher configured yet.",
   transferNow: "Transfer now",
   deleteCrlPublisher2: "Delete CRL publisher",
-  activateExternalSubCa: "Activate External Sub-CA (XCA / OpenSSL / Easy-RSA / AD CS)",
-  howSignAutocertSub: "How to sign the AutoCert Sub-CA CSR with your existing Root CA:",
+  activateExternalSubCa:
+    "Activate External Sub-CA (XCA / OpenSSL / Easy-RSA / AD CS)",
+  howSignAutocertSub:
+    "How to sign the AutoCert Sub-CA CSR with your existing Root CA:",
   importCsrUnderCertificate: "Import CSR under Certificate Signing Requests",
   rightClickSignTemplate: "Right-click → Sign → Template “[default] CA”",
   exportCertificatePemCrt: "Export certificate as PEM (.crt)",
   signCsrCaCertificate: "Sign CSR as CA certificate:",
   submitViaCertreq: "Submit via certreq:",
-  subCaCurrentlyAwaiting: "No sub-CA is waiting for activation right now. To create a new sub-CA with an externally signed CSR, go to Internal CA › Sub-CA.",
+  subCaCurrentlyAwaiting:
+    "No sub-CA is waiting for activation right now. To create a new sub-CA with an externally signed CSR, go to Internal CA › Sub-CA.",
   issuedSubCaCertificate: "Issued sub-CA certificate (PEM",
   certificateChainInclRoot: "Certificate chain incl. root CA (PEM)",
   activateSubCaNow: "Activate sub-CA now",
@@ -65,9 +77,10 @@ const vault: Messages["vault"] = {
   allowedFqdns: "Allowed FQDNs",
   serialNumber: "Serial number",
   sanDnsEntries: "SAN DNS entries",
-  privateKeyVault: "Private key in vault?",
+  privateKeyVault: "Private key in AutoCert?",
   certificateCrtPem: "Certificate (.crt PEM)",
-  auditedPkcs12Pfx: "Audited PKCS#12 (.pfx) & private key export (recorded in the SHA-256 audit log)",
+  auditedPkcs12Pfx:
+    "Audited PKCS#12 (.pfx) & private key export (recorded in the SHA-256 audit log)",
   pfxProtectionPasswordMin: "PFX protection password (min. 6 characters)",
   downloadPfx: "Download as .pfx",
   reasonUnspecified0: "Reason: unspecified",
@@ -97,16 +110,20 @@ const vault: Messages["vault"] = {
   metaSaved: "Notes saved",
   renew: "Renew",
   renewTitle: "Renew certificate",
-  renewConfirmKeep: "{cn} is reissued with the same values and its targets are redeployed. The old certificate stays valid until it expires.",
-  renewConfirmRevoke: "{cn} is reissued with the same values and its targets are redeployed. The old certificate is revoked after {days} days (reason: superseded).",
+  renewConfirmKeep:
+    "{cn} is reissued with the same values and its targets are redeployed. The old certificate stays valid until it expires.",
+  renewConfirmRevoke:
+    "{cn} is reissued with the same values and its targets are redeployed. The old certificate is revoked after {days} days (reason: superseded).",
   renewed: "Certificate renewed",
   renewedBy: "This certificate has been renewed.",
   openSuccessor: "Open successor",
   revokeScheduled: "revocation on {date}",
   revokeOldAfterDays: "Revoke old certificate after (days)",
   revokeNever: "empty = do not revoke",
-  renewHelpInternal: "Same CA, same names, same lifetime, new key. 0 days = revoke immediately; a few days of grace give systems without automatic deployment time to switch.",
-  renewHelpPublic: "Reorders from the same CA with the same account and DNS provider. The old certificate stays valid until it expires.",
+  renewHelpInternal:
+    "Same CA, same names, same lifetime, new key. 0 days = revoke immediately; a few days of grace give systems without automatic deployment time to switch.",
+  renewHelpPublic:
+    "Reorders from the same CA with the same account and DNS provider. The old certificate stays valid until it expires.",
   newCertificate: "New certificate",
   newInternal: "Issue internally",
   newInternalHint: "From your own sub-CA, for internal servers and devices",
@@ -128,19 +145,26 @@ const vault: Messages["vault"] = {
   chkValidityFail: "Expired on {date}.",
   chkNotYetValid: "Not valid yet, only from {date}.",
   chkKeyOk: "Private key is in the vault and matches the certificate.",
-  chkKeyFail: "The stored private key does not match the certificate or cannot be read.",
-  chkKeyExternal: "The private key is not in AutoCert (e.g. external CSR) – deployment with the key is not possible.",
+  chkKeyFail:
+    "The stored private key does not match the certificate or cannot be read.",
+  chkKeyExternal:
+    "The private key is not in AutoCert (e.g. external CSR) – deployment with the key is not possible.",
   chkStrengthOk: "Key and signature are strong enough ({key}, {sig}).",
-  chkStrengthFail: "Key or signature too weak ({key}, {sig}) – issue a new one.",
+  chkStrengthFail:
+    "Key or signature too weak ({key}, {sig}) – issue a new one.",
   chkUrlsOk: "Revocation list/OCSP addresses are reachable for clients.",
-  chkUrlsWarn: "Revocation address unusable for clients ({url}). Fix the base URL and renew the certificate.",
+  chkUrlsWarn:
+    "Revocation address unusable for clients ({url}). Fix the base URL and renew the certificate.",
   chkUrlsNone: "The certificate contains no revocation list or OCSP address.",
   chkNotRevoked: "Not revoked.",
   chkRevoked: "This certificate is revoked.",
-  chkCrlOnlineOk: "Revocation list loaded ({url}), certificate not listed. Next update: {next}.",
-  chkCrlOnlineFail: "Revoked according to the revocation list, or the list is invalid ({url}).",
+  chkCrlOnlineOk:
+    "Revocation list loaded ({url}), certificate not listed. Next update: {next}.",
+  chkCrlOnlineFail:
+    "Revoked according to the revocation list, or the list is invalid ({url}).",
   chkCrlOnlineWarn: "Revocation list not reachable ({url}): {error}",
-  chkCrlOnlineNone: "No downloadable revocation list address in the certificate.",
+  chkCrlOnlineNone:
+    "No downloadable revocation list address in the certificate.",
   detTitle: "Details",
   detSubject: "Subject",
   detIssuer: "Issuer",
@@ -156,6 +180,16 @@ const vault: Messages["vault"] = {
   chainRoot: "Root CA",
   chainIntermediate: "Intermediate CA",
   chainLeaf: "Certificate",
+  pubHelpSmb:
+    "Copies the CRL to a Windows share, e.g. \\\\fileserver\\pki\\ – typical when IIS serves the CRL.",
+  pubHelpLdap:
+    "Writes the CRL to the Active Directory CDP container (LDAPS) so domain members find it via LDAP.",
+  pubHelpSftp:
+    "Uploads the CRL via SFTP/SCP to a web server, e.g. to /var/www/pki/.",
+  pubHelpS3:
+    "Stores the CRL in an S3/blob bucket that is publicly reachable over HTTP.",
+  pubHelpWebhook:
+    "Sends the CRL, signed, via HTTP POST to your own endpoint that distributes it further.",
 };
 
 export default vault;

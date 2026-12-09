@@ -8,7 +8,8 @@ const firewall: Messages["firewall"] = {
   externalAgents: "External Agents",
   recalculate: "Recalculate",
   exportCsvRules: "Export CSV Rules",
-  graphicalNetworkPortArchitecture: "Graphical Network & Port Architecture (Zero-Inbound from Internet)",
+  graphicalNetworkPortArchitecture:
+    "Graphical Network & Port Architecture (Zero-Inbound from Internet)",
   n0InternetInbound: "0 Internet Inbound",
   adminInternalNetworks: "Admin & Internal Networks",
   adminWorkstationsCli: "Admin workstations / CLI",
@@ -21,7 +22,7 @@ const firewall: Messages["firewall"] = {
   tenantIsolationAudit: "Tenant isolation · SHA-256 audit",
   internetOutboundOnly443: "Internet (Outbound Only :443)",
   publicAcmeCasLet: "• Public ACME CAs (Let's Encrypt, …)",
-  targetsMonitoring: "Targets & Monitoring",
+  targetsMonitoring: "Targets & monitoring",
   targetSystemsConfiguredYet: "No target systems configured yet",
   requiredFirewallRules: "Required Firewall Rules",
   all: "All",

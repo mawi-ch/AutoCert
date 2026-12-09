@@ -8,7 +8,8 @@ export default {
   by: "von",
   systemOverview: "Systemübersicht",
   firstSteps: "Erste Schritte",
-  firstStepsHint: "Diese Schritte richten AutoCert für diesen Mandanten ein. Nicht benötigte Schritte kannst du überspringen.",
+  firstStepsHint:
+    "Diese Schritte richten AutoCert für diesen Mandanten ein. Nicht benötigte Schritte kannst du überspringen.",
   stepsDone: "{done} von {total} erledigt",
   stepMfa: "Zwei-Faktor-Anmeldung (TOTP) aktivieren",
   stepOpen: "Öffnen",
@@ -20,7 +21,7 @@ export default {
   stepOrder: "Erstes öffentliches Zertifikat bestellen",
   stepDeploy: "Zielsystem oder Agent anbinden und verteilen",
   stepRoot: "Root-CA erstellen",
-  stepSubCa: "Issuing Sub-CA aktivieren",
+  stepSubCa: "Ausstellende Sub-CA aktivieren",
   stepClientAccess: "EAB-Token für ACME-Clients erzeugen",
   stepCrlBase: "Öffentliche CRL-Basis-URL festlegen",
   stepTestCert: "Testzertifikat ausstellen",

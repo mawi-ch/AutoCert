@@ -11,18 +11,20 @@ export default {
   systemStatus: "Systemstatus",
   activeVersion: "Aktive Version:",
   tenant: "Mandant:",
-  dbPlaintextV0: "DB: Klartext (v=0)",
+  dbPlaintextV0: "DB: unverschlüsselt",
   helpChangelog: "Hilfe & Changelog",
   refreshData: "Daten aktualisieren",
   signOut: "Abmelden",
   firewallMatrixReviewRequired: "Firewall-Matrix prüfen:",
-  systemChangePleaseReview: "Systemänderung ({fwHint}) – bitte neue oder geänderte Firewall-Regeln prüfen und bestätigen.",
+  systemChangePleaseReview:
+    "Systemänderung ({fwHint}) – bitte neue oder geänderte Firewall-Regeln prüfen und bestätigen.",
   openFirewallMatrix: "Zur Firewall-Matrix",
   acknowledge: "Verstanden & Bestätigen",
   publicAcmeDns01: "Public ACME / DNS-01",
-  vaultCrlPublisher: "Tresor / CRL-Publisher",
+  vaultCrlPublisher: "Zertifikate / CRL-Publisher",
   rootCaEmergencyBackup: "Root-CA Notfall-Backup (Bitte sicher ablegen!)",
-  storeTheseRootCa: "Bewahre diese Root-CA-Daten inkl. Passphrase offline an einem sicheren Ort auf (Tresor, Passwort-Manager). Die Passphrase wird nach dem Schliessen nicht erneut angezeigt.",
+  storeTheseRootCa:
+    "Bewahre diese Root-CA-Daten inkl. Passphrase offline an einem sicheren Ort auf (Tresor, Passwort-Manager). Die Passphrase wird nach dem Schliessen nicht erneut angezeigt.",
   commonName: "Common Name:",
   algorithm: "Algorithmus:",
   rootPassphrase: "Root-Passphrase:",
@@ -33,7 +35,8 @@ export default {
   copyClipboard: "In Zwischenablage kopieren",
   printPdf: "Drucken / PDF",
   understoodClose: "Verstanden & Schliessen",
-  sessionHasExpiredPlease: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+  sessionHasExpiredPlease:
+    "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
   skipToContent: "Zum Inhalt springen",
   openMenu: "Menü öffnen",
   closeMenu: "Menü schliessen",
@@ -46,17 +49,22 @@ export default {
   navAdministration: "Administration",
   clientAccessNav: "ACME & EAB-Token",
   ssoNav: "Anmeldung & SSO",
-  clientAccessHint: "Womit sich Server und Geräte an AutoCert wenden: interner ACME (eigene CA) und Public-ACME-Proxy (öffentliche Zertifikate über deine DNS-Provider). Beide laufen auf dem ACME-Port; je Quelle legst du fest, ob ein EAB-Token Pflicht ist.",
+  clientAccessHint:
+    "Womit sich Server und Geräte an AutoCert wenden: interner ACME (eigene CA) und Public-ACME-Proxy (öffentliche Zertifikate über deine DNS-Provider). Beide laufen auf dem ACME-Port; je Quelle legst du fest, ob ein EAB-Token Pflicht ist.",
   publicProxyTitle: "Public-ACME-Proxy",
-  publicProxyHint: "Interne ACME-Clients erhalten öffentliche Zertifikate, ohne selbst DNS-Zugangsdaten zu kennen. Je DNS-Provider gibt es eine Verzeichnis-URL; die öffentliche CA prüft per DNS-01.",
+  publicProxyHint:
+    "Interne ACME-Clients erhalten öffentliche Zertifikate, ohne selbst DNS-Zugangsdaten zu kennen. Je DNS-Provider gibt es eine Verzeichnis-URL; die öffentliche CA prüft per DNS-01.",
   publicProxyEmpty: "Zuerst DNS-Provider anlegen",
   internalAcmeTitle: "Interner ACME (eigene CA)",
-  internalAcmeHint: "Eine Verzeichnis-URL je Issuing Sub-CA. Standard: Anmeldung nur mit EAB-Token. Ohne EAB nur aus festgelegten Netzen und für festgelegte Domains; jeder Name wird dann per http-01 (Port 80 am Ziel) geprüft.",
+  internalAcmeHint:
+    "Eine Verzeichnis-URL je Issuing Sub-CA. Standard: Anmeldung nur mit EAB-Token. Ohne EAB nur aus festgelegten Netzen und für festgelegte Domains; jeder Name wird dann per http-01 (Port 80 am Ziel) geprüft.",
   acmeAccessSaved: "ACME-Zugang für {name} gespeichert.",
   directoryUrlCopied: "Verzeichnis-URL kopiert.",
   requireEab: "EAB verlangen",
-  requireEabOn: "Nur Clients mit EAB-Token (siehe unten) können ein Konto anlegen.",
-  requireEabOff: "Auch ohne EAB – aber nur aus diesen Netzen und für diese Domains (beides Pflicht).",
+  requireEabOn:
+    "Nur Clients mit EAB-Token (siehe unten) können ein Konto anlegen.",
+  requireEabOff:
+    "Auch ohne EAB – aber nur aus diesen Netzen und für diese Domains (beides Pflicht).",
   openDomains: "Erlaubte Domains, z. B. *.intern.lan",
   openCidrs: "Erlaubte Quell-Netze, z. B. 10.10.0.0/16",
   proxyAccount: "Öffentliches ACME-Konto für den Proxy",
@@ -66,5 +74,6 @@ export default {
   modulesNav: "Erweiterungsmodule",
   navOperations: "Betrieb",
   setupNav: "Einrichtung",
-  clientAccessPageHint: "Wie Server, Geräte und Windows-Rechner selbst Zertifikate bei AutoCert anfordern: per ACME (optional mit EAB-Token) oder per Auto-Enrollment über Gruppenrichtlinie.",
+  clientAccessPageHint:
+    "Wie Server, Geräte und Windows-Rechner selbst Zertifikate bei AutoCert anfordern: per ACME (optional mit EAB-Token) oder per Auto-Enrollment über Gruppenrichtlinie.",
 } as const;

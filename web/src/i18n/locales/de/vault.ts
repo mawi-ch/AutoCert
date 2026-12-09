@@ -1,32 +1,40 @@
 export default {
   exportPrivateKey: "Privaten Schlüssel exportieren?",
-  privateKeyLeavesVault: "Der private Schlüssel von „{common_name}“ verlässt den Tresor. Der Export wird mit Benutzer und Zeitpunkt im Audit-Log protokolliert. Schütze die Datei und lösche sie nach der Verwendung.",
+  privateKeyLeavesVault:
+    "Der private Schlüssel von „{common_name}“ verlässt den Tresor. Der Export wird mit Benutzer und Zeitpunkt im Audit-Log protokolliert. Schütze die Datei und lösche sie nach der Verwendung.",
   export: "Exportieren",
-  reasonRevokedIrreversiblyCrl: "„{common_name}“ (Grund {revokeReason}) wird unwiderruflich gesperrt. Die CRL wird sofort neu erzeugt und an alle Publisher gepusht.",
-  certificateRevokedRevocationLists: "Zertifikat widerrufen & Sperrlisten (CRL/OCSP) aktualisiert.",
-  certificateImportedVaultSuccessfully: "Zertifikat erfolgreich in den Tresor importiert!",
+  reasonRevokedIrreversiblyCrl:
+    "„{common_name}“ (Grund {revokeReason}) wird unwiderruflich gesperrt. Die CRL wird sofort neu erzeugt und an alle Publisher gepusht.",
+  certificateRevokedRevocationLists:
+    "Zertifikat widerrufen & Sperrlisten (CRL/OCSP) aktualisiert.",
+  certificateImportedVaultSuccessfully: "Zertifikat importiert.",
   externalAdCsRoot: "Externe AD-CS / Root-CA Sub-CA erfolgreich aktiviert!",
   crlPublisherSaved: "CRL-Publisher gespeichert.",
   deleteCrlPublisher: "CRL-Publisher löschen?",
-  removedCrlLongerPushed: "„{name}“ wird entfernt. Die Sperrliste wird dann nicht mehr automatisch an dieses Ziel übertragen – Clients, die nur dort abrufen, sehen neue Widerrufe nicht mehr.",
+  removedCrlLongerPushed:
+    "„{name}“ wird entfernt. Die Sperrliste wird dann nicht mehr automatisch an dieses Ziel übertragen – Clients, die nur dort abrufen, sehen neue Widerrufe nicht mehr.",
   crlPublisherDeleted: "CRL-Publisher gelöscht.",
   revokeEabToken: "EAB-Token sperren?",
-  clientsUsingTokenLonger: "Clients mit dem Token „{desc}“ können danach keine Zertifikate mehr über den internen ACME-Server beziehen.",
+  clientsUsingTokenLonger:
+    "Clients mit dem Token „{desc}“ können danach keine Zertifikate mehr über den internen ACME-Server beziehen.",
   revoke: "Sperren",
   eabTokenRevoked: "EAB-Token widerrufen.",
   certificatesTitle: "Zertifikate",
-  centralManagementPublicInternal: "Alle öffentlichen, internen und importierten Zertifikate – zuerst die, die bald ablaufen.",
+  centralManagementPublicInternal:
+    "Alle öffentlichen, internen und importierten Zertifikate – zuerst die, die bald ablaufen.",
   crlPublishersAdCdp: "CRL-Publisher & AD-CDP",
   offlineRootAdCs: "Offline-Root / AD-CS CSR",
   searchFqdnNameSerial: "Suche nach FQDN, Name, Seriennummer, Profil...",
-  importExistingCertificatePfx: "Bestehendes Zertifikat (.pfx / PEM) importieren",
-  matchingCertificatesFoundVault: "Keine passenden Zertifikate im Tresor gefunden.",
+  importExistingCertificatePfx:
+    "Bestehendes Zertifikat (.pfx / PEM) importieren",
+  matchingCertificatesFoundVault: "Keine passenden Zertifikate gefunden.",
   name: "Bezeichnung",
   sourceProfile: "Quelle / Profil",
   detailsExport: "Details / Export",
   detailsPfx: "Details & .pfx",
   addNewCrlPublisher: "Neuen Sperrlisten-Publisher anlegen",
-  automaticallyPushesUpdatedCrls: "Pusht bei jedem Zertifikatswiderruf automatisch die frische CRL (DER, PEM, JSON, CSV) an Drittsysteme.",
+  automaticallyPushesUpdatedCrls:
+    "Pusht bei jedem Zertifikatswiderruf automatisch die frische CRL (DER, PEM, JSON, CSV) an Drittsysteme.",
   issuingSubCa: "Ausstellende Sub-CA *",
   eGAdCorp: "z. B. AD Corp CDP",
   targetType: "Zielsystem-Typ",
@@ -36,9 +44,11 @@ export default {
   signedRestWebhook: "Signierter REST-Webhook",
   targetFolderUncPath: "Zielordner / UNC-Pfad *",
   backupsCrlExportDc01: "/backups/crl-export oder \\\\dc01.intern\\PKI\\CRL",
-  cdpObjectDnCn: "CDP Objekt-DN (CN=SubCA,CN=Server,CN=CDP,CN=Public Key Services,...)",
+  cdpObjectDnCn:
+    "CDP Objekt-DN (CN=SubCA,CN=Server,CN=CDP,CN=Public Key Services,...)",
   sshUserEG: "SSH Benutzer (z. B. crlpush)",
-  targetPathWebServer: "Zielpfad auf Webserver (z. B. /var/www/html/pki/subca.crl)",
+  targetPathWebServer:
+    "Zielpfad auf Webserver (z. B. /var/www/html/pki/subca.crl)",
   targetWebhookUrlHttps: "Ziel-Webhook URL (https://...)",
   hmacSha256SignatureSecret: "HMAC-SHA256 Signatur-Secret (optional)",
   createCrlPublisher: "CRL-Publisher anlegen",
@@ -46,14 +56,18 @@ export default {
   thirdPartyCrlPublisher: "Noch kein Drittsystem-CRL-Publisher konfiguriert.",
   transferNow: "Jetzt übertragen",
   deleteCrlPublisher2: "CRL-Publisher löschen",
-  activateExternalSubCa: "Externe Sub-CA aktivieren (XCA / OpenSSL / Easy-RSA / AD CS)",
-  howSignAutocertSub: "So signierst du den in AutoCert erzeugten Sub-CA-CSR mit deiner bestehenden Root-CA:",
-  importCsrUnderCertificate: "CSR unter „Certificate Signing Requests“ importieren",
+  activateExternalSubCa:
+    "Externe Sub-CA aktivieren (XCA / OpenSSL / Easy-RSA / AD CS)",
+  howSignAutocertSub:
+    "So signierst du den in AutoCert erzeugten Sub-CA-CSR mit deiner bestehenden Root-CA:",
+  importCsrUnderCertificate:
+    "CSR unter „Certificate Signing Requests“ importieren",
   rightClickSignTemplate: "Rechtsklick → Sign → Vorlage „[default] CA“ wählen",
   exportCertificatePemCrt: "Als PEM (.crt) exportieren",
   signCsrCaCertificate: "CSR als CA-Zertifikat signieren:",
   submitViaCertreq: "Per certreq einreichen:",
-  subCaCurrentlyAwaiting: "Zurzeit wartet keine Sub-CA auf ihre Aktivierung. Eine neue Sub-CA mit extern signiertem CSR legst du unter Interne CA › Sub-CA an.",
+  subCaCurrentlyAwaiting:
+    "Zurzeit wartet keine Sub-CA auf ihre Aktivierung. Eine neue Sub-CA mit extern signiertem CSR legst du unter Interne CA › Sub-CA an.",
   issuedSubCaCertificate: "Ausgestelltes Sub-CA-Zertifikat (PEM",
   certificateChainInclRoot: "Zertifikatskette inkl. Root-CA (PEM)",
   activateSubCaNow: "Sub-CA jetzt aktivieren",
@@ -63,9 +77,10 @@ export default {
   allowedFqdns: "Erlaubte FQDNs",
   serialNumber: "Seriennummer",
   sanDnsEntries: "SAN DNS-Einträge",
-  privateKeyVault: "Private Key im Tresor?",
+  privateKeyVault: "Privater Schlüssel in AutoCert?",
   certificateCrtPem: "Zertifikat (.crt PEM)",
-  auditedPkcs12Pfx: "Auditierter PKCS#12 (.pfx) & Private-Key-Export (wird im SHA-256 Audit-Log festgehalten)",
+  auditedPkcs12Pfx:
+    "Auditierter PKCS#12 (.pfx) & Private-Key-Export (wird im SHA-256 Audit-Log festgehalten)",
   pfxProtectionPasswordMin: "PFX-Schutzpasswort (min. 6 Zeichen)",
   downloadPfx: "Als .pfx herunterladen",
   reasonUnspecified0: "Grund: nicht angegeben",
@@ -95,16 +110,20 @@ export default {
   metaSaved: "Notiz gespeichert",
   renew: "Erneuern",
   renewTitle: "Zertifikat erneuern",
-  renewConfirmKeep: "{cn} wird mit denselben Werten neu ausgestellt, die Ziele werden neu verteilt. Das alte Zertifikat bleibt gültig bis zum Ablauf.",
-  renewConfirmRevoke: "{cn} wird mit denselben Werten neu ausgestellt, die Ziele werden neu verteilt. Das alte Zertifikat wird nach {days} Tagen gesperrt (Grund: ersetzt).",
+  renewConfirmKeep:
+    "{cn} wird mit denselben Werten neu ausgestellt, die Ziele werden neu verteilt. Das alte Zertifikat bleibt gültig bis zum Ablauf.",
+  renewConfirmRevoke:
+    "{cn} wird mit denselben Werten neu ausgestellt, die Ziele werden neu verteilt. Das alte Zertifikat wird nach {days} Tagen gesperrt (Grund: ersetzt).",
   renewed: "Zertifikat erneuert",
   renewedBy: "Dieses Zertifikat wurde erneuert.",
   openSuccessor: "Nachfolger öffnen",
   revokeScheduled: "Sperrung am {date}",
   revokeOldAfterDays: "Altes Zertifikat sperren nach (Tagen)",
   revokeNever: "leer = nicht sperren",
-  renewHelpInternal: "Gleiche CA, gleiche Namen, gleiche Laufzeit, neuer Schlüssel. 0 Tage = sofort sperren; ein paar Tage Frist geben Systemen ohne automatische Verteilung Zeit für den Wechsel.",
-  renewHelpPublic: "Bestellt bei derselben CA mit demselben Konto und DNS-Provider neu. Das alte Zertifikat bleibt bis zum Ablauf gültig.",
+  renewHelpInternal:
+    "Gleiche CA, gleiche Namen, gleiche Laufzeit, neuer Schlüssel. 0 Tage = sofort sperren; ein paar Tage Frist geben Systemen ohne automatische Verteilung Zeit für den Wechsel.",
+  renewHelpPublic:
+    "Bestellt bei derselben CA mit demselben Konto und DNS-Provider neu. Das alte Zertifikat bleibt bis zum Ablauf gültig.",
   newCertificate: "Neues Zertifikat",
   newInternal: "Intern ausstellen",
   newInternalHint: "Von der eigenen Sub-CA, für interne Server und Geräte",
@@ -126,17 +145,24 @@ export default {
   chkValidityFail: "Abgelaufen am {date}.",
   chkNotYetValid: "Noch nicht gültig, erst ab {date}.",
   chkKeyOk: "Privater Schlüssel liegt im Tresor und passt zum Zertifikat.",
-  chkKeyFail: "Der gespeicherte private Schlüssel passt nicht zum Zertifikat oder ist nicht lesbar.",
-  chkKeyExternal: "Privater Schlüssel liegt nicht in AutoCert (z. B. CSR von extern) – Verteilung mit Schlüssel nicht möglich.",
+  chkKeyFail:
+    "Der gespeicherte private Schlüssel passt nicht zum Zertifikat oder ist nicht lesbar.",
+  chkKeyExternal:
+    "Privater Schlüssel liegt nicht in AutoCert (z. B. CSR von extern) – Verteilung mit Schlüssel nicht möglich.",
   chkStrengthOk: "Schlüssel und Signatur sind stark genug ({key}, {sig}).",
-  chkStrengthFail: "Schlüssel oder Signatur zu schwach ({key}, {sig}) – neu ausstellen.",
-  chkUrlsOk: "Sperrlisten-/OCSP-Adressen sind für Clients erreichbar eingetragen.",
-  chkUrlsWarn: "Sperrlisten-Adresse unbrauchbar für Clients ({url}). Basis-URL korrigieren und Zertifikat erneuern.",
+  chkStrengthFail:
+    "Schlüssel oder Signatur zu schwach ({key}, {sig}) – neu ausstellen.",
+  chkUrlsOk:
+    "Sperrlisten-/OCSP-Adressen sind für Clients erreichbar eingetragen.",
+  chkUrlsWarn:
+    "Sperrlisten-Adresse unbrauchbar für Clients ({url}). Basis-URL korrigieren und Zertifikat erneuern.",
   chkUrlsNone: "Das Zertifikat enthält keine Sperrlisten- oder OCSP-Adresse.",
   chkNotRevoked: "Nicht widerrufen.",
   chkRevoked: "Dieses Zertifikat ist widerrufen.",
-  chkCrlOnlineOk: "Sperrliste geladen ({url}), Zertifikat nicht gelistet. Nächste Aktualisierung: {next}.",
-  chkCrlOnlineFail: "Laut Sperrliste widerrufen oder Sperrliste ungültig ({url}).",
+  chkCrlOnlineOk:
+    "Sperrliste geladen ({url}), Zertifikat nicht gelistet. Nächste Aktualisierung: {next}.",
+  chkCrlOnlineFail:
+    "Laut Sperrliste widerrufen oder Sperrliste ungültig ({url}).",
   chkCrlOnlineWarn: "Sperrliste nicht abrufbar ({url}): {error}",
   chkCrlOnlineNone: "Keine abrufbare Sperrlisten-Adresse im Zertifikat.",
   detTitle: "Details",
@@ -154,4 +180,14 @@ export default {
   chainRoot: "Wurzel-CA",
   chainIntermediate: "Zwischen-CA",
   chainLeaf: "Zertifikat",
+  pubHelpSmb:
+    "Kopiert die CRL auf eine Windows-Freigabe, z. B. \\\\fileserver\\pki\\ – typisch, wenn ein IIS die CRL ausliefert.",
+  pubHelpLdap:
+    "Schreibt die CRL in den CDP-Container des Active Directory (LDAPS), damit Domänenmitglieder sie über LDAP finden.",
+  pubHelpSftp:
+    "Lädt die CRL per SFTP/SCP auf einen Webserver hoch, z. B. nach /var/www/pki/.",
+  pubHelpS3:
+    "Legt die CRL in einem S3-/Blob-Bucket ab, der öffentlich per HTTP erreichbar ist.",
+  pubHelpWebhook:
+    "Sendet die CRL signiert per HTTP POST an einen eigenen Endpunkt, der sie weiterverteilt.",
 } as const;

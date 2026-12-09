@@ -10,7 +10,8 @@ const dashboard: Messages["dashboard"] = {
   by: "by",
   systemOverview: "System overview",
   firstSteps: "Getting started",
-  firstStepsHint: "These steps set up AutoCert for this tenant. You can skip steps you do not need.",
+  firstStepsHint:
+    "These steps set up AutoCert for this tenant. You can skip steps you do not need.",
   stepsDone: "{done} of {total} done",
   stepMfa: "Enable two-factor sign-in (TOTP)",
   stepOpen: "Open",

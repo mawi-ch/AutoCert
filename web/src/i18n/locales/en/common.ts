@@ -6,10 +6,11 @@ const common: Messages["common"] = {
   showPassword: "Show password",
   hidePassword: "Hide password",
   active: "Active",
-  selectActiveIssuingSub: "— Select Active Issuing Sub-CA —",
+  selectActiveIssuingSub: "— Select an active issuing sub-CA —",
   revokeCertificate: "Revoke certificate?",
   revoke: "Revoke",
-  liveTlsCheckCompleted: "Live TLS check for {probeHost}:{probePort} completed.",
+  liveTlsCheckCompleted:
+    "Live TLS check for {probeHost}:{probePort} completed.",
   publicSslDns: "Public certificates",
   internalCa: "Internal CA",
   windowsAdGpo: "Windows AD / GPO",
@@ -31,13 +32,20 @@ const common: Messages["common"] = {
   on: "On",
   off: "Off",
   confirm: "Confirm?",
-  algHintP256: "Modern default, fast. Supported from Windows 7 / Server 2008 R2, macOS/iOS, Android and current browsers. May fail on older appliances, printers, IP phones, IoT, old Java versions, VMware ESXi/vCenter and older RADIUS/802.1X clients – use RSA there.",
-  algHintP384: "Like P-256 but less widespread and slightly slower; mainly useful for CAs.",
-  algHintRsa2048: "Widest compatibility. Recommended for appliances, ESXi, printers and older systems.",
-  algHintRsa4096: "Compatible but slower. Some embedded devices only support up to 2048 bits; useful for long-lived root CAs.",
-  algHintProfileRsa: "For domain controllers, NPS/RADIUS and Exchange, RSA (2048 or larger) is the safe choice; not all clients support ECDSA there.",
-  algHintChain: "Clients must understand the algorithm of every certificate in the chain. For the widest compatibility build the whole chain with RSA.",
-  domainPatternHelp: "Patterns: exact name (www.example.com), *.example.com for all subdomains (not example.com itself), nas*.example.com with a wildcard in the first label only, * for everything. Separate several with commas.",
+  algHintP256:
+    "Modern default, fast. Supported from Windows 7 / Server 2008 R2, macOS/iOS, Android and current browsers. May fail on older appliances, printers, IP phones, IoT, old Java versions, VMware ESXi/vCenter and older RADIUS/802.1X clients – use RSA there.",
+  algHintP384:
+    "Like P-256 but less widespread and slightly slower; mainly useful for CAs.",
+  algHintRsa2048:
+    "Widest compatibility. Recommended for appliances, ESXi, printers and older systems.",
+  algHintRsa4096:
+    "Compatible but slower. Some embedded devices only support up to 2048 bits; useful for long-lived root CAs.",
+  algHintProfileRsa:
+    "For domain controllers, NPS/RADIUS and Exchange, RSA (2048 or larger) is the safe choice; not all clients support ECDSA there.",
+  algHintChain:
+    "Clients must understand the algorithm of every certificate in the chain. For the widest compatibility build the whole chain with RSA.",
+  domainPatternHelp:
+    "Patterns: exact name (www.example.com), *.example.com for all subdomains (not example.com itself), nas*.example.com with a wildcard in the first label only, * for everything. Separate several with commas.",
   stPending: "Pending",
   stIssued: "Issued",
   stExpiringSoon: "Expiring soon",

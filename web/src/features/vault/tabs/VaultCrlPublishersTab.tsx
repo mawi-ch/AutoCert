@@ -11,7 +11,16 @@ export function VaultCrlPublishersTab() {
   const { t } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
-  const { cas, pushToast, busy, setBusy, publishers, pubCAId, setPubCAId, loadExtras } = useVaultCtx();
+  const {
+    cas,
+    pushToast,
+    busy,
+    setBusy,
+    publishers,
+    pubCAId,
+    setPubCAId,
+    loadExtras,
+  } = useVaultCtx();
   const [pubName, setPubName] = useState("");
   const [pubType, setPubType] = useState("smb_share");
   const [pubFields, setPubFields] = useState<Record<string, string>>({});
@@ -20,7 +29,8 @@ export function VaultCrlPublishersTab() {
     setBusy(true);
     try {
       const cfg: Record<string, unknown> = { ...pubFields };
-      if (pubType === "sftp_scp" && pubFields.port) cfg.port = Number(pubFields.port);
+      if (pubType === "sftp_scp" && pubFields.port)
+        cfg.port = Number(pubFields.port);
       await apiRequest("/api/v1/crl-publishers", {
         method: "POST",
         body: {
@@ -43,7 +53,10 @@ export function VaultCrlPublishersTab() {
   async function handlePublishNow(id: string) {
     setBusy(true);
     try {
-      const out = await apiRequest<{ message: string }>(`/api/v1/crl-publishers/${id}/publish`, { method: "POST" });
+      const out = await apiRequest<{ message: string }>(
+        `/api/v1/crl-publishers/${id}/publish`,
+        { method: "POST" },
+      );
       pushToast("ok", out.message);
       await loadExtras();
     } catch (err) {
@@ -71,18 +84,25 @@ export function VaultCrlPublishersTab() {
       setBusy(false);
     }
   }
-  const issuingCAs = cas.filter((c) => c.ca_type !== "root" && c.status === "active");
+  const issuingCAs = cas.filter(
+    (c) => c.ca_type !== "root" && c.status === "active",
+  );
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <Share2 className="w-4 h-4 text-sky-500" /> {t("vault.addNewCrlPublisher")}
+            <Share2 className="w-4 h-4 text-sky-500" />{" "}
+            {t("vault.addNewCrlPublisher")}
           </h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400">{t("vault.automaticallyPushesUpdatedCrls")}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {t("vault.automaticallyPushesUpdatedCrls")}
+          </p>
           <form onSubmit={handleCreatePublisher} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium mb-1">{t("vault.issuingSubCa")}</label>
+              <label className="block text-xs font-medium mb-1">
+                {t("vault.issuingSubCa")}
+              </label>
               <select
                 value={pubCAId}
                 onChange={(e) => setPubCAId(e.target.value)}
@@ -99,7 +119,9 @@ export function VaultCrlPublishersTab() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium mb-1">{t("common.name2")}</label>
+                <label className="block text-xs font-medium mb-1">
+                  {t("common.name2")}
+                </label>
                 <input
                   value={pubName}
                   onChange={(e) => setPubName(e.target.value)}
@@ -109,7 +131,9 @@ export function VaultCrlPublishersTab() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">{t("vault.targetType")}</label>
+                <label className="block text-xs font-medium mb-1">
+                  {t("vault.targetType")}
+                </label>
                 <select
                   value={pubType}
                   onChange={(e) => {
@@ -118,18 +142,39 @@ export function VaultCrlPublishersTab() {
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 >
-                  <option value="smb_share">{t("vault.localDirectoryWindowsSmb")}</option>
-                  <option value="ad_ldap_cdp">{t("vault.activeDirectoryLdapCdp")}</option>
+                  <option value="smb_share">
+                    {t("vault.localDirectoryWindowsSmb")}
+                  </option>
+                  <option value="ad_ldap_cdp">
+                    {t("vault.activeDirectoryLdapCdp")}
+                  </option>
                   <option value="sftp_scp">{t("vault.sftpScpDmzWeb")}</option>
-                  <option value="s3_blob">S3 / MinIO / Azure Blob Storage</option>
-                  <option value="webhook_rest">{t("vault.signedRestWebhook")}</option>
+                  <option value="s3_blob">
+                    S3 / MinIO / Azure Blob Storage
+                  </option>
+                  <option value="webhook_rest">
+                    {t("vault.signedRestWebhook")}
+                  </option>
                 </select>
               </div>
             </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {
+                {
+                  smb_share: t("vault.pubHelpSmb"),
+                  ad_ldap_cdp: t("vault.pubHelpLdap"),
+                  sftp_scp: t("vault.pubHelpSftp"),
+                  s3_blob: t("vault.pubHelpS3"),
+                  webhook_rest: t("vault.pubHelpWebhook"),
+                }[pubType]
+              }
+            </p>
 
             {pubType === "smb_share" && (
               <div>
-                <label className="block text-xs font-medium mb-1">{t("vault.targetFolderUncPath")}</label>
+                <label className="block text-xs font-medium mb-1">
+                  {t("vault.targetFolderUncPath")}
+                </label>
                 <input
                   value={pubFields.target_dir || ""}
                   onChange={(e) => setPubFields({ target_dir: e.target.value })}
@@ -145,14 +190,21 @@ export function VaultCrlPublishersTab() {
                 <input
                   placeholder={t("common.ldapsHostPortE")}
                   value={pubFields.ldaps_host_port || ""}
-                  onChange={(e) => setPubFields({ ...pubFields, ldaps_host_port: e.target.value })}
+                  onChange={(e) =>
+                    setPubFields({
+                      ...pubFields,
+                      ldaps_host_port: e.target.value,
+                    })
+                  }
                   required
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
                 <input
                   placeholder={t("vault.cdpObjectDnCn")}
                   value={pubFields.cdp_dn || ""}
-                  onChange={(e) => setPubFields({ ...pubFields, cdp_dn: e.target.value })}
+                  onChange={(e) =>
+                    setPubFields({ ...pubFields, cdp_dn: e.target.value })
+                  }
                   required
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
@@ -165,28 +217,36 @@ export function VaultCrlPublishersTab() {
                   <input
                     placeholder="SSH Host"
                     value={pubFields.host || ""}
-                    onChange={(e) => setPubFields({ ...pubFields, host: e.target.value })}
+                    onChange={(e) =>
+                      setPubFields({ ...pubFields, host: e.target.value })
+                    }
                     required
                     className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                   />
                   <input
                     placeholder="Port (22)"
                     value={pubFields.port || "22"}
-                    onChange={(e) => setPubFields({ ...pubFields, port: e.target.value })}
+                    onChange={(e) =>
+                      setPubFields({ ...pubFields, port: e.target.value })
+                    }
                     className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                   />
                 </div>
                 <input
                   placeholder={t("vault.sshUserEG")}
                   value={pubFields.user || ""}
-                  onChange={(e) => setPubFields({ ...pubFields, user: e.target.value })}
+                  onChange={(e) =>
+                    setPubFields({ ...pubFields, user: e.target.value })
+                  }
                   required
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                 />
                 <input
                   placeholder={t("vault.targetPathWebServer")}
                   value={pubFields.remote_path || ""}
-                  onChange={(e) => setPubFields({ ...pubFields, remote_path: e.target.value })}
+                  onChange={(e) =>
+                    setPubFields({ ...pubFields, remote_path: e.target.value })
+                  }
                   required
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
@@ -197,7 +257,9 @@ export function VaultCrlPublishersTab() {
               <input
                 placeholder="Presigned / Bucket PUT URL (https://s3.../subca.crl)"
                 value={pubFields.endpoint_url || ""}
-                onChange={(e) => setPubFields({ ...pubFields, endpoint_url: e.target.value })}
+                onChange={(e) =>
+                  setPubFields({ ...pubFields, endpoint_url: e.target.value })
+                }
                 required
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
               />
@@ -208,15 +270,20 @@ export function VaultCrlPublishersTab() {
                 <input
                   placeholder={t("vault.targetWebhookUrlHttps")}
                   value={pubFields.url || ""}
-                  onChange={(e) => setPubFields({ ...pubFields, url: e.target.value })}
+                  onChange={(e) =>
+                    setPubFields({ ...pubFields, url: e.target.value })
+                  }
                   required
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
                 <input
-                  type="password" {...secretInputProps}
+                  type="password"
+                  {...secretInputProps}
                   placeholder={t("vault.hmacSha256SignatureSecret")}
                   value={pubFields.hmac_secret || ""}
-                  onChange={(e) => setPubFields({ ...pubFields, hmac_secret: e.target.value })}
+                  onChange={(e) =>
+                    setPubFields({ ...pubFields, hmac_secret: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                 />
               </div>
@@ -237,7 +304,9 @@ export function VaultCrlPublishersTab() {
             {t("vault.configuredCrlPublishers", { count: publishers.length })}
           </h3>
           {publishers.length === 0 ? (
-            <p className="text-sm text-slate-500">{t("vault.thirdPartyCrlPublisher")}</p>
+            <p className="text-sm text-slate-500">
+              {t("vault.thirdPartyCrlPublisher")}
+            </p>
           ) : (
             <div className="space-y-3">
               {publishers.map((p) => (
@@ -247,7 +316,9 @@ export function VaultCrlPublishersTab() {
                 >
                   <div>
                     <div className="font-semibold text-sm">{p.name}</div>
-                    <div className="text-xs font-mono text-sky-600 dark:text-sky-400 mt-0.5">{p.publisher_type}</div>
+                    <div className="text-xs font-mono text-sky-600 dark:text-sky-400 mt-0.5">
+                      {p.publisher_type}
+                    </div>
                     <div className="text-xs text-slate-500 mt-1">
                       {t("common.status2")} {p.last_status || "Bereit"}
                     </div>

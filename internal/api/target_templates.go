@@ -46,10 +46,10 @@ func buildTargetTemplates() []targetTemplate {
 			Description:       "Importiert Zertifikate per FortiOS API und bindet SSL-VPN, Admin-GUI und Firewall-VIPs unterbrechungsfrei um.",
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "Management URL", InputType: "text", Required: true, Placeholder: "https://fw01.intern.lan:8443"},
-				{Key: "vdom", Label: "VDOM", InputType: "text", Required: false, DefaultVal: "root", Placeholder: "root"},
+				{Key: "vdom", Label: "VDOM", InputType: "text", Required: false, DefaultVal: "root", Placeholder: "root", Hint: "Virtuelle Domain der FortiGate; ohne VDOM-Betrieb bleibt es bei „root“."},
 				{Key: "bind_sslvpn", Label: "An SSL-VPN Portal binden", InputType: "checkbox", DefaultVal: true},
 				{Key: "bind_admin_gui", Label: "An Admin-HTTPS GUI binden", InputType: "checkbox", DefaultVal: true},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "api_token", Label: "FortiOS REST API Token", InputType: "password", Required: true, Placeholder: "FortiGate API-Admin Bearer Token"},
@@ -65,7 +65,7 @@ func buildTargetTemplates() []targetTemplate {
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "FortiMail URL", InputType: "text", Required: true, Placeholder: "https://mailgw01.intern.lan"},
 				{Key: "set_default_smtp", Label: "Als Standard-SMTP/STARTTLS Zertifikat aktivieren", InputType: "checkbox", DefaultVal: true},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "api_token", Label: "FortiMail API Token", InputType: "password", Required: true, Placeholder: "REST API Token"},
@@ -82,7 +82,7 @@ func buildTargetTemplates() []targetTemplate {
 				{Key: "base_url", Label: "FortiPAM URL", InputType: "text", Required: true, Placeholder: "https://pam01.intern.lan"},
 				{Key: "bind_admin_gui", Label: "An Admin-GUI binden", InputType: "checkbox", DefaultVal: true},
 				{Key: "bind_pam_gateway", Label: "An PAM/ZTNA Web-Portal binden", InputType: "checkbox", DefaultVal: true},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "api_token", Label: "FortiPAM API Token", InputType: "password", Required: true, Placeholder: "REST API Token"},
@@ -97,9 +97,9 @@ func buildTargetTemplates() []targetTemplate {
 			Description:       "Lädt Cert/Key nach /nsconfig/ssl, aktualisiert das bestehende sslcertkey-Objekt ohne Session-Abbruch und speichert die Config.",
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "NSIP Management URL", InputType: "text", Required: true, Placeholder: "https://adc01.intern.lan"},
-				{Key: "certkey_name", Label: "SSL CertKey Objektname", InputType: "text", Required: true, Placeholder: "wildcard_firma_ch"},
+				{Key: "certkey_name", Label: "SSL CertKey Objektname", InputType: "text", Required: true, Placeholder: "wildcard_firma_ch", Hint: "Name des bestehenden certkey-Objekts (show ssl certKey). Es wird aktualisiert, nicht neu angelegt."},
 				{Key: "save_config", Label: "Running-Config persistent speichern (save ns config)", InputType: "checkbox", DefaultVal: true},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "NITRO Benutzername", InputType: "text", Required: true, Placeholder: "autocert-nitro"},
@@ -171,11 +171,11 @@ func buildTargetTemplates() []targetTemplate {
 			Description:       "Installiert das Zertifikat per Proxmox REST API (/certificates/custom) und startet pveproxy automatisch neu.",
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "Proxmox Management URL", InputType: "text", Required: true, Placeholder: "https://pve01.example.com:8006"},
-				{Key: "node", Label: "Node-Name", InputType: "text", Required: true, DefaultVal: "pve01", Placeholder: "pve01"},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "node", Label: "Node-Name", InputType: "text", Required: true, DefaultVal: "pve01", Placeholder: "pve01", Hint: "Name des Knotens wie in der Proxmox-Oberfläche links (Datacenter › Knoten)."},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
-				{Key: "api_token", Label: "PVE API Token (user@pam!tokenid=uuid)", InputType: "password", Required: true, Placeholder: "root@pam!autocert=xxxxxxxx-xxxx-..."},
+				{Key: "api_token", Label: "PVE API Token (user@pam!tokenid=uuid)", InputType: "password", Required: true, Placeholder: "root@pam!autocert=xxxxxxxx-xxxx-...", Hint: "Datacenter › Permissions › API Tokens. Der Token braucht Sys.Modify auf dem Knoten."},
 			},
 		},
 		{
@@ -188,7 +188,7 @@ func buildTargetTemplates() []targetTemplate {
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "PBS Management URL", InputType: "text", Required: true, Placeholder: "https://pbs01.example.com:8007"},
 				{Key: "node", Label: "Node-Name", InputType: "text", Required: false, DefaultVal: "localhost"},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "api_token", Label: "PBS API Token (user@pbs!tokenid:secret)", InputType: "password", Required: true, Placeholder: "admin@pbs!autocert:..."},
@@ -203,7 +203,7 @@ func buildTargetTemplates() []targetTemplate {
 			Description:       "Ersetzt das Machine-SSL-Zertifikat über die vSphere REST API (/api/vcenter/certificate-management/vcenter/tls).",
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "vCenter URL", InputType: "text", Required: true, Placeholder: "https://vcenter.example.com"},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "vSphere Admin Benutzer", InputType: "text", Required: true, Placeholder: "administrator@vsphere.local"},
@@ -219,7 +219,7 @@ func buildTargetTemplates() []targetTemplate {
 			Description:       "Aktualisiert das Host-Zertifikat auf Standalone-ESXi-Hosts (unterstützt auch Site-Relay im Management-VLAN).",
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "ESXi Host URL", InputType: "text", Required: true, Placeholder: "https://esxi01.example.com"},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "ESXi Benutzer", InputType: "text", Required: true, DefaultVal: "root"},
@@ -237,7 +237,7 @@ func buildTargetTemplates() []targetTemplate {
 				{Key: "base_url", Label: "PAN-OS Management URL", InputType: "text", Required: true, Placeholder: "https://pa01.example.com"},
 				{Key: "cert_name", Label: "Zertifikatsname auf PAN-OS", InputType: "text", Required: false, Placeholder: "autocert-wildcard"},
 				{Key: "commit", Label: "Konfiguration automatisch committen", InputType: "checkbox", DefaultVal: true},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "api_key", Label: "PAN-OS XML API Key", InputType: "password", Required: true},
@@ -253,7 +253,7 @@ func buildTargetTemplates() []targetTemplate {
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "LoadMaster URL", InputType: "text", Required: true, Placeholder: "https://kemp01.example.com"},
 				{Key: "cert_name", Label: "Zertifikatsname", InputType: "text", Required: false, Placeholder: "autocert-vs"},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "Benutzername (bal)", InputType: "text", Required: true, DefaultVal: "bal"},
@@ -270,7 +270,7 @@ func buildTargetTemplates() []targetTemplate {
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "Sophos Management URL (:4444)", InputType: "text", Required: true, Placeholder: "https://fw-sophos.example.com:4444"},
 				{Key: "cert_name", Label: "Zertifikatsname in Sophos", InputType: "text", Required: false, Placeholder: "AutoCert_TLS"},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "API-Admin Benutzer", InputType: "text", Required: true, DefaultVal: "admin"},
@@ -288,7 +288,7 @@ func buildTargetTemplates() []targetTemplate {
 				{Key: "base_url", Label: "DSM URL (:5001)", InputType: "text", Required: true, Placeholder: "https://nas01.example.com:5001"},
 				{Key: "description", Label: "Zertifikats-Beschreibung", InputType: "text", DefaultVal: "AutoCert"},
 				{Key: "set_as_default", Label: "Als Standard-Zertifikat setzen", InputType: "checkbox", DefaultVal: true},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "DSM Admin Benutzer", InputType: "text", Required: true},
@@ -305,7 +305,7 @@ func buildTargetTemplates() []targetTemplate {
 			ConfigFields: []targetFieldSpec{
 				{Key: "base_url", Label: "BIG-IP Management URL", InputType: "text", Required: true, Placeholder: "https://bigip01.example.com"},
 				{Key: "cert_name", Label: "Crypto-Objektname", InputType: "text", Required: false, Placeholder: "autocert-tls"},
-				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false},
+				{Key: "insecure_skip_tls", Label: "Selbstsigniertes Bootstrap-Zertifikat erlauben", InputType: "checkbox", DefaultVal: false, Hint: "Nur für die Ersteinrichtung, solange das Gerät noch sein Werkszertifikat zeigt. Danach ausschalten – sonst wird die Gegenstelle nicht geprüft."},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "REST Benutzer", InputType: "text", Required: true, DefaultVal: "admin"},
@@ -378,7 +378,7 @@ func buildTargetTemplates() []targetTemplate {
 			SupportsSiteRelay: false,
 			Description:       "Läuft lokal via autocert-agent auf Exchange und aktiviert das Zertifikat via Enable-ExchangeCertificate für alle Maildienste.",
 			ConfigFields: []targetFieldSpec{
-				{Key: "services", Label: "Exchange Dienste (kommagetrennt)", InputType: "text", Required: true, DefaultVal: "SMTP,IIS,IMAP"},
+				{Key: "services", Label: "Exchange Dienste (kommagetrennt)", InputType: "text", Required: true, DefaultVal: "SMTP,IIS,IMAP", Hint: "Werte für Enable-ExchangeCertificate -Services, z. B. SMTP,IIS,IMAP,POP."},
 			},
 			CredentialFields: []targetFieldSpec{},
 		},
@@ -430,7 +430,7 @@ func buildTargetTemplates() []targetTemplate {
 			ConfigFields: []targetFieldSpec{
 				{Key: "fullchain_path", Label: "Lokaler Fullchain-Pfad", InputType: "text", Required: true, DefaultVal: "/etc/ssl/autocert/fullchain.pem"},
 				{Key: "privkey_path", Label: "Lokaler Private-Key-Pfad", InputType: "text", Required: true, DefaultVal: "/etc/ssl/autocert/privkey.pem"},
-				{Key: "reload_command", Label: "Reload-Befehl (optional)", InputType: "text", DefaultVal: "systemctl reload nginx"},
+				{Key: "reload_command", Label: "Reload-Befehl (optional)", InputType: "text", DefaultVal: "systemctl reload nginx", Hint: "Erlaubt sind systemctl reload/restart, service … reload, nginx -s reload und apachectl graceful; weitere gibt der Betreiber am Agent mit AUTOCERT_AGENT_ALLOWED_RELOAD frei. Leer lassen, wenn der Dienst die Dateien selbst neu liest."},
 			},
 			CredentialFields: []targetFieldSpec{},
 		},
@@ -438,5 +438,6 @@ func buildTargetTemplates() []targetTemplate {
 }
 
 func (p *Platform) handleListTargetTemplates(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
-	writeJSON(w, http.StatusOK, append(buildTargetTemplates(), moduleTargetTemplates(string(i18n.FromRequest(r)))...))
+	lang := string(i18n.FromRequest(r))
+	writeJSON(w, http.StatusOK, append(localizeTargetTemplates(buildTargetTemplates(), lang), moduleTargetTemplates(lang)...))
 }

@@ -1,30 +1,41 @@
 export default {
   disableFieldEncryption: "Feldverschlüsselung ausschalten?",
-  privateKeysTenantKeys: "Alle Private Keys, Mandanten-Schlüssel und Zugangsdaten werden im Klartext in der Datenbank gespeichert. Jeder mit Datenbank- oder Backup-Zugriff kann sie lesen. Nur für Tests oder Migrationen sinnvoll.",
+  privateKeysTenantKeys:
+    "Alle Private Keys, Mandanten-Schlüssel und Zugangsdaten werden im Klartext in der Datenbank gespeichert. Jeder mit Datenbank- oder Backup-Zugriff kann sie lesen. Nur für Tests oder Migrationen sinnvoll.",
   switchPlaintext: "Auf Klartext umstellen",
   modulesListenerPorts: "Module & Listener-Ports",
-  settingsSavedNoteChanged: "Einstellungen gespeichert. Hinweis: Geänderte Listener-Ports werden beim nächsten Server-Neustart aktiv.",
+  settingsSavedNoteChanged:
+    "Einstellungen gespeichert. Hinweis: Geänderte Listener-Ports werden beim nächsten Server-Neustart aktiv.",
   systemSettingsModulesSaved: "Systemeinstellungen und Module gespeichert.",
-  schedulerRunCompletedProbes: "Scheduler-Lauf abgeschlossen (Probes: {last_probes_count}, Renewals: {last_renewed_count}, CRLs: {last_crls_count}).",
-  sha256HashChain: "SHA-256 Hashkette geprüft ({verified_entries} Einträge gültig).",
-  centralManagement5Listener: "Adresse, Funktionen, Ports, Sicherheit, Backup und Audit-Log.",
+  schedulerRunCompletedProbes:
+    "Scheduler-Lauf abgeschlossen (Probes: {last_probes_count}, Renewals: {last_renewed_count}, CRLs: {last_crls_count}).",
+  sha256HashChain:
+    "SHA-256 Hashkette geprüft ({verified_entries} Einträge gültig).",
+  centralManagement5Listener:
+    "Adresse, Funktionen, Ports, Sicherheit, Backup und Audit-Log.",
   endpointsParameters: "Grundeinstellungen",
   securityScheduler: "Sicherheit & Backup",
   auditLog: "Audit-Log",
   automatedBackgroundScheduler: "Automatisierter Hintergrund-Scheduler",
   everyMin: "Alle {interval_minutes} Min.",
-  automaticallyRunsLiveTls: "Führt automatisch Live-TLS-Prüfungen (inkl. Alerting), Zertifikats-Auto-Renewals (inkl. Target-Redeploy) und CRL-Refreshes aus.",
+  automaticallyRunsLiveTls:
+    "Führt automatisch TLS-Prüfungen (mit Alarmierung), Erneuerungen (mit erneuter Verteilung auf die Zielsysteme) und CRL-Aktualisierungen aus.",
   runs: "Läufe:",
   probes: "· Prüfungen:",
   renewals: "· Erneuerungen:",
   lastRun: "Letzter Lauf:",
   runSchedulerNow: "Scheduler jetzt ausführen",
-  modularPkiFeaturesEndpoints: "Modulare PKI-Funktionen, Zugangspunkte & Parameter",
-  togglePkiModulesGlobally: "Schalte PKI-Module global ein/aus und konfiguriere jeden Zugangspunkt direkt zusammen mit seiner IP-ACL.",
-  restartDockerHint: "Geänderte Ports sind gespeichert, werden aber erst nach einem Neustart des Servers aktiv. In Docker zusätzlich die Port-Zuordnung in docker-compose.yml anpassen.",
-  modulesEndpointsIpAccess: "Module, Zugangspunkte & IP-Zugriffskontrolle (CIDR Allowlists)",
-  toggleModulesCentrallyReflected: "Module zentral ein-/ausschalten (wirkt auch direkt in der Firewall-Matrix) und pro Zugangspunkt Port & IP-ACL festlegen.",
-  resetRfc1918Loopback: "Alle auf RFC 1918 + Loopback",
+  modularPkiFeaturesEndpoints:
+    "Modulare PKI-Funktionen, Zugangspunkte & Parameter",
+  togglePkiModulesGlobally:
+    "Schalte PKI-Module global ein/aus und konfiguriere jeden Zugangspunkt direkt zusammen mit seiner IP-ACL.",
+  restartDockerHint:
+    "Geänderte Ports sind gespeichert, werden aber erst nach einem Neustart des Servers aktiv. In Docker zusätzlich die Port-Zuordnung in docker-compose.yml anpassen.",
+  modulesEndpointsIpAccess:
+    "Module, Zugangspunkte & IP-Zugriffskontrolle (CIDR Allowlists)",
+  toggleModulesCentrallyReflected:
+    "Module zentral ein-/ausschalten (wirkt auch direkt in der Firewall-Matrix) und pro Zugangspunkt Port & IP-ACL festlegen.",
+  resetRfc1918Loopback: "Alle auf private Netze + Loopback setzen",
   adminWebUi: "Admin Web-UI",
   adminUiRestApi: "Verwaltung, REST-API & MFA",
   coreActive: "Core (Aktiv)",
@@ -53,7 +64,8 @@ export default {
   crlOcspHttpIp: "CRL / OCSP HTTP IP ACL",
   baseDomainFqdn: "Basis-Domain (FQDN)",
   publicCrlOcspBase: "Öffentliche CRL/OCSP Basis-URLs (kommagetrennt)",
-  warningAlreadyIssuedCertificates: "Achtung: Bereits ausgestellte Zertifikate behalten ihren alten CRL Distribution Point (CDP) bis zur nächsten Erneuerung. Neue Zertifikate übernehmen die geänderten URIs sofort.",
+  warningAlreadyIssuedCertificates:
+    "Achtung: Bereits ausgestellte Zertifikate behalten ihren alten CRL Distribution Point (CDP) bis zur nächsten Erneuerung. Neue Zertifikate übernehmen die geänderten URIs sofort.",
   rateLimitReqS: "Rate-Limit (Req/s)",
   maxFailedLogins: "Max. Login-Fehlversuche",
   lockoutDurationMin: "Sperrdauer (Minuten)",
@@ -62,7 +74,8 @@ export default {
   dbFieldEncryption: "Datenbank-Feldverschlüsselung:",
   aes256GcmEnvelope: "EIN (AES-256-GCM Envelope)",
   offPlaintextDb: "AUS (Klartext in DB)",
-  controlsWhetherPrivateKeys: "Steuert, ob Private Keys, Mandanten-DEKs und API-Zugangsdaten in der Datenbank AES-256-GCM-verschlüsselt (v=1) oder unverschlüsselt im Klartext (v=0) gespeichert werden. Beim Umschalten werden alle Datensätze verlustfrei migriert.",
+  controlsWhetherPrivateKeys:
+    "Steuert, ob Private Keys, Mandanten-DEKs und API-Zugangsdaten in der Datenbank AES-256-GCM-verschlüsselt (v=1) oder unverschlüsselt im Klartext (v=0) gespeichert werden. Beim Umschalten werden alle Datensätze verlustfrei migriert.",
   enableEncryptionAes256: "Verschlüsselung einschalten (AES-256)",
   disableEncryptionPlaintext: "Verschlüsselung ausschalten (Klartext)",
   tamperEvidentSha256: "Manipulationssicheres SHA-256 Audit-Log",
@@ -72,23 +85,31 @@ export default {
   timestampUtc: "Zeitpunkt (UTC)",
   actor: "Akteur",
   resource: "Ressource",
-  encryptionEnabledToast: "Feldverschlüsselung EINGESCHALTET ({count} Objekte nach AES-256-GCM migriert).",
-  encryptionDisabledToast: "Feldverschlüsselung AUSGESCHALTET ({count} Objekte in lesbaren Klartext migriert).",
+  encryptionEnabledToast:
+    "Feldverschlüsselung EINGESCHALTET ({count} Objekte nach AES-256-GCM migriert).",
+  encryptionDisabledToast:
+    "Feldverschlüsselung AUSGESCHALTET ({count} Objekte in lesbaren Klartext migriert).",
   revokeReplacedAfterDays: "Ersetzte Zertifikate sperren nach (Tagen)",
-  revokeReplacedHelp: "Gilt für automatische Erneuerungen interner Zertifikate. 0 = nicht sperren.",
+  revokeReplacedHelp:
+    "Gilt für automatische Erneuerungen interner Zertifikate. 0 = nicht sperren.",
   acmeDnsResolver: "DNS-Server für dns-01-Prüfungen",
   acmeDnsResolverPlaceholder: "leer = System-Resolver, z. B. 10.0.0.53",
-  acmeDnsResolverHelp: "Der interne ACME-Server sucht hier die TXT-Einträge _acme-challenge.<name>. Nötig, wenn interne Zonen nur auf einem bestimmten DNS-Server stehen.",
+  acmeDnsResolverHelp:
+    "Der interne ACME-Server sucht hier die TXT-Einträge _acme-challenge.<name>. Nötig, wenn interne Zonen nur auf einem bestimmten DNS-Server stehen.",
   backupDownloadTitle: "Backup herunterladen",
-  backupDownloadHint: "Eine Datei mit allem, was AutoCert zum Wiederherstellen braucht: Zustand, Audit-Kette und Master-Key. Verschlüsselt mit Argon2id und AES-256-GCM.",
-  backupPasswordWarning: "Ohne dieses Passwort ist das Backup wertlos – niemand kann es wiederherstellen. Bewahre es getrennt von der Datei auf (z. B. im Passwort-Manager).",
+  backupDownloadHint:
+    "Eine Datei mit allem, was AutoCert zum Wiederherstellen braucht: Zustand, Audit-Kette und Master-Key. Verschlüsselt mit Argon2id und AES-256-GCM.",
+  backupPasswordWarning:
+    "Ohne dieses Passwort ist das Backup wertlos – niemand kann es wiederherstellen. Bewahre es getrennt von der Datei auf (z. B. im Passwort-Manager).",
   backupPassword: "Backup-Passwort (mind. 12 Zeichen)",
   backupCurrentPassword: "Dein aktuelles Anmeldepasswort (Bestätigung)",
   backupDownloadButton: "Backup erstellen und herunterladen",
   backupDownloaded: "Backup heruntergeladen.",
-  backupRestoreHint: "Wiederherstellen bei gestopptem Server in ein leeres Datenverzeichnis:",
+  backupRestoreHint:
+    "Wiederherstellen bei gestopptem Server in ein leeres Datenverzeichnis:",
   dnsZoneServers: "DNS-Server pro Zone",
-  dnsZoneServersHelp: "Für Split-DNS: Namen dieser Zonen (und aller Unterzonen) fragt AutoCert beim angegebenen Server ab – beim internen ACME (dns-01: der Client setzt den TXT selbst, AutoCert liest ihn nur), bei CAA-, Propagations- und DNS-Prüfungen. Die längste passende Zone gewinnt, sonst gilt der DNS-Server oben.",
+  dnsZoneServersHelp:
+    "Für Split-DNS: Namen dieser Zonen (und aller Unterzonen) fragt AutoCert beim angegebenen Server ab – beim internen ACME (dns-01: der Client setzt den TXT selbst, AutoCert liest ihn nur), bei CAA-, Propagations- und DNS-Prüfungen. Die längste passende Zone gewinnt, sonst gilt der DNS-Server oben.",
   dnsZone: "Zone",
   dnsZonePlaceholder: "z. B. corp.local",
   dnsZoneServer: "DNS-Server",
@@ -96,13 +117,16 @@ export default {
   dnsZoneRemove: "Zone {zone} entfernen",
   dnsZoneAdd: "Zone hinzufügen",
   modTitle: "Erweiterungsmodule",
-  modIntro: "Zusätzliche Zielsysteme und DNS-Provider ohne neues Release: Ein Modul beschreibt Formularfelder und eine feste Folge von HTTPS-Aufrufen an genau einen Host – ohne Code. Neue Module und Versionen sind inaktiv, bis du sie hier geprüft und freigegeben hast.",
+  modIntro:
+    "Zusätzliche Zielsysteme und DNS-Provider ohne neues Release: Ein Modul beschreibt Formularfelder und eine feste Folge von HTTPS-Aufrufen an genau einen Host – ohne Code. Neue Module und Versionen sind inaktiv, bis du sie hier geprüft und freigegeben hast.",
   modInstall: "Modul installieren",
   modUpload: "ZIP hochladen",
-  modUploadHint: "autocert-module.zip mit module.json, optional module.json.sig und README.md (höchstens 1 MB).",
+  modUploadHint:
+    "autocert-module.zip mit module.json, optional module.json.sig und README.md (höchstens 1 MB).",
   modChooseZip: "ZIP auswählen",
   modGitHub: "Aus GitHub-Release importieren",
-  modGitHubHint: "Lädt das Asset autocert-module.zip des Releases (nur github.com, nur HTTPS).",
+  modGitHubHint:
+    "Lädt das Asset autocert-module.zip des Releases (nur github.com, nur HTTPS).",
   modRepo: "Repository",
   modTag: "Release-Tag",
   modImport: "Importieren",
@@ -116,9 +140,12 @@ export default {
   modStatusUpdate: "neue Version wartet",
   modSignedBy: "signiert: {name}",
   modUnsigned: "nicht signiert",
-  modUpdateHint: "Aktiv ist Version {active}; Version {next} läuft erst nach erneuter Freigabe.",
-  modPrivateKeyWarning: "Dieses Modul sendet den privaten Schlüssel des Zertifikats an das Zielsystem.",
-  modUnsignedWarning: "Das Modul ist nicht von einem vertrauenswürdigen Herausgeber signiert. Aktiviere es nur, wenn du die Aufrufe geprüft hast.",
+  modUpdateHint:
+    "Aktiv ist Version {active}; Version {next} läuft erst nach erneuter Freigabe.",
+  modPrivateKeyWarning:
+    "Dieses Modul sendet den privaten Schlüssel des Zertifikats an das Zielsystem.",
+  modUnsignedWarning:
+    "Das Modul ist nicht von einem vertrauenswürdigen Herausgeber signiert. Aktiviere es nur, wenn du die Aufrufe geprüft hast.",
   modReview: "Prüfen: Aufrufe, Felder, Herkunft",
   modPublisher: "Herausgeber",
   modHost: "Ziel-Host",
@@ -133,35 +160,43 @@ export default {
   modActivate: "Aktivieren",
   modActivateUpdate: "Neue Version freigeben",
   modActivateTitle: "{name} aktivieren?",
-  modActivateMessage: "Das Modul führt {count} HTTPS-Aufrufe gegen {host} aus. Danach steht es allen Mandanten zur Verfügung.",
+  modActivateMessage:
+    "Das Modul führt {count} HTTPS-Aufrufe gegen {host} aus. Danach steht es allen Mandanten zur Verfügung.",
   modActivated: "{name} ist aktiv",
   modDeactivate: "Deaktivieren",
   modDeactivateTitle: "{name} deaktivieren?",
   modRemove: "Entfernen",
   modRemoveTitle: "{name} entfernen?",
-  modDeactivateMessage: "Das Modul steht danach nicht mehr für neue Ziele oder DNS-Provider zur Verfügung.",
+  modDeactivateMessage:
+    "Das Modul steht danach nicht mehr für neue Ziele oder DNS-Provider zur Verfügung.",
   modDeactivated: "{name} deaktiviert",
   modRemoved: "{name} entfernt",
   modInUse: "Von {count} Zielen oder DNS-Providern verwendet",
   modKeys: "Vertrauenswürdige Herausgeber-Schlüssel",
-  modKeysHint: "Ed25519-Schlüssel (64 Hex-Zeichen). Module mit gültiger Signatur eines dieser Schlüssel gelten als signiert; erzeugen und signieren mit autocert-cli module-keygen / module-sign.",
+  modKeysHint:
+    "Ed25519-Schlüssel (64 Hex-Zeichen). Module mit gültiger Signatur eines dieser Schlüssel gelten als signiert; erzeugen und signieren mit autocert-cli module-keygen / module-sign.",
   modKeyName: "Herausgeber",
   modKeyHex: "Öffentlicher Schlüssel (Hex)",
   modKeyAdd: "Schlüssel hinzufügen",
   modKeyAdded: "Schlüssel von {name} hinzugefügt",
   modKeyRemoveTitle: "Schlüssel von {name} entfernen?",
-  modKeyRemoveMessage: "Module mit dieser Signatur gelten danach als nicht signiert; laufende Module bleiben aktiv.",
+  modKeyRemoveMessage:
+    "Module mit dieser Signatur gelten danach als nicht signiert; laufende Module bleiben aktiv.",
   modKeyRemoved: "Schlüssel von {name} entfernt",
-  modActivateMessageField: "Das Modul führt {count} HTTPS-Aufrufe gegen die Adresse aus, die pro Zielsystem bzw. DNS-Provider eingetragen wird. Danach steht es allen Mandanten zur Verfügung.",
+  modActivateMessageField:
+    "Das Modul führt {count} HTTPS-Aufrufe gegen die Adresse aus, die pro Zielsystem bzw. DNS-Provider eingetragen wird. Danach steht es allen Mandanten zur Verfügung.",
   modUnused: "nicht verwendet",
   tabNetwork: "Netzwerk & Firewall",
   secAddress: "Adresse & Sperrlisten",
   secFeatures: "Funktionen, Ports & IP-Freigaben",
   secSecurity: "Sicherheit",
   secOperations: "Betrieb",
-  riskCrlBase: "Sperrlisten-URL geändert: Bereits ausgestellte Zertifikate behalten die alte URL. Sie muss erreichbar bleiben, bis diese Zertifikate erneuert sind – sonst schlägt die Sperrprüfung bei Clients fehl.",
-  riskAdminAccess: "Port oder IP-Freigabe der Verwaltungsoberfläche geändert: Stimmt der Wert nicht, sperrst du dich nach dem Neustart aus.",
-  riskModuleOff: "Wird abgeschaltet: {modules}. Clients und Zielsysteme, die es nutzen, erhalten keine Zertifikate mehr.",
+  riskCrlBase:
+    "Sperrlisten-URL geändert: Bereits ausgestellte Zertifikate behalten die alte URL. Sie muss erreichbar bleiben, bis diese Zertifikate erneuert sind – sonst schlägt die Sperrprüfung bei Clients fehl.",
+  riskAdminAccess:
+    "Port oder IP-Freigabe der Verwaltungsoberfläche geändert: Stimmt der Wert nicht, sperrst du dich nach dem Neustart aus.",
+  riskModuleOff:
+    "Wird abgeschaltet: {modules}. Clients und Zielsysteme, die es nutzen, erhalten keine Zertifikate mehr.",
   riskConfirmTitle: "Folgenschwere Änderung speichern?",
   riskConfirmSave: "Trotzdem speichern",
   modulePublicAcme: "Öffentliche Zertifikate",

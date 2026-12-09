@@ -6,7 +6,8 @@ export default {
   externalAgents: "Externe Agenten",
   recalculate: "Neu berechnen",
   exportCsvRules: "CSV für Firewall-Antrag",
-  graphicalNetworkPortArchitecture: "Grafische Netzwerk- & Port-Architektur (Zero-Inbound vom Internet)",
+  graphicalNetworkPortArchitecture:
+    "Grafische Netzwerk- & Port-Architektur (Zero-Inbound vom Internet)",
   n0InternetInbound: "0 Internet-Inbound",
   adminInternalNetworks: "Admin & Interne Netze",
   adminWorkstationsCli: "Admin-Arbeitsplätze / CLI",
@@ -19,7 +20,7 @@ export default {
   tenantIsolationAudit: "Mandanten-Isolation · SHA-256 Audit",
   internetOutboundOnly443: "Internet (Nur Ausgehend :443)",
   publicAcmeCasLet: "• Öffentliche ACME-CAs (Let's Encrypt, …)",
-  targetsMonitoring: "Zielsysteme & Monitoring",
+  targetsMonitoring: "Zielsysteme & Überwachung",
   targetSystemsConfiguredYet: "Noch keine Zielsysteme angelegt",
   requiredFirewallRules: "Erforderliche Firewall-Regeln",
   all: "Alle",
