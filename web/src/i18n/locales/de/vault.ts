@@ -1,7 +1,7 @@
 export default {
   exportPrivateKey: "Privaten Schlüssel exportieren?",
   privateKeyLeavesVault:
-    "Der private Schlüssel von „{common_name}“ verlässt den Tresor. Der Export wird mit Benutzer und Zeitpunkt im Audit-Log protokolliert. Schütze die Datei und lösche sie nach der Verwendung.",
+    "Der private Schlüssel von „{common_name}“ verlässt AutoCert. Der Export wird mit Benutzer und Zeitpunkt im Audit-Log protokolliert. Schütze die Datei und lösche sie nach der Verwendung.",
   export: "Exportieren",
   reasonRevokedIrreversiblyCrl:
     "„{common_name}“ (Grund {revokeReason}) wird unwiderruflich gesperrt. Die CRL wird sofort neu erzeugt und an alle Publisher gepusht.",
@@ -91,7 +91,7 @@ export default {
   importExistingCertificate: "Bestehendes Zertifikat importieren",
   pkcs12PfxP12: "PKCS#12 (.pfx / .p12) Datei",
   pemTextCertKey: "PEM-Text (Cert + Key)",
-  nameVaultEG: "Bezeichnung im Tresor (z. B. gekauftes EV-Zertifikat)",
+  nameVaultEG: "Bezeichnung (z. B. gekauftes EV-Zertifikat)",
   pfxPasswordDecryption: "PFX-Passwort zum Entschlüsseln",
   intermediateChainPemOptional: "Intermediate Chain PEM (optional)",
   beginPrivateKeyOptional: "-----BEGIN PRIVATE KEY----- (optional)",
@@ -144,7 +144,7 @@ export default {
   chkValidityWarn: "Läuft bald ab: noch {days} Tage.",
   chkValidityFail: "Abgelaufen am {date}.",
   chkNotYetValid: "Noch nicht gültig, erst ab {date}.",
-  chkKeyOk: "Privater Schlüssel liegt im Tresor und passt zum Zertifikat.",
+  chkKeyOk: "Privater Schlüssel liegt in AutoCert und passt zum Zertifikat.",
   chkKeyFail:
     "Der gespeicherte private Schlüssel passt nicht zum Zertifikat oder ist nicht lesbar.",
   chkKeyExternal:

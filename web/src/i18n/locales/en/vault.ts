@@ -3,7 +3,7 @@ import type { Messages } from "../../types";
 const vault: Messages["vault"] = {
   exportPrivateKey: "Export private key?",
   privateKeyLeavesVault:
-    'The private key of "{common_name}" leaves the vault. The export is recorded with user and time in the audit log. Protect the file and delete it after use.',
+    'The private key of "{common_name}" leaves AutoCert. The export is recorded with user and time in the audit log. Protect the file and delete it after use.',
   export: "Export",
   reasonRevokedIrreversiblyCrl:
     '"{common_name}" (reason {revokeReason}) will be revoked irreversibly. The CRL is regenerated immediately and pushed to all publishers.',
@@ -91,7 +91,7 @@ const vault: Messages["vault"] = {
   importExistingCertificate: "Import existing certificate",
   pkcs12PfxP12: "PKCS#12 (.pfx / .p12) file",
   pemTextCertKey: "PEM text (cert + key)",
-  nameVaultEG: "Name in vault (e.g. purchased EV certificate)",
+  nameVaultEG: "Name (e.g. purchased EV certificate)",
   pfxPasswordDecryption: "PFX password for decryption",
   intermediateChainPemOptional: "Intermediate chain PEM (optional)",
   beginPrivateKeyOptional: "-----BEGIN PRIVATE KEY----- (optional)",
@@ -144,7 +144,7 @@ const vault: Messages["vault"] = {
   chkValidityWarn: "Expires soon: {days} days left.",
   chkValidityFail: "Expired on {date}.",
   chkNotYetValid: "Not valid yet, only from {date}.",
-  chkKeyOk: "Private key is in the vault and matches the certificate.",
+  chkKeyOk: "Private key is in AutoCert and matches the certificate.",
   chkKeyFail:
     "The stored private key does not match the certificate or cannot be read.",
   chkKeyExternal:
