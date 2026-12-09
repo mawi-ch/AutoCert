@@ -3,6 +3,7 @@ import { Copy, Download, Laptop, Power, ShieldCheck } from "lucide-react";
 import { CAItem, apiRequest, downloadAuthorizedFile } from "../../api";
 import { useI18n } from "../../i18n";
 import { secretInputProps } from "../../lib/noAutofill";
+import { useConfirm } from "../../components/ConfirmDialog";
 
 interface Props {
   tenantId: string;
@@ -30,6 +31,7 @@ interface ADConfigState {
 
 export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange, pushToast }: Props) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [cfg, setCfg] = useState<ADConfigState | null>(null);
   const [provPass, setProvPass] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,11 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
   }, [tenantId]);
 
   async function handleToggleModule(nextEnabled: boolean) {
+    if (
+      !nextEnabled &&
+      !(await confirm({ title: t("adEnrollment.disableConfirmTitle"), message: t("adEnrollment.disableConfirmText"), confirmLabel: t("adEnrollment.disableModule") })).ok
+    )
+      return;
     setBusy(true);
     try {
       const out = await apiRequest<{ win_ca_enabled: boolean }>("/api/v1/system/modules", {

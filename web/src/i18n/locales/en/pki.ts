@@ -125,6 +125,9 @@ const pki: Messages["pki"] = {
   crlBaseLocalhostWarning: "The base URL for revocation lists still points to localhost. It is written into every new CA and server certificate, so clients could not check revocation. Set it before issuing.",
   crlBaseSetNow: "Set base URL",
   customUrlsSummary: "Custom revocation list URLs (optional)",
+  crlBaseLocalhostTitle: "Revocation list URL points to localhost",
+  crlUrlsDefault: "Default URLs",
+  crlUrlsCustom: "Custom",
 };
 
 export default pki;

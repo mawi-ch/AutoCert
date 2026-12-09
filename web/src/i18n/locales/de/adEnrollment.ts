@@ -34,4 +34,6 @@ export default {
   firewallHintWinCa: "Windows-CA Port :8445 ({state})",
   moduleEnabledToast: "Windows-CA-Modul eingeschaltet.",
   moduleDisabledToast: "Windows-CA-Modul ausgeschaltet.",
+  disableConfirmTitle: "Windows-CA-Modul ausschalten?",
+  disableConfirmText: "Domänencomputer erhalten über Auto-Enrollment keine neuen Zertifikate mehr, bis das Modul wieder eingeschaltet ist.",
 } as const;

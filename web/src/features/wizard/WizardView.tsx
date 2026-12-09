@@ -28,6 +28,7 @@ import { useMonitoringState } from "../monitoring/useMonitoringState";
 import { MonitoringContext } from "../monitoring/MonitoringContext";
 import { AlertsTab } from "../monitoring/tabs/AlertsTab";
 import { Field } from "../../components/Field";
+import { Callout } from "../../components/Callout";
 import {
   crlBaseConfigured,
   hostConfigured,
@@ -188,9 +189,9 @@ function BasicStep({
             />
           </Field>
           {!crlBaseConfigured(url) && (
-            <p className="text-xs text-amber-700 dark:text-amber-300">
+            <Callout tone="danger" title={t("pki.crlBaseLocalhostTitle")}>
               {t("wizard.crlBaseLocalhost")}
-            </p>
+            </Callout>
           )}
         </>
       )}

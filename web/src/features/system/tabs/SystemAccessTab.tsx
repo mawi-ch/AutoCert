@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useI18n } from "../../../i18n";
 import {
   apiRequest,
@@ -8,6 +8,8 @@ import {
 import { useApp } from "../../../app/AppContext";
 import { useSystemCtx } from "../SystemContext";
 import { RestartHint } from "../../../components/RestartHint";
+import { Callout } from "../../../components/Callout";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import { DnsZoneServers } from "../DnsZoneServers";
 
 export function SystemAccessTab() {
@@ -23,9 +25,54 @@ export function SystemAccessTab() {
     pushToast,
   } = useApp();
   const { initialCRLBaseURL, setInitialCRLBaseURL } = useSystemCtx();
+  const confirm = useConfirm();
+  // Zuletzt gespeicherter Stand: Grundlage für die Rückfrage bei folgenschweren Änderungen.
+  const [saved, setSaved] = useState<SystemSettingsItem | null>(sysSettings);
+  useEffect(() => {
+    if (!saved && sysSettings) setSaved(sysSettings);
+  }, [saved, sysSettings]);
   async function handleSaveSystemSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!sysSettings) return;
+    const risks: string[] = [];
+    if (saved) {
+      if (sysSettings.public_crl_base_url !== saved.public_crl_base_url)
+        risks.push(t("system.riskCrlBase"));
+      if (
+        sysSettings.admin_listen_addr !== saved.admin_listen_addr ||
+        (sysSettings.admin_ip_allowlist_csv || "") !==
+          (saved.admin_ip_allowlist_csv || "")
+      )
+        risks.push(t("system.riskAdminAccess"));
+      const off = (
+        [
+          ["public_acme_enabled", t("system.modulePublicAcme")],
+          ["internal_pki_enabled", t("system.moduleInternalPki")],
+          ["win_ca_enabled", t("system.moduleWinCa")],
+        ] as const
+      )
+        .filter(([k]) => saved[k] && !sysSettings[k])
+        .map(([, label]) => label);
+      if (off.length)
+        risks.push(t("system.riskModuleOff", { modules: off.join(", ") }));
+    }
+    if (
+      risks.length &&
+      !(
+        await confirm({
+          title: t("system.riskConfirmTitle"),
+          message: (
+            <ul className="list-disc pl-5 space-y-1.5">
+              {risks.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          ),
+          confirmLabel: t("system.riskConfirmSave"),
+        })
+      ).ok
+    )
+      return;
     setBusy(true);
     try {
       const out = await apiRequest<{
@@ -36,6 +83,7 @@ export function SystemAccessTab() {
         body: sysSettings,
       });
       setSysSettings(out.settings);
+      setSaved(out.settings);
       setInitialCRLBaseURL(out.settings.public_crl_base_url || "");
       const sysResp = await apiRequest<SystemInfo>("/api/v1/system/info");
       setSys(sysResp);
@@ -106,8 +154,10 @@ export function SystemAccessTab() {
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
               />
               {sysSettings.public_crl_base_url !== initialCRLBaseURL && (
-                <div className="mt-2 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-800 dark:text-amber-200">
-                  {t("system.warningAlreadyIssuedCertificates")}
+                <div className="mt-2">
+                  <Callout tone="danger" title={t("system.crlChangeTitle")}>
+                    {t("system.warningAlreadyIssuedCertificates")}
+                  </Callout>
                 </div>
               )}
             </div>

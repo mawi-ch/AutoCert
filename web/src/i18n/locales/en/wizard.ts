@@ -38,6 +38,7 @@ const wizard: Messages["wizard"] = {
   helpModules: "Switch off what you do not need. You can change this later under System › Basic settings.",
   skipped: "skipped",
   resume: "Resume",
+  addressLocalhostTitle: "Server address is still localhost",
 };
 
 export default wizard;

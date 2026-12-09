@@ -14,11 +14,11 @@ import { VaultCrlPublishersTab } from "../vault/tabs/VaultCrlPublishersTab";
 import { usePkiState } from "./usePkiState";
 import { PkiContext } from "./PkiContext";
 import { RootBackupModal } from "./RootBackupModal";
-import { crlBaseConfigured } from "../wizard/useOnboarding";
+import { CrlBaseCallout } from "../../components/CrlBaseCallout";
 
 export function PkiView() {
   const { t } = useI18n();
-  const { cas, certs, pushToast, selectedTenantId, token, loadTenantScopedData, subTab, navigate, sys, sysSettings } = useApp();
+  const { cas, certs, pushToast, selectedTenantId, token, loadTenantScopedData, subTab, navigate } = useApp();
   const state = usePkiState();
   // Externe Sub-CA aktivieren und CRL-Publisher gehören zur CA, nutzen aber den Zustand des Zertifikats-Tresors.
   const vault = useVaultState({
@@ -99,19 +99,7 @@ export function PkiView() {
           )}
 
           {/* Die CRL-/OCSP-/AIA-URL steht fest im Zertifikat: vor dem Ausstellen warnen, solange sie auf localhost zeigt. */}
-          {["overview", "root", "sub"].includes(pkiSubTab) && sysSettings && !crlBaseConfigured(sysSettings.public_crl_base_url) && (
-            <div role="note" className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-sm flex flex-wrap items-center justify-between gap-3">
-              <span className="min-w-0">{t("pki.crlBaseLocalhostWarning")}</span>
-              {sys?.is_superadmin && (
-                <button
-                  onClick={() => navigate("wizard", "basic/1")}
-                  className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer"
-                >
-                  {t("pki.crlBaseSetNow")}
-                </button>
-              )}
-            </div>
-          )}
+          {["overview", "root", "sub"].includes(pkiSubTab) && <CrlBaseCallout />}
 
           {pkiSubTab === "root" && <PkiRootTab />}
           {pkiSubTab === "sub" && <PkiSubCaTab />}

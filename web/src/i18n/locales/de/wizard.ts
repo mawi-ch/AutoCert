@@ -36,4 +36,5 @@ export default {
   helpModules: "Schalte aus, was du nicht brauchst. Du kannst das später unter System › Grundeinstellungen ändern.",
   skipped: "übersprungen",
   resume: "Wieder aufnehmen",
+  addressLocalhostTitle: "Server-Adresse ist noch localhost",
 } as const;

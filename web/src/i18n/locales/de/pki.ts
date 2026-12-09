@@ -123,4 +123,7 @@ export default {
   crlBaseLocalhostWarning: "Die Basis-URL für Sperrlisten zeigt noch auf localhost. Sie wird fest in jedes neue CA- und Server-Zertifikat geschrieben – Clients könnten die Sperrung dann nicht prüfen. Lege sie vor dem Ausstellen fest.",
   crlBaseSetNow: "Basis-URL festlegen",
   customUrlsSummary: "Abweichende Sperrlisten-URLs (optional)",
+  crlBaseLocalhostTitle: "Sperrlisten-URL zeigt auf localhost",
+  crlUrlsDefault: "Standard-URLs",
+  crlUrlsCustom: "Abweichend",
 } as const;

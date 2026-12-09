@@ -14,6 +14,7 @@ import { RestartHint } from "../../components/RestartHint";
 import { useOnboarding } from "../wizard/useOnboarding";
 import { NewCertificateMenu } from "../../components/NewCertificateMenu";
 import { LocalhostHint } from "../wizard/LocalhostHint";
+import { CrlBaseCallout } from "../../components/CrlBaseCallout";
 import { expiry, expiryClass, expiryText } from "../../lib/labels";
 
 const card =
@@ -74,6 +75,7 @@ export function DashboardView() {
     <>
       <RestartHint />
       <LocalhostHint />
+      <CrlBaseCallout />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-2xl font-bold tracking-tight break-words">

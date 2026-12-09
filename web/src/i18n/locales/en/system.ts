@@ -161,6 +161,16 @@ const system: Messages["system"] = {
   secFeatures: "Features, ports & IP allowlists",
   secSecurity: "Security",
   secOperations: "Operations",
+  riskCrlBase: "Revocation list URL changed: certificates already issued keep the old URL. It has to stay reachable until they are renewed – otherwise revocation checks on clients fail.",
+  riskAdminAccess: "Port or IP allowlist of the admin UI changed: if the value is wrong, you lock yourself out after the restart.",
+  riskModuleOff: "Being turned off: {modules}. Clients and targets that use it no longer get certificates.",
+  riskConfirmTitle: "Save a far-reaching change?",
+  riskConfirmSave: "Save anyway",
+  modulePublicAcme: "Public certificates",
+  moduleInternalPki: "Internal CA",
+  moduleWinCa: "Windows AD / GPO",
+  crlChangeTitle: "The revocation list URL is changing",
+  restartRequiredTitle: "Restart required",
 };
 
 export default system;

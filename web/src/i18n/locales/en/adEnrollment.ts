@@ -36,6 +36,8 @@ const adEnrollment: Messages["adEnrollment"] = {
   firewallHintWinCa: "Windows CA port :8445 ({state})",
   moduleEnabledToast: "Windows CA module turned on.",
   moduleDisabledToast: "Windows CA module turned off.",
+  disableConfirmTitle: "Turn off the Windows CA module?",
+  disableConfirmText: "Domain computers get no new certificates through auto-enrollment until the module is turned on again.",
 };
 
 export default adEnrollment;

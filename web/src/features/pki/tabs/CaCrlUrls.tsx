@@ -4,6 +4,7 @@ import { apiRequest, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { useI18n } from "../../../i18n";
 import { useCan } from "../../../lib/permissions";
+import { CopyButton } from "../../../components/CopyButton";
 
 type Kind = "crl" | "ocsp" | "aia";
 const KINDS: Kind[] = ["crl", "ocsp", "aia"];
@@ -70,17 +71,37 @@ export function CaCrlUrls({ ca, crlBase }: { ca: CAItem; crlBase: string }) {
       </div>
     );
   }
+  const hasCustom = KINDS.some((k) => custom[k].length > 0);
+  const list = (
+    <div className="min-w-0 break-all space-y-0.5">
+      {KINDS.map((k) =>
+        (custom[k].length ? custom[k] : defaults[k]).map((u) => (
+          <div key={k + u} className="flex items-start gap-1">
+            <span className="min-w-0">
+              <span className="font-sans font-semibold">{labels[k]}:</span> {u}
+            </span>
+            <CopyButton text={u} className="shrink-0" />
+          </div>
+        ))
+      )}
+    </div>
+  );
   return (
     <div className="flex items-start gap-1.5">
-      <div className="min-w-0 break-all space-y-0.5">
-        {KINDS.map((k) =>
-          (custom[k].length ? custom[k] : defaults[k]).map((u) => (
-            <div key={k + u}>
-              <span className="font-sans font-semibold">{labels[k]}:</span> {u}
-            </div>
-          ))
-        )}
-      </div>
+      {/* Standard-URLs zugeklappt; nur Abweichungen sind auf einen Blick sichtbar. */}
+      {hasCustom ? (
+        <div className="min-w-0 space-y-1">
+          <span className="inline-flex font-sans px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+            {t("pki.crlUrlsCustom")}
+          </span>
+          {list}
+        </div>
+      ) : (
+        <details className="min-w-0">
+          <summary className="cursor-pointer font-sans text-[11px] font-semibold">{t("pki.crlUrlsDefault")}</summary>
+          {list}
+        </details>
+      )}
       {can("manage_pki") && (
         <button
           type="button"
