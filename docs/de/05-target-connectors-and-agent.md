@@ -7,7 +7,7 @@
 Wie die drei Modelle im Netzwerk zusammenspielen (Segmente, Filialen, Firewall-Freigaben) und wann ein Standard-ACME-Client die bessere Wahl ist, zeigt die Netzwerkkarte in Kapitel 1.
 
 1. **`direct` (Agentless Push):** AutoCert installiert das Zertifikat direkt per HTTPS-REST-API oder SSH (ideal für Appliances im selben Netz/VPN).
-2. **`site_relay` (anderes Netzwerk – Segment, Filiale, Partner- oder Kundennetz – auch ohne VPN und ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` in diesem Netz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8446` (Agent-Listener, mTLS-Client-Zertifikat Pflicht) und führt dort lokal im LAN die Push-Konnektoren (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
+2. **`site_relay` (anderes Netzwerk – Segment, Filiale, Partner- oder Kundennetz – auch ohne VPN und ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` in diesem Netz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8446` (Agent-Listener, mTLS-Client-Zertifikat Pflicht) und führt dort lokal im LAN alle Konnektoren und Module (z. B. FortiGate, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
 3. **`agent_local` (Tier-0/Tier-1 Schutz):** Der `autocert-agent` läuft lokal als Windows-Dienst auf Domain Controllern, Exchange-, NPS- oder RDS-Servern. **AutoCert speichert keinerlei Domain-Admin-Zugangsdaten!**
 
 ---
@@ -18,32 +18,11 @@ Wie die drei Modelle im Netzwerk zusammenspielen (Segmente, Filialen, Firewall-F
 
 ## 2. Konfiguration & Minimalberechtigungen der Konnektoren
 
-### FortiGate (`fortigate`)
-- **Minimal-Berechtigung:** Eigener REST-API-Admin auf der FortiGate mit Admin-Profil: `System -> Configuration (Read/Write)` & `VPN (Read/Write)` sowie Trusted-Hosts-Einschränkung auf AutoCert bzw. den Site-Relay-Agenten.
-- **Konfiguration (`config`):**
-  ```json
-  {
-    "base_url": "https://fw01.kunde.lan:8443",
-    "vdom": "root",
-    "bind_sslvpn": true,
-    "bind_admin_gui": true,
-    "bind_vip_names": ["VIP-Webmail"]
-  }
-  ```
-- **Credentials (`credentials`):** `{"api_token": "<FortiOS-REST-Token>"}`
+### Firewalls, Load Balancer, Hypervisoren, Storage und Cloud (Module)
+FortiGate, FortiMail, FortiPAM, Citrix NetScaler, Palo Alto PAN-OS, Sophos SFOS, Kemp, F5, Synology, Proxmox VE/PBS, vCenter, OPNsense, pfSense, Cisco FMC, TrueNAS, VMware NSX, Kubernetes, HashiCorp Vault, AWS ACM, Azure Key Vault und Cloudflare sind **Erweiterungsmodule** (Kapitel 8). Sie sind signiert mitgeliefert und erscheinen im Formular für Zielsysteme, sobald ein Superadmin sie unter *Administration › Erweiterungsmodule* aktiviert hat. Felder und die minimal nötigen Rechte beschreibt das README des Moduls. Module laufen direkt, über einen Site-Relay-Agent oder einen lokalen Agent.
 
-### FortiMail (`fortimail`)
-- Importiert das Zertifikat über `/api/v1/CertLocal/...` und aktiviert es optional als Standard-SMTP/STARTTLS- und Webmail-Zertifikat.
-- **Konfiguration:** `{"base_url": "https://mailgw.kunde.lan", "set_default_smtp": true}`
-
-### FortiPAM (`fortipam`)
-- Aktualisiert das lokale Zertifikat über `/api/v2/monitor/vpn-certificate/local/import` und bindet Admin-GUI sowie PAM/ZTNA-Webportal um.
-- **Konfiguration:** `{"base_url": "https://pam.kunde.lan", "bind_admin_gui": true, "bind_pam_gateway": true}`
-
-### Citrix NetScaler / ADC (`netscaler`)
-- Nutzt die **NITRO v1 REST-API**: Lädt `.crt` und `.key` nach `/nsconfig/ssl/`, führt `sslcertkey?action=update` unter Beibehaltung aller aktiven Load-Balancing-/Gateway-vServer-Bindings aus und speichert via `nsconfig?action=save`.
-- **Konfiguration:** `{"base_url": "https://adc01.kunde.lan", "certkey_name": "wildcard_kunde_ch", "save_config": true}`
-- **Credentials:** `{"username": "svc_autocert", "password": "..."}`
+- **Minimale Rechte:** Lege für AutoCert ein eigenes API-Konto oder einen eigenen Token an, beschränkt auf Zertifikatsverwaltung und – wo möglich – per Trusted Hosts auf die Adresse von AutoCert bzw. des Site-Relay-Agents.
+- **Fehlt ein System?** Im Modulkatalog nachsehen oder selbst ein Modul schreiben (Kapitel 8).
 
 ### NGINX & Apache (`ssh_nginx` / `ssh_apache`)
 - Überträgt Zertifikat & Schlüssel atomar mit Dateirecht `0600`, prüft vorab per `sudo nginx -t` bzw. `sudo apachectl configtest` und rollt bei fehlerhafter Konfiguration automatisch auf das vorherige Zertifikat zurück!
@@ -70,8 +49,8 @@ Ohne Maschinenzertifikat kann ein selbstsigniertes dienen (`New-SelfSignedCertif
 
 ---
 
-### Weitere Konnektoren
-Proxmox VE / PBS, VMware vCenter / ESXi, Palo Alto PAN-OS, HAProxy, Kemp LoadMaster, Sophos SFOS, Synology DSM, F5 BIG-IP sowie eine signierte Cloud-/Webhook-Schnittstelle stehen als geführte Vorlagen bereit; die benötigten Felder zeigt das WebGUI an.
+### Weitere eingebaute Konnektoren
+HAProxy (SSH) und eine signierte Cloud-/Webhook-Schnittstelle stehen als geführte Vorlagen bereit; die benötigten Felder zeigt das WebGUI an.
 
 ---
 

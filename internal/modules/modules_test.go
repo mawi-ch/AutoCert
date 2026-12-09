@@ -168,64 +168,10 @@ func TestRunTarget(t *testing.T) {
 	}
 }
 
-// The PAN-OS module must send valid multipart uploads and a partial commit.
-func TestPanOSModuleRequests(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/examples/module-target-paloalto/module.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-PAN-KEY") != "k3y-123" {
-			_, _ = io.WriteString(w, `<response status="error"/>`)
-			return
-		}
-		q := r.URL.Query()
-		if q.Get("type") == "import" {
-			f, _, err := r.FormFile("file")
-			if err != nil {
-				_, _ = io.WriteString(w, `<response status="error"><msg>`+err.Error()+`</msg></response>`)
-				return
-			}
-			data, _ := io.ReadAll(f)
-			got = append(got, q.Get("category")+":"+q.Get("certificate-name")+":"+strings.TrimSpace(string(data)))
-		} else {
-			_ = r.ParseForm()
-			got = append(got, r.PostForm.Get("type")+":"+r.PostForm.Get("cmd"))
-		}
-		_, _ = io.WriteString(w, `<response status="success"/>`)
-	}))
-	defer srv.Close()
-	vars := Vars{
-		"cfg":  {"base_url": srv.URL, "insecure_skip_tls": "true", "cert_name": "portal-1"},
-		"cred": {"api_key": "k3y-123", "admin_user": "autocert"},
-		"cert": {"fullchain": "-----BEGIN CERTIFICATE-----\nA\n-----END CERTIFICATE-----", "key": "-----BEGIN PRIVATE KEY-----\nB\n-----END PRIVATE KEY-----"},
-	}
-	if _, err := m.Run(context.Background(), "deploy", vars); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
-		"certificate:portal-1:" + vars["cert"]["fullchain"],
-		"private-key:portal-1:" + vars["cert"]["key"],
-		"commit:<commit><partial><admin><member>autocert</member></admin></partial></commit>",
-	}
-	if strings.Join(got, "|") != strings.Join(want, "|") {
-		t.Errorf("Anfragen:\n%q\nerwartet:\n%q", got, want)
-	}
-	vars["cred"]["api_key"] = "wrong-key"
-	if _, err := m.Run(context.Background(), "deploy", vars); err == nil || strings.Contains(err.Error(), "wrong-key") {
-		t.Errorf("status=\"error\" muss als Fehler ohne Schlüssel gemeldet werden: %v", err)
-	}
-}
-
-// The bundled example and vendor modules must stay valid.
+// The example modules in docs/examples must stay valid (official modules are tested in AutoCert-Modules).
 func TestExampleModulesParse(t *testing.T) {
 	files, _ := filepath.Glob("../../docs/examples/*/module.json")
-	if len(files) < 5 {
+	if len(files) < 2 {
 		t.Fatalf("nur %d Beispielmodule gefunden", len(files))
 	}
 	for _, f := range files {

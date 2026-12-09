@@ -9,12 +9,11 @@ Mit **ACME DNS-01** bezieht AutoCert Einzel-FQDN- und Wildcard-Zertifikate (`*.e
 
 Im WebGUI unter **Öffentl. SSL & DNS-01** stehen sowohl direkte API-Treiber (DACH, Europa & Global) als auch geführte CNAME-Delegations-Vorlagen bereit.
 
-### A. Direkte Native DNS-REST-APIs
-- **Cloudflare (`cloudflare`):** Globaler DNS-Provider mit Scoped Zone API Token (`Zone:DNS:Edit`).
-- **Microsoft Azure DNS (`azure_dns`):** Service Principal / Managed Identity mit Berechtigung *DNS Zone Contributor*.
-- **Hetzner DNS (`hetzner`) / IONOS (`ionos`) / netcup (`netcup`):** Verbreitete Provider im deutschsprachigen Raum.
-- **Infomaniak DNS (`infomaniak`) / Exoscale (`exoscale`):** Europäische/Schweizer Cloud-DNS-APIs (`EXO2-HMAC-SHA256`, `api.infomaniak.com`).
-- **PowerDNS / Infoblox / RFC 2136 TSIG (BIND9 / Windows DNS) / Signierter Webhook:** Für eigene Nameserver und Enterprise-DNS.
+### A. Direkte DNS-APIs
+- **Als Erweiterungsmodul (Kapitel 8):** Cloudflare, Azure DNS (App-Registrierung mit Rolle *DNS Zone Contributor*), Amazon Route 53, Infomaniak, Hetzner, IONOS, netcup, hosttech, deSEC, DigitalOcean, GoDaddy, Gandi, Porkbun, PowerDNS und Infoblox NIOS. Der Superadmin aktiviert sie unter *Administration › Erweiterungsmodule*; danach erscheinen sie in der Provider-Liste.
+- **Eingebaut:** Exoscale (`exoscale`, `EXO2-HMAC-SHA256`), RFC 2136 mit TSIG (BIND9, Windows DNS), signierter Webhook und **Windows DNS über den AutoCert-Agent** (`agent_windows_dns`).
+
+**Windows DNS über den Agent:** Ein Windows-Agent im internen Netz setzt den TXT-Eintrag mit dem PowerShell-Modul `DnsServer` (`Add-/Remove-DnsServerResourceRecord`) – ohne offenen Port 53 und ohne TSIG. Der Agent läuft auf einem DNS-Server oder einem Server mit den RSAT-DNS-Tools; sein Dienstkonto braucht Schreibrechte auf die Zone (Gruppe DnsAdmins oder delegierte Rechte). Felder: Agent-ID (aus *Verteilung › Agenten*), Zone und optional der DNS-Server (leer = lokal). AutoCert wartet höchstens 2 Minuten auf die Quittung des Agents.
 
 ---
 

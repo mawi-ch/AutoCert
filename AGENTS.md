@@ -69,6 +69,13 @@ Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8
 - Generated/one-off refactoring tools are **not** kept in the repo; don't add scratch scripts.
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `docs:` …), small and topical. Don't commit `.env`, `secrets/`, keys or certificates.
 
+## Extension modules
+
+- Vendor HTTPS integrations (firewalls, load balancers, hypervisors, cloud DNS …) are **not** Go code: they are declarative modules (`internal/modules`, docs chapter 08) maintained in the separate repo `mawi-ch/AutoCert-Modules`, signed in its CI with the `MODULE_SIGNING_KEY` secret. Never commit a signing private key. Built in stay only SSH, WinRM, the agent, webhooks, RFC 2136, Exoscale and Windows DNS via the agent.
+- The pre-trusted public key and the default catalog URL are constants in `internal/modules/catalog.go`. `internal/modules/seed/` holds the signed ZIPs plus `catalog.json` of a release (bundled offline fallback); to update it, copy the release assets there unchanged – `module_catalog_test.go` checks every bundled module against the official key.
+- Mapping of removed built-in types to modules (and credential field renames) lives in `internal/api/module_catalog.go` (`SetupOfficialModules`, run at server start). Module field names must keep the old names so sealed credentials stay valid.
+- Tooling: `autocert-cli module-test` (render steps against sample data), `module-pack`, `module-catalog`.
+
 ## Operating the test instance
 
 The maintainer runs a local test stack (`docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build`): admin UI on `https://localhost:8443` (self-signed certificate – use `-k`). Rebuild and recreate only the server container with `up -d --no-deps autocert-server`; the instance uses SQLite, the `autocert_data` volume holds its data – do not delete volumes without being asked. For destructive or load tests spin up a throw-away container with its own SQLite volume and different ports instead of using the maintainer's instance.
