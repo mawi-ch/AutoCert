@@ -32,7 +32,7 @@ export default {
   configuredTargetSystems: "Konfigurierte Zielsysteme",
   targetSystemConfiguredYet:
     "Noch kein Zielsystem angelegt. Wähle links z. B. FortiGate, Proxmox, VMware vCenter, NGINX oder Windows DC aus.",
-  readyDeployedYet: "Bereit (noch nicht ausgerollt)",
+  readyDeployedYet: "Bereit (noch nicht verteilt)",
   deployNow: "Jetzt verteilen",
   certificate: "Zertifikat:",
   assignCertificate: "— Bitte Zertifikat zuweisen —",
