@@ -51,6 +51,12 @@ func (p *Platform) handleCreateEndpoint(w http.ResponseWriter, r *http.Request, 
 	if strings.TrimSpace(req.Name) == "" {
 		req.Name = fmt.Sprintf("%s:%d", req.Host, req.Port)
 	}
+	if certID := strings.TrimSpace(req.ExpectedCertID); certID != "" {
+		if _, err := p.Repo.GetCertificate(scope, certID); err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+	}
 
 	ep := &store.MonitoredEndpoint{
 		TenantID:       scope.TenantID,
@@ -152,7 +158,7 @@ func (p *Platform) handleResolveIncident(w http.ResponseWriter, r *http.Request,
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "monitor.incident_resolved", "incident", inc.ID, nil)
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, inc)
+	writeJSON(w, http.StatusOK, inc.Localized(i18n.FromRequest(r)))
 }
 
 // --- Alert channels (Microsoft Teams, PSA webhook, SMTP / M365) ---

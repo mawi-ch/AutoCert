@@ -33,6 +33,30 @@ func (h *HAProxyConnector) ValidateConfig(raw json.RawMessage) error {
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.Host) == "" || strings.TrimSpace(cfg.BundlePath) == "" {
 		return fmt.Errorf("haproxy requires host and bundle_path")
 	}
+	port := cfg.Port
+	if port <= 0 {
+		port = 22
+	}
+	user := cfg.User
+	if user == "" {
+		user = "autocert"
+	}
+	if err := sshutil.ValidateTarget(user, cfg.Host, port); err != nil {
+		return err
+	}
+	if err := sshutil.ValidatePath(cfg.BundlePath); err != nil {
+		return err
+	}
+	if strings.TrimSpace(cfg.TestCommand) != "" {
+		if err := sshutil.ValidateRemoteCommand(cfg.TestCommand); err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(cfg.ReloadCommand) != "" {
+		if err := sshutil.ValidateRemoteCommand(cfg.ReloadCommand); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -63,15 +87,18 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	if cfg.ReloadCommand == "" {
 		cfg.ReloadCommand = "sudo systemctl reload haproxy"
 	}
+	if err := sshutil.ValidateRemoteCommand(cfg.TestCommand); err != nil {
+		return nil, err
+	}
+	if err := sshutil.ValidateRemoteCommand(cfg.ReloadCommand); err != nil {
+		return nil, err
+	}
 
-	tmpKey, err := os.CreateTemp("", "autocert-haproxy-*")
+	tmpKeyPath, err := writeTempSSHKey("autocert-haproxy-*", creds.PrivateKeyPEM)
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(tmpKey.Name())
-	_ = tmpKey.Chmod(0o600)
-	_, _ = tmpKey.WriteString(creds.PrivateKeyPEM)
-	_ = tmpKey.Close()
+	defer os.Remove(tmpKeyPath)
 
 	combined := strings.TrimSpace(bundle.FullChainPEM) + "\n" + strings.TrimSpace(bundle.PrivateKeyPEM) + "\n"
 	b64 := base64.StdEncoding.EncodeToString([]byte(combined))
@@ -79,7 +106,7 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 		b64, cfg.BundlePath, cfg.BundlePath, cfg.TestCommand, cfg.ReloadCommand)
 
 	cmd := exec.CommandContext(ctx, "ssh",
-		"-i", tmpKey.Name(),
+		"-i", tmpKeyPath,
 		"-p", fmt.Sprintf("%d", cfg.Port),
 		"-o", "BatchMode=yes",
 		"-o", "StrictHostKeyChecking=accept-new",

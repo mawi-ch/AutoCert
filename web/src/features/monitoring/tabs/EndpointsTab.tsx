@@ -235,13 +235,15 @@ export function EndpointsTab() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleCheckEndpoint(ep.id)}
-                        disabled={busy}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" /> {t("monitoring.check")}
-                      </button>
+                      {can("probe") && (
+                        <button
+                          onClick={() => handleCheckEndpoint(ep.id)}
+                          disabled={busy}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> {t("monitoring.check")}
+                        </button>
+                      )}
                       {can("manage_pki") && (
                         <button
                           onClick={() => handleDeleteEndpoint(ep.id)}

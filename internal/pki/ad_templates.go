@@ -2,6 +2,7 @@ package pki
 
 import (
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/x509"
@@ -9,6 +10,7 @@ import (
 	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -99,6 +101,9 @@ func (e *Engine) SignADTemplateCSR(
 	if err := csr.CheckSignature(); err != nil {
 		return nil, nil, fmt.Errorf("CSR signature invalid: %w", err)
 	}
+	if rk, ok := csr.PublicKey.(*rsa.PublicKey); ok && rk.N.BitLen() < 2048 {
+		return nil, nil, errors.New("RSA CSR public key must be at least 2048 bits")
+	}
 
 	if validityDays <= 0 {
 		validityDays = 365
@@ -115,15 +120,17 @@ func (e *Engine) SignADTemplateCSR(
 
 	var ekus []x509.ExtKeyUsage
 	var unknownEKUs []asn1.ObjectIdentifier
-	switch strings.ToLower(templateName) {
+	switch strings.ToLower(strings.TrimSpace(templateName)) {
 	case "ad_domain_controller", "autocert-domaincontroller":
 		ekus = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
 		unknownEKUs = append(unknownEKUs, oidPKInitKDC, oidSmartCardLogon)
 	case "ad_user", "autocert-user":
 		ekus = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageEmailProtection}
 		unknownEKUs = append(unknownEKUs, oidMicrosoftEFS)
-	default: // ad_computer / AutoCert-Computer
+	case "", "ad_computer", "autocert-computer":
 		ekus = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
+	default:
+		return nil, nil, fmt.Errorf("unknown AD certificate template: %q", templateName)
 	}
 
 	var extraExts []pkix.Extension
@@ -155,6 +162,8 @@ func (e *Engine) SignADTemplateCSR(
 		IPAddresses:           csr.IPAddresses,
 		NotBefore:             now.Add(-2 * time.Minute),
 		NotAfter:              notAfter,
+		BasicConstraintsValid: true,
+		IsCA:                  false,
 		KeyUsage:              leafKeyUsage(csr.PublicKey),
 		ExtKeyUsage:           ekus,
 		UnknownExtKeyUsage:    unknownEKUs,

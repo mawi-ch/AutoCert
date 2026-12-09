@@ -176,6 +176,10 @@ func (p *Platform) handleMFASetup(w http.ResponseWriter, r *http.Request, claims
 		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
 		return
 	}
+	if u.TOTPEnabled {
+		p.fail(w, r, http.StatusConflict, "msg.api.mfa_already_enabled")
+		return
+	}
 	secret, otpauthURI, err := p.Auth.BeginTOTPSetup(u.ID, u.Username)
 	if err != nil {
 		p.failErr(w, r, http.StatusInternalServerError, err)
@@ -200,6 +204,10 @@ func (p *Platform) handleMFAEnable(w http.ResponseWriter, r *http.Request, claim
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
 		p.fail(w, r, http.StatusNotFound, "msg.api.user_not_found")
+		return
+	}
+	if u.TOTPEnabled {
+		p.fail(w, r, http.StatusConflict, "msg.api.mfa_already_enabled")
 		return
 	}
 	codes, err := p.Auth.CompleteTOTPSetup(u, req.Code)

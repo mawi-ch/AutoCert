@@ -105,6 +105,9 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	if err != nil {
 		return nil, err
 	}
+	if cert.TenantID != target.TenantID {
+		return nil, store.ErrTenantAccessDenied
+	}
 	tenant, err := e.repo.GetTenant(scope, target.TenantID)
 	if err != nil {
 		return nil, err

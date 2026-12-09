@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 // target: login -> extract token -> upload certificate; base URL and TLS exception come from the configuration.
@@ -96,6 +98,7 @@ func TestParseRejects(t *testing.T) {
 }
 
 func TestRunTarget(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	var gotAuth, gotPath, gotPEM string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

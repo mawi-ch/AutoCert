@@ -2,6 +2,7 @@ package acmeclient
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -54,7 +55,7 @@ func (s *moduleSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) er
 	s.mu.Lock()
 	values := append(slices.Clone(s.values[fqdn]), txtValue)
 	s.mu.Unlock()
-	out, err := s.m.Run(ctx, "present", modules.Vars{"cred": s.cred, "rec": s.recVars(fqdn, txtValue, values)})
+	out, err := s.m.Run(ctx, "present", modules.Vars{"cred": maps.Clone(s.cred), "rec": s.recVars(fqdn, txtValue, values)})
 	if err != nil {
 		return err
 	}
@@ -75,6 +76,6 @@ func (s *moduleSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) er
 	if prev == nil {
 		return nil // present failed, there is nothing to clean up
 	}
-	_, err := s.m.Run(ctx, "cleanup", modules.Vars{"cred": s.cred, "rec": s.recVars(fqdn, txtValue, rest), "var": prev})
+	_, err := s.m.Run(ctx, "cleanup", modules.Vars{"cred": maps.Clone(s.cred), "rec": s.recVars(fqdn, txtValue, rest), "var": prev})
 	return err
 }

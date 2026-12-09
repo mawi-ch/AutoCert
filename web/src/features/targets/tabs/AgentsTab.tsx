@@ -215,7 +215,7 @@ export function AgentsTab() {
                 {t("targets.signedEncrypted")}
               </text>
 
-              {/* Mode A: Lokaler Agent */}
+              {/* Mode A: Local agent */}
               <rect
                 x="330"
                 y="14"

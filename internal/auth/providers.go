@@ -20,7 +20,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Permission definiert granulare Berechtigungen im Multi-Tenant-RBAC-Modell.
+// Permission defines granular permissions in the multi-tenant RBAC model.
 type Permission string
 
 const (

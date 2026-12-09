@@ -18,12 +18,11 @@ FROM golang:1.26-alpine AS builder
 RUN apk add --no-cache ca-certificates tzdata git
 
 WORKDIR /src
-COPY go.mod go.sum* ./
-RUN go mod download || true
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
 COPY . .
 RUN rm -rf ./internal/ui/dist/*
 COPY --from=ui-builder /internal/ui/dist ./internal/ui/dist
-RUN go mod tidy
 
 # Enforce all unit & security tests during the image build
 RUN CGO_ENABLED=0 go test -v ./...
@@ -61,6 +60,6 @@ COPY --from=builder /out/autocert-agent-linux-amd64 /opt/autocert/releases/autoc
 COPY --from=builder /out/autocert-agent-windows-amd64.exe /opt/autocert/releases/autocert-agent-windows-amd64.exe
 
 USER 65532:65532
-EXPOSE 8443 8444 8445 8080
+EXPOSE 8443 8444 8445 8446 8080
 
 ENTRYPOINT ["/usr/local/bin/autocert-server"]

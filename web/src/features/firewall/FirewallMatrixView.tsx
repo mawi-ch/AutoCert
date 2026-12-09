@@ -65,7 +65,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
   return (
     <div className="space-y-6">
       <RestartHint />
-      {/* KPI & Export Leiste */}
+      {/* KPI & Export bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -104,7 +104,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
         </div>
       </div>
 
-      {/* Grafisches Netzwerk- & Firewall-Diagramm (SVG) */}
+      {/* Graphical network & firewall diagram (SVG) */}
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold flex items-center gap-2">
@@ -140,7 +140,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
               </marker>
             </defs>
 
-            {/* Zone 1: Admin & Interne Clients */}
+            {/* Zone 1: Admin & internal clients */}
             <rect x="16" y="24" width="230" height="252" rx="16" className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
             <text x="32" y="50" className="fill-slate-800 dark:fill-slate-100 text-[13px] font-bold">{t("firewall.adminInternalNetworks")}</text>
             <rect x="30" y="68" width="202" height="44" rx="10" className="fill-white dark:fill-slate-900 stroke-sky-500/60" />
@@ -157,7 +157,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
 
             <rect x="30" y="176" width="202" height="44" rx="10" className={matrix?.internal_pki_enabled !== false ? "fill-white dark:fill-slate-900 stroke-slate-400/60" : "fill-slate-200/60 dark:fill-slate-900/50 stroke-slate-400/40"} strokeDasharray={matrix?.internal_pki_enabled !== false ? "" : "4 3"} />
             <text x="42" y="195" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">
-              {t("firewall.crlOcspClients")} {matrix?.internal_pki_enabled === false ? "(AUS)" : ""}
+              {t("firewall.crlOcspClients")} {matrix?.internal_pki_enabled === false ? `(${t("common.off").toUpperCase()})` : ""}
             </text>
             <text x="42" y="211" className="fill-slate-600 dark:fill-slate-400 text-[10px] font-mono">
               {matrix?.internal_pki_enabled !== false ? "Read-Only → :8080 HTTP" : t("firewall.moduleDisabled")}
@@ -175,7 +175,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
 
             <rect x="366" y="100" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
             <text x="378" y="121" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-mono">
-              {`${sys?.listeners.admin_https || ":8443"} Admin · ${sys?.listeners.enroll_acme || ":8444"} ACME `}{matrix?.public_acme_enabled === false && matrix?.internal_pki_enabled === false ? "(AUS)" : ""}
+              {`${sys?.listeners.admin_https || ":8443"} Admin · ${sys?.listeners.enroll_acme || ":8444"} ACME `}{matrix?.public_acme_enabled === false && matrix?.internal_pki_enabled === false ? `(${t("common.off").toUpperCase()})` : ""}
             </text>
 
             <rect x="366" y="144" width="228" height="34" rx="8" className="fill-white dark:fill-slate-900 stroke-sky-400/60" />
@@ -188,13 +188,13 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
             {/* Zone 3: Internet / Public */}
             <rect x="714" y="24" width="250" height="114" rx="16" className={matrix?.public_acme_enabled !== false ? "fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/60" : "fill-slate-200/50 dark:fill-slate-900/50 stroke-slate-400/50"} strokeWidth="1.5" strokeDasharray={matrix?.public_acme_enabled !== false ? "" : "5 4"} />
             <text x="730" y="50" className="fill-emerald-900 dark:fill-emerald-200 text-[13px] font-bold">
-              {t("firewall.internetOutboundOnly443")} {matrix?.public_acme_enabled === false ? "(AUS)" : ""}
+              {t("firewall.internetOutboundOnly443")} {matrix?.public_acme_enabled === false ? `(${t("common.off").toUpperCase()})` : ""}
             </text>
             <text x="730" y="72" className="fill-slate-700 dark:fill-slate-300 text-[11px]">{t("firewall.publicAcmeCasLet")}</text>
             <text x="730" y="90" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• DNS-01 APIs (Cloudflare, Infomaniak, …)</text>
             <text x="730" y="108" className="fill-slate-700 dark:fill-slate-300 text-[11px]">• Entra ID / Teams / M365 Graph</text>
 
-            {/* Zone 4: Interne Zielsysteme & Site-Relay */}
+            {/* Zone 4: Internal targets & site relay */}
             <rect x="714" y="156" width="250" height="120" rx="16" className="fill-purple-50/70 dark:fill-purple-950/20 stroke-purple-500/60" strokeWidth="1.5" />
             <text x="730" y="182" className="fill-purple-900 dark:fill-purple-200 text-[13px] font-bold">{t("firewall.targetsMonitoring")}</text>
             {outboundPreview.length === 0 ? (
@@ -209,7 +209,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
               ))
             )}
 
-            {/* Verbindungspfeile */}
+            {/* Connection arrows */}
             <line x1="246" y1="90" x2="342" y2="112" stroke="#0284c7" strokeWidth="2" markerEnd="url(#arrowBlue)" />
             <line x1="246" y1="144" x2="342" y2="124" stroke="#0284c7" strokeWidth="2" markerEnd="url(#arrowBlue)" />
             <line x1="246" y1="198" x2="342" y2="160" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#arrowBlue)" />
@@ -223,7 +223,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
         </div>
       </div>
 
-      {/* Filterbare Firewall-Regeltabelle */}
+      {/* Filterable firewall rule table */}
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-base font-bold">{t("firewall.requiredFirewallRules")} ({rules.length})</h3>

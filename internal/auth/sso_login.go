@@ -75,12 +75,12 @@ type ssoCode struct {
 type entraState struct {
 	mu        sync.Mutex
 	flows     map[string]entraFlow // state -> Flow
-	codes     map[string]ssoCode   // Einmal-Code -> Sitzung
+	codes     map[string]ssoCode   // one-time code -> session
 	keys      map[string]*rsa.PublicKey
 	keysAt    time.Time
 	keysFor   string
 	authority string       // default https://login.microsoftonline.com (tests: fake IdP)
-	client    *http.Client // Standard 10 s Timeout
+	client    *http.Client // default 10s timeout
 }
 
 func (m *Manager) entra() *entraState {

@@ -44,8 +44,10 @@ type Service struct {
 	// lastCAACheck: only used within the running cycle (RunOnce never runs in parallel).
 	lastCAACheck time.Time
 
-	mu     sync.RWMutex
-	status Status
+	mu       sync.RWMutex
+	status   Status
+	renewMu  sync.Mutex
+	inFlight map[string]bool
 }
 
 func NewService(
@@ -70,6 +72,7 @@ func NewService(
 		alerts:   alerts,
 		audit:    auditLog,
 		interval: interval,
+		inFlight: map[string]bool{},
 		status: Status{
 			Enabled:         true,
 			IntervalMinutes: int(interval.Minutes()),
@@ -123,11 +126,24 @@ func (s *Service) RunOnce(ctx context.Context) Status {
 	s.status.LastError = ""
 	s.mu.Unlock()
 
-	super := store.AccessScope{IsSuperAdmin: true, Actor: "scheduler"}
-	probes, errP := s.runEndpointProbes(ctx, super)
-	renewed, errR := s.runCertLifecycle(ctx, super)
-	crls, errC := s.runCRLRefresh(ctx, super)
-	s.runCAAChecks(ctx, super)
+	var (
+		probes, renewed, crls int
+		errP, errR, errC      error
+		panicErr              string
+	)
+	func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				panicErr = fmt.Sprintf("scheduler panic recovered: %v", rec)
+				log.Printf("[Scheduler] PANIC recovered: %v", rec)
+			}
+		}()
+		super := store.AccessScope{IsSuperAdmin: true, Actor: "scheduler"}
+		probes, errP = s.runEndpointProbes(ctx, super)
+		renewed, errR = s.runCertLifecycle(ctx, super)
+		crls, errC = s.runCRLRefresh(ctx, super)
+		s.runCAAChecks(ctx, super)
+	}()
 
 	var errMsg string
 	for _, e := range []error{errP, errR, errC} {
@@ -137,6 +153,12 @@ func (s *Service) RunOnce(ctx context.Context) Status {
 			}
 			errMsg += e.Error()
 		}
+	}
+	if panicErr != "" {
+		if errMsg != "" {
+			errMsg += "; "
+		}
+		errMsg += panicErr
 	}
 
 	now := time.Now().UTC()
@@ -171,7 +193,7 @@ func (s *Service) runEndpointProbes(ctx context.Context, super store.AccessScope
 	for _, ep := range endpoints {
 		expectedThumb := ""
 		if ep.ExpectedCertID != "" {
-			if cert, err := s.repo.GetCertificate(super, ep.ExpectedCertID); err == nil {
+			if cert, err := s.repo.GetCertificate(super, ep.ExpectedCertID); err == nil && cert.TenantID == ep.TenantID {
 				expectedThumb = cert.ThumbprintSHA256
 			}
 		}
@@ -196,7 +218,7 @@ func (s *Service) runEndpointProbes(ctx context.Context, super store.AccessScope
 		count++
 
 		if s.alerts != nil {
-			dedup := fmt.Sprintf("endpoint-%s", ep.ID)
+			dedup := fmt.Sprintf("endpoint:%s", ep.ID)
 			if ep.HealthState != "healthy" {
 				_, _ = s.alerts.ReportProblem(ctx, super, ep.TenantID, dedup, ep.HealthState,
 					store.Text("msg.alert.endpoint_state", ep.Name, ep.Host, strconv.Itoa(ep.Port), ep.HealthState),

@@ -126,7 +126,7 @@ export function TenantsView() {
                   </div>
                   <div className="text-xs text-slate-500 mt-1">
                     {ten.contact_email} {t("tenants.dekStorage")}{" "}
-                    <strong>{isEncrypted ? "AES-256-GCM (v=1)" : "Klartext in DB (v=0)"}</strong>
+                    <strong>{isEncrypted ? "AES-256-GCM (v=1)" : t("tenants.plaintextDb")}</strong>
                   </div>
                 </div>
                 <button

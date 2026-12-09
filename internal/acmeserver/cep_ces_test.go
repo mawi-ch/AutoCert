@@ -110,4 +110,51 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 	if !foundSID {
 		t.Fatal("Microsoft Strong Certificate Mapping SID Extension (1.3.6.1.4.1.311.25.2) fehlt im Zertifikat")
 	}
+	if !parsedCert.BasicConstraintsValid || parsedCert.IsCA {
+		t.Fatalf("issued AD cert must have BasicConstraintsValid=true and IsCA=false")
+	}
+
+	// 4. Disallowed template (AllowDCTemplate=false) and unknown template must be rejected with 403
+	for _, badTpl := range []string{"AutoCert-DomainController", "Evil-Custom-Template"} {
+		badSOAP := strings.ReplaceAll(cesSOAP, "<CertificateTemplate>AutoCert-Computer</CertificateTemplate>", "<CertificateTemplate>"+badTpl+"</CertificateTemplate>")
+		reqBad := httptest.NewRequest(http.MethodPost, "/ADPolicyProvider_CES_UsernamePassword/service.svc/CES", strings.NewReader(badSOAP))
+		recBad := httptest.NewRecorder()
+		h.ServeHTTP(recBad, reqBad)
+		if recBad.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 Forbidden for template %q, got %d (%s)", badTpl, recBad.Code, recBad.Body.String())
+		}
+	}
+
+	// 5. With EmbedSIDExtension=false, ObjectSID must NOT be embedded
+	_ = repo.SaveADEnrollmentConfig(super, &store.ADEnrollmentConfig{
+		TenantID:              ten.ID,
+		IssuingCAID:           subCA.ID,
+		AllowComputerTemplate: true,
+		EmbedSIDExtension:     false,
+		ValidityDays:          365,
+		ProvisionerUser:       "autocert-gpo",
+		ProvisionerPassHash:   pwHash,
+	})
+	reqNoSID := httptest.NewRequest(http.MethodPost, "/ADPolicyProvider_CES_UsernamePassword/service.svc/CES", strings.NewReader(cesSOAP))
+	recNoSID := httptest.NewRecorder()
+	h.ServeHTTP(recNoSID, reqNoSID)
+	if recNoSID.Code != http.StatusOK {
+		t.Fatalf("expected 200 with EmbedSIDExtension=false, got %d (%s)", recNoSID.Code, recNoSID.Body.String())
+	}
+	allCerts := repo.ListCertificates(tScope)
+	var latest *store.Certificate
+	for _, c := range allCerts {
+		if latest == nil || c.CreatedAt.After(latest.CreatedAt) || c.ID != certs[0].ID {
+			latest = c
+		}
+	}
+	parsedNoSID, err := pki.ParseCertPEM(latest.CertPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ext := range parsedNoSID.Extensions {
+		if ext.Id.String() == "1.3.6.1.4.1.311.25.2" {
+			t.Fatal("SID extension must not be present when EmbedSIDExtension=false")
+		}
+	}
 }

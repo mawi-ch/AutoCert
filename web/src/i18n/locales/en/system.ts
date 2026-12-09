@@ -252,6 +252,7 @@ const system: Messages["system"] = {
   moduleWinCa: "Windows AD / GPO",
   crlChangeTitle: "The revocation list URL is changing",
   restartRequiredTitle: "Restart required",
+  plaintextConfirmWord: "PLAINTEXT",
 };
 
 export default system;

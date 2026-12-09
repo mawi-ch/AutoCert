@@ -37,7 +37,7 @@ func NormalizeRecoveryCode(code string) string {
 	return code
 }
 
-// LooksLikeRecoveryCode unterscheidet Wiederherstellungscodes (12 Zeichen) von TOTP-Codes (6 Ziffern).
+// LooksLikeRecoveryCode distinguishes recovery codes (12 chars) from TOTP codes (6 digits).
 func LooksLikeRecoveryCode(code string) bool { return len(NormalizeRecoveryCode(code)) == 12 }
 
 func hashRecoveryCode(normalized string) string {

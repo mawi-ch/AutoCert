@@ -55,10 +55,10 @@ for (const lang of LANGS) {
   if (lang === REF) continue;
   for (const ns of new Set([...Object.keys(ref), ...Object.keys(catalogs[lang])])) {
     const a = ref[ns] ?? {}, b = catalogs[lang][ns] ?? {};
-    for (const k of Object.keys(a)) if (!(k in b)) errors.push(`[${lang}] fehlt: ${ns}.${k}`);
-    for (const k of Object.keys(b)) if (!(k in a)) errors.push(`[${lang}] überzählig: ${ns}.${k}`);
-    for (const k of Object.keys(a)) if (k in b && placeholders(a[k]) !== placeholders(b[k])) errors.push(`[${lang}] Platzhalter weichen ab: ${ns}.${k} (de {${placeholders(a[k])}} / ${lang} {${placeholders(b[k])}})`);
-    for (const k of Object.keys(b)) if (!b[k].trim()) errors.push(`[${lang}] leerer Text: ${ns}.${k}`);
+    for (const k of Object.keys(a)) if (!(k in b)) errors.push(`[${lang}] missing key: ${ns}.${k}`);
+    for (const k of Object.keys(b)) if (!(k in a)) errors.push(`[${lang}] extra key: ${ns}.${k}`);
+    for (const k of Object.keys(a)) if (k in b && placeholders(a[k]) !== placeholders(b[k])) errors.push(`[${lang}] placeholder mismatch: ${ns}.${k} (de {${placeholders(a[k])}} / ${lang} {${placeholders(b[k])}})`);
+    for (const k of Object.keys(b)) if (!b[k].trim()) errors.push(`[${lang}] empty value: ${ns}.${k}`);
   }
 }
 
@@ -80,21 +80,50 @@ for (const file of sourceFiles) {
   const rel = path.relative(src, file);
   const sf = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.ES2022, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const line = (n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
-  const report = (n, what, text) => errors.push(`${rel}:${line(n)} hartkodierter ${what}: "${text.slice(0, 70)}"`);
+  const report = (n, what, text) => errors.push(`${rel}:${line(n)} hardcoded ${what}: "${text.slice(0, 70)}"`);
+  const inspectTextExpr = (expr, what) => {
+    if (!expr) return;
+    if (ts.isParenthesizedExpression(expr)) {
+      inspectTextExpr(expr.expression, what);
+    } else if (ts.isConditionalExpression(expr)) {
+      inspectTextExpr(expr.whenTrue, what);
+      inspectTextExpr(expr.whenFalse, what);
+    } else if (ts.isStringLiteralLike(expr)) {
+      const t = expr.text;
+      if (hasWords(t) && !allow.has(t)) report(expr, what, t);
+    } else if (ts.isTemplateExpression(expr)) {
+      const chunks = [expr.head.text, ...expr.templateSpans.map((sp) => sp.literal.text)];
+      for (const raw of chunks) {
+        const t = raw.trim();
+        const noProto = t.replace(/https?:\/\//g, "");
+        if (hasWords(noProto) && !allow.has(t)) report(expr, what, t);
+      }
+    }
+  };
   (function visit(n) {
     if (ts.isStringLiteralLike(n) && /^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$/.test(n.text)) used.add(n.text);
     if (ts.isTemplateExpression(n)) n.templateSpans.forEach(() => {});
     if (ts.isJsxText(n)) {
       const t = decode(n.getText(sf).replace(/\s+/g, " ").trim());
-      if (hasWords(t) && !allow.has(t)) report(n, "JSX-Text", t);
-    } else if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && ["placeholder", "title", "aria-label", "alt", "label"].includes(n.name.getText(sf))) {
-      const t = n.initializer.text;
-      if (hasWords(t) && !allow.has(t)) report(n, `Attribut ${n.name.getText(sf)}`, t);
+      if (hasWords(t) && !allow.has(t)) report(n, "JSX text", t);
+    } else if (ts.isJsxExpression(n) && n.expression && n.parent && (ts.isJsxElement(n.parent) || ts.isJsxFragment(n.parent))) {
+      if (ts.isConditionalExpression(n.expression)) {
+        inspectTextExpr(n.expression, "JSX conditional text");
+      }
+    } else if (ts.isJsxAttribute(n) && n.initializer && ["placeholder", "title", "aria-label", "alt", "label"].includes(n.name.getText(sf))) {
+      const attrWhat = `attribute ${n.name.getText(sf)}`;
+      if (ts.isStringLiteral(n.initializer)) {
+        inspectTextExpr(n.initializer, attrWhat);
+      } else if (ts.isJsxExpression(n.initializer)) {
+        inspectTextExpr(n.initializer.expression, attrWhat);
+      }
     } else if (ts.isCallExpression(n) && n.expression.getText(sf) === "pushToast" && n.arguments[1]) {
-      const a = n.arguments[1];
-      if (ts.isStringLiteralLike(a) || ts.isTemplateExpression(a)) {
-        const t = ts.isStringLiteralLike(a) ? a.text : a.getText(sf).slice(1, -1);
-        if (hasWords(t) && !allow.has(t)) report(a, "Toast", t);
+      inspectTextExpr(n.arguments[1], "toast");
+    } else if (ts.isCallExpression(n) && n.expression.getText(sf) === "confirm" && n.arguments[0] && ts.isObjectLiteralExpression(n.arguments[0])) {
+      for (const prop of n.arguments[0].properties) {
+        if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && ["title", "message", "confirmLabel", "requireText"].includes(prop.name.text)) {
+          inspectTextExpr(prop.initializer, `confirm.${prop.name.text}`);
+        }
       }
     }
     // Password fields need autoComplete or {...secretInputProps}, otherwise browsers fill in the login password
@@ -102,25 +131,25 @@ for (const file of sourceFiles) {
       const props = n.attributes.properties;
       const type = props.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === "type");
       if (type?.initializer?.getText(sf).includes('"password"') && !props.some((a) => ts.isJsxSpreadAttribute(a) || a.name.getText(sf) === "autoComplete"))
-        errors.push(`${rel}:${line(n)} Passwortfeld ohne autoComplete/secretInputProps`);
+        errors.push(`${rel}:${line(n)} password input without autoComplete/secretInputProps`);
     }
     ts.forEachChild(n, visit);
   })(sf);
 }
 
 // Unused keys (warning only – keys can be assembled dynamically)
-for (const [ns, keys] of Object.entries(ref)) for (const k of Object.keys(keys)) if (!used.has(`${ns}.${k}`)) warnings.push(`unbenutzt: ${ns}.${k}`);
+for (const [ns, keys] of Object.entries(ref)) for (const k of Object.keys(keys)) if (!used.has(`${ns}.${k}`)) warnings.push(`unused: ${ns}.${k}`);
 // Used but unknown keys (the namespace must exist so random matches like "a.b" do not interfere)
 for (const u of used) {
   const [ns, k] = u.split(".");
-  if (ref[ns] && !(k in ref[ns])) errors.push(`unbekannter Schlüssel im Code: ${u}`);
+  if (ref[ns] && !(k in ref[ns])) errors.push(`unknown key referenced in code: ${u}`);
 }
 
 const keyCount = Object.values(ref).reduce((n, o) => n + Object.keys(o).length, 0);
-console.log(`i18n: ${LANGS.length} Sprachen (${LANGS.join(", ")}), ${Object.keys(ref).length} Namespaces, ${keyCount} Schlüssel`);
-if (warnings.length) console.log(`Warnungen (${warnings.length}):\n  ` + warnings.slice(0, 15).join("\n  ") + (warnings.length > 15 ? `\n  … ${warnings.length - 15} weitere` : ""));
+console.log(`i18n: ${LANGS.length} languages (${LANGS.join(", ")}), ${Object.keys(ref).length} namespaces, ${keyCount} keys`);
+if (warnings.length) console.log(`Warnings (${warnings.length}):\n  ` + warnings.slice(0, 15).join("\n  ") + (warnings.length > 15 ? `\n  … ${warnings.length - 15} more` : ""));
 if (errors.length) {
-  console.error(`\nFehler (${errors.length}):\n  ` + errors.join("\n  "));
+  console.error(`\nErrors (${errors.length}):\n  ` + errors.join("\n  "));
   process.exit(1);
 }
-console.log("i18n-Prüfung bestanden.");
+console.log("i18n check passed.");

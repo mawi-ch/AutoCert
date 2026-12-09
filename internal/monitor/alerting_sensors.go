@@ -5,10 +5,12 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/smtp"
 	"net/url"
@@ -16,6 +18,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -123,7 +126,15 @@ func postJSON(ctx context.Context, target string, body []byte, hdr map[string]st
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		Transport: &http.Transport{
+			Proxy:       http.ProxyFromEnvironment,
+			DialContext: netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+		},
+		CheckRedirect: netguard.NoRedirects,
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -185,12 +196,15 @@ func sendChannel(ctx context.Context, c store.AlertChannelConfig, channel, event
 			},
 		})
 		return postJSON(ctx, c.TeamsWebhookURL, card, nil)
-	case "smtp": // Klassischer SMTP-Alarm
+	case "smtp": // Classic SMTP alert
 		if c.SMTPHostPort == "" || len(c.SMTPTo) == 0 {
 			return ErrChannelNotConfigured
 		}
-		msg := fmt.Sprintf("Subject: [AutoCert %s] %s (%s)\r\n\r\n%s\r\n", strings.ToUpper(inc.Severity), inc.Title, eventType, inc.Details)
-		return smtp.SendMail(c.SMTPHostPort, nil, c.SMTPFrom, c.SMTPTo, []byte(msg))
+		cleanHdr := strings.NewReplacer("\r", "", "\n", "")
+		title := cleanHdr.Replace(inc.Title)
+		ev := cleanHdr.Replace(eventType)
+		msg := fmt.Sprintf("Subject: [AutoCert %s] %s (%s)\r\n\r\n%s\r\n", strings.ToUpper(cleanHdr.Replace(inc.Severity)), title, ev, inc.Details)
+		return sendSMTPWithGuard(ctx, c.SMTPHostPort, c.SMTPFrom, c.SMTPTo, []byte(msg))
 	case "m365": // Microsoft 365 Graph API OAuth2 Mail.Send (without basic auth SMTP)
 		if !c.M365Enabled || c.M365TenantID == "" || c.M365ClientID == "" || c.M365ClientSecret == "" || c.M365SenderUPN == "" || len(c.M365Recipients) == 0 {
 			return ErrChannelNotConfigured
@@ -351,4 +365,46 @@ func RenderPrometheusMetrics(sum MonitoringSummary) string {
 	fmt.Fprintf(&b, "# TYPE autocert_unhealthy_endpoints gauge\n")
 	fmt.Fprintf(&b, "autocert_unhealthy_endpoints %d\n", sum.UnhealthyTargets)
 	return b.String()
+}
+
+func sendSMTPWithGuard(ctx context.Context, addr, from string, to []string, msg []byte) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	conn, err := netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return err
+	}
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		_ = conn.Close()
+		return err
+	}
+	defer c.Close()
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return err
+		}
+	}
+	if err := c.Mail(from); err != nil {
+		return err
+	}
+	for _, rcpt := range to {
+		if err := c.Rcpt(rcpt); err != nil {
+			return err
+		}
+	}
+	w, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(msg); err != nil {
+		_ = w.Close()
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return c.Quit()
 }

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/sshutil"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -49,9 +50,10 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 		var err error
 		if pub.RelayAgentID != "" {
 			// Other network without inbound ports: hand over to the site relay agent!
+			cfgForJob := d.mergedPublisherConfig(pub)
 			payload, _ := json.Marshal(map[string]any{
 				"publisher_type": pub.PublisherType,
-				"config":         pub.ConfigJSON,
+				"config":         cfgForJob,
 				"ca_slug":        bundle.CASlug,
 				"crl_der_b64":    base64.StdEncoding.EncodeToString(bundle.DER),
 				"crl_pem":        string(bundle.PEM),
@@ -83,20 +85,63 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 
 // ExecuteDirect performs the actual transfer of a revocation list to a third-party system.
 func (d *PublisherDispatcher) ExecuteDirect(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+	secrets, err := d.openPublisherSecrets(pub)
+	if err != nil {
+		return err
+	}
 	switch pub.PublisherType {
 	case "smb_share":
 		return publishToFileOrSMBShare(pub.ConfigJSON, bundle)
 	case "webhook_rest":
-		return d.publishViaWebhookREST(ctx, pub, bundle)
+		return d.publishViaWebhookREST(ctx, pub, secrets, bundle)
 	case "s3_blob":
-		return d.publishViaS3Put(ctx, pub, bundle)
+		return d.publishViaS3Put(ctx, pub, secrets, bundle)
 	case "sftp_scp":
-		return publishViaSCP(ctx, pub.ConfigJSON, bundle)
+		return publishViaSCP(ctx, pub.ConfigJSON, secrets, bundle)
 	case "ad_ldap_cdp":
-		return d.publishViaADLDAPCDP(ctx, pub, bundle)
+		return d.publishViaADLDAPCDP(ctx, pub, secrets, bundle)
 	default:
 		return fmt.Errorf("unknown CRL publisher type: %s", pub.PublisherType)
 	}
+}
+
+func (d *PublisherDispatcher) openPublisherSecrets(pub *store.CRLPublisher) (map[string]string, error) {
+	if pub == nil || pub.CredentialsSealed == nil || d.vault == nil || d.repo == nil {
+		return nil, nil
+	}
+	tenant, err := d.repo.GetTenant(store.AccessScope{IsSuperAdmin: true, TenantID: pub.TenantID}, pub.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	plain, err := d.vault.OpenTenantSecret(pub.TenantID, tenant.WrappedDEK, "pub_cred", pub.ID, pub.CredentialsSealed)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(plain)
+	var m map[string]string
+	if err := json.Unmarshal(plain, &m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+func (d *PublisherDispatcher) mergedPublisherConfig(pub *store.CRLPublisher) json.RawMessage {
+	secrets, err := d.openPublisherSecrets(pub)
+	if err != nil || len(secrets) == 0 {
+		return pub.ConfigJSON
+	}
+	cfg := map[string]any{}
+	if len(pub.ConfigJSON) > 0 {
+		_ = json.Unmarshal(pub.ConfigJSON, &cfg)
+	}
+	for k, v := range secrets {
+		cfg[k] = v
+	}
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		return pub.ConfigJSON
+	}
+	return b
 }
 
 // 1. SMB / UNC / local web server share (atomic temp write + rename)
@@ -130,13 +175,18 @@ func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
 }
 
 // 2. REST / webhook publisher (HMAC-SHA256 signed)
-func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *store.CRLPublisher, secrets map[string]string, bundle *CRLBundle) error {
 	var cfg struct {
 		URL    string `json:"url"`
 		Secret string `json:"hmac_secret"`
 	}
 	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.URL == "" {
 		return errors.New("webhook_rest requires url")
+	}
+	if s := secrets["hmac_secret"]; s != "" {
+		cfg.Secret = s
+	} else if s := secrets["secret"]; s != "" && cfg.Secret == "" {
+		cfg.Secret = s
 	}
 	body, err := json.Marshal(map[string]any{
 		"ca_slug":     bundle.CASlug,
@@ -160,7 +210,14 @@ func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *st
 		mac.Write(body)
 		req.Header.Set("X-AutoCert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	}
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			Proxy:       http.ProxyFromEnvironment,
+			DialContext: netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+		},
+		CheckRedirect: netguard.NoRedirects,
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -173,13 +230,18 @@ func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *st
 }
 
 // 3. S3 / Azure Blob presigned PUT upload (AWS Signature V4 compatible)
-func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CRLPublisher, secrets map[string]string, bundle *CRLBundle) error {
 	var cfg struct {
-		EndpointURL string `json:"endpoint_url"` // z. B. https://s3.eu-central-1.amazonaws.com/pki-bucket/subca.crl
+		EndpointURL string `json:"endpoint_url"` // e.g. https://s3.eu-central-1.amazonaws.com/pki-bucket/subca.crl
 		BearerToken string `json:"bearer_or_sas_token,omitempty"`
 	}
 	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.EndpointURL == "" {
 		return errors.New("s3_blob requires endpoint_url")
+	}
+	if t := secrets["bearer_or_sas_token"]; t != "" {
+		cfg.BearerToken = t
+	} else if t := secrets["token"]; t != "" && cfg.BearerToken == "" {
+		cfg.BearerToken = t
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, cfg.EndpointURL, bytes.NewReader(bundle.DER))
 	if err != nil {
@@ -189,7 +251,14 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 	if cfg.BearerToken != "" {
 		req.Header.Set("Authorization", "Bearer "+cfg.BearerToken)
 	}
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{
+		Timeout: 20 * time.Second,
+		Transport: &http.Transport{
+			Proxy:       http.ProxyFromEnvironment,
+			DialContext: netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+		},
+		CheckRedirect: netguard.NoRedirects,
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -202,7 +271,7 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 }
 
 // 4. SFTP / SCP upload via OpenSSH BatchMode to a DMZ/web server
-func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundle) error {
+func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, secrets map[string]string, bundle *CRLBundle) error {
 	var cfg struct {
 		Host       string `json:"host"`
 		Port       int    `json:"port"`
@@ -237,7 +306,23 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 	tmpFile.Close()
 
 	args := []string{"-B", "-o", "StrictHostKeyChecking=accept-new", "-P", fmt.Sprintf("%d", cfg.Port)}
-	if cfg.KeyPath != "" {
+	if privKey := secrets["ssh_private_key"]; privKey != "" {
+		keyFile, kErr := os.CreateTemp("", "autocert-scp-key-*")
+		if kErr != nil {
+			return kErr
+		}
+		defer os.Remove(keyFile.Name())
+		if err := keyFile.Chmod(0o600); err != nil {
+			_ = keyFile.Close()
+			return err
+		}
+		if _, err := keyFile.WriteString(privKey); err != nil {
+			_ = keyFile.Close()
+			return err
+		}
+		_ = keyFile.Close()
+		args = append(args, "-i", keyFile.Name())
+	} else if cfg.KeyPath != "" {
 		args = append(args, "-i", cfg.KeyPath)
 	}
 	target := fmt.Sprintf("%s@%s:%s", cfg.User, cfg.Host, cfg.RemotePath)
@@ -252,7 +337,7 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 }
 
 // 5. Active Directory LDAP CRL distribution point (LDAPS modify on certificateRevocationList;binary)
-func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *store.CRLPublisher, secrets map[string]string, bundle *CRLBundle) error {
 	var cfg struct {
 		LDAPSHostPort string `json:"ldaps_host_port"` // e.g. dc01.intern.lan:636
 		BindDN        string `json:"bind_dn"`
@@ -262,8 +347,13 @@ func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *stor
 	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.LDAPSHostPort == "" || cfg.CDPDN == "" {
 		return errors.New("ad_ldap_cdp requires ldaps_host_port and cdp_dn")
 	}
+	if pw := secrets["bind_password"]; pw != "" {
+		cfg.BindPassword = pw
+	} else if pw := secrets["password"]; pw != "" && cfg.BindPassword == "" {
+		cfg.BindPassword = pw
+	}
 	host, _, _ := net.SplitHostPort(cfg.LDAPSHostPort)
-	dialer := &net.Dialer{Timeout: 10 * time.Second}
+	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: netguard.Control(netguard.Options{BlockLoopback: true})}
 	if dl, ok := ctx.Deadline(); ok {
 		dialer.Deadline = dl
 	}

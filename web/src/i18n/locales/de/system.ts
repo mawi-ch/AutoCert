@@ -251,4 +251,5 @@ export default {
   moduleWinCa: "Windows AD / GPO",
   crlChangeTitle: "Sperrlisten-URL wird geändert",
   restartRequiredTitle: "Neustart nötig",
+  plaintextConfirmWord: "KLARTEXT",
 } as const;

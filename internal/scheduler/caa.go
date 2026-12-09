@@ -16,7 +16,7 @@ func (s *Service) runCAAChecks(ctx context.Context, super store.AccessScope) {
 	}
 	s.lastCAACheck = time.Now()
 	settings := s.repo.GetSystemSettings(store.SystemRuntimeSettings{})
-	issuers := map[string]string{} // Verzeichnis-URL -> CAA-Kennung
+	issuers := map[string]string{} // directory URL -> CAA identifier
 	for _, c := range s.repo.ListCertificates(super) {
 		if c.SourceType != "public_acme" || c.RevokedAt != nil || c.RenewedByID != "" || time.Now().After(c.NotAfter) {
 			continue
@@ -32,7 +32,7 @@ func (s *Service) runCAAChecks(ctx context.Context, super store.AccessScope) {
 		}
 		server, err := dnscheck.Server(settings.DNSServerFor(c.CommonName))
 		if err != nil {
-			return
+			continue
 		}
 		key := "dns-caa-" + c.ID
 		if bad := dnscheck.Forbidden(ctx, server, issuer, append([]string{c.CommonName}, c.SANDNS...)); bad != nil {

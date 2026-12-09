@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 const (
@@ -60,9 +62,10 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 	if err != nil || bu.Scheme != "https" || bu.Host == "" || bu.User != nil || bu.RawQuery != "" {
 		return nil, i18n.New("msg.module.exec_base_url", m.ID, base)
 	}
-	insecure := vars["cfg"]["insecure_skip_tls"] == "true" || vars["cred"]["insecure_skip_tls"] == "true"
+	insecure := m.field("insecure_skip_tls") != nil && (vars["cfg"]["insecure_skip_tls"] == "true" || vars["cred"]["insecure_skip_tls"] == "true")
 	transport := &http.Transport{
 		Proxy:           http.ProxyFromEnvironment,
+		DialContext:     netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- only if the module declares the field and the admin sets it
 	}
 	tokenRT := tokenTransport()
@@ -157,6 +160,8 @@ func mockTransport(addr string) *http.Transport {
 
 // applyDefaults fills empty fields with the default declared in the manifest.
 func (m *Manifest) applyDefaults(vars Vars) {
+	vars["cred"] = maps.Clone(vars["cred"])
+	vars["cfg"] = maps.Clone(vars["cfg"])
 	for ns, fields := range map[string][]Field{"cred": m.Fields, "cfg": m.ConfigFields} {
 		for _, f := range fields {
 			if f.Default == nil || strings.TrimSpace(vars[ns][f.Key]) != "" {

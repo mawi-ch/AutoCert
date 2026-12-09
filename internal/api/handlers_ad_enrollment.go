@@ -5,12 +5,20 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
+
+var provisionerUserRe = regexp.MustCompile(`^[A-Za-z0-9._@\\\-]{1,128}$`)
+
+func psSingleQuote(s string) string {
+	s = strings.NewReplacer("\r", "", "\n", "").Replace(s)
+	return strings.ReplaceAll(s, "'", "''")
+}
 
 func (p *Platform) handleGetModules(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims) {
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -47,11 +55,11 @@ func (p *Platform) handleToggleModules(w http.ResponseWriter, r *http.Request, c
 }
 
 func (p *Platform) handleGetADEnrollmentConfig(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
-	if claims.GlobalRole != "GlobalSuperAdmin" && claims.TenantRole != "TenantAdmin" {
+	cfg := p.Repo.GetADEnrollmentConfig()
+	if claims.GlobalRole != "GlobalSuperAdmin" && (claims.TenantRole != "TenantAdmin" || cfg.TenantID == "" || claims.TenantID != cfg.TenantID) {
 		p.fail(w, r, http.StatusForbidden, "msg.api.ad_enroll_forbidden")
 		return
 	}
-	cfg := p.Repo.GetADEnrollmentConfig()
 	winCAURL := fmt.Sprintf("https://%s%s", p.Cfg.BaseDomain, p.Cfg.WinCAListenAddr)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"win_ca_enabled":          p.Repo.IsWinCAEnabled(),
@@ -110,6 +118,12 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 		tenantID = ca.TenantID
 	}
 
+	provUser := strings.TrimSpace(req.ProvisionerUser)
+	if provUser != "" && !provisionerUserRe.MatchString(provUser) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_request")
+		return
+	}
+
 	cfg := &store.ADEnrollmentConfig{
 		TenantID:              tenantID,
 		IssuingCAID:           req.IssuingCAID,
@@ -118,7 +132,7 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 		AllowDCTemplate:       req.AllowDCTemplate,
 		EmbedSIDExtension:     req.EmbedSIDExtension,
 		ValidityDays:          req.ValidityDays,
-		ProvisionerUser:       strings.TrimSpace(req.ProvisionerUser),
+		ProvisionerUser:       provUser,
 		ProvisionerPassHash:   passHash,
 	}
 	if err := p.Repo.SaveADEnrollmentConfig(store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}, cfg); err != nil {
@@ -135,11 +149,11 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 }
 
 func (p *Platform) handleDownloadGPOScript(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
-	if claims.GlobalRole != "GlobalSuperAdmin" && claims.TenantRole != "TenantAdmin" {
+	cfg := p.Repo.GetADEnrollmentConfig()
+	if claims.GlobalRole != "GlobalSuperAdmin" && (claims.TenantRole != "TenantAdmin" || cfg.TenantID == "" || claims.TenantID != cfg.TenantID) {
 		p.fail(w, r, http.StatusForbidden, "msg.api.forbidden")
 		return
 	}
-	cfg := p.Repo.GetADEnrollmentConfig()
 	if cfg.IssuingCAID == "" {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.ad_subca_required")
 		return
@@ -161,7 +175,7 @@ func (p *Platform) handleDownloadGPOScript(w http.ResponseWriter, r *http.Reques
 #>
 [CmdletBinding()]
 param(
-  [string]$ProvisionerUser = "%s",
+  [string]$ProvisionerUser = '%s',
   [Parameter(Mandatory=$true)][string]$ProvisionerPassword,
   [string]$GPOName = "AutoCert-PKI-AutoEnrollment"
 )
@@ -187,14 +201,14 @@ certutil -dspublish -f "$WorkDir\AutoCert-SubCA.cer" SubCA
 certutil -dspublish -f "$WorkDir\AutoCert-SubCA.cer" NTAuthCA
 
 # 2. Register the native Windows Certificate Enrollment Policy (CEP on port 8445)
-Write-Host "AutoCert CEP Policy URL: %s"
-Write-Host "AutoCert GPO Enroll URL: %s"
+Write-Host 'AutoCert CEP Policy URL: %s'
+Write-Host 'AutoCert GPO Enroll URL: %s'
 
 # 3. Create the GPO script for computer & user auto-enrollment (including strong SID mapping)
 $EnrollScript = @'
 param([string]$Mode = "Computer")
-$EnrollURL = "%s"
-$User = "%s"
+$EnrollURL = '%s'
+$User = '%s'
 $Pass = $env:AUTOCERT_GPO_PASS
 if (-not $Pass) { exit 0 }
 
@@ -238,7 +252,7 @@ Remove-Item -Force $InfPath,$CsrPath,$CertPath -ErrorAction SilentlyContinue
 
 Set-Content -Path "$WorkDir\Invoke-AutoCertEnroll.ps1" -Value $EnrollScript -Encoding UTF8
 Write-Host "GPO package ready in $WorkDir. Roll it out with New-GPO '$GPOName' as a computer/user task."
-`, cfg.ProvisionerUser, strings.TrimSpace(ca.CertPEM), strings.TrimSpace(ca.ChainPEM), cepURL, gpoEnrollURL, gpoEnrollURL, cfg.ProvisionerUser)
+`, psSingleQuote(cfg.ProvisionerUser), strings.TrimSpace(ca.CertPEM), strings.TrimSpace(ca.ChainPEM), psSingleQuote(cepURL), psSingleQuote(gpoEnrollURL), psSingleQuote(gpoEnrollURL), psSingleQuote(cfg.ProvisionerUser))
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="Deploy-AutoCertGPO.ps1"`)

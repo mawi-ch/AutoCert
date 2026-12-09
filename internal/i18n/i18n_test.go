@@ -57,11 +57,12 @@ func TestSupportedStartsWithDefault(t *testing.T) {
 	}
 }
 
-// Every key "msg.…" used in the source code must be in the catalog.
-func TestAllReferencedKeysExist(t *testing.T) {
+// Every key "msg.…" used in the source code must be in the catalog, and every catalog key must be referenced.
+func TestAllReferencedKeysExistAndNoUnusedKeys(t *testing.T) {
 	re := regexp.MustCompile(`"(msg\.[a-z0-9_]+(?:\.[a-z0-9_]+)+)"`)
 	root := filepath.Join("..", "..")
 	var missing []string
+	used := map[string]bool{}
 	for _, dir := range []string{"internal", "cmd"} {
 		_ = filepath.Walk(filepath.Join(root, dir), func(p string, info os.FileInfo, err error) error {
 			if err != nil || info.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasPrefix(filepath.Base(p), "messages_") || strings.HasSuffix(p, "_test.go") {
@@ -69,6 +70,7 @@ func TestAllReferencedKeysExist(t *testing.T) {
 			}
 			b, _ := os.ReadFile(p)
 			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+				used[m[1]] = true
 				if _, ok := de[m[1]]; !ok {
 					missing = append(missing, fmt.Sprintf("%s: %s", filepath.ToSlash(p), m[1]))
 				}
@@ -77,7 +79,16 @@ func TestAllReferencedKeysExist(t *testing.T) {
 		})
 	}
 	if len(missing) > 0 {
-		t.Errorf("unbekannte Meldungsschlüssel:\n  %s", strings.Join(missing, "\n  "))
+		t.Errorf("unknown message keys:\n  %s", strings.Join(missing, "\n  "))
+	}
+	var unused []string
+	for k := range de {
+		if !used[k] {
+			unused = append(unused, k)
+		}
+	}
+	if len(unused) > 0 {
+		t.Errorf("unused message keys in catalog:\n  %s", strings.Join(unused, "\n  "))
 	}
 }
 
@@ -93,7 +104,7 @@ func TestParseAcceptLanguage(t *testing.T) {
 	}
 	for in, want := range cases {
 		if got := Parse(in); got != want {
-			t.Errorf("Parse(%q) = %s, erwartet %s", in, got, want)
+			t.Errorf("Parse(%q) = %s, want %s", in, got, want)
 		}
 	}
 }
@@ -106,28 +117,28 @@ func TestTranslateAndErrors(t *testing.T) {
 		t.Errorf("DE: %q", got)
 	}
 	if got := T(EN, "msg.does.not_exist"); got != "msg.does.not_exist" {
-		t.Errorf("unbekannter Schlüssel muss als Text erscheinen: %q", got)
+		t.Errorf("unknown key must be returned verbatim: %q", got)
 	}
 
 	e := New("msg.store.tenant_slug_exists", "acme")
 	if e.Error() != `Mandanten-Slug "acme" existiert bereits` || e.Localize(EN) != `Tenant slug "acme" already exists` {
 		t.Errorf("Error()/Localize: %q / %q", e.Error(), e.Localize(EN))
 	}
-	if !errors.Is(fmt.Errorf("umschlossen: %w", e), e) {
-		t.Error("errors.Is muss über Wrapper funktionieren")
+	if !errors.Is(fmt.Errorf("wrapped: %w", e), e) {
+		t.Error("errors.Is must work through wrapped errors")
 	}
 
 	// nesting: the cause is translated as well
 	inner := New("msg.store.user_not_found")
 	outer := Wrap("msg.api.subca_not_found", inner)
 	if got := outer.Localize(EN); got != "Issuing sub-CA not found: User not found" {
-		t.Errorf("verschachtelt: %q", got)
+		t.Errorf("nested: %q", got)
 	}
 	if !errors.Is(outer, inner) {
-		t.Error("Wrap muss die Ursache erreichbar halten")
+		t.Error("Wrap must keep inner error reachable")
 	}
-	if got := Message(EN, errors.New("technischer Fehler")); got != "technischer Fehler" {
-		t.Errorf("fremde Fehler bleiben unverändert: %q", got)
+	if got := Message(EN, errors.New("technical error")); got != "technical error" {
+		t.Errorf("foreign errors must remain unchanged: %q", got)
 	}
 	if Key(fmt.Errorf("x: %w", e)) != "msg.store.tenant_slug_exists" || Key(errors.New("x")) != "" {
 		t.Error("Key()")

@@ -9,10 +9,12 @@ import (
 	"testing"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -59,6 +61,7 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 }
 
 func TestAlertChannelTest(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	status := http.StatusOK
 	var got int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

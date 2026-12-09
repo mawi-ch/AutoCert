@@ -18,28 +18,28 @@ type ServerConfig struct {
 	BaseDomain       string
 	PublicCRLBaseURL string
 
-	// Strikte 5-Port-Listener-Trennung
-	AdminListenAddr  string // Standard :8443 (HTTPS: Web-UI & Admin/CLI API)
-	EnrollListenAddr string // Standard :8444 (HTTPS: Interner & Public-Proxy ACME-Server)
+	// Strict 5-port listener separation
+	AdminListenAddr  string // default :8443 (HTTPS: Web UI & Admin/CLI API)
+	EnrollListenAddr string // default :8444 (HTTPS: internal & public-proxy ACME server)
 	CRLListenAddr    string // default :8080 (plain HTTP read-only: CRL & OCSP per RFC 5280)
-	WinCAListenAddr  string // Standard :8445 (HTTPS: Modulares Windows CA / CEP-CES & GPO)
-	AgentListenAddr  string // Standard :8446 (HTTPS/mTLS: AutoCert Agent & Site-Relay Polling)
-	WinCAEnabled     bool   // Globaler Modul-Schalter (AUTOCERT_WINCA_ENABLED, Default false)
+	WinCAListenAddr  string // default :8445 (HTTPS: modular Windows CA / CEP-CES & GPO)
+	AgentListenAddr  string // default :8446 (HTTPS/mTLS: AutoCert Agent & site-relay polling)
+	WinCAEnabled     bool   // Global module toggle (AUTOCERT_WINCA_ENABLED, default false)
 
 	TLSCertFile string
 	TLSKeyFile  string
 
-	// Zugriffsschutz & Bruteforce-Abwehr
+	// Access control & brute-force protection
 	AdminIPAllowlist         []*net.IPNet
 	RateLimitRPS             int
 	BruteforceMaxAttempts    int
 	BruteforceLockoutMinutes int
 
-	// Datenbank & Persistenz
+	// Database & persistence
 	DBEncryptionEnabled bool
 	DataDir             string
 
-	// Envelope Encryption Master-KEK
+	// Envelope encryption master KEK
 	MasterKeyFile string
 
 	// Bootstrap Super-Admin

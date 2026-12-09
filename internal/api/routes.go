@@ -74,7 +74,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "admin-8443", "version": version.Version})
 	})
 
-	// Sitzungs-, Konto-, MFA-, SSO- & System-Endpunkte
+	// Session, account, MFA, SSO & system endpoints
 	mux.HandleFunc("GET /api/v1/auth/sso/config", p.withSession(p.handleGetSSOConfig))
 	mux.HandleFunc("PUT /api/v1/auth/sso/config", p.withSession(p.handleSaveSSOConfig))
 	mux.HandleFunc("POST /api/v1/auth/sso/test-ad", p.withSession(p.handleTestADLDAPS))
@@ -117,7 +117,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/ad/enrollment/config", p.withAuth(auth.PermManagePKI, p.handleSaveADEnrollmentConfig))
 	mux.HandleFunc("GET /api/v1/ad/enrollment/gpo-script", p.withSession(p.handleDownloadGPOScript))
 
-	// Authentifizierte Multi-Tenant Admin- & CLI-Endpunkte
+	// Authenticated multi-tenant admin & CLI endpoints
 	mux.HandleFunc("GET /api/v1/tenants", p.withSession(func(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 		p.handleListTenants(w, r, claims, claims.Scope(""))
 	}))
@@ -192,7 +192,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/monitoring/probe", p.withAuth(auth.PermProbe, p.handleLiveProbe))
 	mux.HandleFunc("GET /api/v1/monitoring/endpoints", p.withAuth(auth.PermReadTenant, p.handleListEndpoints))
 	mux.HandleFunc("POST /api/v1/monitoring/endpoints", p.withAuth(auth.PermManagePKI, p.handleCreateEndpoint))
-	mux.HandleFunc("POST /api/v1/monitoring/endpoints/{id}/check", p.withAuth(auth.PermReadTenant, p.handleCheckEndpoint))
+	mux.HandleFunc("POST /api/v1/monitoring/endpoints/{id}/check", p.withAuth(auth.PermProbe, p.handleCheckEndpoint))
 	mux.HandleFunc("DELETE /api/v1/monitoring/endpoints/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteEndpoint))
 	mux.HandleFunc("GET /api/v1/monitoring/incidents", p.withAuth(auth.PermReadTenant, p.handleListIncidents))
 	mux.HandleFunc("POST /api/v1/monitoring/incidents/{id}/resolve", p.withAuth(auth.PermManagePKI, p.handleResolveIncident))

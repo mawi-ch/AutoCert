@@ -35,7 +35,7 @@ func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault
 		case <-ticker.C:
 			fname, err := createBackup(cfg.BackupDir, vault, repo)
 			if err != nil {
-				log.Printf("Backup FEHLGESCHLAGEN: %v", err)
+				log.Printf("Backup FAILED: %v", err)
 				auditLog.Record("", "system-backup", "127.0.0.1", "backup.failed", "backup", "", map[string]string{"error": err.Error()})
 				repo.SyncAudit()
 				continue

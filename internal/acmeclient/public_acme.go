@@ -154,7 +154,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		subject = allDomains[0]
 	}
 
-	// 2. ACME Directory laden
+	// 2. Fetch ACME directory
 	dir, err := m.fetchDirectory(ctx, acmeAcc.DirectoryURL)
 	if err != nil {
 		return nil, err
@@ -176,7 +176,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, err
 	}
 
-	// 3. ACME Account registrieren/abrufen (inkl. EAB falls gesetzt)
+	// 3. Register/fetch ACME account (incl. EAB if configured)
 	kidURL := acmeAcc.AccountURL
 	if kidURL == "" {
 		accPayload := map[string]any{

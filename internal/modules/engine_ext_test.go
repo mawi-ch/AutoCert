@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 // recorder is a mock appliance that logs "METHOD path body" per request and answers by path.
@@ -24,6 +26,7 @@ type recorder struct {
 
 func (rc *recorder) server(t *testing.T, answer func(r *http.Request, body string) (int, string)) *httptest.Server {
 	t.Helper()
+	netguard.AllowLoopbackForTesting(t)
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		rc.mu.Lock()
@@ -276,7 +279,7 @@ func TestOAuth2ClientCredentials(t *testing.T) {
 func TestExtractSelectorAndWholeDocument(t *testing.T) {
 	m := mustParse(t, `{"schema": 1, "kind": "dns", "id": "test.sel", "version": "1.0.0", "name": "Sel", "publisher": "Test", "category": "ch_dach",
 	  "base_url": "https://api.example",
-	  "fields": [{"key": "zone", "label": {"en": "Zone"}}],
+	  "fields": [{"key": "zone", "label": {"en": "Zone"}}, {"key": "insecure_skip_tls", "label": {"en": "Skip TLS"}, "type": "checkbox"}],
 	  "actions": {
 	    "present": [
 	      {"name": "session", "method": "POST", "path": "/session", "body": "{}", "extract": {"session": "json:"}},
@@ -358,7 +361,7 @@ func TestSelfTest(t *testing.T) {
 func TestEachBlocksAndCombinedWhen(t *testing.T) {
 	m := mustParse(t, `{"schema": 1, "kind": "dns", "id": "test.each", "version": "1.0.0", "name": "Each", "publisher": "Test",
 	  "base_url": "https://dns.example",
-	  "fields": [{"key": "zone", "label": {"en": "Zone"}}, {"key": "path", "label": {"en": "Path"}}],
+	  "fields": [{"key": "zone", "label": {"en": "Zone"}}, {"key": "path", "label": {"en": "Path"}}, {"key": "insecure_skip_tls", "label": {"en": "Skip TLS"}, "type": "checkbox"}],
 	  "actions": {
 	    "present": [{"name": "put", "method": "PATCH", "path": "/zones/{{cred.path|urlpath}}",
 	      "body": "{\"records\":[{{#each rec.values|,}}{\"content\":\"\\\"{{item|jsonpart}}\\\"\"}{{/each}}]}"}],

@@ -11,12 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/sshutil"
 )
 
@@ -32,10 +34,10 @@ type sshWebConfig struct {
 	Host          string `json:"host"`
 	Port          int    `json:"port"`
 	User          string `json:"user"`
-	FullChainPath string `json:"fullchain_path"` // z. B. /etc/nginx/ssl/app.fullchain.pem
-	PrivKeyPath   string `json:"privkey_path"`   // z. B. /etc/nginx/ssl/app.key
-	TestCommand   string `json:"test_command"`   // Standard: "sudo nginx -t" bzw. "sudo apachectl configtest"
-	ReloadCommand string `json:"reload_command"` // Standard: "sudo systemctl reload nginx"
+	FullChainPath string `json:"fullchain_path"` // e.g. /etc/nginx/ssl/app.fullchain.pem
+	PrivKeyPath   string `json:"privkey_path"`   // e.g. /etc/nginx/ssl/app.key
+	TestCommand   string `json:"test_command"`   // default: "sudo nginx -t" or "sudo apachectl configtest"
+	ReloadCommand string `json:"reload_command"` // default: "sudo systemctl reload nginx"
 }
 
 type sshCreds struct {
@@ -44,10 +46,60 @@ type sshCreds struct {
 
 func (s *SSHWebserverConnector) Type() string { return s.ServerKind }
 
+func writeTempSSHKey(prefix, pemData string) (string, error) {
+	f, err := os.CreateTemp("", prefix)
+	if err != nil {
+		return "", err
+	}
+	name := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(name)
+		return "", err
+	}
+	if _, err := f.WriteString(pemData); err != nil {
+		_ = f.Close()
+		_ = os.Remove(name)
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(name)
+		return "", err
+	}
+	return name, nil
+}
+
 func (s *SSHWebserverConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg sshWebConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.Host == "" || cfg.FullChainPath == "" || cfg.PrivKeyPath == "" {
 		return fmt.Errorf("%s requires host, fullchain_path and privkey_path", s.ServerKind)
+	}
+	port := cfg.Port
+	if port == 0 {
+		port = 22
+	}
+	user := cfg.User
+	if user == "" {
+		user = "autocert"
+	}
+	if err := sshutil.ValidateTarget(user, cfg.Host, port); err != nil {
+		return err
+	}
+	if err := sshutil.ValidatePath(cfg.FullChainPath); err != nil {
+		return err
+	}
+	if err := sshutil.ValidatePath(cfg.PrivKeyPath); err != nil {
+		return err
+	}
+	if strings.TrimSpace(cfg.TestCommand) != "" {
+		if err := sshutil.ValidateRemoteCommand(cfg.TestCommand); err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(cfg.ReloadCommand) != "" {
+		if err := sshutil.ValidateRemoteCommand(cfg.ReloadCommand); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -90,15 +142,18 @@ func (s *SSHWebserverConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 			cfg.ReloadCommand = "sudo systemctl reload nginx"
 		}
 	}
+	if err := sshutil.ValidateRemoteCommand(cfg.TestCommand); err != nil {
+		return nil, err
+	}
+	if err := sshutil.ValidateRemoteCommand(cfg.ReloadCommand); err != nil {
+		return nil, err
+	}
 
-	keyFile, err := os.CreateTemp("", "autocert-sshkey-*")
+	keyPath, err := writeTempSSHKey("autocert-sshkey-*", creds.PrivateKeyPEM)
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(keyFile.Name())
-	_ = keyFile.Chmod(0o600)
-	_, _ = keyFile.WriteString(creds.PrivateKeyPEM)
-	keyFile.Close()
+	defer os.Remove(keyPath)
 
 	// Atomic remote script with backup, file permissions 0600, pre-reload config test and automatic rollback!
 	certB64 := base64.StdEncoding.EncodeToString([]byte(bundle.FullChainPEM))
@@ -136,7 +191,7 @@ fi
 		"-o", "BatchMode=yes",
 		"-o", "StrictHostKeyChecking=accept-new",
 		"-p", fmt.Sprintf("%d", cfg.Port),
-		"-i", keyFile.Name(),
+		"-i", keyPath,
 		"--",
 		fmt.Sprintf("%s@%s", cfg.User, cfg.Host),
 		"sh -s",
@@ -180,6 +235,14 @@ type CloudWebhookConnector struct{}
 
 func (c *CloudWebhookConnector) Type() string { return "cloud_webhook" }
 
+func validateWebhookHTTPSURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return errors.New("cloud_webhook url must use https://")
+	}
+	return nil
+}
+
 func (c *CloudWebhookConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg struct {
 		Provider string `json:"provider"` // "azure_keyvault" or "signed_webhook"
@@ -188,7 +251,7 @@ func (c *CloudWebhookConnector) ValidateConfig(raw json.RawMessage) error {
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.URL == "" {
 		return errors.New("cloud_webhook requires provider and url")
 	}
-	return nil
+	return validateWebhookHTTPSURL(cfg.URL)
 }
 
 func (c *CloudWebhookConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage, rawCreds json.RawMessage) (*deploy.DeployResult, error) {
@@ -196,7 +259,12 @@ func (c *CloudWebhookConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 		Provider string `json:"provider"`
 		URL      string `json:"url"`
 	}
-	_ = json.Unmarshal(rawCfg, &cfg)
+	if err := json.Unmarshal(rawCfg, &cfg); err != nil {
+		return nil, err
+	}
+	if err := validateWebhookHTTPSURL(cfg.URL); err != nil {
+		return nil, err
+	}
 	var creds struct {
 		BearerToken string `json:"bearer_token"`
 		HMACSecret  string `json:"hmac_secret"`
@@ -230,7 +298,15 @@ func (c *CloudWebhookConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 		mac.Write(body)
 		req.Header.Set("X-AutoCert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	}
-	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
+	client := &http.Client{
+		Timeout: 20 * time.Second,
+		Transport: &http.Transport{
+			Proxy:       http.ProxyFromEnvironment,
+			DialContext: netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+		},
+		CheckRedirect: netguard.NoRedirects,
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,7 @@ import (
 )
 
 // SetDatabaseEncryptionMode switches database field encryption on (AES-256-GCM, v=1)
-// or off (plain text, v=0) live and migrates all existing secrets losslessly!
+// or off (plain text, v=0) live and migrates all existing secrets losslessly and atomically!
 func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncryption bool) (int, error) {
 	if !scope.IsSuperAdmin {
 		return 0, ErrTenantAccessDenied
@@ -15,11 +15,12 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.vault.IsEncryptionEnabled() == enableEncryption {
+	prevMode := r.vault.IsEncryptionEnabled()
+	if prevMode == enableEncryption {
 		return 0, r.persistLocked()
 	}
 
-	// 1. Read the current plain-text DEKs of all tenants before switching
+	// 1. Read the current plain-text DEKs (and global TOTP DEK) before switching
 	oldDEKs := make(map[string]*crypto.SealedBlob, len(r.state.Tenants))
 	rawDEKs := make(map[string][]byte, len(r.state.Tenants))
 	for id, t := range r.state.Tenants {
@@ -36,23 +37,50 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		}
 	}()
 
-	// 2. Activate the target mode in the vault and rewrap all tenant DEKs (v=1 or v=0)
+	globalKey := r.vault.DeriveSubkey("autocert-session-signing-key-v1")
+	defer crypto.ZeroBytes(globalKey)
+	oldGlobalDEK, err := r.vault.WrapTenantDEK("global-users", globalKey)
+	if err != nil {
+		return 0, err
+	}
+
+	// 2. Activate the target mode in the vault and stage rewrapped DEKs + secrets
 	r.vault.SetEncryptionEnabled(enableEncryption)
+	rollbackVault := func() {
+		r.vault.SetEncryptionEnabled(prevMode)
+	}
+
 	newDEKs := make(map[string]*crypto.SealedBlob, len(r.state.Tenants))
 	migrated := 0
 
-	for id, t := range r.state.Tenants {
+	for id := range r.state.Tenants {
 		wrapped, err := r.vault.WrapTenantDEK(id, rawDEKs[id])
 		if err != nil {
+			rollbackVault()
 			return 0, err
 		}
-		t.WrappedDEK = wrapped
 		newDEKs[id] = wrapped
 		migrated++
 	}
+	newGlobalDEK, err := r.vault.WrapTenantDEK("global-users", globalKey)
+	if err != nil {
+		rollbackVault()
+		return 0, err
+	}
 
-	// 3. Rewrap all tenant secrets losslessly
-	for _, ca := range r.state.CAs {
+	stagedCA := make(map[string]*crypto.SealedBlob)
+	stagedCert := make(map[string]*crypto.SealedBlob)
+	stagedDNS := make(map[string]*crypto.SealedBlob)
+	stagedACMEKey := make(map[string]*crypto.SealedBlob)
+	stagedACMEEAB := make(map[string]*crypto.SealedBlob)
+	stagedEAB := make(map[string]*crypto.SealedBlob)
+	stagedTarget := make(map[string]*crypto.SealedBlob)
+	stagedPub := make(map[string]*crypto.SealedBlob)
+	stagedUserTOTP := make(map[string]*crypto.SealedBlob)
+	stagedAgentJob := make(map[string]*crypto.SealedBlob)
+
+	// 3. Rewrap all secrets into staging maps without mutating live state yet
+	for id, ca := range r.state.CAs {
 		if ca.PrivateKeySealed != nil {
 			objType := "subca_key"
 			if ca.CAType == "root" {
@@ -60,80 +88,212 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 			}
 			b, err := r.vault.RewrapTenantSecret(ca.TenantID, oldDEKs[ca.TenantID], newDEKs[ca.TenantID], objType, ca.ID, ca.PrivateKeySealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			ca.PrivateKeySealed = b
+			stagedCA[id] = b
 			migrated++
 		}
 	}
-	for _, cert := range r.state.Certificates {
+	for id, cert := range r.state.Certificates {
 		if cert.PrivateKeySealed != nil {
 			b, err := r.vault.RewrapTenantSecret(cert.TenantID, oldDEKs[cert.TenantID], newDEKs[cert.TenantID], "cert_key", cert.ID, cert.PrivateKeySealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			cert.PrivateKeySealed = b
+			stagedCert[id] = b
 			migrated++
 		}
 	}
-	for _, dp := range r.state.DNSProviders {
+	for id, dp := range r.state.DNSProviders {
 		if dp.CredentialsSealed != nil {
 			b, err := r.vault.RewrapTenantSecret(dp.TenantID, oldDEKs[dp.TenantID], newDEKs[dp.TenantID], "dns_creds", dp.ID, dp.CredentialsSealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			dp.CredentialsSealed = b
+			stagedDNS[id] = b
 			migrated++
 		}
 	}
-	for _, acc := range r.state.ACMEAccounts {
+	for id, acc := range r.state.ACMEAccounts {
 		if acc.AccountKeySealed != nil {
 			b, err := r.vault.RewrapTenantSecret(acc.TenantID, oldDEKs[acc.TenantID], newDEKs[acc.TenantID], "acme_acc_key", acc.ID, acc.AccountKeySealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			acc.AccountKeySealed = b
+			stagedACMEKey[id] = b
 			migrated++
 		}
 		if acc.EABHMACSealed != nil {
 			b, err := r.vault.RewrapTenantSecret(acc.TenantID, oldDEKs[acc.TenantID], newDEKs[acc.TenantID], "acme_eab_hmac", acc.ID, acc.EABHMACSealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			acc.EABHMACSealed = b
+			stagedACMEEAB[id] = b
 			migrated++
 		}
 	}
-	for _, tok := range r.state.EABTokens {
+	for id, tok := range r.state.EABTokens {
 		if tok.HMACSecretSealed != nil {
 			b, err := r.vault.RewrapTenantSecret(tok.TenantID, oldDEKs[tok.TenantID], newDEKs[tok.TenantID], "acme_eab", tok.ID, tok.HMACSecretSealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			tok.HMACSecretSealed = b
+			stagedEAB[id] = b
 			migrated++
 		}
 	}
-	for _, tg := range r.state.Targets {
+	for id, tg := range r.state.Targets {
 		if tg.CredentialsSealed != nil {
 			b, err := r.vault.RewrapTenantSecret(tg.TenantID, oldDEKs[tg.TenantID], newDEKs[tg.TenantID], "target_cred", tg.ID, tg.CredentialsSealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			tg.CredentialsSealed = b
+			stagedTarget[id] = b
 			migrated++
 		}
 	}
-	for _, pub := range r.state.Publishers {
+	for id, pub := range r.state.Publishers {
 		if pub.CredentialsSealed != nil {
 			b, err := r.vault.RewrapTenantSecret(pub.TenantID, oldDEKs[pub.TenantID], newDEKs[pub.TenantID], "pub_cred", pub.ID, pub.CredentialsSealed)
 			if err != nil {
+				rollbackVault()
 				return 0, err
 			}
-			pub.CredentialsSealed = b
+			stagedPub[id] = b
+			migrated++
+		}
+	}
+	for id, u := range r.state.Users {
+		if u.TOTPSecretSealed != nil {
+			var (
+				b   *crypto.SealedBlob
+				err error
+			)
+			if u.TenantID == "" {
+				b, err = r.vault.RewrapTenantSecret("global-users", oldGlobalDEK, newGlobalDEK, "user_totp", u.ID, u.TOTPSecretSealed)
+			} else {
+				b, err = r.vault.RewrapTenantSecret(u.TenantID, oldDEKs[u.TenantID], newDEKs[u.TenantID], "user_totp", u.ID, u.TOTPSecretSealed)
+			}
+			if err != nil {
+				rollbackVault()
+				return 0, err
+			}
+			stagedUserTOTP[id] = b
+			migrated++
+		}
+	}
+	for id, job := range r.state.AgentJobs {
+		if job.PayloadSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(job.TenantID, oldDEKs[job.TenantID], newDEKs[job.TenantID], "agent_job", job.ID, job.PayloadSealed)
+			if err != nil {
+				rollbackVault()
+				return 0, err
+			}
+			stagedAgentJob[id] = b
 			migrated++
 		}
 	}
 
-	return migrated, r.persistLocked()
+	// 4. Snapshot previous blobs in case persistLocked fails, then apply staged blobs
+	prevCA := make(map[string]*crypto.SealedBlob, len(stagedCA))
+	prevCert := make(map[string]*crypto.SealedBlob, len(stagedCert))
+	prevDNS := make(map[string]*crypto.SealedBlob, len(stagedDNS))
+	prevACMEKey := make(map[string]*crypto.SealedBlob, len(stagedACMEKey))
+	prevACMEEAB := make(map[string]*crypto.SealedBlob, len(stagedACMEEAB))
+	prevEAB := make(map[string]*crypto.SealedBlob, len(stagedEAB))
+	prevTarget := make(map[string]*crypto.SealedBlob, len(stagedTarget))
+	prevPub := make(map[string]*crypto.SealedBlob, len(stagedPub))
+	prevUserTOTP := make(map[string]*crypto.SealedBlob, len(stagedUserTOTP))
+	prevAgentJob := make(map[string]*crypto.SealedBlob, len(stagedAgentJob))
+
+	for id, b := range newDEKs {
+		r.state.Tenants[id].WrappedDEK = b
+	}
+	for id, b := range stagedCA {
+		prevCA[id] = r.state.CAs[id].PrivateKeySealed
+		r.state.CAs[id].PrivateKeySealed = b
+	}
+	for id, b := range stagedCert {
+		prevCert[id] = r.state.Certificates[id].PrivateKeySealed
+		r.state.Certificates[id].PrivateKeySealed = b
+	}
+	for id, b := range stagedDNS {
+		prevDNS[id] = r.state.DNSProviders[id].CredentialsSealed
+		r.state.DNSProviders[id].CredentialsSealed = b
+	}
+	for id, b := range stagedACMEKey {
+		prevACMEKey[id] = r.state.ACMEAccounts[id].AccountKeySealed
+		r.state.ACMEAccounts[id].AccountKeySealed = b
+	}
+	for id, b := range stagedACMEEAB {
+		prevACMEEAB[id] = r.state.ACMEAccounts[id].EABHMACSealed
+		r.state.ACMEAccounts[id].EABHMACSealed = b
+	}
+	for id, b := range stagedEAB {
+		prevEAB[id] = r.state.EABTokens[id].HMACSecretSealed
+		r.state.EABTokens[id].HMACSecretSealed = b
+	}
+	for id, b := range stagedTarget {
+		prevTarget[id] = r.state.Targets[id].CredentialsSealed
+		r.state.Targets[id].CredentialsSealed = b
+	}
+	for id, b := range stagedPub {
+		prevPub[id] = r.state.Publishers[id].CredentialsSealed
+		r.state.Publishers[id].CredentialsSealed = b
+	}
+	for id, b := range stagedUserTOTP {
+		prevUserTOTP[id] = r.state.Users[id].TOTPSecretSealed
+		r.state.Users[id].TOTPSecretSealed = b
+	}
+	for id, b := range stagedAgentJob {
+		prevAgentJob[id] = r.state.AgentJobs[id].PayloadSealed
+		r.state.AgentJobs[id].PayloadSealed = b
+	}
+
+	if err := r.persistLocked(); err != nil {
+		rollbackVault()
+		for id, b := range oldDEKs {
+			r.state.Tenants[id].WrappedDEK = b
+		}
+		for id, b := range prevCA {
+			r.state.CAs[id].PrivateKeySealed = b
+		}
+		for id, b := range prevCert {
+			r.state.Certificates[id].PrivateKeySealed = b
+		}
+		for id, b := range prevDNS {
+			r.state.DNSProviders[id].CredentialsSealed = b
+		}
+		for id, b := range prevACMEKey {
+			r.state.ACMEAccounts[id].AccountKeySealed = b
+		}
+		for id, b := range prevACMEEAB {
+			r.state.ACMEAccounts[id].EABHMACSealed = b
+		}
+		for id, b := range prevEAB {
+			r.state.EABTokens[id].HMACSecretSealed = b
+		}
+		for id, b := range prevTarget {
+			r.state.Targets[id].CredentialsSealed = b
+		}
+		for id, b := range prevPub {
+			r.state.Publishers[id].CredentialsSealed = b
+		}
+		for id, b := range prevUserTOTP {
+			r.state.Users[id].TOTPSecretSealed = b
+		}
+		for id, b := range prevAgentJob {
+			r.state.AgentJobs[id].PayloadSealed = b
+		}
+		return 0, err
+	}
+
+	return migrated, nil
 }

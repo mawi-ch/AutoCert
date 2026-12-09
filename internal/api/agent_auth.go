@@ -54,7 +54,7 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if revoked {
-			deny("client-zertifikat widerrufen")
+			deny("client certificate revoked")
 			return
 		}
 		if err := verifyAgentChain(leaf, r.TLS.PeerCertificates[1:], cas, time.Now()); err != nil {

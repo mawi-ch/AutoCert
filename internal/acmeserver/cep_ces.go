@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -26,6 +27,7 @@ type CEPCESHandler struct {
 	repo         *store.Repository
 	pki          *pki.Engine
 	auth         *auth.Manager
+	bruteforce   *auth.BruteforceGuard
 	audit        *audit.Logger
 	winCABaseURL string
 }
@@ -38,6 +40,11 @@ func NewCEPCESHandler(winCABaseURL string, repo *store.Repository, pkiEng *pki.E
 		auth:         authMgr,
 		audit:        auditLog,
 	}
+}
+
+// SetBruteforceGuard attaches a shared brute-force limiter to the Windows CA endpoints.
+func (h *CEPCESHandler) SetBruteforceGuard(bf *auth.BruteforceGuard) {
+	h.bruteforce = bf
 }
 
 func (h *CEPCESHandler) Handler() http.Handler {
@@ -70,31 +77,35 @@ func (h *CEPCESHandler) withModuleEnabled(next http.HandlerFunc) http.HandlerFun
 	}
 }
 
-func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Request, soapUser, soapPass string) bool {
-	// 1. Accept an mTLS client certificate if present
-	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
-		return true
-	}
+func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Request, soapUser, soapPass string) (ok bool, isProvisioner bool) {
 	user := strings.TrimSpace(soapUser)
 	pass := soapPass
 	if user == "" {
-		if u, p, ok := r.BasicAuth(); ok {
-			user, pass = u, p
+		if u, p, hasBasic := r.BasicAuth(); hasBasic {
+			user, pass = strings.TrimSpace(u), p
 		}
 	}
 	if user == "" || pass == "" {
-		return false
+		return false, false
 	}
 
-	// 2. Check the configured GPO/CEP provisioner
+	ip := auth.ExtractRemoteIP(r).String()
+	if h.bruteforce != nil && h.bruteforce.IsBlocked(ip, user) {
+		return false, false
+	}
+
+	// 1. Check the configured GPO/CEP provisioner
 	adCfg := h.repo.GetADEnrollmentConfig()
 	if adCfg != nil && adCfg.ProvisionerUser != "" && strings.EqualFold(user, adCfg.ProvisionerUser) && adCfg.ProvisionerPassHash != "" {
 		if acrypto.VerifyPassword(pass, adCfg.ProvisionerPassHash) {
-			return true
+			if h.bruteforce != nil {
+				h.bruteforce.RecordSuccess(ip, user)
+			}
+			return true, true
 		}
 	}
 
-	// 3. Check the Active Directory LDAPS bind if AD SSO is configured
+	// 2. Check the Active Directory LDAPS bind if AD SSO is configured
 	sso := h.repo.GetSSOConfig()
 	if sso != nil && sso.ADEnabled && sso.ADLDAPSHostPort != "" && h.auth != nil {
 		upn := user
@@ -108,18 +119,51 @@ func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Re
 			InsecureSkipVerify: sso.ADInsecureSkipTLS,
 		}
 		if err := h.auth.AuthenticateADLDAPS(ctx, sso.ADLDAPSHostPort, upn, pass, tlsCfg); err == nil {
-			return true
+			if h.bruteforce != nil {
+				h.bruteforce.RecordSuccess(ip, user)
+			}
+			return true, false
 		}
 	}
-	return false
+	if h.bruteforce != nil {
+		h.bruteforce.RecordFailure(ip, user)
+	}
+	return false, false
+}
+
+func validateWinCATemplateAndExt(adCfg *store.ADEnrollmentConfig, tplName, objectSID, upn string, isProvisioner bool) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(tplName)) {
+	case "ad_domain_controller", "autocert-domaincontroller":
+		if !adCfg.AllowDCTemplate || !isProvisioner {
+			return "", errors.New("domain controller template is disabled or requires provisioner credentials")
+		}
+	case "ad_user", "autocert-user":
+		if !adCfg.AllowUserTemplate {
+			return "", errors.New("user certificate template is disabled")
+		}
+	case "", "ad_computer", "autocert-computer":
+		if !adCfg.AllowComputerTemplate {
+			return "", errors.New("computer certificate template is disabled")
+		}
+	default:
+		return "", fmt.Errorf("certificate template %q is not allowed", tplName)
+	}
+
+	if !isProvisioner && (strings.TrimSpace(objectSID) != "" || strings.TrimSpace(upn) != "") {
+		return "", errors.New("caller-supplied ObjectSID or UPN requires provisioner authentication")
+	}
+	if !adCfg.EmbedSIDExtension {
+		return "", nil
+	}
+	return objectSID, nil
 }
 
 // handleCEP answers MS-XCEP GetPolicies SOAP requests from Windows auto-enrollment clients.
 func (h *CEPCESHandler) handleCEP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 256*1024))
 	user, pass := extractWSSecurityUsernameToken(string(body))
-	if !h.authenticateWinCARequest(r.Context(), r, user, pass) {
-		http.Error(w, "Unauthorized (WS-Security UsernameToken or mTLS required)", http.StatusUnauthorized)
+	if ok, _ := h.authenticateWinCARequest(r.Context(), r, user, pass); !ok {
+		http.Error(w, "Unauthorized (WS-Security UsernameToken required)", http.StatusUnauthorized)
 		return
 	}
 
@@ -198,7 +242,8 @@ func (h *CEPCESHandler) handleCES(w http.ResponseWriter, r *http.Request) {
 	bodyBytes, _ := io.ReadAll(io.LimitReader(r.Body, 512*1024))
 	body := string(bodyBytes)
 	user, pass := extractWSSecurityUsernameToken(body)
-	if !h.authenticateWinCARequest(r.Context(), r, user, pass) {
+	ok, isProvisioner := h.authenticateWinCARequest(r.Context(), r, user, pass)
+	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -227,8 +272,14 @@ func (h *CEPCESHandler) handleCES(w http.ResponseWriter, r *http.Request) {
 	objectSID := extractXMLTagValue(body, "ObjectSID")
 	upn := extractXMLTagValue(body, "UserPrincipalName")
 
+	effectiveSID, vErr := validateWinCATemplateAndExt(adCfg, tplName, objectSID, upn, isProvisioner)
+	if vErr != nil {
+		http.Error(w, vErr.Error(), http.StatusForbidden)
+		return
+	}
+
 	scope := store.AccessScope{IsSuperAdmin: true, TenantID: adCfg.TenantID, Actor: "wstep:" + user}
-	certRec, certDER, err := h.pki.SignADTemplateCSR(scope, adCfg.IssuingCAID, tplName, string(csrDER), objectSID, upn, adCfg.ValidityDays)
+	certRec, certDER, err := h.pki.SignADTemplateCSR(scope, adCfg.IssuingCAID, tplName, string(csrDER), effectiveSID, upn, adCfg.ValidityDays)
 	if err != nil {
 		http.Error(w, "Certificate signing failed: "+err.Error(), http.StatusBadRequest)
 		return
@@ -277,17 +328,23 @@ func (h *CEPCESHandler) handleGPOJSONEnroll(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Invalid JSON format", http.StatusBadRequest)
 		return
 	}
-	if !h.authenticateWinCARequest(r.Context(), r, req.Username, req.Password) {
+	ok, isProvisioner := h.authenticateWinCARequest(r.Context(), r, req.Username, req.Password)
+	if !ok {
 		http.Error(w, "Authentication failed", http.StatusUnauthorized)
 		return
 	}
 	adCfg := h.repo.GetADEnrollmentConfig()
 	if adCfg.IssuingCAID == "" {
-		http.Error(w, "Keine Issuing Sub-CA konfiguriert", http.StatusServiceUnavailable)
+		http.Error(w, "No issuing sub-CA configured for Windows auto-enrollment", http.StatusServiceUnavailable)
+		return
+	}
+	effectiveSID, vErr := validateWinCATemplateAndExt(adCfg, req.Template, req.ObjectSID, req.UPN, isProvisioner)
+	if vErr != nil {
+		http.Error(w, vErr.Error(), http.StatusForbidden)
 		return
 	}
 	scope := store.AccessScope{IsSuperAdmin: true, TenantID: adCfg.TenantID, Actor: "gpo:" + req.Username}
-	certRec, _, err := h.pki.SignADTemplateCSR(scope, adCfg.IssuingCAID, req.Template, req.CSRPEM, req.ObjectSID, req.UPN, adCfg.ValidityDays)
+	certRec, _, err := h.pki.SignADTemplateCSR(scope, adCfg.IssuingCAID, req.Template, req.CSRPEM, effectiveSID, req.UPN, adCfg.ValidityDays)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

@@ -150,6 +150,15 @@ func TestRBACPrivateKeyExportIsSeparatePermission(t *testing.T) {
 
 func TestRBACResponsesNeverContainSealedSecrets(t *testing.T) {
 	e := newRBACEnv(t)
+	pubCode, pubBody := e.do("pki", "POST", "/api/v1/crl-publishers", map[string]any{
+		"ca_id":          e.subID,
+		"name":           "Hook",
+		"publisher_type": "webhook_rest",
+		"config":         map[string]string{"url": "https://hook.example.invalid/crl", "hmac_secret": "TopSecretWebhook#2026"},
+	})
+	if pubCode != 201 || strings.Contains(pubBody, "TopSecretWebhook#2026") {
+		t.Fatalf("create publisher response leaked secret or failed: %d %s", pubCode, pubBody)
+	}
 	for _, role := range []string{"tauditor", "deploy", "pki", "tadmin", "super", "gauditor"} {
 		for _, path := range []string{"/api/v1/certificates", "/api/v1/pki/cas", "/api/v1/tenants", "/api/v1/targets", "/api/v1/crl-publishers", "/api/v1/agents"} {
 			code, body := e.do(role, "GET", path, nil)
@@ -157,7 +166,7 @@ func TestRBACResponsesNeverContainSealedSecrets(t *testing.T) {
 				t.Errorf("%s %s: erwartet 200, erhalten %d", role, path, code)
 				continue
 			}
-			for label, secret := range map[string]string{"cert-key": e.certKey, "ca-key": e.caKey, "tenant-dek": e.dek} {
+			for label, secret := range map[string]string{"cert-key": e.certKey, "ca-key": e.caKey, "tenant-dek": e.dek, "pub-hmac": "TopSecretWebhook#2026"} {
 				if secret != "" && strings.Contains(body, secret) {
 					t.Errorf("%s %s: Antwort enthält versiegeltes Geheimnis (%s)", role, path, label)
 				}
@@ -180,6 +189,12 @@ func TestRBACProbeAndSystemSettings(t *testing.T) {
 	}
 	if code, _ := e.do("gauditor", "POST", "/api/v1/monitoring/probe", probe); code != 403 {
 		t.Errorf("GlobalAuditor darf nicht proben, erhalten %d", code)
+	}
+	if code, _ := e.do("tauditor", "POST", "/api/v1/monitoring/endpoints/nonexistent/check", nil); code != 403 {
+		t.Errorf("TenantAuditor must not trigger endpoint checks, got %d", code)
+	}
+	if code, _ := e.do("gauditor", "POST", "/api/v1/monitoring/endpoints/nonexistent/check", nil); code != 403 {
+		t.Errorf("GlobalAuditor must not trigger endpoint checks, got %d", code)
 	}
 	for _, role := range []string{"deploy", "pki", "tadmin", "super"} {
 		code, body := e.do(role, "POST", "/api/v1/monitoring/probe", probe)
@@ -304,5 +319,55 @@ func TestCRLURLValidation(t *testing.T) {
 	e.pub.ServeHTTP(rec, req)
 	if caCert, err := x509.ParseCertificate(rec.Body.Bytes()); rec.Code != 200 || err != nil || caCert.Subject.CommonName != "Sub" {
 		t.Errorf("/ca/s.crt: %d %v", rec.Code, err)
+	}
+}
+
+func TestMFAReSetupBlockedAndTokenVersionBumped(t *testing.T) {
+	e := newRBACEnv(t)
+	u, err := e.plat.Repo.FindUserByUsername("pki")
+	if err != nil {
+		t.Fatal(err)
+	}
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	u.TOTPEnabled = true
+	u.TOTPSecretSealed = &acrypto.SealedBlob{Version: 1, Nonce: "n1", Ciphertext: "c1"}
+	u.RecoveryCodeHashes = []string{"h1"}
+	if err := e.plat.Repo.SaveUser(super, u); err != nil {
+		t.Fatal(err)
+	}
+	verAfterEnable := u.TokenVersion
+
+	// Re-login after TokenVersion bump to obtain fresh token
+	_, tok, err := e.plat.Auth.AuthenticateLocal("pki", "Passwort-Testbenutzer-1", "")
+	if err == nil {
+		t.Fatalf("expected AuthenticateLocal without TOTP code to fail when TOTPEnabled=true, got token %q", tok)
+	}
+	// Replace user's TOTP secret and verify TokenVersion increments even when TOTPEnabled remains true
+	u.TOTPSecretSealed = &acrypto.SealedBlob{Version: 1, Nonce: "n2", Ciphertext: "c2"}
+	if err := e.plat.Repo.SaveUser(super, u); err != nil {
+		t.Fatal(err)
+	}
+	if u.TokenVersion != verAfterEnable+1 {
+		t.Fatalf("expected TokenVersion to increment on TOTPSecretSealed change, got %d vs %d", u.TokenVersion, verAfterEnable)
+	}
+	u.RecoveryCodeHashes = []string{"h2"}
+	if err := e.plat.Repo.SaveUser(super, u); err != nil {
+		t.Fatal(err)
+	}
+	if u.TokenVersion != verAfterEnable+2 {
+		t.Fatalf("expected TokenVersion to increment on RecoveryCodeHashes change, got %d vs %d", u.TokenVersion, verAfterEnable+1)
+	}
+
+	// Verify /mfa/setup and /mfa/enable return 409 when TOTPEnabled is already true
+	claims, freshTok, err := e.plat.Auth.ReissueSession(&auth.SessionClaims{Subject: u.ID, Username: u.Username, TenantID: u.TenantID, TenantRole: u.TenantRole, Ver: u.TokenVersion, ExpiresAt: 1 << 40, SessionExp: 1 << 40})
+	if err != nil || claims == nil {
+		t.Fatalf("ReissueSession: %v", err)
+	}
+	e.tokens["pki"] = freshTok
+	if code, body := e.do("pki", "POST", "/api/v1/auth/mfa/setup", nil); code != http.StatusConflict {
+		t.Fatalf("expected 409 on /mfa/setup when already enabled, got %d (%s)", code, body)
+	}
+	if code, body := e.do("pki", "POST", "/api/v1/auth/mfa/enable", map[string]string{"code": "000000"}); code != http.StatusConflict {
+		t.Fatalf("expected 409 on /mfa/enable when already enabled, got %d (%s)", code, body)
 	}
 }

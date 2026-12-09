@@ -199,4 +199,8 @@ export default {
   renewAllText: "{count} Zertifikate werden nacheinander erneuert. Zugeordnete Zielsysteme erhalten das neue Zertifikat automatisch; die alten bleiben bis zu ihrem Ablauf gültig.",
   renewAllConfirm: "Erneuern",
   renewAllDone: "Erneuert: {ok}, fehlgeschlagen: {failed}",
+  fileDownloadedAudited: "Datei {filename} heruntergeladen (im SHA-256 Audit-Log protokolliert).",
+  certDownloaded: "Zertifikat {filename} heruntergeladen.",
+  eabRevoked: "Widerrufen",
+  eabActive: "Aktiv",
 } as const;

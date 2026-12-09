@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 // Catalog is catalog.json of a module release: one entry per module ZIP (asset <id>.zip).
@@ -158,6 +160,13 @@ func httpsGet(ctx context.Context, client *http.Client, u string, limit int64) (
 		client = &http.Client{Timeout: 30 * time.Second}
 	}
 	c := *client
+	if c.Transport == nil {
+		c.Transport = &http.Transport{
+			Proxy:           http.ProxyFromEnvironment,
+			DialContext:     netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true, BlockPrivate: true}).DialContext,
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+		}
+	}
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.User != nil {
 			return i18n.New("msg.module.redirect", req.URL.Host)

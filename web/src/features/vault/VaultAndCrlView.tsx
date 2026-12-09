@@ -87,8 +87,8 @@ export default function VaultAndCrlView(props: Props) {
       pushToast(
         "ok",
         format === "pfx" || format === "pem_bundle"
-          ? `Datei ${out.filename} heruntergeladen (im SHA-256 Audit-Log protokolliert).`
-          : `Zertifikat ${out.filename} heruntergeladen.`,
+          ? t("vault.fileDownloadedAudited", { filename: out.filename })
+          : t("vault.certDownloaded", { filename: out.filename }),
       );
     } catch (err) {
       pushToast("err", (err as Error).message);

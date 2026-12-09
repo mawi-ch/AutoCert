@@ -159,8 +159,10 @@ func runServer(ctx context.Context) {
 	winCABase := fmt.Sprintf("https://%s%s", cfg.BaseDomain, cfg.WinCAListenAddr)
 	authMgr := auth.NewManager(masterKEK, repo, vault)
 	authMgr.SetRequireAdminMFA(cfg.RequireAdminMFA)
+	bruteforce := auth.NewBruteforceGuard(cfg.BruteforceMaxAttempts, cfg.BruteforceLockoutMinutes)
 	intACME := acmeserver.NewServer(enrollBase, repo, vault, pkiEngine, auditLog)
 	cepCES := acmeserver.NewCEPCESHandler(winCABase, repo, pkiEngine, authMgr, auditLog)
+	cepCES.SetBruteforceGuard(bruteforce)
 	pubACME := acmeclient.NewManager(repo, vault)
 	intACME.SetPublicProxyFunc(func(pCtx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error) {
 		super := store.AccessScope{IsSuperAdmin: true, TenantID: tenantID, Actor: "public-acme-proxy"}
@@ -207,7 +209,7 @@ func runServer(ctx context.Context) {
 		Repo:       repo,
 		Audit:      auditLog,
 		Auth:       authMgr,
-		Bruteforce: auth.NewBruteforceGuard(cfg.BruteforceMaxAttempts, cfg.BruteforceLockoutMinutes),
+		Bruteforce: bruteforce,
 		PKI:        pkiEngine,
 		Revocation: revSvc,
 		Publishers: pubDisp,

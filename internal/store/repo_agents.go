@@ -18,6 +18,10 @@ func (r *Repository) SaveAgent(scope AccessScope, a *Agent) error {
 	if a.ID == "" {
 		a.ID = NewUUID()
 		a.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.Agents[a.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *a
 	r.state.Agents[a.ID] = &cp
@@ -35,6 +39,20 @@ func (r *Repository) ListAgents(scope AccessScope) []*Agent {
 		}
 	}
 	return out
+}
+
+func (r *Repository) GetAgent(scope AccessScope, id string) (*Agent, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	a, ok := r.state.Agents[id]
+	if !ok {
+		return nil, i18n.New("msg.store.agent_not_found")
+	}
+	if err := AssertScope(scope, a.TenantID); err != nil {
+		return nil, err
+	}
+	cp := *a
+	return &cp, nil
 }
 
 func (r *Repository) DeleteAgent(scope AccessScope, id string) error {

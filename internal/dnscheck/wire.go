@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 // Minimal DNS client (RFC 1035) for the checks: one question, UDP with TCP fallback, name compression when reading.
@@ -41,20 +43,31 @@ type response struct {
 	Authority []rr
 }
 
-func encodeName(name string) []byte {
+func encodeName(name string) ([]byte, error) {
+	trimmed := strings.TrimSuffix(name, ".")
+	if len(trimmed) > 253 {
+		return nil, errors.New("DNS name exceeds 253 bytes")
+	}
 	var b []byte
-	for _, l := range strings.Split(strings.TrimSuffix(name, "."), ".") {
+	for _, l := range strings.Split(trimmed, ".") {
 		if l == "" {
 			continue
+		}
+		if len(l) > 63 {
+			return nil, errors.New("DNS label exceeds 63 bytes")
 		}
 		b = append(b, byte(len(l)))
 		b = append(b, l...)
 	}
-	return append(b, 0)
+	return append(b, 0), nil
 }
 
 // buildQuery: RD for recursive resolvers, AD+DO (EDNS0) to learn the DNSSEC status (RFC 6840 §5.7).
-func buildQuery(id uint16, name string, qtype uint16, recursive bool) []byte {
+func buildQuery(id uint16, name string, qtype uint16, recursive bool) ([]byte, error) {
+	qname, err := encodeName(name)
+	if err != nil {
+		return nil, err
+	}
 	flags := uint16(0x0020) // AD
 	if recursive {
 		flags |= 0x0100
@@ -62,11 +75,11 @@ func buildQuery(id uint16, name string, qtype uint16, recursive bool) []byte {
 	b := binary.BigEndian.AppendUint16(nil, id)
 	b = binary.BigEndian.AppendUint16(b, flags)
 	b = append(b, 0, 1, 0, 0, 0, 0, 0, 1) // QD=1, AN=0, NS=0, AR=1
-	b = append(b, encodeName(name)...)
+	b = append(b, qname...)
 	b = binary.BigEndian.AppendUint16(b, qtype)
 	b = binary.BigEndian.AppendUint16(b, classIN)
 	// OPT: root name, UDP size 1232, DO bit
-	return append(b, 0, 0, typeOPT, 0x04, 0xd0, 0, 0, 0x80, 0, 0, 0)
+	return append(b, 0, 0, typeOPT, 0x04, 0xd0, 0, 0, 0x80, 0, 0, 0), nil
 }
 
 // readName reads a (possibly compressed) name starting at off; returns the name and the offset after the name.
@@ -75,7 +88,7 @@ func readName(msg []byte, off int) (string, int, error) {
 	end, jumps := -1, 0
 	for {
 		if off >= len(msg) {
-			return "", 0, errors.New("Name abgeschnitten")
+			return "", 0, errors.New("name truncated")
 		}
 		l := int(msg[off])
 		switch {
@@ -140,13 +153,22 @@ func parseResponse(msg []byte, id uint16) (*response, error) {
 	return r, nil
 }
 
-// query asks server (host:port) via UDP and, for a truncated answer (TC), via TCP.
+// query asks the configured DNS server (allowing loopback stub resolvers like 127.0.0.53).
 func query(ctx context.Context, server, name string, qtype uint16, recursive bool) (*response, error) {
+	return queryWithGuard(ctx, server, name, qtype, recursive, false)
+}
+
+// queryWithGuard asks server (host:port) via UDP and, for a truncated answer (TC), via TCP,
+// blocking metadata/multicast/link-local IPs and optionally blocking loopback for untrusted NS targets.
+func queryWithGuard(ctx context.Context, server, name string, qtype uint16, recursive, blockLoopback bool) (*response, error) {
 	id := uint16(rand.Uint32())
-	q := buildQuery(id, name, qtype, recursive)
+	q, err := buildQuery(id, name, qtype, recursive)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	var d net.Dialer
+	d := net.Dialer{Control: netguard.Control(netguard.Options{BlockLoopback: blockLoopback})}
 	conn, err := d.DialContext(ctx, "udp", server)
 	if err != nil {
 		return nil, err

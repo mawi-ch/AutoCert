@@ -15,6 +15,10 @@ func (r *Repository) SaveTarget(scope AccessScope, t *Target) error {
 	if t.ID == "" {
 		t.ID = NewUUID()
 		t.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.Targets[t.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *t
 	r.state.Targets[t.ID] = &cp

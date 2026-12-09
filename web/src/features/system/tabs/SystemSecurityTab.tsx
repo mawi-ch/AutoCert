@@ -17,7 +17,7 @@ export function SystemSecurityTab() {
         title: t("system.disableFieldEncryption"),
         message: t("system.privateKeysTenantKeys"),
         confirmLabel: t("system.switchPlaintext"),
-        requireText: "KLARTEXT",
+        requireText: t("system.plaintextConfirmWord"),
       });
       if (!decision.ok) return;
     }

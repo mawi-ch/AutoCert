@@ -143,7 +143,7 @@ type Certificate struct {
 type ACMEServerAccount struct {
 	ID         string          `json:"id"`
 	TenantID   string          `json:"tenant_id"`
-	CASlug     string          `json:"ca_slug"` // Verzeichnis-Pfad: Sub-CA-Slug bzw. public/<dnsProviderID>
+	CASlug     string          `json:"ca_slug"` // Directory path: sub-CA slug or public/<dnsProviderID>
 	EABKID     string          `json:"eab_kid,omitempty"`
 	JWK        json.RawMessage `json:"jwk"`
 	Thumbprint string          `json:"thumbprint"`

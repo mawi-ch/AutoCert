@@ -199,6 +199,10 @@ const vault: Messages["vault"] = {
   renewAllText: "{count} certificates will be renewed one after another. Assigned targets receive the new certificate automatically; the old ones stay valid until they expire.",
   renewAllConfirm: "Renew",
   renewAllDone: "Renewed: {ok}, failed: {failed}",
+  fileDownloadedAudited: "File {filename} downloaded (recorded in the SHA-256 audit log).",
+  certDownloaded: "Certificate {filename} downloaded.",
+  eabRevoked: "Revoked",
+  eabActive: "Active",
 };
 
 export default vault;

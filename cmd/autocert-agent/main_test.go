@@ -11,6 +11,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 const relayModule = `{"schema": 1, "kind": "target", "id": "test.relay", "version": "1.0.0", "name": "Relay", "publisher": "Test",
@@ -21,6 +22,7 @@ const relayModule = `{"schema": 1, "kind": "target", "id": "test.relay", "versio
 
 // A site-relay agent runs a module job with the module.json sent along by the server.
 func TestRelayRunsModuleJob(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	var got string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)

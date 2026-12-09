@@ -98,7 +98,7 @@ type acmeIdentifier struct {
 type acmeSource struct {
 	slug     string
 	tenantID string
-	id       string // Sub-CA- bzw. DNS-Provider-ID
+	id       string // Sub-CA or DNS provider ID
 	proxy    bool
 	open     *store.ACMEOpenAccess
 }

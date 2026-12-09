@@ -7,6 +7,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -318,16 +320,73 @@ func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Reque
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
+	if relayID := strings.TrimSpace(req.RelayAgentID); relayID != "" {
+		if _, err := p.Repo.GetAgent(scope, relayID); err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+	}
+	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
+	if err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+
+	cfgMap := map[string]any{}
+	if len(req.Config) > 0 && string(req.Config) != "null" {
+		if err := json.Unmarshal(req.Config, &cfgMap); err != nil {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+			return
+		}
+	}
+
+	if req.PublisherType == "smb_share" && strings.TrimSpace(req.RelayAgentID) == "" && !scope.IsSuperAdmin {
+		targetDir, _ := cfgMap["target_dir"].(string)
+		baseDir := strings.TrimSpace(os.Getenv("AUTOCERT_CRL_PUBLISH_DIR"))
+		if baseDir == "" || !isSubpath(baseDir, targetDir) {
+			p.fail(w, r, http.StatusForbidden, "msg.api.crl_dir_restricted")
+			return
+		}
+	}
+	if req.PublisherType == "sftp_scp" && !scope.IsSuperAdmin {
+		if kp, _ := cfgMap["ssh_key_path"].(string); strings.TrimSpace(kp) != "" {
+			p.fail(w, r, http.StatusForbidden, "msg.api.crl_scp_keypath_forbidden")
+			return
+		}
+	}
+
+	secretMap := map[string]string{}
+	for _, k := range []string{"hmac_secret", "bearer_or_sas_token", "bind_password", "ssh_private_key", "password", "token", "secret"} {
+		if v, ok := cfgMap[k].(string); ok && v != "" {
+			secretMap[k] = v
+		}
+		delete(cfgMap, k)
+	}
+	cleanCfg, _ := json.Marshal(cfgMap)
+
+	pubID := store.NewUUID()
+	var sealedCreds *acrypto.SealedBlob
+	if len(secretMap) > 0 {
+		rawSec, _ := json.Marshal(secretMap)
+		sealedCreds, err = p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "pub_cred", pubID, rawSec)
+		acrypto.ZeroBytes(rawSec)
+		if err != nil {
+			p.failErr(w, r, http.StatusInternalServerError, err)
+			return
+		}
+	}
 
 	pub := &store.CRLPublisher{
-		TenantID:      scope.TenantID,
-		CAID:          req.CAID,
-		Name:          strings.TrimSpace(req.Name),
-		PublisherType: req.PublisherType,
-		Formats:       []string{"der", "pem", "json", "csv"},
-		ConfigJSON:    req.Config,
-		RelayAgentID:  strings.TrimSpace(req.RelayAgentID),
-		Enabled:       true,
+		ID:                pubID,
+		TenantID:          scope.TenantID,
+		CAID:              req.CAID,
+		Name:              strings.TrimSpace(req.Name),
+		PublisherType:     req.PublisherType,
+		Formats:           []string{"der", "pem", "json", "csv"},
+		ConfigJSON:        cleanCfg,
+		CredentialsSealed: sealedCreds,
+		RelayAgentID:      strings.TrimSpace(req.RelayAgentID),
+		Enabled:           true,
 	}
 	if err := p.Repo.SavePublisher(scope, pub); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
@@ -371,6 +430,19 @@ func (p *Platform) handleDeleteCRLPublisher(w http.ResponseWriter, r *http.Reque
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "crl.publisher_deleted", "crl_publisher", id, nil)
 	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func isSubpath(baseDir, target string) bool {
+	absBase, err1 := filepath.Abs(filepath.Clean(baseDir))
+	absTarget, err2 := filepath.Abs(filepath.Clean(target))
+	if err1 != nil || err2 != nil || strings.TrimSpace(target) == "" {
+		return false
+	}
+	rel, err := filepath.Rel(absBase, absTarget)
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {

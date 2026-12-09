@@ -1,11 +1,20 @@
 package store
 
 import (
+	"slices"
 	"strings"
 	"time"
 
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
+
+func sealedBlobEqual(a, b *acrypto.SealedBlob) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Version == b.Version && a.Nonce == b.Nonce && a.Ciphertext == b.Ciphertext && a.Encoding == b.Encoding && a.Salt == b.Salt
+}
 
 var ErrLastSuperAdmin = i18n.New("msg.store.last_super_admin")
 
@@ -39,6 +48,9 @@ func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 		u.ID = NewUUID()
 		u.CreatedAt = time.Now().UTC()
 	} else if prev, exists := r.state.Users[u.ID]; exists {
+		if !scope.IsSuperAdmin && (prev.TenantID == "" || prev.TenantID != scope.TenantID) {
+			return ErrTenantAccessDenied
+		}
 		if !prev.Disabled && prev.GlobalRole == "GlobalSuperAdmin" && (u.Disabled || u.GlobalRole != "GlobalSuperAdmin") {
 			if r.countActiveSuperAdminsLocked() <= 1 {
 				return ErrLastSuperAdmin
@@ -48,7 +60,9 @@ func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 		u.TokenVersion = prev.TokenVersion
 		if prev.PasswordHash != u.PasswordHash || prev.GlobalRole != u.GlobalRole ||
 			prev.TenantRole != u.TenantRole || prev.TenantID != u.TenantID ||
-			prev.Disabled != u.Disabled || prev.TOTPEnabled != u.TOTPEnabled {
+			prev.Disabled != u.Disabled || prev.TOTPEnabled != u.TOTPEnabled ||
+			!sealedBlobEqual(prev.TOTPSecretSealed, u.TOTPSecretSealed) ||
+			!slices.Equal(prev.RecoveryCodeHashes, u.RecoveryCodeHashes) {
 			u.TokenVersion++
 		}
 	}

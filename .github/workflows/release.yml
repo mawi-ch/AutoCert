@@ -1,49 +1,62 @@
 name: release
 
 # On version tags (e.g. v0.9.5-alpha, identical to the version in the code) the binaries for Linux and Windows are built and attached to the GitHub release.
-# The files are not signed (Windows SmartScreen warns) – verify integrity via SHA256SUMS.txt.
+# Without signing secrets, Windows binaries stay unsigned – verify integrity via SHA256SUMS.txt.
 on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  binaries:
+  build-ui:
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false # npm install scripts must not be able to read the write token
-      - name: Tag muss zur Versionsnummer im Code passen
+          persist-credentials: false
+      - name: Verify tag matches version in code
         run: |
           for f in internal/version/version.go web/package.json; do
-            grep -qF "\"${GITHUB_REF_NAME#v}\"" "$f" || { echo "::error::$f passt nicht zum Tag $GITHUB_REF_NAME"; exit 1; }
+            grep -qF "\"${GITHUB_REF_NAME#v}\"" "$f" || { echo "::error::$f does not match tag $GITHUB_REF_NAME"; exit 1; }
           done
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Web-UI bauen (wird ins Server-Binary eingebettet)
+      - name: Build Web UI (embedded into server binary)
         working-directory: web
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run check:i18n
           npm run build
-      - name: Tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-dist
+          path: internal/ui/dist
+
+  build-go:
+    needs: build-ui
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-dist
+          path: internal/ui/dist
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: Run Go tests
         run: go test ./...
-      - name: Binaries bauen
+      - name: Build binaries and SBOM
         env:
           CGO_ENABLED: "0"
-          # Optional: without these secrets the Windows binaries stay unsigned.
-          WINDOWS_SIGN_PFX_B64: ${{ secrets.WINDOWS_SIGN_PFX_B64 }}
-          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
-          SIGN_TIMESTAMP_URL: ${{ vars.SIGN_TIMESTAMP_URL }}
         run: |
           mkdir -p dist
           for target in windows/amd64 linux/amd64; do
@@ -52,6 +65,35 @@ jobs:
               GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/autocert-$c-$os-$arch$ext" "./cmd/autocert-$c"
             done
           done
+          docker run --rm -v "$PWD:/src:ro" anchore/syft:v1.57.2 scan dir:/src \
+            --exclude './dist/**' --exclude './.github/**' --exclude './web/node_modules/**' --exclude './internal/ui/dist/**' \
+            --source-name AutoCert --source-version "${GITHUB_REF_NAME#v}" -o cyclonedx-json -q > dist/SBOM.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: dist
+
+  sign-and-release:
+    needs: build-go
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-dist
+          path: dist
+      - name: Sign Windows binaries and compute checksums
+        env:
+          # Optional: without these secrets the Windows binaries stay unsigned.
+          WINDOWS_SIGN_PFX_B64: ${{ secrets.WINDOWS_SIGN_PFX_B64 }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+          SIGN_TIMESTAMP_URL: ${{ vars.SIGN_TIMESTAMP_URL }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/sign.pfx" "$RUNNER_TEMP/sign.pass"' EXIT
           if [ -n "$WINDOWS_SIGN_PFX_B64" ]; then
             sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
             echo "$WINDOWS_SIGN_PFX_B64" | base64 -d > "$RUNNER_TEMP/sign.pfx"
@@ -59,11 +101,8 @@ jobs:
             sh deploy/sign-windows.sh "$RUNNER_TEMP/sign.pfx" "$RUNNER_TEMP/sign.pass" dist/*.exe
             rm -f "$RUNNER_TEMP/sign.pfx" "$RUNNER_TEMP/sign.pass"
           fi
-          docker run --rm -v "$PWD:/src:ro" anchore/syft:v1.57.2 scan dir:/src \
-            --exclude './dist/**' --exclude './.github/**' --exclude './web/node_modules/**' --exclude './internal/ui/dist/**' \
-            --source-name AutoCert --source-version "${GITHUB_REF_NAME#v}" -o cyclonedx-json -q > dist/SBOM.cdx.json
           cd dist && sha256sum * > SHA256SUMS.txt
-      - name: Release erstellen oder (bei Anlage über die GitHub-Oberfläche) Dateien anhängen
+      - name: Create GitHub release or attach assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

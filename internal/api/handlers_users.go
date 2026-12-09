@@ -122,6 +122,10 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 		p.failErr(w, r, http.StatusNotFound, err)
 		return
 	}
+	if !scope.IsSuperAdmin && (u.TenantID == "" || u.TenantID != scope.TenantID) {
+		p.fail(w, r, http.StatusForbidden, "msg.api.forbidden")
+		return
+	}
 	if !scope.IsSuperAdmin && u.GlobalRole != "" {
 		p.fail(w, r, http.StatusForbidden, "msg.api.global_admin_edit_forbidden")
 		return

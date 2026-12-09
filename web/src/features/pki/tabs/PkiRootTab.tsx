@@ -107,7 +107,7 @@ export function PkiRootTab() {
               <input type="number" min={1} max={30} required value={years} onChange={(e) => setYears(Number(e.target.value))} className={pkiInput} />
             </Field>
           </div>
-          {/* Kein <label> um beide Felder: PasswordConfirmFields beschriftet sie selbst per aria-label. */}
+          {/* No <label> around both fields: PasswordConfirmFields labels them via aria-label. */}
           <div className="text-xs font-medium">
             <span className="block mb-1">{t("pki.rootOfflinePassphraseMin")}</span>
             <PasswordConfirmFields minLength={12} placeholder={t("pki.rootOfflinePassphraseMin")} value={pass} onChange={setPass} className={pkiInput} />

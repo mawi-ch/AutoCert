@@ -28,7 +28,7 @@ type Result struct {
 	Args   map[string]string `json:"args,omitempty"`
 }
 
-// caaIssuers ordnet bekannte ACME-Verzeichnisse ihrer CAA-Kennung zu (Directory-Host-Suffix -> Issuer-Domain).
+// caaIssuers maps known ACME directories to their CAA identifier (directory host suffix -> issuer domain).
 var caaIssuers = []struct{ host, issuer string }{
 	{"letsencrypt.org", "letsencrypt.org"},
 	{"zerossl.com", "sectigo.com"},
@@ -257,7 +257,7 @@ func CheckNameservers(ctx context.Context, server, name string) Result {
 	}
 	serials := map[string]uint32{}
 	for _, ns := range nss {
-		r, err := query(ctx, ns.addr, zone, typeSOA, false)
+		r, err := queryWithGuard(ctx, ns.addr, zone, typeSOA, false, true)
 		if err != nil || len(r.Answer) == 0 {
 			failed = append(failed, ns.name)
 			continue
@@ -312,7 +312,7 @@ func TXTVisible(ctx context.Context, server, record, value string) (servers, mis
 	servers = append(servers, failed...)
 	for _, ns := range nss {
 		servers = append(servers, ns.name)
-		r, err := query(ctx, ns.addr, record, typeTXT, recursive)
+		r, err := queryWithGuard(ctx, ns.addr, record, typeTXT, recursive, !recursive)
 		found := false
 		if err == nil {
 			for _, a := range r.Answer {

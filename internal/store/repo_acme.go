@@ -15,6 +15,10 @@ func (r *Repository) SaveDNSProvider(scope AccessScope, p *DNSProvider) error {
 	if p.ID == "" {
 		p.ID = NewUUID()
 		p.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.DNSProviders[p.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *p
 	r.state.DNSProviders[p.ID] = &cp
@@ -71,6 +75,10 @@ func (r *Repository) SaveACMEAccount(scope AccessScope, acc *ACMEAccount) error 
 	if acc.ID == "" {
 		acc.ID = NewUUID()
 		acc.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.ACMEAccounts[acc.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *acc
 	r.state.ACMEAccounts[acc.ID] = &cp
@@ -127,6 +135,10 @@ func (r *Repository) SaveEABToken(scope AccessScope, tok *EABToken) error {
 	if tok.ID == "" {
 		tok.ID = NewUUID()
 		tok.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.EABTokens[tok.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *tok
 	r.state.EABTokens[tok.ID] = &cp

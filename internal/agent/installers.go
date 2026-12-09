@@ -89,7 +89,7 @@ Write-Output ("DC_LDAPS_OK:" + $importedCert.Thumbprint)
 // 2. Microsoft Exchange Server (2016 / 2019 / Subscription Edition: SMTP, IIS, IMAP, POP)
 func (li *LocalInstaller) installMicrosoftExchange(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
-		Services string `json:"services"` // Standard: "SMTP,IIS"
+		Services string `json:"services"` // default: "SMTP,IIS"
 	}
 	_ = json.Unmarshal(rawCfg, &cfg)
 	if cfg.Services == "" {
@@ -117,7 +117,7 @@ Write-Output ("EXCHANGE_OK:" + $importedCert.Thumbprint)
 	}, nil
 }
 
-// 3. Windows NPS (Network Policy Server / RADIUS 802.1X EAP-TLS & PEAP Richtlinien-Thumbprint-Update)
+// 3. Windows NPS (Network Policy Server / RADIUS 802.1X EAP-TLS & PEAP policy thumbprint update)
 func (li *LocalInstaller) installWindowsNPS(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
 		PreviousThumbprint string `json:"previous_thumbprint"`
@@ -155,7 +155,7 @@ Write-Output ("NPS_RADIUS_OK:" + $importedCert.Thumbprint)
 	}, nil
 }
 
-// 4. Microsoft Remote Desktop Services / Terminalserver (RDGateway, RDWebAccess, RDBroker & RDSessionHost 3389)
+// 4. Microsoft Remote Desktop Services / Terminal Server (RDGateway, RDWebAccess, RDBroker & RDSessionHost 3389)
 func (li *LocalInstaller) installWindowsRDS(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
 		Roles            []string `json:"roles"` // RDSessionHost, RDGateway, RDWebAccess, RDPublishing, RDRedirector
@@ -204,7 +204,7 @@ func (li *LocalInstaller) installWindowsIIS(ctx context.Context, bundle deploy.C
 	}, nil
 }
 
-// 6. Lokaler Linux-Dienst (NGINX, Apache, Postfix, Dovecot, HAProxy etc.)
+// 6. Local Linux service (NGINX, Apache, Postfix, Dovecot, HAProxy, etc.)
 func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
 		FullChainPath string `json:"fullchain_path"`

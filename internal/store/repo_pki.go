@@ -15,6 +15,10 @@ func (r *Repository) SaveCA(scope AccessScope, ca *CertificateAuthority) error {
 	if ca.ID == "" {
 		ca.ID = NewUUID()
 		ca.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.CAs[ca.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *ca
 	r.state.CAs[ca.ID] = &cp
@@ -92,6 +96,10 @@ func (r *Repository) SaveCertificate(scope AccessScope, cert *Certificate) error
 	if cert.ID == "" {
 		cert.ID = NewUUID()
 		cert.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.Certificates[cert.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *cert
 	r.state.Certificates[cert.ID] = &cp
@@ -179,7 +187,14 @@ func (r *Repository) SavePublisher(scope AccessScope, pub *CRLPublisher) error {
 	defer r.mu.Unlock()
 	if pub.ID == "" {
 		pub.ID = NewUUID()
+	}
+	if pub.CreatedAt.IsZero() {
 		pub.CreatedAt = time.Now().UTC()
+	}
+	if prev, exists := r.state.Publishers[pub.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *pub
 	r.state.Publishers[pub.ID] = &cp

@@ -12,9 +12,11 @@ import (
 	"testing"
 
 	"github.com/mawi-ch/AutoCert/internal/modules"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 func TestModuleSolverCleansUpEveryRecord(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	var mu sync.Mutex
 	created, deleted := map[string]string{}, []string{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +66,7 @@ func TestModuleSolverCleansUpEveryRecord(t *testing.T) {
 // RRset APIs (e.g. deSEC) replace all values of a name: rec.values must contain all active values
 // when creating and the remaining ones when cleaning up, finally an empty list.
 func TestModuleSolverRRsetValues(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	var bodies []string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)

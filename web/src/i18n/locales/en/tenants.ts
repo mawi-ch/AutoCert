@@ -13,6 +13,7 @@ const tenants: Messages["tenants"] = {
   dekStorage: "· DEK storage:",
   selected: "Selected",
   select: "Select",
+  plaintextDb: "Plaintext in DB (v=0)",
 };
 
 export default tenants;

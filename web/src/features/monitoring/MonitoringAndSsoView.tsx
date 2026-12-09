@@ -52,7 +52,7 @@ export function MonitoringAndSsoView(props: Props) {
           />
         </div>
 
-        {/* ==================== 1. DAUERHAFTE ENDPUNKTE & INCIDENTS ==================== */}
+        {/* ==================== 1. PERSISTENT ENDPOINTS & INCIDENTS ==================== */}
         {subTab === "endpoints" && <EndpointsTab />}
 
         {/* ==================== 2. ALERT CHANNELS ==================== */}

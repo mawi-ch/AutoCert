@@ -1,6 +1,8 @@
 package api
 
 import (
+	"encoding/json"
+
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -69,6 +71,23 @@ func scrubPublisher(p *store.CRLPublisher) *store.CRLPublisher {
 	}
 	c := *p
 	c.CredentialsSealed = nil
+	if len(c.ConfigJSON) > 0 {
+		var m map[string]any
+		if err := json.Unmarshal(c.ConfigJSON, &m); err == nil && m != nil {
+			changed := false
+			for _, k := range []string{"hmac_secret", "bearer_or_sas_token", "bind_password", "ssh_private_key", "password", "token", "secret"} {
+				if _, ok := m[k]; ok {
+					delete(m, k)
+					changed = true
+				}
+			}
+			if changed {
+				if clean, err := json.Marshal(m); err == nil {
+					c.ConfigJSON = clean
+				}
+			}
+		}
+	}
 	return &c
 }
 

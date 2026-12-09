@@ -332,6 +332,14 @@ func ZeroBytes(b []byte) {
 	}
 }
 
+// DeriveSubkey derives a deterministic 32-byte subkey from the vault's master KEK
+// using HMAC-SHA256 with the given domain-separation label.
+func (v *EnvelopeVault) DeriveSubkey(label string) []byte {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return ComputeHMACSHA256(v.masterKEK, []byte(label))
+}
+
 func deriveArgon2idKey(passphrase string, salt []byte) []byte {
 	return argon2.IDKey([]byte(passphrase), salt, 3, 64*1024, 4, KeySize)
 }

@@ -55,9 +55,33 @@ func renewThreshold(c *store.Certificate) time.Duration {
 	return th
 }
 
+func (s *Service) tryLockRenew(certID string) bool {
+	s.renewMu.Lock()
+	defer s.renewMu.Unlock()
+	if s.inFlight == nil {
+		s.inFlight = map[string]bool{}
+	}
+	if s.inFlight[certID] {
+		return false
+	}
+	s.inFlight[certID] = true
+	return true
+}
+
+func (s *Service) unlockRenew(certID string) {
+	s.renewMu.Lock()
+	delete(s.inFlight, certID)
+	s.renewMu.Unlock()
+}
+
 // RenewCertificate reissues a certificate with the same values, moves the targets over and redeploys.
 // revokeAfterDays: nil = do not revoke the old certificate, 0 = immediately, n = after n days (reason superseded).
 func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope, certID string, revokeAfterDays *int) (*store.Certificate, error) {
+	if !s.tryLockRenew(certID) {
+		return nil, i18n.New("msg.api.cert_renewal_in_progress")
+	}
+	defer s.unlockRenew(certID)
+
 	old, err := s.repo.GetCertificate(scope, certID)
 	if err != nil {
 		return nil, err
@@ -123,12 +147,18 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 	}
 
 	for _, tg := range s.repo.ListTargets(scope) {
-		if tg.AssignedCertID != old.ID {
+		if tg.TenantID != old.TenantID || tg.AssignedCertID != old.ID {
 			continue
 		}
 		tg.AssignedCertID = next.ID
-		if err := s.repo.SaveTarget(scope, tg); err == nil {
+		if err := s.repo.SaveTarget(scope, tg); err == nil && tg.Enabled {
 			_ = s.DeployAndReport(ctx, scope, tg.ID)
+		}
+	}
+	for _, ep := range s.repo.ListEndpoints(scope) {
+		if ep.TenantID == old.TenantID && ep.ExpectedCertID == old.ID {
+			ep.ExpectedCertID = next.ID
+			_ = s.repo.SaveEndpoint(scope, ep)
 		}
 	}
 	if old.RevokeAt != nil && *revokeAfterDays == 0 {

@@ -15,6 +15,10 @@ func (r *Repository) SaveEndpoint(scope AccessScope, ep *MonitoredEndpoint) erro
 	if ep.ID == "" {
 		ep.ID = NewUUID()
 		ep.CreatedAt = time.Now().UTC()
+	} else if prev, exists := r.state.Endpoints[ep.ID]; exists {
+		if err := AssertScope(scope, prev.TenantID); err != nil {
+			return err
+		}
 	}
 	cp := *ep
 	r.state.Endpoints[ep.ID] = &cp

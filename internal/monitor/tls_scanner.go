@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net"
 	"strings"
@@ -59,10 +60,10 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 		}
 		defer rawConn.Close()
 		_ = rawConn.SetDeadline(time.Now().Add(8 * time.Second))
-		r := bufio.NewReader(rawConn)
+		r := bufio.NewReaderSize(io.LimitReader(rawConn, 64*1024), 4096)
 		_, _ = r.ReadString('\n') // 220 Banner
 		_, _ = fmt.Fprintf(rawConn, "EHLO autocert-monitor.local\r\n")
-		for {
+		for i := 0; i < 64; i++ {
 			line, lErr := r.ReadString('\n')
 			if lErr != nil || len(line) < 4 || line[3] == ' ' {
 				break
@@ -71,7 +72,7 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 		_, _ = fmt.Fprintf(rawConn, "STARTTLS\r\n")
 		resp, _ := r.ReadString('\n')
 		if !strings.HasPrefix(resp, "220") {
-			return &ProbeResult{HealthState: "unreachable"}, errors.New("server lehnte SMTP STARTTLS ab: " + strings.TrimSpace(resp))
+			return &ProbeResult{HealthState: "unreachable"}, errors.New("server rejected SMTP STARTTLS: " + strings.TrimSpace(resp))
 		}
 		tlsConn = tls.Client(rawConn, tlsCfg)
 		if err := tlsConn.HandshakeContext(ctx); err != nil {
@@ -85,12 +86,12 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 		}
 		defer rawConn.Close()
 		_ = rawConn.SetDeadline(time.Now().Add(8 * time.Second))
-		r := bufio.NewReader(rawConn)
+		r := bufio.NewReaderSize(io.LimitReader(rawConn, 64*1024), 4096)
 		_, _ = r.ReadString('\n')
 		_, _ = fmt.Fprintf(rawConn, "a001 STARTTLS\r\n")
 		resp, _ := r.ReadString('\n')
 		if !strings.Contains(resp, "OK") {
-			return &ProbeResult{HealthState: "unreachable"}, errors.New("server lehnte IMAP STARTTLS ab")
+			return &ProbeResult{HealthState: "unreachable"}, errors.New("server rejected IMAP STARTTLS")
 		}
 		tlsConn = tls.Client(rawConn, tlsCfg)
 		if err := tlsConn.HandshakeContext(ctx); err != nil {

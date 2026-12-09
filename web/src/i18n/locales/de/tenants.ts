@@ -11,4 +11,5 @@ export default {
   dekStorage: "· DEK-Speicherung:",
   selected: "Aktiv ausgewählt",
   select: "Auswählen",
+  plaintextDb: "Klartext in DB (v=0)",
 } as const;
