@@ -3,6 +3,7 @@ package connectors
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"time"
 
@@ -55,9 +56,10 @@ func (c *ModuleConnector) Deploy(ctx context.Context, b deploy.CertBundle, cfg j
 		return nil, err
 	}
 	cert := map[string]string{"pem": b.CertPEM, "chain": b.ChainPEM, "fullchain": b.FullChainPEM, "name": b.CertName,
-		"cn": b.CommonName, "serial": b.SerialNumber, "sha256": b.ThumbprintSHA256, "sha1": b.ThumbprintSHA1}
+		"slug": modules.Slug(b.CertName), "cn": b.CommonName, "serial": b.SerialNumber, "sha256": b.ThumbprintSHA256, "sha1": b.ThumbprintSHA1}
 	if c.M.NeedsPrivateKey {
 		cert["key"] = b.PrivateKeyPEM
+		cert["fullchain_key"] = strings.TrimRight(b.FullChainPEM, "\n") + "\n" + b.PrivateKeyPEM
 	}
 	if _, err := c.M.Run(ctx, "deploy", modules.Vars{"cfg": cfgV, "cred": credV, "cert": cert}); err != nil {
 		return nil, err

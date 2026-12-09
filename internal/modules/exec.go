@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -27,6 +28,7 @@ type runState struct {
 	tokenClient *http.Client
 	base        *url.URL
 	tokens      map[string]string // oauth2 tokens per token URL and client
+	now         time.Time
 }
 
 // Run executes the steps of an action. vars contains cred/cfg/rec/cert and optionally var (e.g. values from
@@ -37,6 +39,13 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 		vars["var"] = map[string]string{}
 	}
 	extracted := vars["var"]
+	m.applyDefaults(vars)
+	t := now().UTC()
+	if fixed, ok := ctx.Value(clockKey{}).(time.Time); ok {
+		t = fixed.UTC()
+	}
+	vars["run"] = map[string]string{"timestamp": t.Format("20060102_150405"), "timestamp_compact": t.Format("20060102150405"),
+		"date": t.Format("2006-01-02"), "unix": strconv.FormatInt(t.Unix(), 10)}
 	if len(steps) == 0 {
 		return extracted, nil
 	}
@@ -52,15 +61,23 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 		return nil, i18n.New("msg.module.exec_base_url", m.ID, base)
 	}
 	insecure := vars["cfg"]["insecure_skip_tls"] == "true" || vars["cred"]["insecure_skip_tls"] == "true"
+	transport := &http.Transport{
+		Proxy:           http.ProxyFromEnvironment,
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- only if the module declares the field and the admin sets it
+	}
+	tokenRT := tokenTransport()
+	if mock, ok := ctx.Value(mockKey{}).(string); ok {
+		// Module tests: every host is answered by the local mock server.
+		transport = mockTransport(mock)
+		tokenRT = mockTransport(mock)
+	}
 	rs := &runState{
 		base:   bu,
+		now:    t,
 		tokens: map[string]string{},
 		client: &http.Client{
-			Timeout: stepTimeout,
-			Transport: &http.Transport{
-				Proxy:           http.ProxyFromEnvironment,
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- only if the module declares the field and the admin sets it
-			},
+			Timeout:   stepTimeout,
+			Transport: transport,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.Host != bu.Host {
 					return i18n.New("msg.module.redirect_same_host", req.URL.Redacted())
@@ -71,7 +88,7 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 		// Token endpoints are public identity providers: always verified, never redirected.
 		tokenClient: &http.Client{
 			Timeout:       stepTimeout,
-			Transport:     tokenTransport(),
+			Transport:     tokenRT,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
@@ -80,7 +97,7 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 	defer delete(vars, "item")
 	status := map[string]string{} // step name → ok / failed (skipped steps have none)
 	for _, st := range steps {
-		if !st.when.holds(vars, status) {
+		if !allHold(st.when, vars, status) {
 			delete(status, st.Name)
 			continue
 		}
@@ -113,6 +130,62 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 	return extracted, nil
 }
 
+type (
+	mockKey  struct{}
+	clockKey struct{}
+)
+
+// WithFixedTime makes Run use t as the current time (run.* values, signatures). Only for module tests.
+func WithFixedTime(ctx context.Context, t time.Time) context.Context {
+	return context.WithValue(ctx, clockKey{}, t)
+}
+
+// WithMockServer makes Run send every request (all hosts, TLS unverified) to addr (host:port). Only for
+// module tests (autocert-cli module-test); manifests cannot set it.
+func WithMockServer(ctx context.Context, addr string) context.Context {
+	return context.WithValue(ctx, mockKey{}, addr)
+}
+
+func mockTransport(addr string) *http.Transport {
+	return &http.Transport{
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, addr)
+		},
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // #nosec G402 -- local mock server in module tests
+	}
+}
+
+// applyDefaults fills empty fields with the default declared in the manifest.
+func (m *Manifest) applyDefaults(vars Vars) {
+	for ns, fields := range map[string][]Field{"cred": m.Fields, "cfg": m.ConfigFields} {
+		for _, f := range fields {
+			if f.Default == nil || strings.TrimSpace(vars[ns][f.Key]) != "" {
+				continue
+			}
+			if vars[ns] == nil {
+				vars[ns] = map[string]string{}
+			}
+			switch d := f.Default.(type) {
+			case string:
+				vars[ns][f.Key] = d
+			case bool:
+				vars[ns][f.Key] = strconv.FormatBool(d)
+			case float64:
+				vars[ns][f.Key] = strconv.FormatFloat(d, 'f', -1, 64)
+			}
+		}
+	}
+}
+
+// Slug turns a certificate name into an object name: lower case, spaces as underscores.
+func Slug(name string) string {
+	s := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), " ", "_")
+	if s == "" {
+		return "autocert_cert"
+	}
+	return s
+}
+
 // lines splits a textarea value into trimmed, non-empty lines.
 func lines(s string) []string {
 	var out []string
@@ -133,6 +206,16 @@ func (c cond) holds(vars Vars, status map[string]string) bool {
 		return set != c.neg
 	case "ok", "failed":
 		return status[c.stepName] == c.kind
+	}
+	return true
+}
+
+// allHold evaluates the conditions of a step (all must hold).
+func allHold(conds []cond, vars Vars, status map[string]string) bool {
+	for _, c := range conds {
+		if !c.holds(vars, status) {
+			return false
+		}
 	}
 	return true
 }
@@ -312,6 +395,17 @@ func Values(raw []byte) (map[string]string, error) {
 		case float64:
 			out[k] = strconv.FormatFloat(x, 'f', -1, 64)
 		case nil:
+		case []any:
+			// Lists of strings (older configurations) become lines, as in a textarea.
+			var parts []string
+			for _, e := range x {
+				s, ok := e.(string)
+				if !ok {
+					return nil, i18n.New("msg.module.exec_field_type", k)
+				}
+				parts = append(parts, s)
+			}
+			out[k] = strings.Join(parts, "\n")
 		default:
 			return nil, i18n.New("msg.module.exec_field_type", k)
 		}
@@ -369,8 +463,10 @@ func (m *Manifest) Steps() []StepInfo {
 					seg.selVal.uses(uses)
 				}
 			}
-			if st.when.kind == "field" {
-				uses[st.when.ns+"."+st.when.name] = true
+			for _, c := range st.when {
+				if c.kind == "field" {
+					uses[c.ns+"."+c.name] = true
+				}
 			}
 			if st.foreachNS != "" {
 				uses[st.Foreach] = true

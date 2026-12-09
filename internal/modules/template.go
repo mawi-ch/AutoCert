@@ -13,18 +13,60 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// Placeholders {{ns.name|filter}} or {{item|filter}} (current line of a foreach step); the filter is mandatory
-// so every insertion is encoded deliberately.
-var placeholderRe = regexp.MustCompile(`\{\{\s*([a-z]+)(?:\.([a-zA-Z0-9_]+))?\s*\|\s*([a-z0-9]+)\s*\}\}`)
+// Placeholders {{ns.name|filter}} or {{item|filter}} (current line of a foreach step), optionally with a
+// fallback for empty values: {{cfg.cert_name ?? cert.slug|url}}. The filter is mandatory so every insertion
+// is encoded deliberately.
+var placeholderRe = regexp.MustCompile(`\{\{\s*([a-z]+)(?:\.([a-zA-Z0-9_]+))?(?:\s*\?\?\s*([a-z]+)\.([a-zA-Z0-9_]+))?\s*\|\s*([a-z0-9]+)\s*\}\}`)
+
+// Repeated sections {{#each ns.name|sep}}…{{item|filter}}…{{/each}}: the inner part once per line of the
+// value, joined with the literal separator sep (may be empty), e.g. one JSON object per TXT value.
+var eachRe = regexp.MustCompile(`\{\{#each\s+([a-z]+)\.([a-zA-Z0-9_]+)\s*\|([^{}]{0,8})\}\}([\s\S]*?)\{\{/each\}\}`)
 
 type segment struct {
-	lit              string
-	ns, name, filter string
+	lit                  string
+	ns, name, filter     string
+	fallbackNS, fallback string
+	each                 *eachBlock
+}
+
+type eachBlock struct {
+	ns, name, sep string
+	body          tmpl
 }
 
 type tmpl []segment
 
-func parseTemplate(s string, check func(ns, name, filter string) error) (tmpl, error) {
+// checkFunc validates a placeholder; filter "" marks the source of an each block, inEach whether
+// {{item|…}} refers to an each block.
+type checkFunc func(ns, name, filter string, inEach bool) error
+
+func parseTemplate(s string, check checkFunc) (tmpl, error) {
+	var out tmpl
+	last := 0
+	for _, loc := range eachRe.FindAllStringSubmatchIndex(s, -1) {
+		before, err := parsePlain(s[last:loc[0]], check, false)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, before...)
+		blk := &eachBlock{ns: s[loc[2]:loc[3]], name: s[loc[4]:loc[5]], sep: s[loc[6]:loc[7]]}
+		if err := check(blk.ns, blk.name, "", false); err != nil {
+			return nil, err
+		}
+		if blk.body, err = parsePlain(s[loc[8]:loc[9]], check, true); err != nil {
+			return nil, err
+		}
+		out = append(out, segment{each: blk})
+		last = loc[1]
+	}
+	rest, err := parsePlain(s[last:], check, false)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, rest...), nil
+}
+
+func parsePlain(s string, check checkFunc, inEach bool) (tmpl, error) {
 	var out tmpl
 	last := 0
 	for _, loc := range placeholderRe.FindAllStringSubmatchIndex(s, -1) {
@@ -35,12 +77,18 @@ func parseTemplate(s string, check func(ns, name, filter string) error) (tmpl, e
 		if lit != "" {
 			out = append(out, segment{lit: lit})
 		}
-		seg := segment{ns: s[loc[2]:loc[3]], filter: s[loc[6]:loc[7]]}
+		seg := segment{ns: s[loc[2]:loc[3]], filter: s[loc[10]:loc[11]]}
 		if loc[4] >= 0 {
 			seg.name = s[loc[4]:loc[5]]
 		}
-		if err := check(seg.ns, seg.name, seg.filter); err != nil {
+		if err := check(seg.ns, seg.name, seg.filter, inEach); err != nil {
 			return nil, err
+		}
+		if loc[6] >= 0 {
+			seg.fallbackNS, seg.fallback = s[loc[6]:loc[7]], s[loc[8]:loc[9]]
+			if err := check(seg.fallbackNS, seg.fallback, seg.filter, inEach); err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, seg)
 		last = loc[1]
@@ -68,11 +116,32 @@ func (s segment) ref() string {
 func (t tmpl) render(v Vars) (string, error) {
 	var b strings.Builder
 	for _, s := range t {
+		if s.each != nil {
+			inner := Vars{}
+			for k, m := range v {
+				inner[k] = m
+			}
+			for i, line := range lines(v[s.each.ns][s.each.name]) {
+				if i > 0 {
+					b.WriteString(s.each.sep)
+				}
+				inner["item"] = map[string]string{"": line}
+				part, err := s.each.body.render(inner)
+				if err != nil {
+					return "", err
+				}
+				b.WriteString(part)
+			}
+			continue
+		}
 		if s.ns == "" {
 			b.WriteString(s.lit)
 			continue
 		}
 		val := v[s.ns][s.name]
+		if s.fallbackNS != "" && strings.TrimSpace(val) == "" {
+			val = v[s.fallbackNS][s.fallback]
+		}
 		switch s.filter {
 		case "json":
 			j, _ := json.Marshal(val)
@@ -83,6 +152,16 @@ func (t tmpl) render(v Vars) (string, error) {
 			b.Write(j[1 : len(j)-1])
 		case "url":
 			b.WriteString(url.PathEscape(val))
+		case "urlpath":
+			// a/b/c: every segment escaped, slashes kept; empty and dot segments are refused
+			segs := strings.Split(strings.Trim(val, "/"), "/")
+			for i, sg := range segs {
+				if sg == "" || sg == "." || sg == ".." {
+					return "", i18n.New("msg.module.tpl_urlpath", s.ref())
+				}
+				segs[i] = url.PathEscape(sg)
+			}
+			b.WriteString(strings.Join(segs, "/"))
 		case "form":
 			b.WriteString(url.QueryEscape(val))
 		case "xml":
@@ -122,8 +201,15 @@ func (t tmpl) render(v Vars) (string, error) {
 // uses adds the placeholders of t to set.
 func (t tmpl) uses(set map[string]bool) {
 	for _, s := range t {
+		if s.each != nil {
+			set[s.each.ns+"."+s.each.name] = true
+			s.each.body.uses(set)
+		}
 		if s.ns != "" {
 			set[s.ref()] = true
+		}
+		if s.fallbackNS != "" {
+			set[s.fallbackNS+"."+s.fallback] = true
 		}
 	}
 }

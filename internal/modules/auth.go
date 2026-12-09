@@ -42,7 +42,7 @@ func (rs *runState) authenticate(ctx context.Context, req *http.Request, body []
 	case "basic":
 		req.SetBasicAuth(val["username"], val["password"])
 	case "aws_sigv4":
-		signV4(req, body, val["access_key"], val["secret_key"], val["session_token"], val["region"], val["service"], now())
+		signV4(req, body, val["access_key"], val["secret_key"], val["session_token"], val["region"], val["service"], rs.now)
 	case "oauth2_client_credentials":
 		tok, err := rs.token(ctx, a.tokenHost, val)
 		if err != nil {

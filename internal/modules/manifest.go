@@ -37,11 +37,13 @@ var (
 	// Headers that the HTTP client sets itself or that affect the connection.
 	forbiddenHeaders = []string{"host", "content-length", "transfer-encoding", "connection", "upgrade", "te", "trailer", "proxy-authorization"}
 	methods          = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
-	certVars         = []string{"pem", "chain", "fullchain", "key", "name", "cn", "serial", "sha256", "sha1"}
-	recVars          = []string{"fqdn", "name", "value", "values"}
-	pemVars          = []string{"pem", "chain", "fullchain", "key"}
-	fieldTypes       = []string{"", "text", "textarea", "number", "checkbox"}
-	authTypes        = []string{"none", "basic", "aws_sigv4", "oauth2_client_credentials"}
+	certVars         = []string{"pem", "chain", "fullchain", "key", "fullchain_key", "name", "slug", "cn", "serial", "sha256", "sha1"}
+	// run: values of the current run, e.g. for unique object names (autocert_{{run.timestamp|raw}}).
+	runVars    = []string{"timestamp", "timestamp_compact", "date", "unix"}
+	recVars    = []string{"fqdn", "name", "value", "values"}
+	pemVars    = []string{"pem", "chain", "fullchain", "key", "fullchain_key"}
+	fieldTypes = []string{"", "text", "textarea", "number", "checkbox"}
+	authTypes  = []string{"none", "basic", "aws_sigv4", "oauth2_client_credentials"}
 	// Categories group modules in the catalog and in the target/DNS forms.
 	categories = map[string][]string{
 		KindTarget: {"firewall", "loadbalancer", "network", "hypervisor", "server", "storage", "cloud", "devops", "webserver", "other"},
@@ -170,7 +172,7 @@ type extractor struct {
 
 type parsedStep struct {
 	Step
-	when       cond
+	when       []cond
 	foreachNS  string
 	foreachKey string
 	auth       *parsedAuth
@@ -352,9 +354,9 @@ type scope struct {
 	namespaces []string // nil: all
 }
 
-func (m *Manifest) checker(part error, filters []string, sc scope) func(ns, name, filter string) error {
-	return func(ns, name, filter string) error {
-		if !slices.Contains(filters, filter) {
+func (m *Manifest) checker(part error, filters []string, sc scope) checkFunc {
+	return func(ns, name, filter string, inEach bool) error {
+		if filter != "" && !slices.Contains(filters, filter) {
 			return i18n.New("msg.module.tpl_filter", part, filter, strings.Join(filters, ", "))
 		}
 		if filter == "pem" && (ns != "cert" || !slices.Contains(pemVars, name)) {
@@ -364,7 +366,7 @@ func (m *Manifest) checker(part error, filters []string, sc scope) func(ns, name
 			return i18n.New("msg.module.tpl_namespace", part, ns)
 		}
 		if ns == "item" {
-			if name != "" || !sc.foreach {
+			if name != "" || filter == "" || !(sc.foreach || inEach) {
 				return i18n.New("msg.module.tpl_item", part)
 			}
 			return nil
@@ -385,14 +387,18 @@ func (m *Manifest) checker(part error, filters []string, sc scope) func(ns, name
 			if m.Kind != KindDNS || !slices.Contains(recVars, name) {
 				return i18n.New("msg.module.tpl_rec", part, name)
 			}
-			if name == "name" && !slices.Contains(sc.declared["cred"], "zone") {
+			if name == "name" && !slices.Contains(sc.declared["cred"], "zone") && !slices.Contains(sc.declared["cred"], "zone_name") {
 				return i18n.New("msg.module.tpl_rec_zone", part)
+			}
+		case "run":
+			if !slices.Contains(runVars, name) {
+				return i18n.New("msg.module.tpl_run", part, name, strings.Join(runVars, ", "))
 			}
 		case "cert":
 			if m.Kind != KindTarget || !slices.Contains(certVars, name) {
 				return i18n.New("msg.module.tpl_cert", part, name, strings.Join(certVars, ", "))
 			}
-			if name == "key" && !m.NeedsPrivateKey {
+			if (name == "key" || name == "fullchain_key") && !m.NeedsPrivateKey {
 				return i18n.New("msg.module.tpl_cert_key", part)
 			}
 		default:
@@ -432,7 +438,7 @@ func (m *Manifest) parseAuth(where error, a *Auth, declared map[string][]string)
 				return nil, invalid("msg.module.auth_token_url", where, v)
 			}
 			pa.tokenHost = host
-			filters = []string{"url", "form"}
+			filters = []string{"url", "urlpath", "form"}
 		}
 		t, err := parseTemplate(v, m.checker(i18n.New("msg.module.part_auth_field", k), filters, sc))
 		if err != nil {
@@ -443,12 +449,29 @@ func (m *Manifest) parseAuth(where error, a *Auth, declared map[string][]string)
 	return pa, nil
 }
 
-// parseCond parses when: cfg.x, cred.x, var.x (with ! for "not set"), ok:step or failed:step.
-func parseCond(s string, sc scope, earlier map[string]bool) (cond, bool) {
-	c := cond{}
+// parseConds parses when: up to three conditions joined by &&, each cfg.x, cred.x, var.x or rec.x (with !
+// for "not set"), ok:step or failed:step.
+func (m *Manifest) parseConds(s string, sc scope, earlier map[string]bool) ([]cond, bool) {
 	if s == "" {
-		return c, true
+		return nil, true
 	}
+	parts := strings.Split(s, "&&")
+	if len(parts) > 3 {
+		return nil, false
+	}
+	var out []cond
+	for _, p := range parts {
+		c, ok := m.parseCond(strings.TrimSpace(p), sc, earlier)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, c)
+	}
+	return out, true
+}
+
+func (m *Manifest) parseCond(s string, sc scope, earlier map[string]bool) (cond, bool) {
+	c := cond{}
 	if kind, name, ok := strings.Cut(s, ":"); ok {
 		coe, known := earlier[name]
 		if (kind != "ok" && kind != "failed") || !known || (kind == "failed" && !coe) {
@@ -466,6 +489,8 @@ func parseCond(s string, sc scope, earlier map[string]bool) (cond, bool) {
 		ok = slices.Contains(sc.declared[ns], name)
 	case ns == "var":
 		ok = sc.vars[name]
+	case ns == "rec":
+		ok = m.Kind == KindDNS && slices.Contains(recVars, name)
 	default:
 		ok = false
 	}
@@ -544,8 +569,10 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 	if !slices.Contains(methods, st.Method) {
 		return parsedStep{}, invalid("msg.module.step_method", where, st.Method, strings.Join(methods, ", "))
 	}
-	if !strings.HasPrefix(st.Path, "/") || strings.Contains(st.Path, "//") || strings.Contains(st.Path, "..") ||
-		strings.ContainsAny(st.Path, "\\#@ \t\r\n") || len(st.Path) > 2048 {
+	// Placeholders may contain spaces (fallbacks); the literal parts must not.
+	litPath := placeholderRe.ReplaceAllString(st.Path, "x")
+	if !strings.HasPrefix(st.Path, "/") || strings.Contains(litPath, "//") || strings.Contains(litPath, "..") ||
+		strings.ContainsAny(litPath, "\\#@ \t\r\n") || len(st.Path) > 2048 {
 		return parsedStep{}, invalid("msg.module.step_path", where, st.Path)
 	}
 	if len(st.Body) > maxBody {
@@ -566,7 +593,7 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 	ps := parsedStep{Step: st, headers: map[string]tmpl{}, extract: map[string]extractor{}, auth: manifestAuth}
 
 	var ok bool
-	if ps.when, ok = parseCond(st.When, sc, earlier); !ok {
+	if ps.when, ok = m.parseConds(st.When, sc, earlier); !ok {
 		return ps, invalid("msg.module.step_when", where, st.When)
 	}
 	if st.Foreach != "" {
@@ -595,7 +622,7 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 		ps.extract[v] = ex
 	}
 	var err error
-	if ps.path, err = parseTemplate(st.Path, m.checker(i18n.New("msg.module.part_path"), []string{"url", "form"}, sc)); err != nil {
+	if ps.path, err = parseTemplate(st.Path, m.checker(i18n.New("msg.module.part_path"), []string{"url", "urlpath", "form"}, sc)); err != nil {
 		return ps, invalid("msg.module.detail", where, err)
 	}
 	for k, v := range st.Headers {

@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/ed25519"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -90,5 +91,77 @@ func moduleCheck(manifestFile string) error {
 		}
 		fmt.Println(line)
 	}
+	return nil
+}
+
+// moduleTest runs module.test.json of a module folder against a local mock server.
+func moduleTest(dir string) error {
+	manifest, err := os.ReadFile(filepath.Join(dir, "module.json"))
+	if err != nil {
+		return err
+	}
+	m, err := modules.Parse(manifest)
+	if err != nil {
+		return err
+	}
+	tests, err := os.ReadFile(filepath.Join(dir, "module.test.json"))
+	if err != nil {
+		return err
+	}
+	failures, err := m.SelfTest(tests)
+	if err != nil {
+		return fmt.Errorf("%s: module.test.json: %w", m.ID, err)
+	}
+	for _, f := range failures {
+		fmt.Printf("FAIL %s: %s\n", m.ID, f)
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("%s: %d failures", m.ID, len(failures))
+	}
+	fmt.Printf("ok   %s %s\n", m.ID, m.Version)
+	return nil
+}
+
+// modulePack writes <id>.zip of a module folder into outDir.
+func modulePack(dir, outDir string) error {
+	data, m, err := modules.Pack(dir)
+	if err != nil {
+		return fmt.Errorf("%s: %w", dir, err)
+	}
+	out := filepath.Join(outDir, modules.AssetFor(m.ID))
+	if err := os.WriteFile(out, data, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("%s %s -> %s\n", m.ID, m.Version, out)
+	return nil
+}
+
+// moduleCatalog writes catalog.json for all module ZIPs in dir.
+func moduleCatalog(dir string) error {
+	zips, err := filepath.Glob(filepath.Join(dir, "*.zip"))
+	if err != nil {
+		return err
+	}
+	cat := modules.Catalog{Schema: 1, Modules: []modules.CatalogEntry{}}
+	for _, z := range zips {
+		data, err := os.ReadFile(z)
+		if err != nil {
+			return err
+		}
+		e, err := modules.CatalogEntryFor(data)
+		if err != nil {
+			return fmt.Errorf("%s: %w", z, err)
+		}
+		if filepath.Base(z) != e.Asset {
+			return fmt.Errorf("%s: file name must be %s", z, e.Asset)
+		}
+		cat.Modules = append(cat.Modules, e)
+	}
+	modules.SortCatalog(&cat)
+	out, _ := json.MarshalIndent(cat, "", "  ")
+	if err := os.WriteFile(filepath.Join(dir, "catalog.json"), append(out, '\n'), 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("catalog.json: %d modules\n", len(cat.Modules))
 	return nil
 }

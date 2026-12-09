@@ -161,7 +161,7 @@ func main() {
 		}
 	case "audit-verify":
 		call(http.MethodGet, "/api/v1/audit/verify", nil)
-	case "module-keygen", "module-sign", "module-check":
+	case "module-keygen", "module-sign", "module-check", "module-test", "module-pack", "module-catalog":
 		var err error
 		switch {
 		case args[0] == "module-keygen" && len(args) == 2:
@@ -170,8 +170,14 @@ func main() {
 			err = moduleSign(args[1], args[2])
 		case args[0] == "module-check" && len(args) == 2:
 			err = moduleCheck(args[1])
+		case args[0] == "module-test" && len(args) == 2:
+			err = moduleTest(args[1])
+		case args[0] == "module-pack" && len(args) == 3:
+			err = modulePack(args[1], args[2])
+		case args[0] == "module-catalog" && len(args) == 2:
+			err = moduleCatalog(args[1])
 		default:
-			fatalf("Usage: module-keygen <keyfile> | module-sign <keyfile> <module.json> | module-check <module.json>")
+			fatalf("Usage: module-keygen <keyfile> | module-sign <keyfile> <module.json> | module-check <module.json> | module-test <dir> | module-pack <dir> <outdir> | module-catalog <outdir>")
 		}
 		if err != nil {
 			fatalf("%v", err)
@@ -202,6 +208,9 @@ Commands:
   backup-restore <file.acbk> [dir]    Restore a backup download into an empty data directory (server stopped;
                                       password from AUTOCERT_BACKUP_PASSWORD_FILE or stdin)
   module-check <module.json>          Check a module locally (same rules as the server)
+  module-test <dir>                   Run module.test.json of a module folder against a mock server
+  module-pack <dir> <outdir>          Write <id>.zip of a module folder (module.json, .sig, README.md)
+  module-catalog <outdir>             Write catalog.json for all module ZIPs in outdir
   module-keygen <keyfile>             Create an Ed25519 key for module publishers (prints the public key)
   module-sign <keyfile> <module.json> Check module.json and write module.json.sig next to it`)
 }

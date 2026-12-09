@@ -38,7 +38,11 @@ func newModuleSolver(id string, credentialsJSON []byte) (DNSChallengeSolver, err
 
 func (s *moduleSolver) recVars(fqdn, value string, values []string) map[string]string {
 	fqdn = strings.TrimSuffix(strings.ToLower(fqdn), ".")
-	zone := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(s.cred["zone"])), ".")
+	zone := s.cred["zone"]
+	if strings.TrimSpace(zone) == "" {
+		zone = s.cred["zone_name"]
+	}
+	zone = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(zone)), ".")
 	name := strings.TrimSuffix(fqdn, "."+zone)
 	if fqdn == zone {
 		name = "@"

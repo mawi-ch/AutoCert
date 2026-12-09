@@ -282,3 +282,103 @@ func TestExtractSelectorAndWholeDocument(t *testing.T) {
 		t.Error("selector without a match must fail")
 	}
 }
+
+func TestFallbackRunDefaultsAndLists(t *testing.T) {
+	m := mustParse(t, manifest("", `, {"key": "cert_name", "label": {"en": "Name"}}, {"key": "vdom", "label": {"en": "VDOM"}, "default": "root"}, {"key": "vips", "label": {"en": "VIPs"}, "type": "textarea"}`,
+		`{"key": "user", "label": {"en": "User"}}`,
+		`{"name": "import", "method": "POST", "path": "/import/{{cfg.cert_name ?? cert.slug|url}}?vdom={{cfg.vdom|form}}", "body": "{\"n\":\"autocert_{{run.timestamp|jsonpart}}\"}"},
+		 {"name": "bind", "method": "PUT", "path": "/vip/{{item|url}}", "body": "{}", "foreach": "cfg.vips"}`))
+	cfg, err := Values([]byte(`{"vips": ["a", "b"], "cert_name": ""}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rc recorder
+	srv := rc.server(t, func(*http.Request, string) (int, string) { return 200, "" })
+	cfg["base_url"], cfg["insecure_skip_tls"] = srv.URL, "true"
+	ctx := WithFixedTime(context.Background(), TestTime)
+	if _, err := m.Run(ctx, "deploy", Vars{"cfg": cfg, "cred": {}, "cert": {"slug": "web_portal"}}); err != nil {
+		t.Fatal(err)
+	}
+	want := `POST /import/web_portal?vdom=root {"n":"autocert_20260102_030405"}|PUT /vip/a {}|PUT /vip/b {}`
+	if got := strings.Join(rc.log, "|"); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if _, err := Values([]byte(`{"x": [1]}`)); err == nil {
+		t.Error("list of numbers accepted")
+	}
+	if _, err := Parse([]byte(manifest("", "", `{"key": "user", "label": {"en": "User"}}`, `{"name": "a", "method": "POST", "path": "/", "body": "{{run.nope|json}}"}`))); err == nil {
+		t.Error("unknown run value accepted")
+	}
+}
+
+func TestSelfTest(t *testing.T) {
+	m := mustParse(t, targetManifest)
+	tests := `{"cases": [{
+	  "name": "login and upload", "action": "deploy",
+	  "values": {"cfg": {}, "cred": {"user": "admin", "password": "pw"}},
+	  "responses": [{"request": "POST /api/login", "body": "{\"data\":{\"token\":\"t1\"}}"}, {"request": "PUT /api/certs/", "status": 201}],
+	  "expect": [
+	    {"request": "POST /api/login", "host": "appliance.example", "body": "{\"user\":\"admin\",\"password\":\"pw\"}"},
+	    {"request": "PUT /api/certs/Web%20Portal", "headers": {"Authorization": "Bearer t1"}, "body_contains": ["TEST-LEAF"]}
+	  ],
+	  "expect_vars": {"token": "t1"}
+	}]}`
+	if fails, err := m.SelfTest([]byte(tests)); err != nil || len(fails) > 0 {
+		t.Fatalf("passing test failed: %v %v", err, fails)
+	}
+	wrong := strings.Replace(tests, "Bearer t1", "Bearer t2", 1)
+	if fails, err := m.SelfTest([]byte(wrong)); err != nil || len(fails) != 1 {
+		t.Errorf("one failure expected: %v %v", err, fails)
+	}
+}
+
+func TestEachBlocksAndCombinedWhen(t *testing.T) {
+	m := mustParse(t, `{"schema": 1, "kind": "dns", "id": "test.each", "version": "1.0.0", "name": "Each", "publisher": "Test",
+	  "base_url": "https://dns.example",
+	  "fields": [{"key": "zone", "label": {"en": "Zone"}}, {"key": "path", "label": {"en": "Path"}}],
+	  "actions": {
+	    "present": [{"name": "put", "method": "PATCH", "path": "/zones/{{cred.path|urlpath}}",
+	      "body": "{\"records\":[{{#each rec.values|,}}{\"content\":\"\\\"{{item|jsonpart}}\\\"\"}{{/each}}]}"}],
+	    "cleanup": [
+	      {"name": "replace", "method": "PATCH", "path": "/zones/x", "body": "<{{#each rec.values|}}<v>{{item|xml}}</v>{{/each}}>", "when": "rec.values"},
+	      {"name": "delete", "method": "DELETE", "path": "/zones/x", "when": "!rec.values && cred.zone"}
+	    ]}}`)
+	var rc recorder
+	srv := rc.server(t, func(*http.Request, string) (int, string) { return 200, "" })
+	m.BaseURL = srv.URL
+	vars := func(values string) Vars {
+		return Vars{"cred": {"zone": "example.com", "path": "a b/c", "insecure_skip_tls": "true"}, "rec": {"values": values}}
+	}
+	ctx := context.Background()
+	if _, err := m.Run(ctx, "present", vars("v1\nv\"2")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Run(ctx, "cleanup", vars("v<1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Run(ctx, "cleanup", vars("")); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`PATCH /zones/a%20b/c {"records":[{"content":"\"v1\""},{"content":"\"v\"2\""}]}`,
+		`PATCH /zones/x <<v>v&lt;1</v>>`,
+		`DELETE /zones/x `,
+	}
+	if strings.Join(rc.log, "|") != strings.Join(want, "|") {
+		t.Errorf("requests:\n%q\nwant:\n%q", rc.log, want)
+	}
+	for name, body := range map[string]string{
+		"item outside each":    `{{item|json}}{{#each rec.values|,}}{{/each}}`,
+		"nested each":          `{{#each rec.values|,}}{{#each rec.values|,}}{{/each}}{{/each}}`,
+		"each over undeclared": `{{#each cred.nope|,}}{{/each}}`,
+	} {
+		raw := strings.Replace(`{"schema": 1, "kind": "dns", "id": "test.each", "version": "1.0.0", "name": "Each", "publisher": "Test",
+	  "base_url": "https://dns.example", "fields": [{"key": "zone", "label": {"en": "Zone"}}],
+	  "actions": {"present": [{"name": "put", "method": "POST", "path": "/", "body": BODY}]}}`, "BODY", strconvQuote(body), 1)
+		if _, err := Parse([]byte(raw)); err == nil {
+			t.Errorf("%s: not rejected", name)
+		}
+	}
+}
+
+func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
