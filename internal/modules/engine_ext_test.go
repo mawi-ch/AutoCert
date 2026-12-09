@@ -2,6 +2,9 @@ package modules
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -198,6 +201,26 @@ func TestSigV4Step(t *testing.T) {
 	auth := rc.reqs[0].Header.Get("Authorization")
 	if !strings.HasPrefix(auth, "AWS4-HMAC-SHA256 Credential=AKID/") || !strings.Contains(auth, "/us-east-1/route53/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=") || rc.reqs[0].Header.Get("X-Amz-Date") == "" {
 		t.Errorf("Authorization: %q", auth)
+	}
+}
+
+func TestExoscaleV2Signature(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "https://api-ch-gva-2.exoscale.com/v2/dns-domain/d1/record?type=TXT&name=_acme-challenge", nil)
+	body := []byte(`{"a":1}`)
+	at := time.Unix(1700000000, 0)
+	signExoscaleV2(req, body, "EXOkey", "secret", at)
+	exp := "1700000300"
+	mac := hmac.New(sha256.New, []byte("secret"))
+	mac.Write([]byte("GET /v2/dns-domain/d1/record\n" + `{"a":1}` + "\n_acme-challengeTXT\n\n" + exp))
+	want := "EXO2-HMAC-SHA256 credential=EXOkey,signed-query-args=name;type,expires=" + exp + ",signature=" + base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	if got := req.Header.Get("Authorization"); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "https://api-ch-gva-2.exoscale.com/v2/dns-domain/d1/record/r1", nil)
+	signExoscaleV2(req, nil, "EXOkey", "secret", at)
+	if got := req.Header.Get("Authorization"); !strings.HasPrefix(got, "EXO2-HMAC-SHA256 credential=EXOkey,expires="+exp+",signature=") {
+		t.Errorf("without query: %s", got)
 	}
 }
 

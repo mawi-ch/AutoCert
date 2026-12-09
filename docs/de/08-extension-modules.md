@@ -4,7 +4,7 @@ Firewalls, Load Balancer, Hypervisoren, Storage, Cloud-Dienste und die meisten D
 
 Fest eingebaut bleiben nur Verfahren, die mehr als HTTPS brauchen: SSH (NGINX, Apache, HAProxy), WinRM, die Agent-Installationen für Windows und Linux, der signierte Webhook, RFC 2136, Exoscale, die CNAME-Anleitungen und Windows-DNS über den Agent.
 
-> **Hinweis:** Die offiziellen Module sind mit Mock-Tests geprüft, aber noch nicht an echten Geräten getestet. Teste ein Modul an einem unkritischen Gerät, bevor du es breit einsetzt.
+> **Hinweis:** Die offiziellen Module sind mit Mock-Tests geprüft, aber noch nicht an echten Geräten getestet. Teste ein Modul an einem unkritischen Gerät, bevor du es breit einsetzt. Solange ein Modul nicht an einem echten System geprüft ist, bleibt seine Version unter 1.0.0.
 
 ## 1. Offizielle Module und Katalog
 
@@ -116,7 +116,7 @@ Audit-Log: `module.installed`, `module.activated`, `module.deactivated`, `module
 | `continue_on_error` | Fehler dieses Schritts bricht nicht ab; spätere Schritte prüfen ihn mit `failed:<schritt>` (z. B. „aktualisieren, sonst anlegen“) |
 | `foreach` | läuft je Zeile eines Felds (`cfg.vips`, `cred.x`), höchstens 20 Zeilen; die Zeile steht in `{{item|…}}` |
 
-**Anmeldeverfahren (`auth.type`):** `basic` (`username`, `password`), `aws_sigv4` (`access_key`, `secret_key`, optional `session_token`, `region`, `service`), `oauth2_client_credentials` (`token_url` mit festem Host, Platzhalter nur im Pfad; `client_id`, `client_secret`, optional `scope`). Werte sind Vorlagen über `cred` und `cfg`.
+**Anmeldeverfahren (`auth.type`):** `basic` (`username`, `password`), `aws_sigv4` (`access_key`, `secret_key`, optional `session_token`, `region`, `service`), `exoscale_v2` (`access_key`, `secret_key`; Exoscale API v2), `oauth2_client_credentials` (`token_url` mit festem Host, Platzhalter nur im Pfad; `client_id`, `client_secret`, optional `scope`). Werte sind Vorlagen über `cred` und `cfg`.
 
 **Platzhalter** `{{bereich.name|filter}}`:
 

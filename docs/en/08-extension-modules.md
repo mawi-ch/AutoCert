@@ -4,7 +4,7 @@ AutoCert connects to firewalls, load balancers, hypervisors, storage, cloud serv
 
 Only methods that need more than HTTPS stay built in: SSH (NGINX, Apache, HAProxy), WinRM, the agent installations for Windows and Linux, the signed webhook, RFC 2136, Exoscale, the CNAME guides and Windows DNS through the agent.
 
-> **Note:** The official modules are covered by mock tests but have not been tested against real devices yet. Try a module on a non-critical device before you roll it out widely.
+> **Note:** The official modules are covered by mock tests but have not been tested against real devices yet. Try a module on a non-critical device before you roll it out widely. A module keeps a version below 1.0.0 until it has been verified against a real system.
 
 ## 1. Official modules and catalog
 
@@ -116,7 +116,7 @@ Audit log: `module.installed`, `module.activated`, `module.deactivated`, `module
 | `continue_on_error` | an error of this step does not abort; later steps check it with `failed:<step>` (e.g. "update, otherwise create") |
 | `foreach` | runs once per line of a field (`cfg.vips`, `cred.x`), at most 20 lines; the line is `{{item|…}}` |
 
-**Sign-in methods (`auth.type`):** `basic` (`username`, `password`), `aws_sigv4` (`access_key`, `secret_key`, optional `session_token`, `region`, `service`), `oauth2_client_credentials` (`token_url` with a fixed host, placeholders only in the path; `client_id`, `client_secret`, optional `scope`). Values are templates over `cred` and `cfg`.
+**Sign-in methods (`auth.type`):** `basic` (`username`, `password`), `aws_sigv4` (`access_key`, `secret_key`, optional `session_token`, `region`, `service`), `exoscale_v2` (`access_key`, `secret_key`; Exoscale API v2), `oauth2_client_credentials` (`token_url` with a fixed host, placeholders only in the path; `client_id`, `client_secret`, optional `scope`). Values are templates over `cred` and `cfg`.
 
 **Placeholders** `{{namespace.name|filter}}`:
 

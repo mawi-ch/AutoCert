@@ -5,12 +5,14 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,6 +45,8 @@ func (rs *runState) authenticate(ctx context.Context, req *http.Request, body []
 		req.SetBasicAuth(val["username"], val["password"])
 	case "aws_sigv4":
 		signV4(req, body, val["access_key"], val["secret_key"], val["session_token"], val["region"], val["service"], rs.now)
+	case "exoscale_v2":
+		signExoscaleV2(req, body, val["access_key"], val["secret_key"], rs.now)
 	case "oauth2_client_credentials":
 		tok, err := rs.token(ctx, a.tokenHost, val)
 		if err != nil {
@@ -88,6 +92,30 @@ func (rs *runState) token(ctx context.Context, host string, val map[string]strin
 	}
 	rs.tokens[key] = out.AccessToken
 	return out.AccessToken, nil
+}
+
+// signExoscaleV2 signs req with the Exoscale API v2 scheme (EXO2-HMAC-SHA256): HMAC-SHA256 over
+// "METHOD PATH\nBODY\nQUERY VALUES\nHEADER VALUES\nEXPIRES", valid for five minutes.
+func signExoscaleV2(req *http.Request, body []byte, accessKey, secretKey string, t time.Time) {
+	expires := strconv.FormatInt(t.Add(5*time.Minute).Unix(), 10)
+	query := req.URL.Query()
+	names := make([]string, 0, len(query))
+	for k := range query {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	var values strings.Builder
+	for _, k := range names {
+		values.WriteString(query.Get(k))
+	}
+	msg := req.Method + " " + req.URL.EscapedPath() + "\n" + string(body) + "\n" + values.String() + "\n\n" + expires
+	mac := hmac.New(sha256.New, []byte(secretKey))
+	mac.Write([]byte(msg))
+	auth := "EXO2-HMAC-SHA256 credential=" + accessKey
+	if len(names) > 0 {
+		auth += ",signed-query-args=" + strings.Join(names, ";")
+	}
+	req.Header.Set("Authorization", auth+",expires="+expires+",signature="+base64.StdEncoding.EncodeToString(mac.Sum(nil)))
 }
 
 // signV4 signs req with AWS Signature Version 4 (headers host, x-amz-date, content-type and the session token).

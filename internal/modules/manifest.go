@@ -43,7 +43,7 @@ var (
 	recVars    = []string{"fqdn", "name", "value", "values"}
 	pemVars    = []string{"pem", "chain", "fullchain", "key", "fullchain_key"}
 	fieldTypes = []string{"", "text", "textarea", "number", "checkbox"}
-	authTypes  = []string{"none", "basic", "aws_sigv4", "oauth2_client_credentials"}
+	authTypes  = []string{"none", "basic", "aws_sigv4", "exoscale_v2", "oauth2_client_credentials"}
 	// Categories group modules in the catalog and in the target/DNS forms.
 	categories = map[string][]string{
 		KindTarget: {"firewall", "loadbalancer", "network", "hypervisor", "server", "storage", "cloud", "devops", "webserver", "other"},
@@ -70,7 +70,7 @@ type Auth struct {
 	// basic
 	Username string `json:"username,omitempty"`
 	Password string `json:"password,omitempty"`
-	// aws_sigv4
+	// aws_sigv4 (exoscale_v2 uses access_key and secret_key)
 	AccessKey    string `json:"access_key,omitempty"`
 	SecretKey    string `json:"secret_key,omitempty"`
 	SessionToken string `json:"session_token,omitempty"`
@@ -102,6 +102,7 @@ var authFields = map[string]struct{ required, optional []string }{
 	"none":                      {},
 	"basic":                     {required: []string{"username", "password"}},
 	"aws_sigv4":                 {required: []string{"access_key", "secret_key", "region", "service"}, optional: []string{"session_token"}},
+	"exoscale_v2":               {required: []string{"access_key", "secret_key"}},
 	"oauth2_client_credentials": {required: []string{"token_url", "client_id", "client_secret"}, optional: []string{"scope"}},
 }
 
