@@ -1,12 +1,16 @@
 package pki_test
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/pem"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
@@ -219,5 +223,85 @@ func TestKeyUsagePerAlgorithmAndCodeSigning(t *testing.T) {
 	cs := issue("code_signing", "KU IT Publisher", "RSA-2048")
 	if cs.KeyUsage != x509.KeyUsageDigitalSignature || len(cs.ExtKeyUsage) != 1 || cs.ExtKeyUsage[0] != x509.ExtKeyUsageCodeSigning || len(cs.DNSNames) != 0 {
 		t.Errorf("Code-Signing: KU %b, EKU %v, SAN %v", cs.KeyUsage, cs.ExtKeyUsage, cs.DNSNames)
+	}
+}
+
+func TestActivateExternalSubCAValidation(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	tenant, _ := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "ext-ca", "Ext CA", "pki@test.ch")
+	scope := store.AccessScope{TenantID: tenant.ID, IsSuperAdmin: true, Actor: "test"}
+	engine := pki.NewEngine(repo, vault, "http://crl.test")
+
+	root, err := engine.CreateRootCA(scope, tenant.ID, "ext-root", "Ext Root", "Ext", "ECDSA-P256", "RootOfflinePass#2026!", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := engine.CreateIssuingSubCAFromRoot(scope, tenant.ID, root.ID, "RootOfflinePass#2026!", "int-sub", "Int Sub", "Ext", "ECDSA-P256", 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ext, err := engine.CreateExternalSubCACSR(scope, tenant.ID, "ext-sub", "Ext Sub", "Ext", "ECDSA-P256")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Wrong CA type must fail
+	if _, err := engine.ActivateExternalSubCA(scope, root.ID, root.CertPEM, ""); err == nil {
+		t.Fatal("expected root CA activation as external sub-CA to fail")
+	}
+
+	// Valid CA cert belonging to a different keypair must fail key_cert_mismatch
+	if _, err := engine.ActivateExternalSubCA(scope, ext.ID, sub.CertPEM, ""); err == nil {
+		t.Fatal("expected mismatched sub-CA certificate public key to fail")
+	}
+
+	// Sign external CSR with an external test root CA & verify matching activation succeeds
+	extRootKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extRootTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "External Root CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(48 * time.Hour),
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+	}
+	extRootDER, err := x509.CreateCertificate(rand.Reader, extRootTmpl, extRootTmpl, &extRootKey.PublicKey, extRootKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extRootCert, err := x509.ParseCertificate(extRootDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csrBlock, _ := pem.Decode([]byte(ext.CSRPEM))
+	csr, err := x509.ParseCertificateRequest(csrBlock.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(999),
+		Subject:               csr.Subject,
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, extRootCert, csr.PublicKey, extRootKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extRootPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: extRootDER}))
+	extCertPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	activated, err := engine.ActivateExternalSubCA(scope, ext.ID, extCertPEM, extCertPEM+extRootPEM)
+	if err != nil || activated.Status != "active" {
+		t.Fatalf("expected matching external sub-CA cert activation to succeed, got err=%v", err)
 	}
 }

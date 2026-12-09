@@ -218,4 +218,38 @@ func TestEntraLogin(t *testing.T) {
 	if _, err := m.EntraLoginURL(cfg); err == nil {
 		t.Error("Tenant 'common' muss abgelehnt werden")
 	}
+	cfg.EntraTenantID = idp.tenant
+
+	// Verify immutable Entra oid binding: first login with oid binds user, renamed UPN still matches via oid,
+	// while a different oid presenting the old username is rejected (prevents UPN recycling spoof).
+	const boundOID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	idp.claims = func(n string) map[string]any {
+		c := orig(n)
+		c["oid"] = boundOID
+		return c
+	}
+	if code2, user2, err := m.EntraCallback(ctx, cfg, start(), "good-code"); err != nil || user2 != "max@firma.ch" {
+		t.Fatalf("oid-bound login failed: %v", err)
+	} else if _, _, err := m.RedeemSSOCode(code2); err != nil {
+		t.Fatal(err)
+	}
+	idp.claims = func(n string) map[string]any {
+		c := orig(n)
+		c["oid"] = boundOID
+		c["preferred_username"] = "max.renamed@firma.ch"
+		return c
+	}
+	if code3, user3, err := m.EntraCallback(ctx, cfg, start(), "good-code"); err != nil || user3 != "max@firma.ch" {
+		t.Fatalf("login by bound oid after UPN rename failed: user=%q err=%v", user3, err)
+	} else if _, _, err := m.RedeemSSOCode(code3); err != nil {
+		t.Fatal(err)
+	}
+	idp.claims = func(n string) map[string]any {
+		c := orig(n)
+		c["oid"] = "99999999-0000-0000-0000-000000000000"
+		return c
+	}
+	if _, _, err := m.EntraCallback(ctx, cfg, start(), "good-code"); err == nil {
+		t.Fatal("UPN recycling spoof with different oid must be rejected")
+	}
 }

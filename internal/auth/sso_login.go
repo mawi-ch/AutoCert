@@ -163,17 +163,38 @@ func (m *Manager) EntraCallback(ctx context.Context, cfg *store.SSOProviderConfi
 	if err != nil {
 		return "", "", err
 	}
+	oid, _ := claims["oid"].(string)
+	oid = strings.TrimSpace(oid)
 	username, _ = claims["preferred_username"].(string)
 	if username == "" {
 		username, _ = claims["upn"].(string)
 	}
-	u, err := m.repo.FindUserByUsername(username)
-	if username == "" || err != nil || u.Disabled || u.AuthSource != "entra_oidc" {
-		return "", username, i18n.New("msg.auth.sso_user_unknown")
+	var u *store.User
+	if oid != "" {
+		if byOID, oErr := m.repo.FindUserByEntraOID(oid); oErr == nil {
+			u = byOID
+		}
+	}
+	if u == nil {
+		byName, uErr := m.repo.FindUserByUsername(username)
+		if username == "" || uErr != nil {
+			return "", username, i18n.New("msg.auth.sso_user_unknown")
+		}
+		if byName.EntraOID != "" && byName.EntraOID != oid {
+			return "", username, i18n.New("msg.auth.sso_user_unknown")
+		}
+		u = byName
+	}
+	if u.Disabled || u.AuthSource != "entra_oidc" {
+		return "", u.Username, i18n.New("msg.auth.sso_user_unknown")
+	}
+	if oid != "" && u.EntraOID == "" {
+		u.EntraOID = oid
+		_ = m.repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: "auth-sso"}, u)
 	}
 	sess, tok, err := m.issueSessionUntil(u, 0)
 	if err != nil {
-		return "", username, err
+		return "", u.Username, err
 	}
 	oneTime = randToken(24)
 	st.mu.Lock()
@@ -185,10 +206,10 @@ func (m *Manager) EntraCallback(ctx context.Context, cfg *store.SSOProviderConfi
 		}
 	}
 	if len(st.codes) >= ssoMaxEntries {
-		return "", username, i18n.New("msg.auth.sso_busy")
+		return "", u.Username, i18n.New("msg.auth.sso_busy")
 	}
 	st.codes[oneTime] = ssoCode{claims: sess, token: tok, exp: now.Add(ssoCodeTTL)}
-	return oneTime, username, nil
+	return oneTime, u.Username, nil
 }
 
 // RedeemSSOCode redeems a one-time code exactly once.

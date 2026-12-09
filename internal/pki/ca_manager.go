@@ -364,12 +364,31 @@ func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, c
 	if err != nil {
 		return nil, err
 	}
+	if ca.CAType != "external_csr_subca" {
+		return nil, i18n.New("msg.pki.external_subca_required")
+	}
 	cert, err := ParseCertPEM(certPEM)
 	if err != nil {
 		return nil, fmt.Errorf("invalid sub-CA certificate: %w", err)
 	}
 	if !cert.IsCA {
 		return nil, i18n.New("msg.pki.imported_not_ca")
+	}
+	tenant, err := e.repo.GetTenant(scope, ca.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	keyPEM, err := e.vault.OpenTenantSecret(ca.TenantID, tenant.WrappedDEK, "subca_key", ca.ID, ca.PrivateKeySealed)
+	if err != nil {
+		return nil, fmt.Errorf("sub-CA private key could not be decrypted: %w", err)
+	}
+	defer acrypto.ZeroBytes(keyPEM)
+	signer, err := ParsePrivateKeyPEM(keyPEM)
+	if err != nil {
+		return nil, err
+	}
+	if !publicKeysEqual(signer.Public(), cert.PublicKey) {
+		return nil, i18n.New("msg.pki.key_cert_mismatch")
 	}
 	ca.CertPEM = certPEM
 	if chainPEM != "" {
@@ -384,6 +403,13 @@ func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, c
 		return nil, err
 	}
 	return ca, nil
+}
+
+func publicKeysEqual(a, b crypto.PublicKey) bool {
+	if eq, ok := a.(interface{ Equal(crypto.PublicKey) bool }); ok {
+		return eq.Equal(b)
+	}
+	return false
 }
 
 type IssueCertOptions struct {

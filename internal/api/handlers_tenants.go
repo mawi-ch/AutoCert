@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
@@ -18,7 +19,7 @@ func (p *Platform) handleCreateTenant(w http.ResponseWriter, r *http.Request, cl
 		Name         string `json:"name"`
 		ContactEmail string `json:"contact_email"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}

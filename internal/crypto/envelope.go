@@ -253,6 +253,9 @@ func (v *EnvelopeVault) OpenRootCAKey(tenantID string, wrappedDEK *SealedBlob, c
 	return plain, nil
 }
 
+// argon2Sem bounds concurrent Argon2id derivations (64 MiB each) to mitigate memory-exhaustion DoS.
+var argon2Sem = make(chan struct{}, 8)
+
 // HashPassword creates an Argon2id password hash in PHC format.
 func HashPassword(password string) (string, error) {
 	if len(password) < 10 {
@@ -262,7 +265,9 @@ func HashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
+	argon2Sem <- struct{}{}
 	hash := argon2.IDKey([]byte(password), salt, 3, 64*1024, 4, 32)
+	<-argon2Sem
 	return fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=4$%s$%s",
 		base64.RawStdEncoding.EncodeToString(salt),
 		base64.RawStdEncoding.EncodeToString(hash),
@@ -292,7 +297,9 @@ func VerifyPassword(password, encodedHash string) bool {
 	if err != nil {
 		return false
 	}
+	argon2Sem <- struct{}{}
 	computed := argon2.IDKey([]byte(password), salt, timeCost, memory, threads, uint32(len(expected)))
+	<-argon2Sem
 	return subtle.ConstantTimeCompare(computed, expected) == 1
 }
 

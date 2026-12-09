@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mawi-ch/AutoCert/internal/audit"
@@ -142,5 +144,44 @@ func TestSetDatabaseEncryptionModeIncludesTOTPAndAgentJobs(t *testing.T) {
 	leased := repo.LeaseAgentJobs(ag.ID)
 	if len(leased) != 1 || string(leased[0].PayloadJSON) != `{"key":"secret"}` {
 		t.Fatalf("agent job roundtrip failed after encryption toggle: %+v", leased)
+	}
+
+	// AlertChannelConfig and SSOProviderConfig secrets must be sealed at rest and survive mode toggles
+	if err := repo.SaveAlertConfig(super, &AlertChannelConfig{
+		TenantID:         ten.ID,
+		TicketHMACKey:    "ALERT_HMAC_SECRET",
+		M365ClientSecret: "ALERT_M365_SECRET",
+	}); err != nil {
+		t.Fatalf("SaveAlertConfig: %v", err)
+	}
+	if err := repo.SaveSSOConfig(super, &SSOProviderConfig{
+		EntraEnabled:      true,
+		EntraClientSecret: "SSO_ENTRA_SECRET",
+	}); err != nil {
+		t.Fatalf("SaveSSOConfig: %v", err)
+	}
+	rawState, err := json.Marshal(repo.state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"ALERT_HMAC_SECRET", "ALERT_M365_SECRET", "SSO_ENTRA_SECRET"} {
+		if strings.Contains(string(rawState), secret) {
+			t.Fatalf("secret %q stored in plaintext in persisted state", secret)
+		}
+	}
+
+	if _, err := repo.SetDatabaseEncryptionMode(super, false); err != nil {
+		t.Fatalf("disable encryption for alert/sso failed: %v", err)
+	}
+	if _, err := repo.SetDatabaseEncryptionMode(super, true); err != nil {
+		t.Fatalf("re-enable encryption for alert/sso failed: %v", err)
+	}
+	gotAlert := repo.GetAlertConfig(super, ten.ID)
+	if gotAlert.TicketHMACKey != "ALERT_HMAC_SECRET" || gotAlert.M365ClientSecret != "ALERT_M365_SECRET" {
+		t.Fatalf("alert secrets roundtrip failed: %+v", gotAlert)
+	}
+	gotSSO := repo.GetSSOConfig()
+	if gotSSO.EntraClientSecret != "SSO_ENTRA_SECRET" {
+		t.Fatalf("SSO secret roundtrip failed: %q", gotSSO.EntraClientSecret)
 	}
 }

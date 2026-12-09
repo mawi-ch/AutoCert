@@ -232,11 +232,13 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	type cleanupTask struct{ rec, val string }
 	var cleanups []cleanupTask
 	defer func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cleanupCancel()
 		for _, c := range cleanups {
-			_ = solver.CleanUpTXT(context.Background(), c.rec, c.val)
+			_ = solver.CleanUpTXT(cleanupCtx, c.rec, c.val)
 		}
 		if len(cleanups) > 0 {
-			step(ctx, subject, "cleanup", map[string]string{"count": fmt.Sprint(len(cleanups))})
+			step(cleanupCtx, subject, "cleanup", map[string]string{"count": fmt.Sprint(len(cleanups))})
 		}
 	}()
 

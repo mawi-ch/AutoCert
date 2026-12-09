@@ -164,6 +164,7 @@ var de = map[string]string{
 	"msg.pki.cert_pem_invalid":                  "kein gültiger Zertifikats-PEM-Block",
 	"msg.pki.pfx_password_short":                "das PFX-Schutzpasswort muss mindestens 6 Zeichen lang sein",
 	"msg.pki.key_cert_mismatch":                 "der hochgeladene Private Key passt kryptografisch NICHT zum Zertifikat",
+	"msg.pki.external_subca_required":           "nur eine externe CSR Sub-CA kann auf diese Weise aktiviert werden",
 	"msg.pki.windows_sid_invalid":               "ungültige Windows SID (erwartet S-1-...)",
 	"msg.deploy.no_cert_assigned":               "dem Zielsystem ist noch kein Zertifikat zugewiesen",
 	"msg.deploy.agent_required":                 "execution_mode erfordert eine zugewiesene agent_id",

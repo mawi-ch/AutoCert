@@ -61,6 +61,7 @@ func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 		if prev.PasswordHash != u.PasswordHash || prev.GlobalRole != u.GlobalRole ||
 			prev.TenantRole != u.TenantRole || prev.TenantID != u.TenantID ||
 			prev.Disabled != u.Disabled || prev.TOTPEnabled != u.TOTPEnabled ||
+			(prev.EntraOID != "" && prev.EntraOID != u.EntraOID) ||
 			!sealedBlobEqual(prev.TOTPSecretSealed, u.TOTPSecretSealed) ||
 			!slices.Equal(prev.RecoveryCodeHashes, u.RecoveryCodeHashes) {
 			u.TokenVersion++
@@ -109,6 +110,22 @@ func (r *Repository) FindUserByUsername(username string) (*User, error) {
 	defer r.mu.RUnlock()
 	for _, u := range r.state.Users {
 		if strings.EqualFold(u.Username, username) {
+			cp := *u
+			return &cp, nil
+		}
+	}
+	return nil, i18n.New("msg.store.user_not_found")
+}
+
+func (r *Repository) FindUserByEntraOID(oid string) (*User, error) {
+	oid = strings.TrimSpace(oid)
+	if oid == "" {
+		return nil, i18n.New("msg.store.user_not_found")
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, u := range r.state.Users {
+		if u.EntraOID != "" && strings.EqualFold(u.EntraOID, oid) {
 			cp := *u
 			return &cp, nil
 		}

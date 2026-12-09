@@ -178,6 +178,8 @@ func (p *Platform) handleGetAlertConfig(w http.ResponseWriter, _ *http.Request, 
 	if masked.M365ClientSecret != "" {
 		masked.M365ClientSecret = secretMask
 	}
+	masked.TicketHMACKeySealed = nil
+	masked.M365ClientSecretSealed = nil
 	writeJSON(w, http.StatusOK, masked)
 }
 

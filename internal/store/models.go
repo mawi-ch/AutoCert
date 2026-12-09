@@ -26,6 +26,7 @@ type User struct {
 	Username         string             `json:"username"`
 	Email            string             `json:"email"`
 	AuthSource       string             `json:"auth_source"` // local, ad_ldaps, entra_oidc
+	EntraOID         string             `json:"entra_oid,omitempty"`
 	PasswordHash     string             `json:"password_hash,omitempty"`
 	TOTPSecretSealed *crypto.SealedBlob `json:"totp_secret_sealed,omitempty"`
 	TOTPEnabled      bool               `json:"totp_enabled"`
@@ -270,37 +271,40 @@ type Incident struct {
 }
 
 type AlertChannelConfig struct {
-	TenantID         string    `json:"tenant_id"`
-	TeamsWebhookURL  string    `json:"teams_webhook_url"`
-	TicketHookURL    string    `json:"ticket_hook_url"`
-	TicketHMACKey    string    `json:"ticket_hmac_key,omitempty"`
-	SMTPHostPort     string    `json:"smtp_host_port"`
-	SMTPFrom         string    `json:"smtp_from"`
-	SMTPTo           []string  `json:"smtp_to"`
-	M365Enabled      bool      `json:"m365_enabled"`
-	M365TenantID     string    `json:"m365_tenant_id"`
-	M365ClientID     string    `json:"m365_client_id"`
-	M365ClientSecret string    `json:"m365_client_secret,omitempty"`
-	M365SenderUPN    string    `json:"m365_sender_upn"`
-	M365Recipients   []string  `json:"m365_recipients"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	TenantID               string             `json:"tenant_id"`
+	TeamsWebhookURL        string             `json:"teams_webhook_url"`
+	TicketHookURL          string             `json:"ticket_hook_url"`
+	TicketHMACKey          string             `json:"ticket_hmac_key,omitempty"`
+	TicketHMACKeySealed    *crypto.SealedBlob `json:"ticket_hmac_key_sealed,omitempty"`
+	SMTPHostPort           string             `json:"smtp_host_port"`
+	SMTPFrom               string             `json:"smtp_from"`
+	SMTPTo                 []string           `json:"smtp_to"`
+	M365Enabled            bool               `json:"m365_enabled"`
+	M365TenantID           string             `json:"m365_tenant_id"`
+	M365ClientID           string             `json:"m365_client_id"`
+	M365ClientSecret       string             `json:"m365_client_secret,omitempty"`
+	M365ClientSecretSealed *crypto.SealedBlob `json:"m365_client_secret_sealed,omitempty"`
+	M365SenderUPN          string             `json:"m365_sender_upn"`
+	M365Recipients         []string           `json:"m365_recipients"`
+	UpdatedAt              time.Time          `json:"updated_at"`
 }
 
 type SSOProviderConfig struct {
-	ADEnabled          bool      `json:"ad_enabled"`
-	ADLDAPSHostPort    string    `json:"ad_ldaps_host_port"`
-	ADDomainSuffix     string    `json:"ad_domain_suffix"`
-	ADInsecureSkipTLS  bool      `json:"ad_insecure_skip_tls"`
-	ADDefaultTenantID  string    `json:"ad_default_tenant_id"`
-	ADDefaultRole      string    `json:"ad_default_role"`
-	EntraEnabled       bool      `json:"entra_enabled"`
-	EntraTenantID      string    `json:"entra_tenant_id"`
-	EntraClientID      string    `json:"entra_client_id"`
-	EntraClientSecret  string    `json:"entra_client_secret,omitempty"`
-	EntraRedirectURL   string    `json:"entra_redirect_url"`
-	EntraDefaultTenant string    `json:"entra_default_tenant_id"`
-	EntraDefaultRole   string    `json:"entra_default_role"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ADEnabled               bool               `json:"ad_enabled"`
+	ADLDAPSHostPort         string             `json:"ad_ldaps_host_port"`
+	ADDomainSuffix          string             `json:"ad_domain_suffix"`
+	ADInsecureSkipTLS       bool               `json:"ad_insecure_skip_tls"`
+	ADDefaultTenantID       string             `json:"ad_default_tenant_id"`
+	ADDefaultRole           string             `json:"ad_default_role"`
+	EntraEnabled            bool               `json:"entra_enabled"`
+	EntraTenantID           string             `json:"entra_tenant_id"`
+	EntraClientID           string             `json:"entra_client_id"`
+	EntraClientSecret       string             `json:"entra_client_secret,omitempty"`
+	EntraClientSecretSealed *crypto.SealedBlob `json:"entra_client_secret_sealed,omitempty"`
+	EntraRedirectURL        string             `json:"entra_redirect_url"`
+	EntraDefaultTenant      string             `json:"entra_default_tenant_id"`
+	EntraDefaultRole        string             `json:"entra_default_role"`
+	UpdatedAt               time.Time          `json:"updated_at"`
 }
 
 type ADEnrollmentConfig struct {

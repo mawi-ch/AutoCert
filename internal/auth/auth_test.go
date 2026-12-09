@@ -61,4 +61,16 @@ func TestTOTPRFC6238AndBruteforceAndIPAllowlist(t *testing.T) {
 	if claims.HasPermission("tenant-a", PermManageUsers) {
 		t.Fatal("PKIOperator darf keine Benutzer verwalten")
 	}
+
+	// Verify RecordSuccess does not clear the IP-wide spray counter
+	sprayGuard := NewBruteforceGuard(2, 15) // IP limit = maxAttempts*3 = 6
+	for i := 0; i < 6; i++ {
+		sprayGuard.RecordFailure("198.51.100.10", "victim"+string(rune('a'+i)))
+		if i == 3 {
+			sprayGuard.RecordSuccess("198.51.100.10", "attacker-own-account")
+		}
+	}
+	if !sprayGuard.IsBlocked("198.51.100.10", "fresh-victim") {
+		t.Fatal("expected IP-wide password-spraying lock to persist across valid login for another account")
+	}
 }

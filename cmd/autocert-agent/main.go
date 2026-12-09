@@ -14,6 +14,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -27,6 +28,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/modules"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/updater"
@@ -240,22 +242,24 @@ func pollAndExecuteJobs(
 				msg = "no Ed25519 release public key configured"
 			} else {
 				var m updater.ReleaseManifest
-				_ = json.Unmarshal(job.PayloadJSON, &m)
-				pubBytes, _ := hex.DecodeString(releasePubHex)
-				binResp, dErr := client.Get(m.DownloadURL)
-				if dErr != nil {
+				pubBytes, hErr := hex.DecodeString(strings.TrimSpace(releasePubHex))
+				if uErr := json.Unmarshal(job.PayloadJSON, &m); uErr != nil {
+					ok = false
+					msg = fmt.Sprintf("invalid update manifest: %v", uErr)
+				} else if hErr != nil || len(pubBytes) != ed25519.PublicKeySize {
+					ok = false
+					msg = "invalid Ed25519 release public key"
+				} else if newBin, dErr := downloadAgentUpdateBinary(ctx, client, baseURL, m.DownloadURL); dErr != nil {
 					ok = false
 					msg = dErr.Error()
+				} else if execPath, eErr := os.Executable(); eErr != nil {
+					ok = false
+					msg = fmt.Sprintf("cannot determine executable path: %v", eErr)
+				} else if uErr := updater.ApplySignedAgentUpdateChecked(ed25519.PublicKey(pubBytes), AgentVersion, runtime.GOOS+"/"+runtime.GOARCH, m, newBin, execPath); uErr != nil {
+					ok = false
+					msg = uErr.Error()
 				} else {
-					newBin, _ := io.ReadAll(io.LimitReader(binResp.Body, 64*1024*1024))
-					binResp.Body.Close()
-					execPath, _ := os.Executable()
-					if uErr := updater.ApplySignedAgentUpdate(ed25519.PublicKey(pubBytes), m, newBin, execPath); uErr != nil {
-						ok = false
-						msg = uErr.Error()
-					} else {
-						msg = "signed agent update installed: " + m.Version
-					}
+					msg = "signed agent update installed: " + m.Version
 				}
 			}
 		}
@@ -287,7 +291,54 @@ func handleServiceCommand(action string) error {
 	case "status":
 		return winsvc.Status(windowsServiceName)
 	}
-	return fmt.Errorf("unbekannter --service Befehl %q (erlaubt: install, uninstall, status)", action)
+	return fmt.Errorf("unknown --service command %q (allowed: install, uninstall, status)", action)
+}
+
+func downloadAgentUpdateBinary(ctx context.Context, agentClient *http.Client, baseURL, rawURL string) ([]byte, error) {
+	dlURL, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || dlURL.Scheme != "https" || dlURL.Host == "" {
+		return nil, fmt.Errorf("invalid agent update download URL %q (https required)", rawURL)
+	}
+	srvURL, _ := url.Parse(baseURL)
+	var dlClient *http.Client
+	if srvURL != nil && dlURL.Scheme == srvURL.Scheme && strings.EqualFold(dlURL.Host, srvURL.Host) {
+		dlClient = &http.Client{
+			Transport:     agentClient.Transport,
+			Timeout:       60 * time.Second,
+			CheckRedirect: netguard.NoRedirects,
+		}
+	} else {
+		// Never present the agent's mTLS client certificate to third-party hosts (e.g. GitHub/CDN).
+		dlClient = &http.Client{
+			Timeout: 60 * time.Second,
+			Transport: &http.Transport{
+				DialContext:     netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+			},
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 5 {
+					return fmt.Errorf("too many redirects downloading agent update")
+				}
+				if req.URL.Scheme != "https" {
+					return fmt.Errorf("redirect to non-https URL rejected")
+				}
+				return nil
+			},
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dlURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := dlClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("agent update download failed: HTTP %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 64*1024*1024))
 }
 
 // serviceArgs takes over all set flags except --service; file paths become absolute.

@@ -2,7 +2,15 @@ package store
 
 import (
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/crypto"
 )
+
+func (r *Repository) globalSettingsDEK() (*crypto.SealedBlob, error) {
+	key := r.vault.DeriveSubkey("autocert-session-signing-key-v1")
+	defer crypto.ZeroBytes(key)
+	return r.vault.WrapTenantDEK("global-users", key)
+}
 
 func (r *Repository) GetSSOConfig() *SSOProviderConfig {
 	r.mu.RLock()
@@ -11,6 +19,14 @@ func (r *Repository) GetSSOConfig() *SSOProviderConfig {
 		return &SSOProviderConfig{ADDefaultRole: "TenantAuditor", EntraDefaultRole: "TenantAuditor"}
 	}
 	cp := *r.state.SSOConfig
+	if r.vault != nil && cp.EntraClientSecretSealed != nil {
+		if gDEK, err := r.globalSettingsDEK(); err == nil {
+			if plain, oErr := r.vault.OpenTenantSecret("global-users", gDEK, "sso_entra_secret", "global", cp.EntraClientSecretSealed); oErr == nil {
+				cp.EntraClientSecret = string(plain)
+			}
+		}
+	}
+	cp.EntraClientSecretSealed = nil
 	return &cp
 }
 
@@ -22,6 +38,22 @@ func (r *Repository) SaveSSOConfig(scope AccessScope, cfg *SSOProviderConfig) er
 	defer r.mu.Unlock()
 	cfg.UpdatedAt = time.Now().UTC()
 	cp := *cfg
+	if r.vault != nil {
+		if cp.EntraClientSecret != "" {
+			gDEK, err := r.globalSettingsDEK()
+			if err != nil {
+				return err
+			}
+			blob, err := r.vault.SealTenantSecret("global-users", gDEK, "sso_entra_secret", "global", []byte(cp.EntraClientSecret))
+			if err != nil {
+				return err
+			}
+			cp.EntraClientSecretSealed = blob
+			cp.EntraClientSecret = ""
+		} else {
+			cp.EntraClientSecretSealed = nil
+		}
+	}
 	r.state.SSOConfig = &cp
 	return r.persistLocked()
 }

@@ -454,7 +454,7 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		AllowedCIDRs       []string `json:"allowed_cidrs"`
 		AllowPreauthorized bool     `json:"allow_preauthorized"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}

@@ -1,15 +1,19 @@
 package api
 
 import (
+	"crypto/subtle"
 	"crypto/tls"
 	"encoding/json"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
+
+const ssoStateCookieName = "autocert_sso_state"
 
 // --- Single sign-on (AD LDAPS & Entra ID) ---
 
@@ -28,6 +32,19 @@ func (p *Platform) handleEntraLoginURL(w http.ResponseWriter, r *http.Request) {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
+	if parsed, pErr := url.Parse(u); pErr == nil {
+		if state := parsed.Query().Get("state"); state != "" {
+			http.SetCookie(w, &http.Cookie{
+				Name:     ssoStateCookieName,
+				Value:    state,
+				Path:     "/api/v1/auth/entra/callback",
+				HttpOnly: true,
+				Secure:   true,
+				SameSite: http.SameSiteLaxMode,
+				MaxAge:   600,
+			})
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"auth_url": u})
 }
 
@@ -36,7 +53,24 @@ func (p *Platform) handleEntraLoginURL(w http.ResponseWriter, r *http.Request) {
 func (p *Platform) handleEntraCallback(w http.ResponseWriter, r *http.Request) {
 	ip := auth.ExtractRemoteIP(r).String()
 	q := r.URL.Query()
-	code, user, err := p.Auth.EntraCallback(r.Context(), p.Repo.GetSSOConfig(), q.Get("state"), q.Get("code"))
+	state := q.Get("state")
+	cookie, cErr := r.Cookie(ssoStateCookieName)
+	http.SetCookie(w, &http.Cookie{
+		Name:     ssoStateCookieName,
+		Value:    "",
+		Path:     "/api/v1/auth/entra/callback",
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+	})
+	if cErr != nil || cookie.Value == "" || state == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(state)) != 1 {
+		p.Audit.Record("", "", ip, "auth.login_failed", "user", "", map[string]string{"source": "entra", "reason": "state_cookie_mismatch"})
+		p.Repo.SyncAudit()
+		http.Redirect(w, r, "/#/sso/error", http.StatusFound)
+		return
+	}
+	code, user, err := p.Auth.EntraCallback(r.Context(), p.Repo.GetSSOConfig(), state, q.Get("code"))
 	if err != nil {
 		p.Audit.Record("", user, ip, "auth.login_failed", "user", user, map[string]string{"source": "entra", "reason": err.Error()})
 		p.Repo.SyncAudit()
@@ -74,6 +108,7 @@ func (p *Platform) handleGetSSOConfig(w http.ResponseWriter, r *http.Request, cl
 	if masked.EntraClientSecret != "" {
 		masked.EntraClientSecret = "••••••••"
 	}
+	masked.EntraClientSecretSealed = nil
 	writeJSON(w, http.StatusOK, masked)
 }
 

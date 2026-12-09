@@ -154,6 +154,22 @@ func (r *Repository) GetAlertConfig(scope AccessScope, tenantID string) *AlertCh
 	if cp.SMTPTo == nil {
 		cp.SMTPTo = []string{}
 	}
+	if r.vault != nil {
+		if t, ok := r.state.Tenants[tenantID]; ok {
+			if cp.TicketHMACKeySealed != nil {
+				if plain, err := r.vault.OpenTenantSecret(tenantID, t.WrappedDEK, "alert_hmac", tenantID, cp.TicketHMACKeySealed); err == nil {
+					cp.TicketHMACKey = string(plain)
+				}
+			}
+			if cp.M365ClientSecretSealed != nil {
+				if plain, err := r.vault.OpenTenantSecret(tenantID, t.WrappedDEK, "alert_m365", tenantID, cp.M365ClientSecretSealed); err == nil {
+					cp.M365ClientSecret = string(plain)
+				}
+			}
+		}
+	}
+	cp.TicketHMACKeySealed = nil
+	cp.M365ClientSecretSealed = nil
 	return &cp
 }
 
@@ -167,6 +183,30 @@ func (r *Repository) SaveAlertConfig(scope AccessScope, cfg *AlertChannelConfig)
 	cp := *cfg
 	if cp.SMTPTo == nil {
 		cp.SMTPTo = []string{}
+	}
+	if r.vault != nil {
+		if t, ok := r.state.Tenants[cfg.TenantID]; ok {
+			if cp.TicketHMACKey != "" {
+				blob, err := r.vault.SealTenantSecret(cfg.TenantID, t.WrappedDEK, "alert_hmac", cfg.TenantID, []byte(cp.TicketHMACKey))
+				if err != nil {
+					return err
+				}
+				cp.TicketHMACKeySealed = blob
+				cp.TicketHMACKey = ""
+			} else {
+				cp.TicketHMACKeySealed = nil
+			}
+			if cp.M365ClientSecret != "" {
+				blob, err := r.vault.SealTenantSecret(cfg.TenantID, t.WrappedDEK, "alert_m365", cfg.TenantID, []byte(cp.M365ClientSecret))
+				if err != nil {
+					return err
+				}
+				cp.M365ClientSecretSealed = blob
+				cp.M365ClientSecret = ""
+			} else {
+				cp.M365ClientSecretSealed = nil
+			}
+		}
 	}
 	r.state.AlertConfigs[cfg.TenantID] = &cp
 	return r.persistLocked()

@@ -150,11 +150,11 @@ func (g *BruteforceGuard) RecordFailure(sourceIP, username string) (locked bool)
 	return locked
 }
 
-// RecordSuccess resets the failure counter after a successful MFA sign-in.
+// RecordSuccess resets the per-user and user+IP failure counters after a successful sign-in.
+// The IP-wide spray counter is intentionally preserved so attackers cannot reset it with one valid account.
 func (g *BruteforceGuard) RecordSuccess(sourceIP, username string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	delete(g.buckets, "ip:"+sourceIP)
 	if username != "" {
 		u := strings.ToLower(username)
 		delete(g.buckets, "usr:"+u)

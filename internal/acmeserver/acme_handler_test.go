@@ -7,6 +7,7 @@ import (
 	"crypto/elliptic"
 	"crypto/hmac"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -365,4 +366,87 @@ func TestACMEServerFlows(t *testing.T) {
 			t.Fatalf("Konto ohne EAB bestellt nach Abschalten weiter: %d", code)
 		}
 	})
+}
+
+func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	tenant, err := repo.CreateTenant(super, "alpha", "Alpha AG", "pki@alpha.ch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts0 := store.AccessScope{TenantID: tenant.ID, Actor: "admin"}
+	engine := pki.NewEngine(repo, vault, "http://crl.alpha.intern:8080")
+	root, err := engine.CreateRootCA(ts0, tenant.ID, "alpha-root", "Alpha Root", "Alpha AG", "ECDSA-P256", "RootOfflinePass#2026!", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subA, err := engine.CreateIssuingSubCAFromRoot(ts0, tenant.ID, root.ID, "RootOfflinePass#2026!", "alpha-subca", "Alpha Sub A", "Alpha AG", "ECDSA-P256", 5, []string{"alpha.intern"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	subA.ACMEOpenAccess = &store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"127.0.0.0/8", "::1/128"}}
+	if err := repo.SaveCA(ts0, subA); err != nil {
+		t.Fatal(err)
+	}
+
+	s := NewServer("", repo, vault, engine, audit.NewLogger("", "cef"))
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	s.baseURL = ts.URL
+
+	c := newClient(t, ts, "alpha-subca")
+	if code := c.register(nil); code != http.StatusCreated {
+		t.Fatalf("register: %d %s", code, c.last)
+	}
+	s.lookupTXT = func(_ context.Context, _ string) ([]string, error) { return []string{}, nil }
+	s.fetchHTTP01 = func(_ context.Context, _, _ string) (string, error) { return "", nil }
+
+	// Configure HTTP-01 expectation on challenge directly via valid token check
+	thumbJSON, _ := json.Marshal(c.jwk())
+	_, thumb, _ := parseJWK(thumbJSON)
+	code, ord := c.order("weak.alpha.intern")
+	if code != http.StatusCreated {
+		t.Fatalf("order: %d", code)
+	}
+	_, az := c.post(ord["authorizations"].([]any)[0].(string), nil)
+	ch := az["challenges"].([]any)[0].(map[string]any)
+	s.fetchHTTP01 = func(_ context.Context, _, tok string) (string, error) {
+		return tok + "." + thumb, nil
+	}
+	if code, res := c.post(ch["url"].(string), map[string]any{}); code != http.StatusOK || res["status"] != "valid" {
+		t.Fatalf("challenge: %d %v", code, res)
+	}
+
+	// Weak 1024-bit RSA CSR must be rejected (and order must remain ready, not stuck in "processing")
+	weakKey, _ := rsa.GenerateKey(rand.Reader, 1024)
+	weakCSR, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject:  pkix.Name{CommonName: "weak.alpha.intern"},
+		DNSNames: []string{"weak.alpha.intern"},
+	}, weakKey)
+	if code, _ := c.post(ord["finalize"].(string), map[string]string{"csr": b64.EncodeToString(weakCSR)}); code != http.StatusForbidden {
+		t.Fatalf("expected 403 for 1024-bit RSA CSR, got %d (%s)", code, c.last)
+	}
+
+	// Valid CSR finalizes cleanly, second finalize returns 403 orderNotReady
+	if code, fo := c.finalize(ord, "weak.alpha.intern"); code != http.StatusOK || fo["status"] != "valid" {
+		t.Fatalf("valid finalize after weak CSR failed: %d %v", code, fo)
+	}
+	if code, _ := c.finalize(ord, "weak.alpha.intern"); code != http.StatusForbidden {
+		t.Fatalf("expected second finalize on valid order to be rejected with 403, got %d", code)
+	}
+
+	// Nonce cap enforcement
+	for i := 0; i < maxACMENonces+50; i++ {
+		_ = s.issueNonce()
+	}
+	s.mu.Lock()
+	nLen := len(s.nonces)
+	s.mu.Unlock()
+	if nLen > maxACMENonces {
+		t.Fatalf("nonce map exceeded cap %d: got %d", maxACMENonces, nLen)
+	}
 }

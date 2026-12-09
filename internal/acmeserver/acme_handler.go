@@ -3,8 +3,11 @@ package acmeserver
 import (
 	"context"
 	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -24,6 +27,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -44,12 +48,15 @@ type Server struct {
 	lookupTXT func(ctx context.Context, name string) ([]string, error)
 	now       func() time.Time
 
-	mu       sync.Mutex
-	nonces   map[string]time.Time
-	accounts map[string]*acmeAccountSession
-	orders   map[string]*acmeOrderSession
-	authzs   map[string]*acmeAuthz
+	mu             sync.Mutex
+	nonces         map[string]time.Time
+	nonceLastSweep time.Time
+	accounts       map[string]*acmeAccountSession
+	orders         map[string]*acmeOrderSession
+	authzs         map[string]*acmeAuthz
 }
+
+const maxACMENonces = 20000
 
 // acmeAccountSession is an account with a parsed key; persisted as store.ACMEServerAccount,
 // s.accounts is only the cache.
@@ -232,7 +239,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		s.handleResource(w, r, src, action, id)
 	default:
-		writeACMEError(w, http.StatusNotFound, "malformed", "unbekannte ACME-Ressource")
+		writeACMEError(w, http.StatusNotFound, "malformed", "unknown ACME resource")
 	}
 }
 
@@ -605,8 +612,13 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 	order.Status = "ready"
 }
 
-// http01Client follows redirects only to http/https on port 80/443, at most 10 (RFC 8555 §8.3).
+// http01Client follows redirects only to http/https on port 80/443, at most 10 (RFC 8555 §8.3),
+// and blocks loopback/link-local/private targets via netguard to prevent SSRF.
 var http01Client = &http.Client{
+	Timeout: 10 * time.Second,
+	Transport: &http.Transport{
+		DialContext: netguard.Dialer(5*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+	},
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
 			return errors.New("too many redirects")
@@ -643,20 +655,32 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	}
 	s.mu.Lock()
 	status := order.Status
+	if status == "ready" {
+		order.Status = "processing"
+	}
 	s.mu.Unlock()
 	if status != "ready" {
 		writeACMEError(w, http.StatusForbidden, "orderNotReady", "order is not ready (status "+status+")")
 		return
 	}
+	revertOrder := func() {
+		s.mu.Lock()
+		if order.Status == "processing" {
+			order.Status = "ready"
+		}
+		s.mu.Unlock()
+	}
 	var body struct {
 		CSR string `json:"csr"`
 	}
 	if err := json.Unmarshal(req.payload, &body); err != nil || body.CSR == "" {
+		revertOrder()
 		writeACMEError(w, http.StatusBadRequest, "badCSR", "CSR missing")
 		return
 	}
 	csrDER, err := base64.RawURLEncoding.DecodeString(body.CSR)
 	if err != nil {
+		revertOrder()
 		writeACMEError(w, http.StatusBadRequest, "badCSR", "invalid base64url CSR")
 		return
 	}
@@ -665,10 +689,17 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 		err = csr.CheckSignature()
 	}
 	if err != nil {
+		revertOrder()
 		writeACMEError(w, http.StatusBadRequest, "badCSR", err.Error())
 		return
 	}
+	if msg := checkCSRKeyStrength(csr); msg != "" {
+		revertOrder()
+		writeACMEError(w, http.StatusForbidden, "badCSR", msg)
+		return
+	}
 	if msg := csrMatchesOrder(csr, order.Identifiers); msg != "" {
+		revertOrder()
 		writeACMEError(w, http.StatusForbidden, "badCSR", msg)
 		return
 	}
@@ -679,11 +710,13 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 		proxyFn := s.publicProxyFn
 		s.mu.Unlock()
 		if proxyFn == nil {
+			revertOrder()
 			writeACMEError(w, http.StatusServiceUnavailable, "serverInternal", "public ACME proxy handler not configured")
 			return
 		}
 		c, pErr := proxyFn(r.Context(), req.acc.TenantID, src.id, csr)
 		if pErr != nil {
+			revertOrder()
 			writeACMEError(w, http.StatusBadGateway, "serverInternal", pErr.Error())
 			return
 		}
@@ -691,6 +724,7 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	} else {
 		issued, err := s.pki.SignACMECSR(req.acc.TenantID, src.id, csr, 90)
 		if err != nil {
+			revertOrder()
 			writeACMEError(w, http.StatusInternalServerError, "serverInternal", err.Error())
 			return
 		}
@@ -708,6 +742,24 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	})
 	w.Header().Set("Location", s.base(src.slug)+"/order/"+order.ID)
 	writeJSON(w, http.StatusOK, out)
+}
+
+func checkCSRKeyStrength(csr *x509.CertificateRequest) string {
+	switch k := csr.PublicKey.(type) {
+	case *rsa.PublicKey:
+		if k.N.BitLen() < 2048 {
+			return "RSA CSR key must be at least 2048 bits"
+		}
+	case *ecdsa.PublicKey:
+		if k.Curve.Params().BitSize < 256 {
+			return "ECDSA CSR key must be at least 256 bits"
+		}
+	case ed25519.PublicKey:
+		return ""
+	default:
+		return "unsupported CSR public key algorithm"
+	}
+	return ""
 }
 
 // csrMatchesOrder requires the CSR to contain exactly the names of the order (RFC 8555 §7.4) and nothing else.
@@ -876,10 +928,21 @@ func (s *Server) issueNonce() string {
 	n := base64.RawURLEncoding.EncodeToString(b)
 	now := s.now()
 	s.mu.Lock()
-	if len(s.nonces) >= 10000 {
+	if len(s.nonces) >= 10000 && now.Sub(s.nonceLastSweep) >= 10*time.Second {
+		s.nonceLastSweep = now
 		for k, exp := range s.nonces {
 			if now.After(exp) {
 				delete(s.nonces, k)
+			}
+		}
+	}
+	if len(s.nonces) >= maxACMENonces {
+		evicted := 0
+		for k := range s.nonces {
+			delete(s.nonces, k)
+			evicted++
+			if evicted >= 1024 {
+				break
 			}
 		}
 	}

@@ -371,3 +371,29 @@ func TestMFAReSetupBlockedAndTokenVersionBumped(t *testing.T) {
 		t.Fatalf("expected 409 on /mfa/enable when already enabled, got %d (%s)", code, body)
 	}
 }
+
+func TestAlertAndSSOEndpointsMaskSecrets(t *testing.T) {
+	e := newRBACEnv(t)
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	if err := e.plat.Repo.SaveAlertConfig(super, &store.AlertChannelConfig{
+		TenantID:         e.tenant.ID,
+		TicketHMACKey:    "RAW_HMAC_TEST",
+		M365ClientSecret: "RAW_M365_TEST",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.plat.Repo.SaveSSOConfig(super, &store.SSOProviderConfig{
+		EntraEnabled:      true,
+		EntraClientSecret: "RAW_ENTRA_TEST",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := e.do("super", "GET", "/api/v1/monitoring/alerts/config", nil); code != 200 ||
+		strings.Contains(body, "RAW_HMAC_TEST") || strings.Contains(body, "RAW_M365_TEST") || strings.Contains(body, "_sealed") {
+		t.Fatalf("alert config leaked secret or sealed blob: %d %s", code, body)
+	}
+	if code, body := e.do("super", "GET", "/api/v1/auth/sso/config", nil); code != 200 ||
+		strings.Contains(body, "RAW_ENTRA_TEST") || strings.Contains(body, "_sealed") {
+		t.Fatalf("sso config leaked secret or sealed blob: %d %s", code, body)
+	}
+}

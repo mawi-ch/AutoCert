@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -61,9 +62,13 @@ func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Ha
 				csv = s.CRLIPAllowlistCSV
 			}
 			if strings.TrimSpace(csv) != "" {
-				if parsed, err := config.ParseCIDRList(csv); err == nil {
-					nets = parsed
+				parsed, err := config.ParseCIDRList(csv)
+				if err != nil {
+					log.Printf("[ACL] invalid IP allowlist for listener %s (fail-closed): %v", listenerKey, err)
+					http.Error(w, "access denied by invalid IP allowlist", http.StatusForbidden)
+					return
 				}
+				nets = parsed
 			}
 		}
 		if len(nets) == 0 && listenerKey == "admin" {

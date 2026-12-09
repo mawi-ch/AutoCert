@@ -50,7 +50,12 @@ type Service struct {
 	genMu     sync.Mutex // serializes signing (no "thundering herd" with an empty cache)
 	cacheMu   sync.Mutex
 	crlCache  map[string]*cachedCRL  // key: CA ID
-	ocspCache map[string]*cachedOCSP // key: CA ID + "|" + SHA-256(request)
+	ocspCache map[string]*cachedOCSP // key: CA ID + "|" + canonical request hash
+
+	nonceMu          sync.Mutex
+	nonceWindowStart time.Time
+	nonceWindowCount int
+	ocspSem          chan struct{}
 }
 
 type cachedCRL struct {
@@ -66,9 +71,12 @@ type cachedOCSP struct {
 const (
 	// The public endpoints are unauthenticated; without a cache every request would trigger a signature with the
 	// CA key (CPU DoS). Revocations invalidate the cache immediately (RefreshCRL).
-	crlCacheTTL   = 10 * time.Minute
-	ocspCacheTTL  = 5 * time.Minute
-	ocspCacheSize = 4096
+	crlCacheTTL        = 10 * time.Minute
+	ocspCacheTTL       = 5 * time.Minute
+	ocspCacheSize      = 4096
+	maxOCSPBatch       = 10
+	maxOCSPNonceBytes  = 32
+	maxNonceOCSPPerSec = 20
 )
 
 func NewService(repo *store.Repository, pkiEngine *pki.Engine) *Service {
@@ -77,6 +85,7 @@ func NewService(repo *store.Repository, pkiEngine *pki.Engine) *Service {
 		pki:       pkiEngine,
 		crlCache:  make(map[string]*cachedCRL),
 		ocspCache: make(map[string]*cachedOCSP),
+		ocspSem:   make(chan struct{}, 4),
 	}
 }
 
@@ -279,6 +288,9 @@ type responseDataASN1 struct {
 	Extensions  []pkix.Extension `asn1:"optional,explicit,tag:1"`
 }
 
+// ocspTryLater: response status 3 (RFC 6960 §2.3) – server overloaded with nonce-signed requests.
+var ocspTryLater = []byte{0x30, 0x03, 0x0a, 0x01, 0x03}
+
 // ocspUnauthorized: response status 6 (RFC 6960 §2.3) – the request does not concern this CA.
 var ocspUnauthorized = []byte{0x30, 0x03, 0x0a, 0x01, 0x06}
 
@@ -313,41 +325,131 @@ type singleResponseASN1 struct {
 }
 
 // HandleOCSPRequest processes an incoming RFC 6960 DER OCSP request and signs the response.
-// Responses are cached briefly so unauthenticated requests do not trigger a signature with the
-// CA key every time; revocations discard the cache (RefreshCRL).
+// Requests without a nonce are cached by canonical cert-ID tuple; nonce requests (RFC 8954, 1–32 bytes)
+// bypass cache mutation and are rate-limited to mitigate unauthenticated CPU DoS.
 func (s *Service) HandleOCSPRequest(caSlug string, reqDER []byte) ([]byte, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256(reqDER)
-	key := ca.ID + "|" + hex.EncodeToString(sum[:])
-	s.cacheMu.Lock()
-	if c, ok := s.ocspCache[key]; ok && time.Since(c.at) < ocspCacheTTL {
-		der := c.der
-		s.cacheMu.Unlock()
-		return der, nil
+	var parsedReq ocspRequestASN1
+	if _, err := asn1.Unmarshal(reqDER, &parsedReq); err != nil || len(parsedReq.TBSRequest.RequestList) == 0 {
+		return nil, errors.New("invalid RFC 6960 OCSP request")
 	}
-	s.cacheMu.Unlock()
-
-	der, err := s.signOCSP(ca, reqDER)
+	if len(parsedReq.TBSRequest.RequestList) > maxOCSPBatch {
+		return nil, fmt.Errorf("OCSP batch size %d exceeds limit %d", len(parsedReq.TBSRequest.RequestList), maxOCSPBatch)
+	}
+	nonceExt, err := validateOCSPNonce(parsedReq.TBSRequest.Extensions)
 	if err != nil {
 		return nil, err
 	}
-	s.cacheMu.Lock()
-	if len(s.ocspCache) >= ocspCacheSize {
-		for k, c := range s.ocspCache {
-			if time.Since(c.at) >= ocspCacheTTL {
-				delete(s.ocspCache, k)
+
+	if nonceExt == nil {
+		key := ocspCacheKey(ca.ID, &parsedReq)
+		s.cacheMu.Lock()
+		if c, ok := s.ocspCache[key]; ok && time.Since(c.at) < ocspCacheTTL {
+			der := c.der
+			s.cacheMu.Unlock()
+			return der, nil
+		}
+		s.cacheMu.Unlock()
+
+		s.acquireOCSPSem()
+		der, err := s.signOCSP(ca, &parsedReq, nil)
+		s.releaseOCSPSem()
+		if err != nil {
+			return nil, err
+		}
+		s.cacheMu.Lock()
+		if len(s.ocspCache) >= ocspCacheSize {
+			for k, c := range s.ocspCache {
+				if time.Since(c.at) >= ocspCacheTTL {
+					delete(s.ocspCache, k)
+				}
+			}
+			if len(s.ocspCache) >= ocspCacheSize {
+				s.ocspCache = make(map[string]*cachedOCSP)
 			}
 		}
-		if len(s.ocspCache) >= ocspCacheSize {
-			s.ocspCache = make(map[string]*cachedOCSP)
+		s.ocspCache[key] = &cachedOCSP{der: der, at: time.Now()}
+		s.cacheMu.Unlock()
+		return der, nil
+	}
+
+	if !s.allowNonceOCSP() {
+		return ocspTryLater, nil
+	}
+	s.acquireOCSPSem()
+	defer s.releaseOCSPSem()
+	return s.signOCSP(ca, &parsedReq, nonceExt)
+}
+
+func validateOCSPNonce(exts []pkix.Extension) (*pkix.Extension, error) {
+	var found *pkix.Extension
+	for i := range exts {
+		if !exts[i].Id.Equal(oidOCSPNonce) {
+			continue
+		}
+		if found != nil {
+			return nil, errors.New("duplicate OCSP nonce extension")
+		}
+		nLen := len(exts[i].Value)
+		var inner []byte
+		if rest, err := asn1.Unmarshal(exts[i].Value, &inner); err == nil && len(rest) == 0 {
+			nLen = len(inner)
+		}
+		if nLen < 1 || nLen > maxOCSPNonceBytes {
+			return nil, fmt.Errorf("invalid OCSP nonce length %d (RFC 8954 requires 1..%d bytes)", nLen, maxOCSPNonceBytes)
+		}
+		cp := exts[i]
+		found = &cp
+	}
+	return found, nil
+}
+
+func ocspCacheKey(caID string, parsedReq *ocspRequestASN1) string {
+	h := sha256.New()
+	h.Write([]byte(caID))
+	for _, r := range parsedReq.TBSRequest.RequestList {
+		h.Write([]byte{0})
+		h.Write([]byte(r.ReqCert.HashAlgorithm.Algorithm.String()))
+		h.Write([]byte{0})
+		h.Write(r.ReqCert.IssuerNameHash)
+		h.Write([]byte{0})
+		h.Write(r.ReqCert.IssuerKeyHash)
+		h.Write([]byte{0})
+		if r.ReqCert.SerialNumber != nil {
+			h.Write(r.ReqCert.SerialNumber.Bytes())
 		}
 	}
-	s.ocspCache[key] = &cachedOCSP{der: der, at: time.Now()}
-	s.cacheMu.Unlock()
-	return der, nil
+	return caID + "|" + hex.EncodeToString(h.Sum(nil))
+}
+
+func (s *Service) allowNonceOCSP() bool {
+	now := time.Now()
+	s.nonceMu.Lock()
+	defer s.nonceMu.Unlock()
+	if s.nonceWindowStart.IsZero() || now.Sub(s.nonceWindowStart) >= time.Second {
+		s.nonceWindowStart = now
+		s.nonceWindowCount = 0
+	}
+	if s.nonceWindowCount >= maxNonceOCSPPerSec {
+		return false
+	}
+	s.nonceWindowCount++
+	return true
+}
+
+func (s *Service) acquireOCSPSem() {
+	if s.ocspSem != nil {
+		s.ocspSem <- struct{}{}
+	}
+}
+
+func (s *Service) releaseOCSPSem() {
+	if s.ocspSem != nil {
+		<-s.ocspSem
+	}
 }
 
 // ocspStatus: [0] IMPLICIT NULL = good, [1] IMPLICIT RevokedInfo = revoked, [2] IMPLICIT NULL = unknown.
@@ -375,15 +477,10 @@ func (s *Service) ocspStatus(caID string, serial *big.Int, now time.Time) asn1.R
 	return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: info}
 }
 
-func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byte, error) {
+func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspRequestASN1, nonceExt *pkix.Extension) ([]byte, error) {
 	signer, caCert, err := s.pki.OpenSubCASigner(ca)
 	if err != nil {
 		return nil, err
-	}
-
-	var parsedReq ocspRequestASN1
-	if _, err := asn1.Unmarshal(reqDER, &parsedReq); err != nil || len(parsedReq.TBSRequest.RequestList) == 0 {
-		return nil, errors.New("invalid RFC 6960 OCSP request")
 	}
 
 	now := time.Now().UTC()
@@ -402,11 +499,9 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byt
 		ProducedAt:  now,
 		Responses:   responses,
 	}
-	// Return the nonce unchanged (RFC 8954) so clients can detect replays.
-	for _, ext := range parsedReq.TBSRequest.Extensions {
-		if ext.Id.Equal(oidOCSPNonce) {
-			tbs.Extensions = []pkix.Extension{{Id: oidOCSPNonce, Value: ext.Value}}
-		}
+	// Return the validated nonce unchanged (RFC 8954) so clients can detect replays.
+	if nonceExt != nil {
+		tbs.Extensions = []pkix.Extension{{Id: oidOCSPNonce, Value: nonceExt.Value}}
 	}
 	tbsDER, err := asn1.Marshal(tbs)
 	if err != nil {

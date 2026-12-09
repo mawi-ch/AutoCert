@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -32,7 +33,7 @@ func (p *Platform) handleCreateRootCA(w http.ResponseWriter, r *http.Request, cl
 		RootPassphrase string `json:"root_passphrase"`
 		ValidityYears  int    `json:"validity_years"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
@@ -73,7 +74,7 @@ func (p *Platform) handleCreateSubCA(w http.ResponseWriter, r *http.Request, cla
 		PermittedDomains []string `json:"permitted_domains"`
 		CustomCRLURLs    []string `json:"custom_crl_urls"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
@@ -189,7 +190,7 @@ func (p *Platform) handleIssueInternalCert(w http.ResponseWriter, r *http.Reques
 		KeyAlgorithm    string   `json:"key_algorithm"`
 		ValidityDays    int      `json:"validity_days"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
@@ -238,7 +239,10 @@ func (p *Platform) handleRevokeCert(w http.ResponseWriter, r *http.Request, clai
 	var req struct {
 		Reason int `json:"reason"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4*1024)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+		return
+	}
 
 	cert, err := p.PKI.RevokeCertificate(scope, certID, req.Reason)
 	if err != nil {
