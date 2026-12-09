@@ -10,6 +10,7 @@ import { VaultCertificatesTab } from "./tabs/VaultCertificatesTab";
 import { VaultContext } from "./VaultContext";
 import { CertMetaForm } from "./CertMetaForm";
 import { CertRenewForm } from "./CertRenewForm";
+import { CertInspectPanel } from "./CertInspectPanel";
 import { secretInputProps } from "../../lib/noAutofill";
 
 export default function VaultAndCrlView(props: Props) {
@@ -187,6 +188,8 @@ export default function VaultAndCrlView(props: Props) {
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              <CertInspectPanel certId={selectedCert.id} />
 
               <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                 <div>
