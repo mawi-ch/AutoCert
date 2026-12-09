@@ -31,7 +31,7 @@ var (
 	idRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{2,40}\.[a-z0-9][a-z0-9-]{1,40}$`)
 	semverRe = regexp.MustCompile(`^\d{1,4}\.\d{1,4}\.\d{1,4}$`)
 	keyRe    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
-	headerRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	headerRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	// One segment of a json: extract path: key, index or key[selector=template].
 	pathSegRe = regexp.MustCompile(`^([^\[\]]*)(?:\[([A-Za-z0-9_-]{1,64})=(.*)\])?$`)
 	// Headers that the HTTP client sets itself or that affect the connection.
