@@ -150,3 +150,99 @@ func (r *Repository) DeleteTrustedModuleKey(scope AccessScope, id string) error 
 	delete(r.state.TrustedModuleKeys, id)
 	return r.persistLocked()
 }
+
+// ModuleCatalogURL returns the configured catalog address ("" = default).
+func (r *Repository) ModuleCatalogURL() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.state.ModuleCatalogURL
+}
+
+// SetModuleCatalogURL stores the catalog address ("" = default).
+func (r *Repository) SetModuleCatalogURL(scope AccessScope, u string) error {
+	if !scope.IsSuperAdmin {
+		return ErrTenantAccessDenied
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.state.ModuleCatalogURL = u
+	return r.persistLocked()
+}
+
+// LegacyTypeChange records a target or DNS provider that was switched from a removed built-in type to a module.
+type LegacyTypeChange struct {
+	TenantID string
+	Kind     string // target | dns_provider
+	ID       string
+	Name     string
+	From     string
+	To       string
+	// CredentialsError is set when renaming credential fields failed; the type is switched anyway.
+	CredentialsError string
+}
+
+// MigrateLegacyTypes switches targets and DNS providers of removed built-in types to module codes (startup only).
+// dnsRenames maps an old DNS provider code to credential field renames (old -> new); those credentials are opened
+// and sealed again with the tenant key.
+func (r *Repository) MigrateLegacyTypes(targets, dns map[string]string, dnsRenames map[string]map[string]string) ([]LegacyTypeChange, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []LegacyTypeChange
+	for _, t := range r.state.Targets {
+		if to, ok := targets[t.ConnectorType]; ok {
+			out = append(out, LegacyTypeChange{TenantID: t.TenantID, Kind: "target", ID: t.ID, Name: t.Name, From: t.ConnectorType, To: to})
+			t.ConnectorType = to
+		}
+	}
+	for _, d := range r.state.DNSProviders {
+		to, ok := dns[d.ProviderCode]
+		if !ok {
+			continue
+		}
+		ch := LegacyTypeChange{TenantID: d.TenantID, Kind: "dns_provider", ID: d.ID, Name: d.Name, From: d.ProviderCode, To: to}
+		if ren := dnsRenames[d.ProviderCode]; len(ren) > 0 && d.CredentialsSealed != nil {
+			if err := r.renameCredentialFieldsLocked(d, ren); err != nil {
+				ch.CredentialsError = err.Error()
+			}
+		}
+		d.ProviderCode = to
+		out = append(out, ch)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, r.persistLocked()
+}
+
+func (r *Repository) renameCredentialFieldsLocked(d *DNSProvider, ren map[string]string) error {
+	tenant, ok := r.state.Tenants[d.TenantID]
+	if !ok || r.vault == nil {
+		return i18n.New("msg.store.tenant_not_found")
+	}
+	plain, err := r.vault.OpenTenantSecret(tenant.ID, tenant.WrappedDEK, "dns_creds", d.ID, d.CredentialsSealed)
+	if err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(plain, &fields); err != nil {
+		return err
+	}
+	for from, to := range ren {
+		if v, ok := fields[from]; ok {
+			if _, exists := fields[to]; !exists {
+				fields[to] = v
+			}
+			delete(fields, from)
+		}
+	}
+	b, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	sealed, err := r.vault.SealTenantSecret(tenant.ID, tenant.WrappedDEK, "dns_creds", d.ID, b)
+	if err != nil {
+		return err
+	}
+	d.CredentialsSealed = sealed
+	return nil
+}

@@ -18,27 +18,13 @@ type ProviderTemplate struct {
 	Summary    string          `json:"summary"`
 	PanelSteps []string        `json:"panel_steps,omitempty"`
 	Fields     []ProviderField `json:"fields"`
+	Module     bool            `json:"module,omitempty"` // provided by an extension module
 }
 
 // GetProviderTemplates returns all Swiss (CH), DACH and global DNS-01 templates.
 func GetProviderTemplates() []ProviderTemplate {
 	return []ProviderTemplate{
 		// ==================== SCHWEIZER ANBIETER (CH) ====================
-		{
-			Code:    "infomaniak",
-			Name:    "Infomaniak DNS (CH)",
-			Region:  "CH",
-			Mode:    "native_api",
-			Summary: "Direkte REST-API v2 (Genf/Winterthur) – ideal für Hauptzonen oder als isolierte Schweizer CNAME-Challenge-Zone.",
-			PanelSteps: []string{
-				"Im Infomaniak Manager unter Konto -> API-Token ein neues Token mit Berechtigung 'domain' (dns:read / dns:write) erstellen.",
-				"Domainname der verwalteten Zone (z. B. firma.ch oder acme-auth.firma.ch) unten eintragen.",
-			},
-			Fields: []ProviderField{
-				{Key: "api_token", Label: "Infomaniak API Access Token", Placeholder: "eyJ0eXAiOiJKV1Qi...", Secret: true, Required: true},
-				{Key: "zone_name", Label: "Zonen-Name (Domain)", Placeholder: "firma.ch", Secret: false, Required: true},
-			},
-		},
 		{
 			Code:    "exoscale",
 			Name:    "Exoscale Cloud DNS (CH – Zürich / Genf)",
@@ -121,86 +107,6 @@ func GetProviderTemplates() []ProviderTemplate {
 
 		// ==================== DACH & GLOBAL NATIVE APIs ====================
 		{
-			Code:    "cloudflare",
-			Name:    "Cloudflare DNS (API v4)",
-			Region:  "GLOBAL",
-			Mode:    "native_api",
-			Summary: "Weltweit schnellste Anycast-Propagation – ideal sowohl direkt als auch als kostenlose CNAME-Challenge-Zone.",
-			PanelSteps: []string{
-				"Im Cloudflare-Dashboard unter Mein Profil -> API-Token ein Token mit der Vorlage 'Zone-DNS bearbeiten' erstellen und auf die eine Zone beschränken.",
-				"Die Zonen-ID steht in der Übersicht der Domain rechts unter 'API'.",
-			},
-			Fields: []ProviderField{
-				{Key: "api_token", Label: "Cloudflare Scoped API Token (Zone:DNS:Edit)", Placeholder: "cf_...", Secret: true, Required: true},
-				{Key: "zone_id", Label: "Cloudflare Zone ID (32 Zeichen)", Placeholder: "023e105f4ecef8ad9ca31a8372d0c353", Secret: false, Required: true},
-			},
-		},
-		{
-			Code:    "azure",
-			Name:    "Microsoft Azure DNS",
-			Region:  "GLOBAL",
-			Mode:    "native_api",
-			Summary: "Direkte Anbindung an Azure Public DNS Zones per Managed Identity / Service Principal Token.",
-			PanelSteps: []string{
-				"Einen Service Principal (App-Registrierung) anlegen und ihm auf der DNS-Zone nur die Rolle 'DNS Zone Contributor' geben.",
-				"Ein Zugriffstoken für https://management.azure.com/ beziehen (z. B. az account get-access-token) – es läuft nach etwa einer Stunde ab und muss erneuert werden.",
-			},
-			Fields: []ProviderField{
-				{Key: "subscription_id", Label: "Azure Subscription ID", Placeholder: "00000000-0000-...", Secret: false, Required: true},
-				{Key: "resource_group", Label: "Resource Group", Placeholder: "rg-dns-prod", Secret: false, Required: true},
-				{Key: "zone_name", Label: "DNS Zone Name", Placeholder: "firma.ch", Secret: false, Required: true},
-				{Key: "bearer_token", Label: "OAuth2 Bearer Token", Placeholder: "eyJ0eXAi...", Secret: true, Required: true},
-			},
-		},
-		{
-			Code:    "hetzner",
-			Name:    "Hetzner DNS Console (DACH)",
-			Region:  "DACH",
-			Mode:    "native_api",
-			Summary: "Direkte Hetzner DNS REST-API für Domains und dedizierte Challenge-Subzonen.",
-			PanelSteps: []string{
-				"In der Hetzner DNS Console unter API-Token ein neues Token erstellen.",
-				"Die Zonen-ID steht in der Adresszeile der Zone (dns.hetzner.com/zone/<ID>).",
-			},
-			Fields: []ProviderField{
-				{Key: "api_token", Label: "Hetzner Auth-API-Token", Placeholder: "...", Secret: true, Required: true},
-				{Key: "zone_id", Label: "Hetzner Zone ID", Placeholder: "...", Secret: false, Required: true},
-				{Key: "zone_name", Label: "Zonen-Name", Placeholder: "firma.de", Secret: false, Required: true},
-			},
-		},
-		{
-			Code:    "ionos",
-			Name:    "IONOS Cloud / Hosting DNS (DACH)",
-			Region:  "DACH",
-			Mode:    "native_api",
-			Summary: "Offizielle IONOS Developer DNS API v1 (X-API-Key: prefix.secret).",
-			PanelSteps: []string{
-				"Im IONOS Developer-Portal einen API-Key erstellen; er besteht aus Präfix und Geheimnis (präfix.geheimnis).",
-				"Die Zonen-UUID über GET https://api.hosting.ionos.com/dns/v1/zones ermitteln.",
-			},
-			Fields: []ProviderField{
-				{Key: "api_key", Label: "IONOS API Key (publicprefix.secret)", Placeholder: "prefix.secret", Secret: true, Required: true},
-				{Key: "zone_id", Label: "IONOS Zone UUID", Placeholder: "...", Secret: false, Required: true},
-			},
-		},
-		{
-			Code:    "netcup",
-			Name:    "netcup CCP DNS API (DACH)",
-			Region:  "DACH",
-			Mode:    "native_api",
-			Summary: "Direkte Anbindung an das netcup Customer Control Panel JSON-API.",
-			PanelSteps: []string{
-				"Im netcup Customer Control Panel unter Stammdaten -> API einen API-Key und ein API-Passwort erzeugen.",
-				"Die Kundennummer steht oben rechts im CCP.",
-			},
-			Fields: []ProviderField{
-				{Key: "customer_number", Label: "Kundennummer", Placeholder: "123456", Secret: false, Required: true},
-				{Key: "api_key", Label: "API-Key", Placeholder: "...", Secret: false, Required: true},
-				{Key: "api_password", Label: "API-Passwort", Placeholder: "...", Secret: true, Required: true},
-				{Key: "zone_name", Label: "Domain / Zone", Placeholder: "firma.ch", Secret: false, Required: true},
-			},
-		},
-		{
 			Code:    "rfc2136",
 			Name:    "RFC 2136 Dynamic DNS (BIND9 / Windows DNS mit TSIG)",
 			Region:  "GLOBAL",
@@ -215,22 +121,6 @@ func GetProviderTemplates() []ProviderTemplate {
 				{Key: "zone", Label: "DNS-Zone", Placeholder: "acme-auth.firma.ch", Secret: false, Required: true},
 				{Key: "tsig_key_name", Label: "TSIG Key Name", Placeholder: "autocert-tsig.", Secret: false, Required: true},
 				{Key: "tsig_secret_hex", Label: "TSIG Secret (Hex)", Placeholder: "a1b2c3...", Secret: true, Required: true},
-			},
-		},
-		{
-			Code:    "powerdns",
-			Name:    "PowerDNS / Infoblox REST API",
-			Region:  "GLOBAL",
-			Mode:    "native_api",
-			Summary: "Für selbstbetriebene PowerDNS Authoritative Server oder Infoblox DDI Appliances.",
-			PanelSteps: []string{
-				"In der PowerDNS-Konfiguration api=yes und einen api-key setzen; die API läuft standardmässig auf Port 8081.",
-				"Der Zonenname wird mit abschliessendem Punkt verwendet; AutoCert ergänzt ihn bei Bedarf.",
-			},
-			Fields: []ProviderField{
-				{Key: "server_url", Label: "API Basis-URL", Placeholder: "https://ns1.firma.ch:8081", Secret: false, Required: true},
-				{Key: "zone", Label: "Zone", Placeholder: "firma.ch", Secret: false, Required: true},
-				{Key: "api_key", Label: "X-API-Key", Placeholder: "...", Secret: true, Required: true},
 			},
 		},
 		{

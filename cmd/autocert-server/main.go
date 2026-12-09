@@ -194,6 +194,7 @@ func runServer(ctx context.Context) {
 		deployEngine.Register(c)
 	}
 	deployEngine.Fallback = connectors.ModuleLookup
+	api.SetupOfficialModules(repo, auditLog)
 	api.LoadActiveModules(repo)
 
 	alerts := monitor.NewAlertDispatcher(repo)

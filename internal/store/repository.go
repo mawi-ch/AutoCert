@@ -54,6 +54,7 @@ type persistedState struct {
 	SystemSettings     *SystemRuntimeSettings           `json:"system_settings,omitempty"`
 	Modules            map[string]*Module               `json:"modules,omitempty"`
 	TrustedModuleKeys  map[string]*TrustedModuleKey     `json:"trusted_module_keys,omitempty"`
+	ModuleCatalogURL   string                           `json:"module_catalog_url,omitempty"`
 }
 
 func newEmptyState() persistedState {

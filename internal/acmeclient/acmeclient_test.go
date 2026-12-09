@@ -33,36 +33,24 @@ func TestCNAMEDelegationAndDNS01DigestAndEAB(t *testing.T) {
 	}
 }
 
-func TestSwissAndDACHProviderTemplatesAndSolvers(t *testing.T) {
-	tmpls := GetProviderTemplates()
+func TestSwissProviderTemplatesAndBuiltinSolvers(t *testing.T) {
 	chCount := 0
-	for _, item := range tmpls {
+	for _, item := range GetProviderTemplates() {
 		if item.Region == "CH" {
 			chCount++
 		}
 	}
-	if chCount < 7 {
-		t.Fatalf("erwartet mindestens 7 Schweizer (CH) Templates, gefunden: %d", chCount)
+	if chCount < 6 {
+		t.Fatalf("expected at least 6 Swiss (CH) templates, found %d", chCount)
 	}
 
-	// Infomaniak (CH) Validierung
-	if _, err := NewSolver("infomaniak", []byte(`{"api_token":"ik_test","zone_name":"example.com"}`)); err != nil {
-		t.Fatalf("Infomaniak Solver Init fehlgeschlagen: %v", err)
-	}
-	if _, err := NewSolver("infomaniak", []byte(`{"zone_name":"example.com"}`)); err == nil {
-		t.Fatal("Infomaniak ohne api_token hätte abgelehnt werden müssen")
-	}
-
-	// Exoscale (CH) Validierung
 	if _, err := NewSolver("exoscale", []byte(`{"api_key":"EXO123","api_secret":"sec","domain_id":"uuid-1"}`)); err != nil {
-		t.Fatalf("Exoscale Solver Init fehlgeschlagen: %v", err)
+		t.Fatalf("exoscale solver init failed: %v", err)
 	}
-
-	// IONOS & Netcup (DACH) Validierung
-	if _, err := NewSolver("ionos", []byte(`{"api_key":"pub.sec","zone_id":"z1"}`)); err != nil {
-		t.Fatalf("IONOS Solver Init fehlgeschlagen: %v", err)
-	}
-	if _, err := NewSolver("netcup", []byte(`{"customer_number":"100","api_key":"k","api_password":"p","zone_name":"test.de"}`)); err != nil {
-		t.Fatalf("Netcup Solver Init fehlgeschlagen: %v", err)
+	// Providers moved to modules are no longer built in; without an active module they are rejected.
+	for _, code := range []string{"infomaniak", "cloudflare", "netcup", "module:autocert.infomaniak"} {
+		if _, err := NewSolver(code, []byte(`{"api_token":"x","zone_name":"example.com"}`)); err == nil {
+			t.Fatalf("%s: expected an error without an active module", code)
+		}
 	}
 }

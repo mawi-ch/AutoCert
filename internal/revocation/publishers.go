@@ -12,11 +12,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
@@ -93,11 +95,11 @@ func (d *PublisherDispatcher) ExecuteDirect(ctx context.Context, pub *store.CRLP
 	case "ad_ldap_cdp":
 		return d.publishViaADLDAPCDP(ctx, pub, bundle)
 	default:
-		return fmt.Errorf("unbekannter CRL-Publisher-Typ: %s", pub.PublisherType)
+		return fmt.Errorf("unknown CRL publisher type: %s", pub.PublisherType)
 	}
 }
 
-// 1. SMB / UNC / Lokaler Webserver-Share (atomarer Temp-Write + Rename)
+// 1. SMB / UNC / local web server share (atomic temp write + rename)
 func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
 	var cfg struct {
 		TargetDir string `json:"target_dir"` // e.g. \\dc01.intern.lan\PKI\CRL or /var/www/crl
@@ -127,7 +129,7 @@ func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
 	return nil
 }
 
-// 2. REST / Webhook Publisher (HMAC-SHA256 signiert)
+// 2. REST / webhook publisher (HMAC-SHA256 signed)
 func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
 	var cfg struct {
 		URL    string `json:"url"`
@@ -170,7 +172,7 @@ func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *st
 	return nil
 }
 
-// 3. S3 / Azure Blob Presigned/PUT Upload (AWS Signature V4 kompatibel)
+// 3. S3 / Azure Blob presigned PUT upload (AWS Signature V4 compatible)
 func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
 	var cfg struct {
 		EndpointURL string `json:"endpoint_url"` // z. B. https://s3.eu-central-1.amazonaws.com/pki-bucket/subca.crl
@@ -252,7 +254,7 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 // 5. Active Directory LDAP CRL distribution point (LDAPS modify on certificateRevocationList;binary)
 func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
 	var cfg struct {
-		LDAPSHostPort string `json:"ldaps_host_port"` // z. B. dc01.intern.lan:636
+		LDAPSHostPort string `json:"ldaps_host_port"` // e.g. dc01.intern.lan:636
 		BindDN        string `json:"bind_dn"`
 		BindPassword  string `json:"bind_password"`
 		CDPDN         string `json:"cdp_dn"` // CN=SubCA,CN=Server,CN=CDP,CN=Public Key Services,CN=Services,CN=Configuration,DC=...
@@ -275,12 +277,101 @@ func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *stor
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 
-	// LDAPv3 Bind + Modify Replace (certificateRevocationList;binary)
-	modifyPkt := buildLDAPModifyCRL(2, cfg.CDPDN, bundle.DER)
-	if _, err := conn.Write(modifyPkt); err != nil {
+	// LDAPv3 simple bind, then modify replace (certificateRevocationList;binary); both answers are checked.
+	return ldapBindAndModifyCRL(conn, cfg.BindDN, cfg.BindPassword, cfg.CDPDN, bundle.DER)
+}
+
+// ldapBindAndModifyCRL runs a simple bind (message 1) and the CRL modify (message 2) over an LDAP connection.
+func ldapBindAndModifyCRL(rw io.ReadWriter, bindDN, bindPassword, cdpDN string, crlDER []byte) error {
+	if _, err := rw.Write(buildLDAPSimpleBind(1, bindDN, bindPassword)); err != nil {
 		return err
 	}
+	if err := readLDAPResult(rw, 1, 1); err != nil {
+		return fmt.Errorf("AD LDAPS CDP bind failed: %w", err)
+	}
+	if _, err := rw.Write(buildLDAPModifyCRL(2, cdpDN, crlDER)); err != nil {
+		return err
+	}
+	if err := readLDAPResult(rw, 2, 7); err != nil {
+		return fmt.Errorf("AD LDAPS CDP modify failed: %w", err)
+	}
 	return nil
+}
+
+// buildLDAPSimpleBind encodes a BindRequest (version 3, simple authentication).
+func buildLDAPSimpleBind(msgID int, dn, password string) []byte {
+	idBytes, _ := asn1.Marshal(msgID)
+	version, _ := asn1.Marshal(3)
+	name, _ := asn1.Marshal([]byte(dn))
+	simple := append([]byte{0x80}, encodeBERLengthAndBody([]byte(password))...) // [0] simple
+	bind := append([]byte{0x60}, encodeBERLengthAndBody(append(append(version, name...), simple...))...)
+	return append([]byte{0x30}, encodeBERLengthAndBody(append(idBytes, bind...))...)
+}
+
+// readLDAPResult reads one LDAPMessage and checks message ID, response tag (application number) and resultCode 0.
+func readLDAPResult(r io.Reader, msgID, appTag int) error {
+	msg, err := readBERElement(r)
+	if err != nil {
+		return err
+	}
+	var outer asn1.RawValue
+	if _, err := asn1.Unmarshal(msg, &outer); err != nil || outer.Tag != asn1.TagSequence {
+		return errors.New("invalid LDAP response")
+	}
+	var id int
+	rest, err := asn1.Unmarshal(outer.Bytes, &id)
+	if err != nil || id != msgID {
+		return fmt.Errorf("unexpected LDAP message id %d", id)
+	}
+	var op asn1.RawValue
+	if _, err := asn1.Unmarshal(rest, &op); err != nil || op.Class != asn1.ClassApplication || op.Tag != appTag {
+		return errors.New("unexpected LDAP response type")
+	}
+	var code asn1.Enumerated
+	rest, err = asn1.Unmarshal(op.Bytes, &code)
+	if err != nil {
+		return errors.New("invalid LDAP result")
+	}
+	if code != 0 {
+		var matched, diag []byte
+		if rest, err = asn1.Unmarshal(rest, &matched); err == nil {
+			_, _ = asn1.Unmarshal(rest, &diag)
+		}
+		return fmt.Errorf("LDAP result %d: %s", code, strings.TrimSpace(string(diag)))
+	}
+	return nil
+}
+
+// readBERElement reads one complete BER element (definite length, at most 64 KiB).
+func readBERElement(r io.Reader) ([]byte, error) {
+	head := make([]byte, 2)
+	if _, err := io.ReadFull(r, head); err != nil {
+		return nil, err
+	}
+	length := int(head[1])
+	if head[1]&0x80 != 0 {
+		n := int(head[1] & 0x7f)
+		if n == 0 || n > 3 {
+			return nil, errors.New("unsupported LDAP length")
+		}
+		lb := make([]byte, n)
+		if _, err := io.ReadFull(r, lb); err != nil {
+			return nil, err
+		}
+		head = append(head, lb...)
+		length = 0
+		for _, b := range lb {
+			length = length<<8 | int(b)
+		}
+	}
+	if length > 64<<10 {
+		return nil, errors.New("LDAP response too large")
+	}
+	body := make([]byte, length)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return nil, err
+	}
+	return append(head, body...), nil
 }
 
 func buildLDAPModifyCRL(msgID int, dn string, crlDER []byte) []byte {

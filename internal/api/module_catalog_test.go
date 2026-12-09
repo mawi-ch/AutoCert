@@ -1,0 +1,134 @@
+package api
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/modules"
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+func TestBundledModulesSignedAndComplete(t *testing.T) {
+	cat, err := bundledCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]string{}
+	for _, e := range cat.Modules {
+		data, err := bundledModule(e)
+		if err != nil {
+			t.Fatalf("%s: %v", e.ID, err)
+		}
+		pkg, err := modules.ReadZip(data)
+		if err != nil {
+			t.Fatalf("%s: %v", e.ID, err)
+		}
+		if !modules.Verify(modules.OfficialKeyHex, pkg.Manifest, pkg.Signature) {
+			t.Errorf("%s: not signed with the official key", e.ID)
+		}
+		kinds[e.ID] = e.Kind
+	}
+	check := func(m map[string]string, kind string) {
+		for from, code := range m {
+			id, _ := modules.IDFromCode(code)
+			if kinds[id] != kind {
+				t.Errorf("legacy type %s maps to %s, which is not a bundled %s module", from, code, kind)
+			}
+		}
+	}
+	check(legacyTargetModules, modules.KindTarget)
+	check(legacyDNSModules, modules.KindDNS)
+}
+
+func TestSetupOfficialModulesMigratesLegacyTypes(t *testing.T) {
+	e := newRBACEnv(t)
+	t.Cleanup(func() { modules.SetActive(nil) })
+	repo, tn := e.plat.Repo, e.tenant
+	scope := store.AccessScope{TenantID: tn.ID, Actor: "test"}
+
+	if err := repo.SaveTarget(scope, &store.Target{ID: "t-fg", TenantID: tn.ID, Name: "fw01", ConnectorType: "fortigate", ExecutionMode: "direct",
+		ConfigJSON: json.RawMessage(`{"base_url":"https://fw01.example.ch"}`), Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SaveTarget(scope, &store.Target{ID: "t-ssh", TenantID: tn.ID, Name: "web", ConnectorType: "ssh_nginx", ExecutionMode: "direct",
+		ConfigJSON: json.RawMessage(`{}`), Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	creds, _ := json.Marshal(map[string]string{"server_url": "https://pdns.example.ch", "zone": "example.ch", "api_key": "k-1"})
+	sealed, err := e.plat.Vault.SealTenantSecret(tn.ID, tn.WrappedDEK, "dns_creds", "d-pdns", creds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SaveDNSProvider(scope, &store.DNSProvider{ID: "d-pdns", TenantID: tn.ID, Name: "pdns", ProviderCode: "infoblox", CredentialsSealed: sealed}); err != nil {
+		t.Fatal(err)
+	}
+
+	SetupOfficialModules(repo, e.plat.Audit)
+	SetupOfficialModules(repo, e.plat.Audit) // idempotent
+
+	if tg, _ := repo.GetTarget(scope, "t-fg"); tg.ConnectorType != "module:autocert.fortigate" {
+		t.Errorf("fortigate target not migrated: %s", tg.ConnectorType)
+	}
+	if tg, _ := repo.GetTarget(scope, "t-ssh"); tg.ConnectorType != "ssh_nginx" {
+		t.Errorf("built-in target changed: %s", tg.ConnectorType)
+	}
+	dp, _ := repo.GetDNSProvider(scope, "d-pdns")
+	if dp.ProviderCode != "module:autocert.powerdns" {
+		t.Errorf("infoblox provider not migrated: %s", dp.ProviderCode)
+	}
+	plain, err := e.plat.Vault.OpenTenantSecret(tn.ID, tn.WrappedDEK, "dns_creds", dp.ID, dp.CredentialsSealed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	_ = json.Unmarshal(plain, &got)
+	if got["base_url"] != "https://pdns.example.ch" || got["server_url"] != "" || got["api_key"] != "k-1" {
+		t.Errorf("credentials not renamed: %v", got)
+	}
+
+	super := systemScope()
+	for id, wantActive := range map[string]bool{"autocert.fortigate": true, "autocert.powerdns": true, "autocert.cloudflare": false} {
+		m, err := repo.GetModule(super, id)
+		if err != nil {
+			t.Fatalf("%s not installed: %v", id, err)
+		}
+		if (m.ActiveManifest != nil) != wantActive {
+			t.Errorf("%s: active=%v, want %v", id, m.ActiveManifest != nil, wantActive)
+		}
+		if m.Source != "bundled" || !officiallySigned(m) {
+			t.Errorf("%s: source %q, officially signed %v", id, m.Source, officiallySigned(m))
+		}
+	}
+}
+
+func TestModuleCatalogFallsBackToBundled(t *testing.T) {
+	e := newRBACEnv(t)
+	t.Cleanup(func() { modules.SetActive(nil) })
+
+	if code, _ := e.do("tadmin", "GET", "/api/v1/modules/catalog", nil); code != 403 {
+		t.Errorf("catalog as tenant admin: want 403, got %d", code)
+	}
+	if code, _ := e.do("super", "PUT", "/api/v1/modules/catalog", map[string]string{"url": "http://mirror.example/catalog.json"}); code != 400 {
+		t.Errorf("http catalog URL: want 400, got %d", code)
+	}
+	// Unreachable mirror: the bundled catalog is shown and used.
+	if code, body := e.do("super", "PUT", "/api/v1/modules/catalog", map[string]string{"url": "https://127.0.0.1:1/modules/catalog.json"}); code != 204 {
+		t.Fatalf("set catalog URL: %d %s", code, body)
+	}
+	code, body := e.do("super", "GET", "/api/v1/modules/catalog", nil)
+	if code != 200 || !strings.Contains(body, `"source":"bundled"`) || !strings.Contains(body, `"error"`) || !strings.Contains(body, `"id":"autocert.desec"`) {
+		t.Fatalf("catalog: %d %.300s", code, body)
+	}
+	code, body = e.do("super", "POST", "/api/v1/modules/catalog/autocert.desec/install", nil)
+	if code != 201 || !strings.Contains(body, `"signed_by":"AutoCert official"`) || !strings.Contains(body, `"status":"inactive"`) {
+		t.Fatalf("install from catalog: %d %.300s", code, body)
+	}
+	if code, _ := e.do("super", "POST", "/api/v1/modules/catalog/autocert.unknown/install", nil); code != 404 {
+		t.Errorf("unknown catalog module: want 404, got %d", code)
+	}
+	_, body = e.do("super", "GET", "/api/v1/modules", nil)
+	if !strings.Contains(body, `"builtin":true`) || !strings.Contains(body, modules.OfficialKeyHex) {
+		t.Errorf("official key missing from the key list: %.300s", body)
+	}
+}

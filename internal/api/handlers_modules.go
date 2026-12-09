@@ -79,6 +79,9 @@ func (p *Platform) signer(manifest []byte, sig string) string {
 	if sig == "" {
 		return ""
 	}
+	if modules.Verify(modules.OfficialKeyHex, manifest, sig) {
+		return modules.OfficialKeyName
+	}
 	for _, k := range p.Repo.ListTrustedModuleKeys() {
 		if modules.Verify(k.PublicKeyHex, manifest, sig) {
 			return k.Name
@@ -128,7 +131,7 @@ func (p *Platform) handleListModules(w http.ResponseWriter, r *http.Request, cla
 	for _, m := range list {
 		out = append(out, p.moduleView(m, lang))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"modules": out, "keys": p.Repo.ListTrustedModuleKeys()})
+	writeJSON(w, http.StatusOK, map[string]any{"modules": out, "keys": p.moduleKeys()})
 }
 
 // installModule checks a package and stores it inactive; a running version stays active until approval.
@@ -323,4 +326,18 @@ func (p *Platform) handleDeleteModuleKey(w http.ResponseWriter, r *http.Request,
 	}
 	p.Audit.Record("", claims.Username, auth.ExtractRemoteIP(r).String(), "module.key_removed", "module_key", id, nil)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type moduleKeyView struct {
+	*store.TrustedModuleKey
+	Builtin bool `json:"builtin,omitempty"`
+}
+
+// moduleKeys lists the built-in official key first, then the keys added by the superadmin.
+func (p *Platform) moduleKeys() []moduleKeyView {
+	out := []moduleKeyView{{TrustedModuleKey: &store.TrustedModuleKey{ID: "official", Name: modules.OfficialKeyName, PublicKeyHex: modules.OfficialKeyHex, AddedBy: systemActor}, Builtin: true}}
+	for _, k := range p.Repo.ListTrustedModuleKeys() {
+		out = append(out, moduleKeyView{TrustedModuleKey: k})
+	}
+	return out
 }

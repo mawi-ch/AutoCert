@@ -644,3 +644,32 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 
 // Raw returns module.json exactly as it was parsed (e.g. to hand an approved module to a site-relay agent).
 func (m *Manifest) Raw() []byte { return m.raw }
+
+// Hosts lists the fixed hosts a module talks to: the host of base_url and the token hosts of oauth2 auth.
+// Without base_url the module uses the address from the field base_url of the target or provider.
+func (m *Manifest) Hosts() []string {
+	var out []string
+	add := func(raw string) {
+		rest, ok := strings.CutPrefix(raw, "https://")
+		if !ok {
+			return
+		}
+		host, _, _ := strings.Cut(rest, "/")
+		if host != "" && !strings.Contains(host, "{{") && !slices.Contains(out, host) {
+			out = append(out, host)
+		}
+	}
+	add(m.BaseURL)
+	auths := []*Auth{m.Auth}
+	for _, steps := range m.Actions {
+		for _, s := range steps {
+			auths = append(auths, s.Auth)
+		}
+	}
+	for _, a := range auths {
+		if a != nil && a.Type == "oauth2_client_credentials" {
+			add(a.TokenURL)
+		}
+	}
+	return out
+}

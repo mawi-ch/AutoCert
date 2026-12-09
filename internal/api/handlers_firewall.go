@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/docs"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/modules"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
@@ -217,19 +219,16 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			})
 		}
 
-		// 3. DNS-01 Provider APIs (Ausgehend)
+		// 3. DNS-01 provider APIs (outbound); modules declare their fixed hosts.
 		dnsEndpoints := map[string]string{
-			"infomaniak": "api.infomaniak.com",
-			"exoscale":   "api-ch-dk-2.exoscale.com",
-			"cloudflare": "api.cloudflare.com",
-			"hetzner":    "dns.hetzner.com",
-			"ionos":      "api.hosting.ionos.com",
-			"netcup":     "ccp.netcup.net",
-			"azure_dns":  "management.azure.com",
+			"exoscale": "api-ch-dk-2.exoscale.com",
 		}
 		dnsSeen := map[string]bool{}
 		for _, dp := range repo.ListDNSProviders(scope) {
 			dest := dnsEndpoints[dp.ProviderCode]
+			if hosts := moduleHosts(modules.KindDNS, dp.ProviderCode); len(hosts) > 0 {
+				dest = strings.Join(hosts, ", ")
+			}
 			if dest == "" {
 				dest = tx("msg.fw.dest_dns_api", dp.ProviderCode)
 			}
@@ -251,6 +250,12 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		// 4. Configured target systems (direct outbound vs. site relay)
 		for _, tg := range repo.ListTargets(scope) {
 			dest, port := extractTargetHostPort(tg.ConnectorType, tg.ConfigJSON)
+			if hosts := moduleHosts(modules.KindTarget, tg.ConnectorType); len(hosts) > 0 {
+				if dest != "" && !slices.Contains(hosts, dest) {
+					hosts = append([]string{dest}, hosts...)
+				}
+				dest = strings.Join(hosts, ", ")
+			}
 			if dest == "" {
 				dest = tx("msg.fw.dest_target")
 			}
@@ -411,4 +416,17 @@ func extractTargetHostPort(connectorType string, rawCfg json.RawMessage) (dest, 
 		return h, "443/TCP"
 	}
 	return "", "443/TCP"
+}
+
+// moduleHosts returns the fixed hosts of an active module (nil for built-in types).
+func moduleHosts(kind, code string) []string {
+	id, ok := modules.IDFromCode(code)
+	if !ok {
+		return nil
+	}
+	m, ok := modules.Lookup(kind, id)
+	if !ok {
+		return nil
+	}
+	return m.Hosts()
 }
