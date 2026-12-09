@@ -190,25 +190,9 @@ func runServer(ctx context.Context) {
 	})
 
 	deployEngine := deploy.NewEngine(repo, vault, auditLog)
-	deployEngine.Register(&connectors.FortiGateConnector{})
-	deployEngine.Register(&connectors.FortiMailConnector{})
-	deployEngine.Register(&connectors.FortiPAMConnector{})
-	deployEngine.Register(&connectors.NetScalerConnector{})
-	deployEngine.Register(&connectors.SSHWebserverConnector{ServerKind: "ssh_nginx"})
-	deployEngine.Register(&connectors.SSHWebserverConnector{ServerKind: "ssh_apache"})
-	deployEngine.Register(&connectors.WinRMJEAConnector{})
-	deployEngine.Register(&connectors.WinRMConnector{})
-	deployEngine.Register(&connectors.CloudWebhookConnector{})
-	deployEngine.Register(&connectors.ProxmoxConnector{Kind: "proxmox_ve"})
-	deployEngine.Register(&connectors.ProxmoxConnector{Kind: "proxmox_pbs"})
-	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_vcenter"})
-	deployEngine.Register(&connectors.VMwareConnector{Kind: "vmware_esxi"})
-	deployEngine.Register(&connectors.PaloAltoConnector{})
-	deployEngine.Register(&connectors.HAProxyConnector{})
-	deployEngine.Register(&connectors.KempConnector{})
-	deployEngine.Register(&connectors.SophosConnector{})
-	deployEngine.Register(&connectors.SynologyConnector{})
-	deployEngine.Register(&connectors.F5Connector{})
+	for _, c := range connectors.Builtin() {
+		deployEngine.Register(c)
+	}
 	deployEngine.Fallback = connectors.ModuleLookup
 	api.LoadActiveModules(repo)
 

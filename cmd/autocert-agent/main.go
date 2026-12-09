@@ -26,6 +26,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/modules"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/updater"
@@ -73,16 +74,7 @@ func main() {
 	}
 
 	localInstaller := agent.NewLocalInstaller("")
-	relayConnectors := map[string]deploy.TargetConnector{
-		"fortigate":     &connectors.FortiGateConnector{},
-		"fortimail":     &connectors.FortiMailConnector{},
-		"fortipam":      &connectors.FortiPAMConnector{},
-		"netscaler":     &connectors.NetScalerConnector{},
-		"ssh_nginx":     &connectors.SSHWebserverConnector{ServerKind: "ssh_nginx"},
-		"ssh_apache":    &connectors.SSHWebserverConnector{ServerKind: "ssh_apache"},
-		"winrm":         &connectors.WinRMConnector{},
-		"cloud_webhook": &connectors.CloudWebhookConnector{},
-	}
+	relayConnectors := connectors.RelayMap()
 
 	run := func(ctx context.Context) {
 		runAgent(ctx, httpClient, strings.TrimRight(*serverURL, "/"), *agentID, *releasePubHex, *pollInterval, localInstaller, relayConnectors)
@@ -164,26 +156,27 @@ func pollAndExecuteJobs(
 				Config        json.RawMessage   `json:"config"`
 				Credentials   json.RawMessage   `json:"credentials"`
 				Bundle        deploy.CertBundle `json:"bundle"`
+				// The approved module.json for connector types module:<id>; the job payload is sealed on the server.
+				ModuleManifest []byte `json:"module_manifest,omitempty"`
 			}
 			if uErr := json.Unmarshal(job.PayloadJSON, &p); uErr != nil {
 				ok = false
 				msg = uErr.Error()
-			} else if p.ExecutionMode == "site_relay" {
-				// Site relay mode in another network: runs FortiGate/FortiMail/FortiPAM/NetScaler/SSH locally in the LAN.
-				if conn, exists := relayConnectors[p.ConnectorType]; exists {
-					res, dErr := conn.Deploy(ctx, p.Bundle, p.Config, p.Credentials)
-					if dErr != nil {
-						ok = false
-						msg = dErr.Error()
-					} else {
+			} else if p.ExecutionMode == "site_relay" || len(p.ModuleManifest) > 0 {
+				// Site relay in another network: runs built-in connectors and modules locally in that network.
+				conn, cErr := relayConnector(relayConnectors, p.ConnectorType, p.ModuleManifest)
+				if cErr == nil {
+					var res *deploy.DeployResult
+					if res, cErr = conn.Deploy(ctx, p.Bundle, p.Config, p.Credentials); cErr == nil {
 						msg = res.Text(i18n.Default)
 					}
-				} else {
+				}
+				if cErr != nil {
 					ok = false
-					msg = "unbekannter Site-Relay-Konnektor: " + p.ConnectorType
+					msg = cErr.Error()
 				}
 			} else {
-				// Lokale Tier-0/Tier-1 Installation (Windows DC, Exchange, NPS, RDS, IIS, Linux)
+				// Local tier-0/tier-1 installation (Windows DC, Exchange, NPS, RDS, IIS, Linux)
 				res, iErr := localInstaller.Install(ctx, p.ConnectorType, p.Bundle, p.Config)
 				if iErr != nil {
 					ok = false
@@ -335,4 +328,22 @@ func buildMTLSClient(certFile, keyFile, caFile string) (*http.Client, error) {
 		Timeout:   30 * time.Second,
 		Transport: &http.Transport{TLSClientConfig: tlsCfg},
 	}, nil
+}
+
+// relayConnector returns the connector for a site-relay job: a module sent along with the job or a built-in one.
+func relayConnector(builtin map[string]deploy.TargetConnector, connectorType string, manifest []byte) (deploy.TargetConnector, error) {
+	if len(manifest) > 0 {
+		m, err := modules.Parse(manifest)
+		if err != nil {
+			return nil, err
+		}
+		if m.Kind != modules.KindTarget || modules.Code(m.ID) != connectorType {
+			return nil, fmt.Errorf("module %s does not match connector type %s", m.ID, connectorType)
+		}
+		return &connectors.ModuleConnector{M: m}, nil
+	}
+	if conn, ok := builtin[connectorType]; ok {
+		return conn, nil
+	}
+	return nil, fmt.Errorf("unknown site-relay connector: %s (agent %s too old?)", connectorType, AgentVersion)
 }

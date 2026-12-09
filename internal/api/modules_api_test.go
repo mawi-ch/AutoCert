@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
@@ -102,5 +103,15 @@ func TestModulesLifecycle(t *testing.T) {
 	}
 	if code, _ := e.do("super", "POST", "/api/v1/modules/import", map[string]string{"repo": "../evil", "tag": "v1"}); code != 400 && code != 502 {
 		t.Errorf("ungültiges Repository: erwartet Fehler, erhalten %d", code)
+	}
+}
+
+// Templates that offer site relay must name a connector the agent knows (regression: 11 types failed on the agent).
+func TestSiteRelayTemplatesKnownToAgent(t *testing.T) {
+	relay := connectors.RelayMap()
+	for _, tpl := range buildTargetTemplates() {
+		if _, ok := relay[tpl.Type]; tpl.SupportsSiteRelay && !ok {
+			t.Errorf("%s offers site relay but the agent has no such connector", tpl.Type)
+		}
 	}
 }

@@ -40,8 +40,7 @@ func moduleFieldSpecs(fields []modules.Field, lang string) []targetFieldSpec {
 func moduleTargetTemplates(lang string) []targetTemplate {
 	var out []targetTemplate
 	for _, m := range modules.Active(modules.KindTarget) {
-		// shortcut: direct mode only – the agent does not know modules; site relay would need module syncing there.
-		out = append(out, targetTemplate{Type: modules.Code(m.ID), Name: m.Name, Category: "module", DefaultMode: "direct",
+		out = append(out, targetTemplate{Type: modules.Code(m.ID), Name: m.Name, Category: "module", DefaultMode: "direct", SupportsSiteRelay: true,
 			Description: modules.Text(m.Description, lang), ConfigFields: moduleFieldSpecs(m.ConfigFields, lang),
 			CredentialFields: moduleFieldSpecs(m.Fields, lang)})
 	}

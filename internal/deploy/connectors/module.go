@@ -3,14 +3,15 @@ package connectors
 import (
 	"context"
 	"encoding/json"
-	"errors"
+
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
-// ModuleConnector runs an activated target system module (direct mode only).
+// ModuleConnector runs an activated target system module (directly on the server or on a site-relay agent).
 type ModuleConnector struct{ M *modules.Manifest }
 
 // ModuleLookup is the engine fallback for connector types of the form module:<id>.
@@ -35,7 +36,7 @@ func (c *ModuleConnector) ValidateConfig(cfg json.RawMessage) error {
 	}
 	for _, f := range c.M.ConfigFields {
 		if f.Required && v[f.Key] == "" {
-			return errors.New("Feld " + f.Key + " missing")
+			return i18n.New("msg.module.exec_field_missing", c.M.ID, f.Key)
 		}
 	}
 	return nil

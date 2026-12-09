@@ -138,6 +138,7 @@ type Manifest struct {
 	Actions         map[string][]Step `json:"actions"`
 
 	parsed map[string][]parsedStep
+	raw    []byte
 }
 
 type parsedAuth struct {
@@ -222,6 +223,7 @@ func Parse(raw []byte) (*Manifest, error) {
 	if err := m.validate(); err != nil {
 		return nil, err
 	}
+	m.raw = append([]byte(nil), raw...)
 	return &m, nil
 }
 
@@ -612,3 +614,6 @@ func (m *Manifest) parseStep(action string, i int, st Step, declared map[string]
 	}
 	return ps, nil
 }
+
+// Raw returns module.json exactly as it was parsed (e.g. to hand an approved module to a site-relay agent).
+func (m *Manifest) Raw() []byte { return m.raw }

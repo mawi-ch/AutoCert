@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mawi-ch/AutoCert/internal/i18n"
-
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/modules"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -146,14 +146,23 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		if target.AgentID == "" {
 			return nil, i18n.New("msg.deploy.agent_required")
 		}
-		jobPayload, _ := json.Marshal(map[string]any{
+		payload := map[string]any{
 			"target_id":      target.ID,
 			"connector_type": target.ConnectorType,
 			"execution_mode": target.ExecutionMode,
 			"config":         target.ConfigJSON,
 			"credentials":    json.RawMessage(emptyJSONObjectIfNil(rawCreds)),
 			"bundle":         bundle,
-		})
+		}
+		// Modules run on the agent too: it receives the approved module.json with the (sealed) job.
+		if id, isModule := modules.IDFromCode(target.ConnectorType); isModule {
+			m, ok := modules.Lookup(modules.KindTarget, id)
+			if !ok {
+				return nil, i18n.New("msg.deploy.no_connector", target.ConnectorType)
+			}
+			payload["module_manifest"] = m.Raw()
+		}
+		jobPayload, _ := json.Marshal(payload)
 		job := &store.AgentJob{
 			TenantID:      target.TenantID,
 			AgentID:       target.AgentID,
@@ -179,7 +188,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		}, nil
 	}
 
-	// Modus 2: Direkter Agentless Push (FortiGate, FortiMail, FortiPAM, NetScaler, NGINX/Apache, WinRM, Cloud)
+	// Mode 2: direct agentless push (built-in connectors and modules)
 	conn, ok := e.GetConnector(target.ConnectorType)
 	if !ok {
 		return nil, i18n.New("msg.deploy.no_connector", target.ConnectorType)
