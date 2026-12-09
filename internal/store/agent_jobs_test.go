@@ -57,8 +57,13 @@ func TestAgentJobPayloadSealedAtRestAndScrubbedAfterAck(t *testing.T) {
 	if err := repo.CompleteAgentJob("agent-other", job.ID, true, "ok"); err == nil {
 		t.Fatal("fremder Agent darf den Job nicht quittieren")
 	}
+	tg := &Target{ID: "tg-1", TenantID: tn.ID, LastDeployStatus: "queued_for_agent:" + job.ID}
+	repo.state.Targets[tg.ID] = tg
 	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok"); err != nil {
 		t.Fatal(err)
+	}
+	if tg.LastDeployStatus != "ok: ok" || tg.LastDeployedAt == nil {
+		t.Fatalf("Zielsystem nicht aus der Quittung aktualisiert: %q", tg.LastDeployStatus)
 	}
 	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok"); err == nil {
 		t.Fatal("doppelte Quittierung muss abgelehnt werden")

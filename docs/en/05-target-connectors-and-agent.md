@@ -94,3 +94,22 @@ Supported local Windows modules (store import without plaintext key files on dis
 - **`agent_windows_nps`:** Updates the certificate thumbprint directly in the Windows NPS 802.1X EAP-TLS/PEAP policies (`netsh nps`) and restarts the `IAS` service in a controlled way.
 - **`agent_windows_rds`:** Supports all Microsoft terminal server/RDS roles (`RDSessionHost` port 3389 WMI `Win32_TSGeneralSetting`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
 - **`agent_windows_iis`:** Rebinds HTTPS SNI certificates in IIS without interruption.
+
+## 4. Agent as a container
+
+A Linux agent can also run as a small container (distroless, no shell, user `nonroot`). After registration, *Deployment › Agents* offers a `docker-compose.yml` under “Run as a Docker container”. It contains certificate, key and CA as Compose configs. Put the program file `autocert-agent-linux-amd64` next to it:
+
+```bash
+chmod +x autocert-agent-linux-amd64 && chmod 600 docker-compose.yml && docker compose up -d
+```
+
+If you prefer your own image: `docker build -f deploy/docker/Dockerfile --target agent -t autocert/agent .` – mount the PEM files under `/run/autocert/`.
+
+**Suited for:**
+- **Site relay:** the container deploys in another network zone via SSH, WinRM or API (FortiGate, NetScaler …). This works fully.
+- **File drop:** the “Linux server” target writes certificate and key into a mounted folder, e.g. the certificate directory of an nginx container (`- /srv/nginx/certs:/certs` in the Compose file). The folder must be writable for the container user: `chown 65532 /srv/nginx/certs`.
+
+**Limits:**
+- Reload commands (`systemctl reload nginx` …) only act inside the container, not on the host. The target container has to reload itself (e.g. nginx watching the files) or a host job does it.
+- Windows roles (IIS, RDS, Exchange …) do not work in a container – use the Windows service or WinRM.
+- Automatic agent updates are off in a container: deploy a new program file or image and restart the container.

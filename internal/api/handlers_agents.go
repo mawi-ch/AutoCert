@@ -73,6 +73,12 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		certPEM = cert.CertPEM
 		caChainPEM = cert.ChainPEM
 	}
+	// Der Agent prüft den Server mit ca.crt; Port 8446 meldet sich mit dem Server-TLS-Zertifikat, nicht mit der
+	// Mandanten-CA. Deshalb gehört es mit hinein.
+	// shortcut: wird das Server-Zertifikat ersetzt (neue Basis-Domain, eigenes Zertifikat), braucht der Agent ein neues ca.crt.
+	if serverPEM, rErr := os.ReadFile(p.Cfg.TLSCertFile); rErr == nil && strings.Contains(string(serverPEM), "BEGIN CERTIFICATE") {
+		caChainPEM = strings.TrimSpace(caChainPEM+"\n"+string(serverPEM)) + "\n"
+	}
 
 	ag := &store.Agent{
 		ID:                 agentID,
@@ -90,6 +96,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 	}
 
 	winScript, linuxScript := agentInstallScripts(ag.Name, enrollURL, ag.ID, certPEM, keyPEM, caChainPEM)
+	compose := agentComposeFile(ag.Name, enrollURL, ag.ID, certPEM, keyPEM, caChainPEM)
 	winCmd := "powershell -ExecutionPolicy Bypass -File .\\install-agent.ps1"
 	linuxCmd := "sudo sh ./install-agent.sh"
 
@@ -107,6 +114,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		"linux_command":   linuxCmd,
 		"windows_script":  winScript,
 		"linux_script":    linuxScript,
+		"docker_compose":  compose,
 		"mtls_cert_pem":   certPEM,
 		"mtls_key_pem":    keyPEM,
 		"mtls_chain_pem":  caChainPEM,

@@ -81,6 +81,9 @@ const targets: Messages["targets"] = {
   noFittingAgent: "There is no matching agent for this template yet (same operating system).",
   noRelayAgent: "There is no agent with site relay enabled yet.",
   registerAgentNow: "Register agent",
+  dockerTitle: "Run as a Docker container instead",
+  dockerHint: "For a site relay or a file drop into mounted folders. Put the program file and docker-compose.yml into one folder and start:",
+  dockerLimits: "In a container, reload commands do not reach the host, Windows roles do not work, and updates come with a new program file. Details in manual chapter 5.",
 };
 
 export default targets;

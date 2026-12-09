@@ -8,6 +8,9 @@ import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { CopyButton } from "../../../components/CopyButton";
 
+const DOCKER_CMD =
+  "chmod +x autocert-agent-linux-amd64 && chmod 600 docker-compose.yml && docker compose up -d";
+
 export function AgentsTab() {
   const { t } = useI18n();
   const confirm = useConfirm();
@@ -36,6 +39,7 @@ export function AgentsTab() {
     linux_command: string;
     windows_script: string;
     linux_script: string;
+    docker_compose?: string;
     mtls_cert_pem?: string;
     mtls_key_pem?: string;
     mtls_chain_pem?: string;
@@ -552,6 +556,55 @@ export function AgentsTab() {
                     <p className="text-amber-700 dark:text-amber-300">
                       {t("targets.installKeyWarning")}
                     </p>
+                    {/* Linux-Agent alternativ als Container: Site-Relay oder Dateiablage in eingebundene Ordner. */}
+                    {!isWin && onboardingResult.docker_compose && (
+                      <details>
+                        <summary className="cursor-pointer font-semibold">
+                          {t("targets.dockerTitle")}
+                        </summary>
+                        <div className="pt-2 space-y-2">
+                          <p>{t("targets.dockerHint")}</p>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => downloadBinary(exe)}
+                              className={btn}
+                            >
+                              <Download
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              />{" "}
+                              {exe}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadTextFile(
+                                  "docker-compose.yml",
+                                  onboardingResult.docker_compose!,
+                                )
+                              }
+                              className={btn}
+                            >
+                              <Download
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              />{" "}
+                              {"docker-compose.yml"}
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <code className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 text-sky-300 font-mono [overflow-wrap:anywhere]">
+                              {DOCKER_CMD}
+                            </code>
+                            <CopyButton text={DOCKER_CMD} />
+                          </div>
+                          <p className="text-slate-600 dark:text-slate-400">
+                            {t("targets.dockerLimits")}
+                          </p>
+                        </div>
+                      </details>
+                    )}
                     {onboardingResult.mtls_cert_pem && (
                       <details>
                         <summary className="cursor-pointer text-slate-600 dark:text-slate-400">

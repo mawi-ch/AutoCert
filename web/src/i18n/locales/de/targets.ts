@@ -79,4 +79,7 @@ export default {
   noFittingAgent: "Für diese Vorlage gibt es noch keinen passenden Agent (gleiches Betriebssystem).",
   noRelayAgent: "Es gibt noch keinen Agent mit aktiviertem Site-Relay.",
   registerAgentNow: "Agent registrieren",
+  dockerTitle: "Stattdessen als Docker-Container betreiben",
+  dockerHint: "Für Site-Relay oder Dateiablage in eingebundene Ordner. Programmdatei und docker-compose.yml in einen Ordner legen und starten:",
+  dockerLimits: "Im Container wirken Reload-Befehle nicht auf den Host, Windows-Rollen gehen nicht, und Updates erfolgen über eine neue Programmdatei. Details im Handbuch, Kapitel 5.",
 } as const;

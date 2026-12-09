@@ -208,5 +208,17 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	} else {
 		j.State = "failed"
 	}
+	// Das Zielsystem wartet mit "queued_for_agent:<job>" auf genau diese Quittung.
+	for _, tg := range r.state.Targets {
+		if tg.TenantID != j.TenantID || tg.LastDeployStatus != "queued_for_agent:"+jobID {
+			continue
+		}
+		tg.LastDeployedAt = &now
+		if success {
+			tg.LastDeployStatus = "ok: " + message
+		} else {
+			tg.LastDeployStatus = "error: " + message
+		}
+	}
 	return r.persistLocked()
 }

@@ -36,6 +36,18 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-agent-windows-amd64.exe ./cmd/autocert-agent && \
     mkdir -p /out/data/tls /out/backups
 
+# Optional: Agent als Container (Site-Relay / Dateiablage). Bauen mit --target agent;
+# der Standard-Build (letzte Stage) bleibt der Server.
+FROM gcr.io/distroless/static-debian12:nonroot AS agent
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /out/autocert-agent-linux-amd64 /autocert-agent
+ENV AUTOCERT_AGENT_CONTAINER=1 \
+    AUTOCERT_AGENT_CERT=/run/autocert/agent.crt \
+    AUTOCERT_AGENT_KEY=/run/autocert/agent.key \
+    AUTOCERT_CA_CERT=/run/autocert/ca.crt
+USER 65532:65532
+ENTRYPOINT ["/autocert-agent"]
+
 # Minimale, gehärtete Non-Root Runtime (keine Shell, kein Paketmanager im Container!)
 FROM gcr.io/distroless/static-debian12:nonroot
 

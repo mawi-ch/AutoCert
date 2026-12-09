@@ -98,3 +98,59 @@ echo "AutoCert Agent läuft als Dienst autocert-agent (journalctl -u autocert-ag
 `, label, serverURL, agentID, cert, key, chain)
 	return win, linux
 }
+
+// agentComposeFile erzeugt eine docker-compose.yml, die den Linux-Agent in einem schlanken Container startet.
+// Zertifikat, Schlüssel und Kette stehen als Compose-Configs in der Datei; die Programmdatei liegt daneben.
+func agentComposeFile(name, serverURL, agentID, certPEM, keyPEM, chainPEM string) string {
+	indent := func(s string) string {
+		s = strings.TrimSpace(strings.ReplaceAll(s, "\r", ""))
+		return "      " + strings.ReplaceAll(s, "\n", "\n      ")
+	}
+	if strings.TrimSpace(chainPEM) == "" {
+		chainPEM = certPEM
+	}
+	label := strings.Map(func(r rune) rune {
+		if r < 0x20 {
+			return ' '
+		}
+		return r
+	}, name)
+	return fmt.Sprintf(`# AutoCert Agent „%[1]s“ als Container – für Site-Relay und Dateiablage in eingebundene Ordner.
+# Im selben Ordner: autocert-agent-linux-amd64 (chmod +x). Start: docker compose up -d
+# Diese Datei enthält den privaten Schlüssel des Agents: Zugriff einschränken (chmod 600).
+services:
+  autocert-agent:
+    image: gcr.io/distroless/static-debian12:nonroot
+    entrypoint: ["/autocert-agent"]
+    restart: unless-stopped
+    environment:
+      AUTOCERT_SERVER_URL: %[2]q
+      AUTOCERT_AGENT_ID: %[3]q
+      AUTOCERT_AGENT_CERT: /run/autocert/agent.crt
+      AUTOCERT_AGENT_KEY: /run/autocert/agent.key
+      AUTOCERT_CA_CERT: /run/autocert/ca.crt
+      AUTOCERT_AGENT_CONTAINER: "1"
+    volumes:
+      - ./autocert-agent-linux-amd64:/autocert-agent:ro
+      # Dateiablage (Zielsystem „Linux-Server“): Zielordner einbinden; er muss für UID 65532 beschreibbar sein (chown 65532), z. B.
+      # - /srv/nginx/certs:/certs
+    configs:
+      - source: agent_crt
+        target: /run/autocert/agent.crt
+      - source: agent_key
+        target: /run/autocert/agent.key
+      - source: ca_crt
+        target: /run/autocert/ca.crt
+
+configs:
+  agent_crt:
+    content: |
+%[4]s
+  agent_key:
+    content: |
+%[5]s
+  ca_crt:
+    content: |
+%[6]s
+`, label, serverURL, agentID, indent(certPEM), indent(keyPEM), indent(chainPEM))
+}

@@ -99,3 +99,22 @@ Unterstützte lokale Windows-Module (Speicher-Import ohne Klartext-Keydateien au
 - **`agent_windows_nps`:** Aktualisiert den Zertifikats-Thumbprint direkt in den Windows NPS 802.1X EAP-TLS/PEAP Richtlinien (`netsh nps`) und startet den `IAS`-Dienst kontrolliert neu.
 - **`agent_windows_rds`:** Unterstützt alle Microsoft Terminalserver-/RDS-Rollen (`RDSessionHost` Port 3389 WMI `Win32_TSGeneralSetting`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
 - **`agent_windows_iis`:** Bindet HTTPS-SNI-Zertifikate unterbrechungsfrei in IIS um.
+
+## 4. Agent als Container
+
+Ein Linux-Agent kann auch als schlanker Container laufen (distroless, ohne Shell, Benutzer `nonroot`). Nach der Registrierung bietet *Verteilung › Agenten* unter „Als Docker-Container betreiben“ eine `docker-compose.yml` an. Sie enthält Zertifikat, Schlüssel und CA als Compose-Configs. Daneben gehört die Programmdatei `autocert-agent-linux-amd64`:
+
+```bash
+chmod +x autocert-agent-linux-amd64 && chmod 600 docker-compose.yml && docker compose up -d
+```
+
+Wer lieber ein eigenes Image baut: `docker build -f deploy/docker/Dockerfile --target agent -t autocert/agent .` – die PEM-Dateien werden dann unter `/run/autocert/` eingebunden.
+
+**Geeignet für:**
+- **Site-Relay:** Der Container verteilt in einer anderen Netzzone per SSH, WinRM oder API (FortiGate, NetScaler …). Das funktioniert vollständig.
+- **Dateiablage:** Das Zielsystem „Linux-Server“ schreibt Zertifikat und Schlüssel in einen eingebundenen Ordner, z. B. das Zertifikatsverzeichnis eines nginx-Containers (`- /srv/nginx/certs:/certs` in der Compose-Datei). Der Ordner muss für den Container-Benutzer beschreibbar sein: `chown 65532 /srv/nginx/certs`.
+
+**Grenzen:**
+- Reload-Befehle (`systemctl reload nginx` …) wirken nur im Container, nicht auf dem Host. Den Dienst neu laden muss der Zielcontainer selbst (z. B. nginx mit Dateiüberwachung) oder ein Host-Job.
+- Windows-Rollen (IIS, RDS, Exchange …) gehen nicht im Container – dafür den Windows-Dienst oder WinRM nutzen.
+- Automatische Agent-Updates sind im Container abgeschaltet: neue Programmdatei bzw. neues Image einspielen und den Container neu starten.

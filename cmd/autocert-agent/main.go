@@ -142,11 +142,13 @@ func pollAndExecuteJobs(
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		log.Printf("Poll-Warnung: Server antwortet %s", resp.Status)
 		return
 	}
 
 	var jobs []store.AgentJob
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8*1024*1024)).Decode(&jobs); err != nil {
+		log.Printf("Poll-Warnung: Antwort nicht lesbar: %v", err)
 		return
 	}
 
@@ -224,7 +226,11 @@ func pollAndExecuteJobs(
 			}
 
 		case "agent_update":
-			if releasePubHex == "" {
+			if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
+				// Im Container ist die Programmdatei Teil des Images bzw. schreibgeschützt eingebunden.
+				ok = false
+				msg = "Agent läuft im Container: Update durch neues Image bzw. neue Programmdatei und Neustart des Containers"
+			} else if releasePubHex == "" {
 				ok = false
 				msg = "kein Ed25519 Release-Public-Key konfiguriert"
 			} else {
@@ -249,6 +255,7 @@ func pollAndExecuteJobs(
 			}
 		}
 
+		log.Printf("Auftrag %s (%s): erfolgreich=%t – %s", job.ID, job.JobType, ok, msg)
 		ackBody, _ := json.Marshal(map[string]any{"success": ok, "message": msg})
 		ackURL := fmt.Sprintf("%s/agent/v1/%s/jobs/%s/ack", baseURL, agentID, job.ID)
 		ackReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, ackURL, bytes.NewReader(ackBody))
