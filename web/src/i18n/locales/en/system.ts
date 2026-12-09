@@ -85,6 +85,8 @@ const system: Messages["system"] = {
   verifyHashChain: "Verify Hash Chain",
   timestampUtc: "Timestamp (UTC)",
   actor: "Actor",
+  auditSeq: "No.",
+  auditEntryHash: "SHA-256 entry hash",
   resource: "Resource",
   encryptionEnabledToast:
     "Field encryption enabled ({count} objects migrated to AES-256-GCM).",

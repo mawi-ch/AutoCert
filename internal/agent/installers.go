@@ -81,7 +81,7 @@ Write-Output ("DC_LDAPS_OK:" + $importedCert.Thumbprint)
 	}
 	return &deploy.DeployResult{
 		ObjectName: bundle.ThumbprintSHA1,
-		Message:    "Windows Domain Controller Zertifikat installiert und LDAPS via RootDSE sofort aktualisiert: " + out,
+		MessageKey: "msg.deploy.ok_agent_dc", MessageArgs: []any{out},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -112,7 +112,7 @@ Write-Output ("EXCHANGE_OK:" + $importedCert.Thumbprint)
 	}
 	return &deploy.DeployResult{
 		ObjectName: bundle.ThumbprintSHA1,
-		Message:    "Microsoft Exchange Zertifikat aktiviert (" + cfg.Services + "): " + out,
+		MessageKey: "msg.deploy.ok_agent_exchange", MessageArgs: []any{cfg.Services, out},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -150,7 +150,7 @@ Write-Output ("NPS_RADIUS_OK:" + $importedCert.Thumbprint)
 	}
 	return &deploy.DeployResult{
 		ObjectName: bundle.ThumbprintSHA1,
-		Message:    "Windows NPS RADIUS EAP-Zertifikat eingebunden und IAS-Dienst aktualisiert: " + out,
+		MessageKey: "msg.deploy.ok_agent_nps", MessageArgs: []any{out},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -174,7 +174,7 @@ func (li *LocalInstaller) installWindowsRDS(ctx context.Context, bundle deploy.C
 	}
 	return &deploy.DeployResult{
 		ObjectName: bundle.ThumbprintSHA1,
-		Message:    "Microsoft RDS / Terminalserver Rollen aktualisiert: " + out,
+		MessageKey: "msg.deploy.ok_agent_rds", MessageArgs: []any{out},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -199,7 +199,7 @@ func (li *LocalInstaller) installWindowsIIS(ctx context.Context, bundle deploy.C
 	}
 	return &deploy.DeployResult{
 		ObjectName: bundle.ThumbprintSHA1,
-		Message:    "Microsoft IIS HTTPS-Binding aktualisiert: " + out,
+		MessageKey: "msg.deploy.ok_agent_iis", MessageArgs: []any{out},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -238,7 +238,7 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 	}
 	return &deploy.DeployResult{
 		ObjectName: cfg.FullChainPath,
-		Message:    "Lokales Linux-Zertifikat installiert und Dienst neu geladen",
+		MessageKey: "msg.deploy.ok_agent_linux",
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }

@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Manual introduction (chapter 1):** new chapter "How AutoCert works in your network" with a network map (segments, branch with and without VPN, firewall), an overview of all connections, access control on two levels (segmentation firewall and IP allowlist per port), agent requirements (no internet access, no inbound ports), use of standard ACME clients (certbot, win-acme, appliances; internal ACME and public ACME proxy), advantages and limits, and the security features. The other chapters move up by one; their numbers now match the file names.
 - **Wording:** instead of "customer network" the docs, UI and firewall matrix now speak of another network (segment, branch office, partner or customer network, even without VPN).
 - **German manual uses "du":** the remaining German chapters now use the informal address, like the UI.
+- **Server messages translated:** the firewall matrix, DNS delegation check, deployment success messages, alerts (title and details) and module import errors now appear in the UI language. Alerts sent to Teams, PSA and email still use the default language (German).
 
 ---
 

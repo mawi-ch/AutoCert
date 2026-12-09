@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
@@ -793,7 +794,8 @@ type CNAMEDiagnostic struct {
 	Message            string   `json:"message"`
 }
 
-func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain string) CNAMEDiagnostic {
+// CheckCNAMEDelegation prüft die CNAME-Delegation; Message ist in der Sprache lang.
+func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain string, lang i18n.Lang) CNAMEDiagnostic {
 	cleanDom := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), "*.")
 	cleanDom = strings.TrimSuffix(cleanDom, ".")
 	acmeFQDN := "_acme-challenge." + cleanDom
@@ -820,14 +822,14 @@ func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain stri
 	if expected != "" {
 		if cnameErr == nil && cname == strings.ToLower(expected) {
 			diag.DelegationReady = true
-			diag.Message = fmt.Sprintf("Perfekt! %s zeigt korrekt per CNAME auf %s.", acmeFQDN, expected)
+			diag.Message = i18n.T(lang, "msg.dns.diag_cname_ok", acmeFQDN, expected)
 		} else {
 			diag.DelegationReady = false
-			diag.Message = fmt.Sprintf("Noch kein passender CNAME gefunden. Bitte im DNS-Panel (z. B. Hostpoint/cyon/Metanet) setzen: %s CNAME %s.", acmeFQDN, expected)
+			diag.Message = i18n.T(lang, "msg.dns.diag_cname_missing", acmeFQDN, expected)
 		}
 	} else {
 		diag.DelegationReady = true
-		diag.Message = fmt.Sprintf("Direktmodus aktiv (Schreibzugriff direkt auf %s). Beobachtete TXT-Einträge: %d", acmeFQDN, len(txts))
+		diag.Message = i18n.T(lang, "msg.dns.diag_direct", acmeFQDN, len(txts))
 	}
 	return diag
 }

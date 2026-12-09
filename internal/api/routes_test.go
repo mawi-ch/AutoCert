@@ -13,6 +13,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -95,11 +96,11 @@ func TestFirewallRuleGeneration(t *testing.T) {
 		AdminIPAllowlist: []*net.IPNet{cidr},
 	}
 
-	mOff := BuildFirewallMatrix(cfg, repo, scope, false)
+	mOff := BuildFirewallMatrix(cfg, repo, scope, false, i18n.DE)
 	if mOff.InboundCount != 5 || mOff.OutboundCount != 1 || mOff.AgentsCount != 1 {
 		t.Fatalf("unerwartete Regelzahl bei winCA=false: inbound=%d outbound=%d agents=%d", mOff.InboundCount, mOff.OutboundCount, mOff.AgentsCount)
 	}
-	mOn := BuildFirewallMatrix(cfg, repo, scope, true)
+	mOn := BuildFirewallMatrix(cfg, repo, scope, true, i18n.DE)
 	if mOn.InboundCount != 6 {
 		t.Fatalf("erwartet 6 aktive Inbound-Regeln bei winCA=true + 1 Agent (5-Port-Isolation), erhalten: %d", mOn.InboundCount)
 	}
@@ -110,7 +111,7 @@ func TestFirewallRuleGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	var found bool
-	for _, r := range BuildFirewallMatrix(cfg, repo, scope, false).Rules {
+	for _, r := range BuildFirewallMatrix(cfg, repo, scope, false, i18n.DE).Rules {
 		if r.Direction != "inbound" {
 			continue
 		}

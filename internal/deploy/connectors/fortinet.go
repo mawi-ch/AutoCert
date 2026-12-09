@@ -103,7 +103,7 @@ func (f *FortiGateConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 
 	return &deploy.DeployResult{
 		ObjectName: certObjName,
-		Message:    "FortiGate Zertifikat importiert und Dienste nahtlos umgebunden",
+		MessageKey: "msg.deploy.ok_fortigate",
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -163,7 +163,7 @@ func (f *FortiMailConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 
 	return &deploy.DeployResult{
 		ObjectName: certName,
-		Message:    "FortiMail Lokales Zertifikat installiert und aktiviert",
+		MessageKey: "msg.deploy.ok_fortimail",
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -231,7 +231,7 @@ func (f *FortiPAMConnector) Deploy(ctx context.Context, bundle deploy.CertBundle
 
 	return &deploy.DeployResult{
 		ObjectName: certObjName,
-		Message:    "FortiPAM Zertifikat importiert und gebunden",
+		MessageKey: "msg.deploy.ok_fortipam",
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }

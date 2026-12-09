@@ -98,7 +98,7 @@ func (p *ProxmoxConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	}
 	return &deploy.DeployResult{
 		ObjectName: node,
-		Message:    fmt.Sprintf("%s Zertifikat auf Node '%s' installiert & Proxy neu gestartet", p.Kind, node),
+		MessageKey: "msg.deploy.ok_proxmox", MessageArgs: []any{p.Kind, node},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -194,7 +194,7 @@ func (v *VMwareConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, 
 		}
 		return &deploy.DeployResult{
 			ObjectName: "vcenter-machine-ssl",
-			Message:    "VMware vCenter Machine-SSL Zertifikat via REST API aktualisiert",
+			MessageKey: "msg.deploy.ok_vcenter",
 			DeployedAt: time.Now().UTC(),
 		}, nil
 	}
@@ -221,7 +221,7 @@ func (v *VMwareConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, 
 	}
 	return &deploy.DeployResult{
 		ObjectName: "esxi-rui-ssl",
-		Message:    "VMware ESXi Host-Zertifikat aktualisiert (rhttpproxy/hostd)",
+		MessageKey: "msg.deploy.ok_esxi",
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }

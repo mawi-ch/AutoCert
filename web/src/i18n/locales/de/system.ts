@@ -84,6 +84,8 @@ export default {
   verifyHashChain: "Hashkette jetzt verifizieren",
   timestampUtc: "Zeitpunkt (UTC)",
   actor: "Akteur",
+  auditSeq: "Nr.",
+  auditEntryHash: "SHA-256-Hash des Eintrags",
   resource: "Ressource",
   encryptionEnabledToast:
     "Feldverschlüsselung EINGESCHALTET ({count} Objekte nach AES-256-GCM migriert).",

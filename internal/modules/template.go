@@ -3,10 +3,11 @@ package modules
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 // Platzhalter {{ns.name|filter}}; der Filter ist Pflicht, damit jede Einsetzung bewusst kodiert wird.
@@ -25,7 +26,7 @@ func parseTemplate(s string, check func(ns, name, filter string) error) (tmpl, e
 	for _, loc := range placeholderRe.FindAllStringSubmatchIndex(s, -1) {
 		lit := s[last:loc[0]]
 		if strings.Contains(lit, "{{") || strings.Contains(lit, "}}") {
-			return nil, fmt.Errorf("ungültiger Platzhalter in %q (Form {{bereich.name|filter}})", lit)
+			return nil, i18n.New("msg.module.tpl_placeholder", lit)
 		}
 		if lit != "" {
 			out = append(out, segment{lit: lit})
@@ -39,7 +40,7 @@ func parseTemplate(s string, check func(ns, name, filter string) error) (tmpl, e
 	}
 	if rest := s[last:]; rest != "" {
 		if strings.Contains(rest, "{{") || strings.Contains(rest, "}}") {
-			return nil, fmt.Errorf("ungültiger Platzhalter in %q (Form {{bereich.name|filter}})", rest)
+			return nil, i18n.New("msg.module.tpl_placeholder", rest)
 		}
 		out = append(out, segment{lit: rest})
 	}
@@ -79,7 +80,7 @@ func (t tmpl) render(v Vars) (string, error) {
 			b.WriteString(val) // nur für vom Server erzeugte PEM-Daten zugelassen (siehe parseStep)
 		case "raw":
 			if strings.ContainsAny(val, "\r\n\x00") {
-				return "", fmt.Errorf("{{%s.%s}} enthält Zeilenumbrüche und darf nicht roh in einen Header", s.ns, s.name)
+				return "", i18n.New("msg.module.tpl_newline", s.ns, s.name)
 			}
 			b.WriteString(val)
 		}

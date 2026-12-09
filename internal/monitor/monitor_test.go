@@ -43,11 +43,11 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 	ten, _ := repo.CreateTenant(super, "t1", "Tenant 1", "ops@t1.ch")
 
 	alerts := NewAlertDispatcher(repo)
-	inc1, err := alerts.ReportProblem(context.Background(), super, ten.ID, "ep:fw01", "critical", "Zertifikat abgelaufen", "Port 443")
+	inc1, err := alerts.ReportProblem(context.Background(), super, ten.ID, "ep:fw01", "critical", store.Text("msg.alert.cert_expiring", "fw01"), store.Text("msg.alert.error", "Port 443"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	inc2, err := alerts.ReportProblem(context.Background(), super, ten.ID, "ep:fw01", "critical", "Zertifikat abgelaufen", "Port 443 Check 2")
+	inc2, err := alerts.ReportProblem(context.Background(), super, ten.ID, "ep:fw01", "critical", store.Text("msg.alert.cert_expiring", "fw01"), store.Text("msg.alert.error", "Port 443 Check 2"))
 	if err != nil || inc1.ID != inc2.ID {
 		t.Fatal("Incident-Deduplizierung fehlgeschlagen: Duplikat erzeugt!")
 	}

@@ -137,16 +137,16 @@ $pfxPw = %s
 	if !strings.Contains(out, "AUTOCERT_OK:") {
 		return nil, fmt.Errorf("winrm: unerwartete Antwort des Servers (%s)", truncate(out, 300))
 	}
-	msg := "Zertifikat per WinRM in LocalMachine\\My importiert"
+	key := "msg.deploy.ok_winrm"
 	switch cfg.Role {
 	case "iis":
-		msg += " und an IIS gebunden"
+		key = "msg.deploy.ok_winrm_iis"
 	case "rdp":
-		msg += " und für RDP gesetzt"
+		key = "msg.deploy.ok_winrm_rdp"
 	}
 	return &deploy.DeployResult{
 		ObjectName: cfg.Host + ":" + bundle.ThumbprintSHA1,
-		Message:    msg,
+		MessageKey: key,
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }

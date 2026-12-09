@@ -8,6 +8,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/modules"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -96,6 +97,7 @@ func (p *Platform) handleDeployTarget(w http.ResponseWriter, r *http.Request, _ 
 		p.failErr(w, r, http.StatusBadGateway, err)
 		return
 	}
+	res.Message = res.Text(i18n.FromRequest(r))
 	writeJSON(w, http.StatusOK, res)
 }
 func (p *Platform) handleDeleteTarget(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {

@@ -101,7 +101,7 @@ func (n *NetScalerConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 
 	return &deploy.DeployResult{
 		ObjectName: cfg.CertKeyName,
-		Message:    fmt.Sprintf("Citrix NetScaler CertKey %q unterbrechungsfrei aktualisiert (%s)", cfg.CertKeyName, certFileName),
+		MessageKey: "msg.deploy.ok_netscaler", MessageArgs: []any{cfg.CertKeyName, certFileName},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }

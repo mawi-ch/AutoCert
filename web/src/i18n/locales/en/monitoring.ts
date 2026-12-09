@@ -58,6 +58,7 @@ const monitoring: Messages["monitoring"] = {
     "Redirect URL (e.g. https://autocert.company.ch:8443/api/v1/auth/entra/callback)",
   saveSsoConfiguration: "Save SSO configuration",
   adLdapsConnectionTest: "AD LDAPS connection test",
+  adLdapsTestOk: "AD LDAPS connection successful.",
   testsTls12:
     "Tests a TLS 1.2/1.3-protected LDAP simple bind directly against the configured domain controller (port 636).",
   testUserUpnE: "Test user UPN (e.g. pki-test@company.local)",

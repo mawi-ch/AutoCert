@@ -35,6 +35,7 @@ const firewall: Messages["firewall"] = {
   categoryPurpose: "Category & Purpose",
   inbound: "Inbound",
   outbound: "Outbound",
+  diagramOut443: "443 out",
   moduleOff: "Module OFF",
   required: "Required",
   restartPending: "After restart",

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/audit"
@@ -36,12 +37,12 @@ func (p *Platform) handleLiveProbe(w http.ResponseWriter, r *http.Request, _ *au
 	}
 	res, err := monitor.ProbeEndpoint(r.Context(), req.Host, req.Port, req.Protocol, req.SNI, req.ExpectedThumbprint)
 	if err != nil {
-		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", "TLS-Endpunkt nicht erreichbar", err.Error())
+		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", store.Text("msg.alert.endpoint_unreachable", req.Host), store.Text("msg.alert.error", err.Error()))
 		writeJSON(w, http.StatusOK, map[string]any{"probe": res, "error": err.Error()})
 		return
 	}
 	if res.HealthState == "critical" {
-		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", "Kritischer Zertifikatsstatus auf "+req.Host, fmt.Sprintf("DaysLeft=%d Match=%v", res.DaysRemaining, res.ThumbprintMatches))
+		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", store.Text("msg.alert.endpoint_critical", req.Host), store.Text("msg.alert.endpoint_critical_details", strconv.Itoa(res.DaysRemaining), strconv.FormatBool(res.ThumbprintMatches)))
 	} else {
 		p.Alerts.ReportRecovery(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port))
 	}

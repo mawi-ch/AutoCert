@@ -2,7 +2,7 @@ package scheduler
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
@@ -160,7 +160,7 @@ func (s *Service) ReportDeploy(ctx context.Context, scope store.AccessScope, tar
 	dedup := "deploy-" + tg.ID
 	if err != nil {
 		_, _ = s.alerts.ReportProblem(ctx, scope, tg.TenantID, dedup, "critical",
-			fmt.Sprintf("Verteilung auf %s fehlgeschlagen", tg.Name), err.Error())
+			store.Text("msg.alert.deploy_failed", tg.Name), store.Text("msg.alert.error", err.Error()))
 		return
 	}
 	s.alerts.ReportRecovery(ctx, scope, tg.TenantID, dedup)
@@ -190,8 +190,8 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 		}
 		if Renewable(c) && s.moduleEnabled(c) {
 			if _, err := s.RenewCertificate(ctx, super, c.ID, revokeAfter); err != nil {
-				s.problem(ctx, super, c, renewKey, "critical", fmt.Sprintf("Erneuerung von %s fehlgeschlagen", c.CommonName),
-					fmt.Sprintf("Restlaufzeit: %d Tage | Fehler: %s", int(remaining.Hours()/24), err.Error()))
+				s.problem(ctx, super, c, renewKey, "critical", store.Text("msg.alert.renew_failed", c.CommonName),
+					store.Text("msg.alert.renew_failed_details", strconv.Itoa(int(remaining.Hours()/24)), err.Error()))
 				continue
 			}
 			renewed++
@@ -204,8 +204,8 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 		if remaining <= 3*24*time.Hour {
 			severity = "critical"
 		}
-		s.problem(ctx, super, c, expiryKey, severity, fmt.Sprintf("Zertifikat %s läuft ab", c.CommonName),
-			fmt.Sprintf("Ablauf: %s (%d Tage) | Quelle: %s – wird nicht automatisch erneuert", c.NotAfter.Format("2006-01-02"), int(remaining.Hours()/24), c.SourceType))
+		s.problem(ctx, super, c, expiryKey, severity, store.Text("msg.alert.cert_expiring", c.CommonName),
+			store.Text("msg.alert.cert_expiring_details", c.NotAfter.Format("2006-01-02"), strconv.Itoa(int(remaining.Hours()/24)), c.SourceType))
 	}
 	s.revokeDue(ctx, super)
 	return renewed, nil
@@ -218,7 +218,7 @@ func (s *Service) moduleEnabled(c *store.Certificate) bool {
 	return s.pki != nil && s.repo.IsInternalPKIEnabled()
 }
 
-func (s *Service) problem(ctx context.Context, scope store.AccessScope, c *store.Certificate, key, severity, title, details string) {
+func (s *Service) problem(ctx context.Context, scope store.AccessScope, c *store.Certificate, key, severity string, title, details store.I18nText) {
 	if s.alerts != nil {
 		_, _ = s.alerts.ReportProblem(ctx, scope, c.TenantID, key, severity, title, details)
 	}

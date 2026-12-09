@@ -215,7 +215,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
             <line x1="246" y1="198" x2="342" y2="160" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#arrowBlue)" />
 
             <line x1="614" y1="114" x2="710" y2="82" stroke="#059669" strokeWidth="2" markerEnd="url(#arrowGreen)" />
-            <text x="632" y="88" className="fill-emerald-700 dark:fill-emerald-300 text-[10px] font-mono">443 Out</text>
+            <text x="632" y="88" className="fill-emerald-700 dark:fill-emerald-300 text-[10px] font-mono">{t("firewall.diagramOut443")}</text>
 
             <line x1="614" y1="168" x2="710" y2="206" stroke="#9333ea" strokeWidth="2" markerEnd="url(#arrowPurple)" />
             <text x="626" y="176" className="fill-purple-700 dark:fill-purple-300 text-[10px] font-mono">Push / Probe</text>

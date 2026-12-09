@@ -10,6 +10,7 @@ import (
 	"github.com/mawi-ch/AutoCert/docs"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
@@ -48,14 +49,15 @@ type FirewallMatrix struct {
 	Rules              []FirewallRule `json:"rules"`
 }
 
-func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	matrix := BuildFirewallMatrix(p.Cfg, p.Repo, scope, p.Repo.IsWinCAEnabled())
+func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	matrix := BuildFirewallMatrix(p.Cfg, p.Repo, scope, p.Repo.IsWinCAEnabled(), i18n.FromRequest(r))
 	writeJSON(w, http.StatusOK, matrix)
 }
 
 // BuildFirewallMatrix berechnet dynamisch alle erforderlichen Firewall-Freischaltungen
-// aus der Server-Konfiguration und den aktiven Mandanten-Systemen.
-func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope store.AccessScope, winCAEnabled bool) FirewallMatrix {
+// aus der Server-Konfiguration und den aktiven Mandanten-Systemen; Texte in der Sprache lang.
+func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope store.AccessScope, winCAEnabled bool, lang i18n.Lang) FirewallMatrix {
+	tx := func(key string, args ...any) string { return i18n.T(lang, key, args...) }
 	publicACMEEnabled := true
 	internalPKIEnabled := true
 	var stored store.SystemRuntimeSettings
@@ -91,7 +93,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			allowlist = append(allowlist, n.String())
 		}
 	}
-	adminSrc := "Management-Netz / VPN (IP-Allowlist)"
+	adminSrc := tx("msg.fw.src_admin")
 	if len(allowlist) > 0 {
 		adminSrc = strings.Join(allowlist, ", ")
 	}
@@ -136,8 +138,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		Source:      adminSrc,
 		Destination: host,
 		PortProto:   strings.TrimPrefix(adminPort, ":") + "/TCP (HTTPS)",
-		Category:    "Admin WebGUI & CLI",
-		Purpose:     "Verwaltungsoberfläche & REST-API (durch IP-Allowlist & MFA geschützt)",
+		Category:    tx("msg.fw.cat_admin"),
+		Purpose:     tx("msg.fw.purpose_admin"),
 		Status:      status("active", adminPending),
 	})
 	acmeStatus := "disabled"
@@ -155,29 +157,29 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 
 	add(FirewallRule{
 		Direction:   "inbound",
-		Source:      "Interne Server / NAS / Clients (LAN/VPN)",
+		Source:      tx("msg.fw.src_acme"),
 		Destination: host,
 		PortProto:   strings.TrimPrefix(enrollPort, ":") + "/TCP (HTTPS)",
-		Category:    "ACME Server (Intern & Public-Proxy)",
-		Purpose:     "RFC-8555 ACME-Server (Synology/win-acme/Certbot) ohne Internet-Freigabe",
+		Category:    tx("msg.fw.cat_acme"),
+		Purpose:     tx("msg.fw.purpose_acme"),
 		Status:      status(acmeStatus, enrollPending),
 	})
 	add(FirewallRule{
 		Direction:   "inbound",
-		Source:      "AutoCert-Agenten & Site-Relays (LAN/VPN)",
+		Source:      tx("msg.fw.src_agents"),
 		Destination: host,
 		PortProto:   strings.TrimPrefix(agentPort, ":") + "/TCP (HTTPS/mTLS)",
-		Category:    "Agent & Site-Relay mTLS",
-		Purpose:     "Ausgehendes Agent-Polling & Site-Relay Job-Abruf (getrennt vom ACME-Port)",
+		Category:    tx("msg.fw.cat_agents"),
+		Purpose:     tx("msg.fw.purpose_agents"),
 		Status:      status("active", agentPending),
 	})
 	add(FirewallRule{
 		Direction:   "inbound",
-		Source:      "Alle Domänen-Clients / Firewalls / AD",
+		Source:      tx("msg.fw.src_crl"),
 		Destination: host,
 		PortProto:   strings.TrimPrefix(crlPort, ":") + "/TCP (HTTP)",
-		Category:    "CRL & OCSP (Read-Only)",
-		Purpose:     "RFC-5280 Sperrlisten (.crl/.pem/.json/.csv) & RFC-6960 OCSP",
+		Category:    tx("msg.fw.cat_crl"),
+		Purpose:     tx("msg.fw.purpose_crl"),
 		Status:      status(crlStatus, crlPending),
 	})
 
@@ -187,11 +189,11 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 	}
 	add(FirewallRule{
 		Direction:   "inbound",
-		Source:      "Windows Domain-Clients & DC (LAN)",
+		Source:      tx("msg.fw.src_winca"),
 		Destination: host,
 		PortProto:   strings.TrimPrefix(winCAPort, ":") + "/TCP (HTTPS)",
-		Category:    "Windows CA / AD Auto-Enrollment",
-		Purpose:     "Modulares CEP/CES (MS-XCEP/MS-WSTEP) & GPO Auto-Enrollment (nur bei aktivem Modul)",
+		Category:    tx("msg.fw.cat_winca"),
+		Purpose:     tx("msg.fw.purpose_winca"),
 		Status:      status(winCAStatus, winCAPending),
 	})
 
@@ -209,8 +211,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 				Source:      host,
 				Destination: u.Host,
 				PortProto:   "443/TCP (HTTPS)",
-				Category:    "Public ACME CA",
-				Purpose:     fmt.Sprintf("Zertifikatsbestellung (%s)", acc.Name),
+				Category:    tx("msg.fw.cat_public_ca"),
+				Purpose:     tx("msg.fw.purpose_public_ca", acc.Name),
 				Status:      publicStatus,
 			})
 		}
@@ -229,7 +231,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		for _, dp := range repo.ListDNSProviders(scope) {
 			dest := dnsEndpoints[dp.ProviderCode]
 			if dest == "" {
-				dest = "DNS-Provider API (" + dp.ProviderCode + ")"
+				dest = tx("msg.fw.dest_dns_api", dp.ProviderCode)
 			}
 			if dnsSeen[dest] {
 				continue
@@ -240,8 +242,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 				Source:      host,
 				Destination: dest,
 				PortProto:   "443/TCP (HTTPS)",
-				Category:    "DNS-01 Challenge",
-				Purpose:     fmt.Sprintf("Automatisches TXT-Record Setzen (%s)", dp.Name),
+				Category:    tx("msg.fw.cat_dns"),
+				Purpose:     tx("msg.fw.purpose_dns", dp.Name),
 				Status:      publicStatus,
 			})
 		}
@@ -249,14 +251,17 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		// 4. Konfigurierte Zielsysteme (Direct Outbound vs. Site-Relay)
 		for _, tg := range repo.ListTargets(scope) {
 			dest, port := extractTargetHostPort(tg.ConnectorType, tg.ConfigJSON)
+			if dest == "" {
+				dest = tx("msg.fw.dest_target")
+			}
 			if tg.ExecutionMode == "site_relay" {
 				add(FirewallRule{
 					Direction:   "site_relay",
-					Source:      "Site-Relay-Agent (anderes Netz)",
+					Source:      tx("msg.fw.src_relay"),
 					Destination: dest,
 					PortProto:   port,
-					Category:    "Site-Relay Rollout (" + tg.ConnectorType + ")",
-					Purpose:     fmt.Sprintf("Lokales Zertifikats-Deployment auf %s (über Site-Relay)", tg.Name),
+					Category:    tx("msg.fw.cat_relay_rollout", tg.ConnectorType),
+					Purpose:     tx("msg.fw.purpose_relay_rollout", tg.Name),
 					Status:      "active",
 				})
 			} else if tg.ExecutionMode == "direct" {
@@ -265,8 +270,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 					Source:      host,
 					Destination: dest,
 					PortProto:   port,
-					Category:    "Zielsystem Push (" + tg.ConnectorType + ")",
-					Purpose:     fmt.Sprintf("Direktes Zertifikats-Deployment auf %s", tg.Name),
+					Category:    tx("msg.fw.cat_push", tg.ConnectorType),
+					Purpose:     tx("msg.fw.purpose_push", tg.Name),
 					Status:      "active",
 				})
 			}
@@ -279,11 +284,11 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			if ag.Hostname != "" {
 				src = fmt.Sprintf("%s (%s)", ag.Name, ag.Hostname)
 			}
-			cat := "Externer Agent (mTLS)"
-			purpose := "Holt lokale Zertifikate rein ausgehend ab (keine eingehenden Ports auf dem Client)"
+			cat := tx("msg.fw.cat_agent")
+			purpose := tx("msg.fw.purpose_agent")
 			if ag.IsSiteRelay {
-				cat = "Site-Relay-Agent (anderes Netz)"
-				purpose = "Pollt rein ausgehend :8446 und verteilt Zertifikate/CRLs im lokalen Netz (Segment, Filiale, auch ohne VPN)"
+				cat = tx("msg.fw.src_relay")
+				purpose = tx("msg.fw.purpose_relay_agent")
 			}
 			add(FirewallRule{
 				Direction:   "inbound",
@@ -303,8 +308,8 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 				Source:      host,
 				Destination: ep.Host,
 				PortProto:   fmt.Sprintf("%d/TCP (%s)", ep.Port, strings.ToUpper(ep.Protocol)),
-				Category:    "Live-TLS Monitoring",
-				Purpose:     fmt.Sprintf("Aktive Zertifikatsprüfung (%s)", ep.Name),
+				Category:    tx("msg.fw.cat_monitoring"),
+				Purpose:     tx("msg.fw.purpose_monitoring", ep.Name),
 				Status:      "active",
 			})
 		}
@@ -314,29 +319,29 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			if ac := repo.GetAlertConfig(scope, scope.TenantID); ac != nil {
 				if ac.TeamsWebhookURL != "" {
 					if u, err := url.Parse(ac.TeamsWebhookURL); err == nil && u.Host != "" {
-						add(FirewallRule{Direction: "outbound", Source: host, Destination: u.Host, PortProto: "443/TCP (HTTPS)", Category: "Alerting (Teams)", Purpose: "Microsoft Teams Adaptive Card Benachrichtigungen", Status: "active"})
+						add(FirewallRule{Direction: "outbound", Source: host, Destination: u.Host, PortProto: "443/TCP (HTTPS)", Category: tx("msg.fw.cat_alert_teams"), Purpose: tx("msg.fw.purpose_alert_teams"), Status: "active"})
 					}
 				}
 				if ac.TicketHookURL != "" {
 					if u, err := url.Parse(ac.TicketHookURL); err == nil && u.Host != "" {
-						add(FirewallRule{Direction: "outbound", Source: host, Destination: u.Host, PortProto: "443/TCP (HTTPS)", Category: "Alerting (PSA)", Purpose: "PSA / Ticketsystem Webhook", Status: "active"})
+						add(FirewallRule{Direction: "outbound", Source: host, Destination: u.Host, PortProto: "443/TCP (HTTPS)", Category: tx("msg.fw.cat_alert_psa"), Purpose: tx("msg.fw.purpose_alert_psa"), Status: "active"})
 					}
 				}
 				if ac.SMTPHostPort != "" {
-					add(FirewallRule{Direction: "outbound", Source: host, Destination: ac.SMTPHostPort, PortProto: "25/587/TCP (SMTP)", Category: "Alerting (E-Mail)", Purpose: "SMTP-Alarmversand", Status: "active"})
+					add(FirewallRule{Direction: "outbound", Source: host, Destination: ac.SMTPHostPort, PortProto: "25/587/TCP (SMTP)", Category: tx("msg.fw.cat_alert_mail"), Purpose: tx("msg.fw.purpose_alert_mail"), Status: "active"})
 				}
 				if ac.M365Enabled {
-					add(FirewallRule{Direction: "outbound", Source: host, Destination: "login.microsoftonline.com", PortProto: "443/TCP (HTTPS)", Category: "Alerting (M365 OAuth2)", Purpose: "Microsoft Entra ID OAuth2 Token für Graph Mail.Send", Status: "active"})
-					add(FirewallRule{Direction: "outbound", Source: host, Destination: "graph.microsoft.com", PortProto: "443/TCP (HTTPS)", Category: "Alerting (M365 Graph)", Purpose: "Microsoft 365 Mailversand über Graph API (ohne Basic Auth)", Status: "active"})
+					add(FirewallRule{Direction: "outbound", Source: host, Destination: "login.microsoftonline.com", PortProto: "443/TCP (HTTPS)", Category: tx("msg.fw.cat_alert_m365_oauth"), Purpose: tx("msg.fw.purpose_alert_m365_oauth"), Status: "active"})
+					add(FirewallRule{Direction: "outbound", Source: host, Destination: "graph.microsoft.com", PortProto: "443/TCP (HTTPS)", Category: tx("msg.fw.cat_alert_m365_graph"), Purpose: tx("msg.fw.purpose_alert_m365_graph"), Status: "active"})
 				}
 			}
 		}
 		if sso := repo.GetSSOConfig(); sso != nil {
 			if sso.ADEnabled && sso.ADLDAPSHostPort != "" {
-				add(FirewallRule{Direction: "outbound", Source: host, Destination: sso.ADLDAPSHostPort, PortProto: "636/TCP (LDAPS)", Category: "Identity (AD)", Purpose: "Active Directory LDAPS Authentifizierung", Status: "active"})
+				add(FirewallRule{Direction: "outbound", Source: host, Destination: sso.ADLDAPSHostPort, PortProto: "636/TCP (LDAPS)", Category: tx("msg.fw.cat_id_ad"), Purpose: tx("msg.fw.purpose_id_ad"), Status: "active"})
 			}
 			if sso.EntraEnabled {
-				add(FirewallRule{Direction: "outbound", Source: host, Destination: "login.microsoftonline.com", PortProto: "443/TCP (HTTPS)", Category: "Identity (Entra ID)", Purpose: "Microsoft Entra ID OIDC / PKCE Login", Status: "active"})
+				add(FirewallRule{Direction: "outbound", Source: host, Destination: "login.microsoftonline.com", PortProto: "443/TCP (HTTPS)", Category: tx("msg.fw.cat_id_entra"), Purpose: tx("msg.fw.purpose_id_entra"), Status: "active"})
 			}
 		}
 	}
@@ -405,5 +410,5 @@ func extractTargetHostPort(connectorType string, rawCfg json.RawMessage) (dest, 
 		}
 		return h, "443/TCP"
 	}
-	return "konfiguriertes Zielsystem", "443/TCP"
+	return "", "443/TCP"
 }

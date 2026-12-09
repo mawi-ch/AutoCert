@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strconv"
 	"sync"
 	"time"
 
@@ -198,8 +199,8 @@ func (s *Service) runEndpointProbes(ctx context.Context, super store.AccessScope
 			dedup := fmt.Sprintf("endpoint-%s", ep.ID)
 			if ep.HealthState != "healthy" {
 				_, _ = s.alerts.ReportProblem(ctx, super, ep.TenantID, dedup, ep.HealthState,
-					fmt.Sprintf("TLS-Endpunkt %s (%s:%d) %s", ep.Name, ep.Host, ep.Port, ep.HealthState),
-					fmt.Sprintf("Restlaufzeit: %d Tage | Fehler: %s", ep.DaysRemaining, ep.LastError))
+					store.Text("msg.alert.endpoint_state", ep.Name, ep.Host, strconv.Itoa(ep.Port), ep.HealthState),
+					store.Text("msg.alert.endpoint_state_details", strconv.Itoa(ep.DaysRemaining), ep.LastError))
 			} else {
 				s.alerts.ReportRecovery(ctx, super, ep.TenantID, dedup)
 			}

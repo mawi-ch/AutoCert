@@ -210,7 +210,7 @@ func (p *Platform) handleCheckCNAMEDelegation(w http.ResponseWriter, r *http.Req
 		p.fail(w, r, http.StatusBadRequest, "msg.api.domain_invalid")
 		return
 	}
-	diag := acmeclient.CheckCNAMEDelegation(r.Context(), req.Domain, req.ChallengeAliasDomain)
+	diag := acmeclient.CheckCNAMEDelegation(r.Context(), req.Domain, req.ChallengeAliasDomain, i18n.FromRequest(r))
 	writeJSON(w, http.StatusOK, diag)
 }
 

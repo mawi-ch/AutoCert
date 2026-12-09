@@ -46,12 +46,12 @@ export function SystemAuditTab() {
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-slate-400 border-b border-slate-800">
-                <th className="py-2">Seq</th>
+                <th className="py-2">{t("system.auditSeq")}</th>
                 <th className="py-2">{t("system.timestampUtc")}</th>
                 <th className="py-2">{t("system.actor")}</th>
                 <th className="py-2">{t("common.action")}</th>
                 <th className="py-2">{t("system.resource")}</th>
-                <th className="py-2">SHA-256 Entry-Hash</th>
+                <th className="py-2">{t("system.auditEntryHash")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">

@@ -149,7 +149,7 @@ fi
 
 	return &deploy.DeployResult{
 		ObjectName: cfg.FullChainPath,
-		Message:    fmt.Sprintf("%s erfolgreich getestet und neu geladen", s.ServerKind),
+		MessageKey: "msg.deploy.ok_ssh_reload", MessageArgs: []any{s.ServerKind},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -240,7 +240,7 @@ func (c *CloudWebhookConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 	}
 	return &deploy.DeployResult{
 		ObjectName: cfg.Provider,
-		Message:    "Cloud-/Webhook-Zertifikatsimport erfolgreich ausgeführt",
+		MessageKey: "msg.deploy.ok_cloud",
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }

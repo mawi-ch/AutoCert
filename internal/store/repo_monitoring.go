@@ -89,6 +89,7 @@ func (r *Repository) UpsertIncident(scope AccessScope, inc *Incident) (*Incident
 	for _, existing := range r.state.Incidents {
 		if existing.TenantID == inc.TenantID && existing.DedupKey == inc.DedupKey && existing.State != "resolved" {
 			existing.Details = inc.Details
+			existing.DetailsText = inc.DetailsText
 			existing.Severity = inc.Severity
 			cp := *existing
 			return &cp, false, r.persistLocked()

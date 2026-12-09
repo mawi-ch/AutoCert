@@ -57,6 +57,7 @@ export default {
     "Redirect URL (z. B. https://autocert.firma.ch:8443/api/v1/auth/entra/callback)",
   saveSsoConfiguration: "SSO-Konfiguration speichern",
   adLdapsConnectionTest: "AD LDAPS Verbindungstest",
+  adLdapsTestOk: "AD-LDAPS-Verbindung erfolgreich.",
   testsTls12:
     "Testet einen TLS-1.2/1.3-geschützten LDAP Simple Bind direkt gegen den eingetragenen Domain Controller (Port 636).",
   testUserUpnE: "Test-Benutzer UPN (z. B. pki-test@firma.intern)",

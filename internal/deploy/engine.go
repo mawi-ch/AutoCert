@@ -32,6 +32,20 @@ type DeployResult struct {
 	ObjectName string    `json:"object_name"`
 	Message    string    `json:"message"`
 	DeployedAt time.Time `json:"deployed_at"`
+	// MessageKey/MessageArgs: übersetzbare Meldung (msg.deploy.…); Text liefert sie in der gewünschten Sprache.
+	MessageKey  string `json:"-"`
+	MessageArgs []any  `json:"-"`
+}
+
+// Text liefert die Erfolgsmeldung in der Sprache lang (ohne Schlüssel: Message unverändert).
+func (r *DeployResult) Text(lang i18n.Lang) string {
+	if r == nil {
+		return ""
+	}
+	if r.MessageKey != "" {
+		return i18n.T(lang, r.MessageKey, r.MessageArgs...)
+	}
+	return r.Message
 }
 
 // TargetConnector definiert das einheitliche Interface für alle Push-Konnektoren
@@ -160,7 +174,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		})
 		return &DeployResult{
 			ObjectName: job.ID,
-			Message:    fmt.Sprintf("Auftrag sicher für Agent %s (%s) eingereiht", target.AgentID, target.ExecutionMode),
+			MessageKey: "msg.deploy.ok_agent_queued", MessageArgs: []any{target.AgentID, target.ExecutionMode},
 			DeployedAt: now,
 		}, nil
 	}
@@ -180,6 +194,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		return nil, err
 	}
 
+	res.Message = res.Text(i18n.Default)
 	target.LastDeployStatus = "ok: " + res.ObjectName
 	_ = e.repo.SaveTarget(scope, target)
 	e.audit.Record(target.TenantID, scope.Actor, "internal", "deploy.succeeded", "target", target.ID, map[string]string{

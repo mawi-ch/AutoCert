@@ -318,10 +318,10 @@ func checkCRLOnline(ctx context.Context, client *http.Client, res *certInspectio
 	}
 	crl, err := x509.ParseRevocationList(der)
 	if err != nil {
-		return certCheck{ID: "crl_online", Status: "warn", Args: map[string]string{"url": src, "error": "CRL nicht lesbar"}}
+		return certCheck{ID: "crl_online", Status: "warn", Args: map[string]string{"url": src, "error": err.Error()}}
 	}
 	if res.issuer != nil && crl.CheckSignatureFrom(res.issuer) != nil {
-		return certCheck{ID: "crl_online", Status: "fail", Args: map[string]string{"url": src, "error": "Signatur der CRL ungültig"}}
+		return certCheck{ID: "crl_online", Status: "fail", Args: map[string]string{"url": src}}
 	}
 	for _, e := range crl.RevokedCertificateEntries {
 		if e.SerialNumber.Cmp(res.leaf.SerialNumber) == 0 {

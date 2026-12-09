@@ -4,8 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 const (
@@ -41,7 +41,7 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 	}
 	bu, err := url.Parse(strings.TrimRight(strings.TrimSpace(base), "/"))
 	if err != nil || bu.Scheme != "https" || bu.Host == "" || bu.User != nil || bu.RawQuery != "" {
-		return nil, fmt.Errorf("Modul %s: base_url %q muss https://host[:port] sein", m.ID, base)
+		return nil, i18n.New("msg.module.exec_base_url", m.ID, base)
 	}
 	insecure := vars["cfg"]["insecure_skip_tls"] == "true" || vars["cred"]["insecure_skip_tls"] == "true"
 	client := &http.Client{
@@ -52,7 +52,7 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.Host != bu.Host {
-				return fmt.Errorf("Weiterleitung auf %s nicht erlaubt (nur gleicher Host)", req.URL.Redacted())
+				return i18n.New("msg.module.redirect_same_host", req.URL.Redacted())
 			}
 			return nil
 		},
@@ -61,7 +61,7 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 	defer cancel()
 	for _, st := range steps {
 		if err := m.runStep(ctx, client, bu, st, vars); err != nil {
-			return nil, errors.New(secretsOf(m, vars).Replace(fmt.Sprintf("Modul %s, Schritt %q: %v", m.ID, st.Name, err)))
+			return nil, i18n.New("msg.module.step_failed", m.ID, st.Name, secretsOf(m, vars).Replace(err.Error()))
 		}
 	}
 	return extracted, nil
@@ -74,7 +74,7 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 	}
 	u, err := url.Parse(base.String() + path)
 	if err != nil || u.Host != base.Host || u.Scheme != "https" {
-		return fmt.Errorf("Pfad %q ergibt keine Adresse auf %s", st.Path, base.Host)
+		return i18n.New("msg.module.exec_path", st.Path, base.Host)
 	}
 	body, err := st.body.render(vars)
 	if err != nil {
@@ -114,7 +114,7 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 		if len(snippet) > 300 {
 			snippet = snippet[:300] + "…"
 		}
-		return fmt.Errorf("HTTP %d %s %s: %s", resp.StatusCode, st.Method, st.Path, snippet)
+		return i18n.New("msg.module.exec_http", resp.StatusCode, st.Method, st.Path, snippet)
 	}
 	var doc any
 	for name, src := range st.Extract {
@@ -125,13 +125,13 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 		} else {
 			if doc == nil {
 				if err := json.Unmarshal(data, &doc); err != nil {
-					return fmt.Errorf("Antwort ist kein JSON (%s)", src)
+					return i18n.New("msg.module.exec_not_json", src)
 				}
 			}
 			val = jsonPath(doc, p)
 		}
 		if val == "" {
-			return fmt.Errorf("%s nicht in der Antwort gefunden", src)
+			return i18n.New("msg.module.exec_not_found", src)
 		}
 		vars["var"][name] = val
 	}
@@ -206,7 +206,7 @@ func Values(raw []byte) (map[string]string, error) {
 			out[k] = strconv.FormatFloat(x, 'f', -1, 64)
 		case nil:
 		default:
-			return nil, fmt.Errorf("Feld %s: nur Text, Zahl oder Ja/Nein", k)
+			return nil, i18n.New("msg.module.exec_field_type", k)
 		}
 	}
 	return out, nil
@@ -216,12 +216,12 @@ func Values(raw []byte) (map[string]string, error) {
 func (m *Manifest) CheckRequired(cred, cfg map[string]string) error {
 	for _, f := range m.Fields {
 		if f.Required && strings.TrimSpace(cred[f.Key]) == "" {
-			return fmt.Errorf("Modul %s: Feld %s fehlt", m.ID, f.Key)
+			return i18n.New("msg.module.exec_field_missing", m.ID, f.Key)
 		}
 	}
 	for _, f := range m.ConfigFields {
 		if f.Required && strings.TrimSpace(cfg[f.Key]) == "" {
-			return fmt.Errorf("Modul %s: Feld %s fehlt", m.ID, f.Key)
+			return i18n.New("msg.module.exec_field_missing", m.ID, f.Key)
 		}
 	}
 	return nil

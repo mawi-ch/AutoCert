@@ -2,7 +2,6 @@ package scheduler
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/dnscheck"
@@ -37,8 +36,8 @@ func (s *Service) runCAAChecks(ctx context.Context, super store.AccessScope) {
 		}
 		key := "dns-caa-" + c.ID
 		if bad := dnscheck.Forbidden(ctx, server, issuer, append([]string{c.CommonName}, c.SANDNS...)); bad != nil {
-			s.problem(ctx, super, c, key, "warning", fmt.Sprintf("CAA verhindert die Erneuerung von %s", c.CommonName),
-				fmt.Sprintf("Name: %s | CAA bei %s erlaubt %q nicht | Einträge: %s", bad.Args["checked"], bad.Args["name"], issuer, bad.Args["values"]))
+			s.problem(ctx, super, c, key, "warning", store.Text("msg.alert.caa_blocked", c.CommonName),
+				store.Text("msg.alert.caa_blocked_details", bad.Args["checked"], bad.Args["name"], issuer, bad.Args["values"]))
 			continue
 		}
 		s.resolve(ctx, super, c.TenantID, key)

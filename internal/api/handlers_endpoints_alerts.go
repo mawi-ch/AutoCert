@@ -9,10 +9,12 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -113,7 +115,7 @@ func (p *Platform) runEndpointCheck(ctx context.Context, scope store.AccessScope
 		ep.HealthState = "unreachable"
 		ep.LastError = err.Error()
 		ep.ChainValid = false
-		_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", "TLS-Endpunkt nicht erreichbar: "+ep.Name, err.Error())
+		_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", store.Text("msg.alert.endpoint_unreachable", ep.Name), store.Text("msg.alert.error", err.Error()))
 	} else {
 		ep.ObservedThumbprint = res.ObservedThumbprint
 		ep.ObservedNotAfter = &res.NotAfter
@@ -123,8 +125,8 @@ func (p *Platform) runEndpointCheck(ctx context.Context, scope store.AccessScope
 		ep.HealthState = res.HealthState
 		ep.LastError = ""
 		if res.HealthState == "critical" {
-			_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", "Kritischer Zertifikatsstatus auf "+ep.Name,
-				fmt.Sprintf("Restlaufzeit=%d Tage, ThumbprintMatch=%v", res.DaysRemaining, res.ThumbprintMatches))
+			_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", store.Text("msg.alert.endpoint_critical", ep.Name),
+				store.Text("msg.alert.endpoint_critical_details", strconv.Itoa(res.DaysRemaining), strconv.FormatBool(res.ThumbprintMatches)))
 		} else {
 			p.Alerts.ReportRecovery(ctx, scope, ep.TenantID, dedupKey)
 		}
@@ -133,8 +135,13 @@ func (p *Platform) runEndpointCheck(ctx context.Context, scope store.AccessScope
 	return ep
 }
 
-func (p *Platform) handleListIncidents(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, p.Repo.ListIncidents(scope))
+func (p *Platform) handleListIncidents(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	lang := i18n.FromRequest(r)
+	list := p.Repo.ListIncidents(scope)
+	for i, inc := range list {
+		list[i] = inc.Localized(lang)
+	}
+	writeJSON(w, http.StatusOK, list)
 }
 
 func (p *Platform) handleResolveIncident(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -236,8 +243,8 @@ func (p *Platform) handleSendTestAlert(w http.ResponseWriter, r *http.Request, c
 			p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_request")
 			return
 		}
-		inc := &store.Incident{ID: "test", TenantID: scope.TenantID, DedupKey: "test", Severity: "info", State: "open", Title: "AutoCert Test-Alarm",
-			Details: fmt.Sprintf("Ausgelöst durch %s über die WebGUI (Kanal %s).", claims.Username, req.Channel)}
+		inc := &store.Incident{ID: "test", TenantID: scope.TenantID, DedupKey: "test", Severity: "info", State: "open", Title: msg(r, "msg.alert.test_title"),
+			Details: msg(r, "msg.alert.test_details_channel", claims.Username, req.Channel)}
 		err := p.Alerts.SendTest(r.Context(), req.Channel, inc)
 		if errors.Is(err, monitor.ErrChannelNotConfigured) {
 			p.fail(w, r, http.StatusBadRequest, "msg.api.alert_channel_not_configured")
@@ -251,8 +258,8 @@ func (p *Platform) handleSendTestAlert(w http.ResponseWriter, r *http.Request, c
 		return
 	}
 	dedup := fmt.Sprintf("test-alert-%d", time.Now().UnixNano())
-	inc, err := p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, dedup, "info", "AutoCert Test-Alarm",
-		fmt.Sprintf("Ausgelöst durch %s über die WebGUI (Teams / PSA-Webhook / SMTP).", claims.Username))
+	inc, err := p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, dedup, "info", store.Text("msg.alert.test_title"),
+		store.Text("msg.alert.test_details", claims.Username))
 	if err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return

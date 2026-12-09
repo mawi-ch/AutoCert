@@ -37,7 +37,7 @@ export function SsoTab() {
           insecure_skip_tls: sso.ad_insecure_skip_tls,
         },
       });
-      pushToast("ok", res.message || "AD LDAPS Verbindung erfolgreich.");
+      pushToast("ok", res.message || t("monitoring.adLdapsTestOk"));
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {

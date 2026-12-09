@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 const (
@@ -40,36 +42,36 @@ type Package struct {
 // ReadZip entpackt ein Modul-ZIP: nur module.json, module.json.sig und README.md, flach, mit Größengrenzen.
 func ReadZip(data []byte) (*Package, error) {
 	if len(data) > MaxPackage {
-		return nil, invalid("ZIP größer als 1 MB")
+		return nil, invalid("msg.module.zip_too_large")
 	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, invalid("kein gültiges ZIP: %v", err)
+		return nil, invalid("msg.module.zip_invalid", err)
 	}
 	if len(zr.File) > maxEntries {
-		return nil, invalid("ZIP enthält mehr als %d Einträge", maxEntries)
+		return nil, invalid("msg.module.zip_too_many", maxEntries)
 	}
 	var total int64
 	p := &Package{}
 	seen := map[string]bool{}
 	for _, f := range zr.File {
 		if strings.ContainsAny(f.Name, `/\`) || strings.Contains(f.Name, "..") || !slices.Contains(allowedEntries, f.Name) || seen[f.Name] {
-			return nil, invalid("unerlaubter Eintrag %q im ZIP (erlaubt: %s, ohne Ordner)", f.Name, strings.Join(allowedEntries, ", "))
+			return nil, invalid("msg.module.zip_entry", f.Name, strings.Join(allowedEntries, ", "))
 		}
 		seen[f.Name] = true
 		rc, err := f.Open()
 		if err != nil {
-			return nil, invalid("%s: %v", f.Name, err)
+			return nil, invalid("msg.module.detail", f.Name, err)
 		}
 		// Die Angabe im ZIP-Verzeichnis kann lügen: tatsächlich gelesene Bytes zählen.
 		b, err := io.ReadAll(io.LimitReader(rc, maxUnpacked-total+1))
 		rc.Close()
 		if err != nil {
-			return nil, invalid("%s: %v", f.Name, err)
+			return nil, invalid("msg.module.detail", f.Name, err)
 		}
 		total += int64(len(b))
 		if total > maxUnpacked {
-			return nil, invalid("ZIP entpackt größer als 2 MB")
+			return nil, invalid("msg.module.zip_unpacked_too_large")
 		}
 		switch f.Name {
 		case "module.json":
@@ -81,7 +83,7 @@ func ReadZip(data []byte) (*Package, error) {
 		}
 	}
 	if p.Manifest == nil {
-		return nil, invalid("module.json fehlt im ZIP")
+		return nil, invalid("msg.module.zip_no_manifest")
 	}
 	return p, nil
 }
@@ -130,7 +132,7 @@ var GitHubAPI = "https://api.github.com"
 // FetchRelease lädt das Asset autocert-module.zip eines GitHub-Releases (nur HTTPS, nur GitHub-Hosts).
 func FetchRelease(ctx context.Context, client *http.Client, repo, tag string) ([]byte, error) {
 	if !repoRe.MatchString(repo) || !tagRe.MatchString(tag) || strings.Contains(repo, "..") {
-		return nil, invalid("Repository %q oder Tag %q ungültig (Form besitzer/name, Tag z. B. v1.0.0)", repo, tag)
+		return nil, invalid("msg.module.github_ref", repo, tag)
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
@@ -138,14 +140,14 @@ func FetchRelease(ctx context.Context, client *http.Client, repo, tag string) ([
 	c := *client
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 || !allowedHost(req.URL) {
-			return fmt.Errorf("Weiterleitung auf %s nicht erlaubt", req.URL.Host)
+			return i18n.New("msg.module.redirect", req.URL.Host)
 		}
 		return nil
 	}
 	get := func(u string, accept string) ([]byte, error) {
 		pu, err := url.Parse(u)
 		if err != nil || !allowedHost(pu) {
-			return nil, invalid("Adresse %q ist kein GitHub-Host", u)
+			return nil, invalid("msg.module.github_host", u)
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		if err != nil {
@@ -159,14 +161,14 @@ func FetchRelease(ctx context.Context, client *http.Client, repo, tag string) ([
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return nil, invalid("GitHub antwortet HTTP %d für %s", resp.StatusCode, pu.Path)
+			return nil, invalid("msg.module.github_status", resp.StatusCode, pu.Path)
 		}
 		b, err := io.ReadAll(io.LimitReader(resp.Body, MaxPackage+1))
 		if err != nil {
 			return nil, err
 		}
 		if len(b) > MaxPackage {
-			return nil, invalid("Download größer als 1 MB")
+			return nil, invalid("msg.module.download_too_large")
 		}
 		return b, nil
 	}
@@ -181,14 +183,14 @@ func FetchRelease(ctx context.Context, client *http.Client, repo, tag string) ([
 		} `json:"assets"`
 	}
 	if err := json.Unmarshal(meta, &rel); err != nil {
-		return nil, invalid("GitHub-Antwort unlesbar: %v", err)
+		return nil, invalid("msg.module.github_unreadable", err)
 	}
 	for _, a := range rel.Assets {
 		if a.Name == AssetName {
 			return get(a.URL, "application/octet-stream")
 		}
 	}
-	return nil, invalid("Release %s@%s hat kein Asset %s", repo, tag, AssetName)
+	return nil, invalid("msg.module.github_asset", repo, tag, AssetName)
 }
 
 func allowedHost(u *url.URL) bool {

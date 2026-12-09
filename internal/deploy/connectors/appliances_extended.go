@@ -117,7 +117,7 @@ func (p *PaloAltoConnector) Deploy(ctx context.Context, bundle deploy.CertBundle
 	}
 	return &deploy.DeployResult{
 		ObjectName: certName,
-		Message:    fmt.Sprintf("Palo Alto PAN-OS Zertifikat '%s' importiert", certName),
+		MessageKey: "msg.deploy.ok_paloalto", MessageArgs: []any{certName},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -204,7 +204,7 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	}
 	return &deploy.DeployResult{
 		ObjectName: cfg.BundlePath,
-		Message:    fmt.Sprintf("HAProxy PEM-Bundle auf %s aktualisiert & validiert", cfg.Host),
+		MessageKey: "msg.deploy.ok_haproxy", MessageArgs: []any{cfg.Host},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -274,7 +274,7 @@ func (k *KempConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, ra
 	}
 	return &deploy.DeployResult{
 		ObjectName: certName,
-		Message:    fmt.Sprintf("Kemp LoadMaster Zertifikat '%s' aktualisiert", certName),
+		MessageKey: "msg.deploy.ok_kemp", MessageArgs: []any{certName},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -338,7 +338,7 @@ func (s *SophosConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, 
 	}
 	return &deploy.DeployResult{
 		ObjectName: certName,
-		Message:    fmt.Sprintf("Sophos Firewall Zertifikat '%s' aktualisiert", certName),
+		MessageKey: "msg.deploy.ok_sophos", MessageArgs: []any{certName},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -438,7 +438,7 @@ func (s *SynologyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle
 	}
 	return &deploy.DeployResult{
 		ObjectName: cfg.Description,
-		Message:    "Synology DSM Zertifikat über WebAPI importiert",
+		MessageKey: "msg.deploy.ok_synology",
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -513,7 +513,7 @@ func (f *F5Connector) Deploy(ctx context.Context, bundle deploy.CertBundle, rawC
 	}
 	return &deploy.DeployResult{
 		ObjectName: certName,
-		Message:    fmt.Sprintf("F5 BIG-IP Zertifikat & Key '%s' per iControl REST installiert", certName),
+		MessageKey: "msg.deploy.ok_f5", MessageArgs: []any{certName},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }

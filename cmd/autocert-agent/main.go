@@ -25,6 +25,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/agent"
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/updater"
@@ -175,7 +176,7 @@ func pollAndExecuteJobs(
 						ok = false
 						msg = dErr.Error()
 					} else {
-						msg = res.Message
+						msg = res.Text(i18n.Default)
 					}
 				} else {
 					ok = false
@@ -188,7 +189,7 @@ func pollAndExecuteJobs(
 					ok = false
 					msg = iErr.Error()
 				} else {
-					msg = res.Message
+					msg = res.Text(i18n.Default)
 				}
 			}
 

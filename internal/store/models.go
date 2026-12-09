@@ -254,12 +254,15 @@ type MonitoredEndpoint struct {
 }
 
 type Incident struct {
-	ID                string     `json:"id"`
-	TenantID          string     `json:"tenant_id"`
-	DedupKey          string     `json:"dedup_key"`
-	Severity          string     `json:"severity"` // info, warning, critical
-	Title             string     `json:"title"`
-	Details           string     `json:"details"`
+	ID       string `json:"id"`
+	TenantID string `json:"tenant_id"`
+	DedupKey string `json:"dedup_key"`
+	Severity string `json:"severity"` // info, warning, critical
+	Title    string `json:"title"`
+	Details  string `json:"details"`
+	// TitleText/DetailsText: übersetzbare Fassung; Title/Details enthalten den Text in der Standardsprache.
+	TitleText         *I18nText  `json:"title_text,omitempty"`
+	DetailsText       *I18nText  `json:"details_text,omitempty"`
 	State             string     `json:"state"` // open, acknowledged, resolved
 	ExternalTicketRef string     `json:"external_ticket_ref,omitempty"`
 	OpenedAt          time.Time  `json:"opened_at"`

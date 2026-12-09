@@ -33,6 +33,7 @@ export default {
   categoryPurpose: "Kategorie & Zweck",
   inbound: "Eingehend",
   outbound: "Ausgehend",
+  diagramOut443: "443 ausgehend",
   moduleOff: "Modul AUS",
   required: "Erforderlich",
   restartPending: "Nach Neustart",

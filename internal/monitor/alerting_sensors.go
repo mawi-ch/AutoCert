@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -36,13 +37,17 @@ func NewAlertDispatcher(repo *store.Repository) *AlertDispatcher {
 
 // ReportProblem öffnet oder aktualisiert einen deduplizierten Incident und löst nur beim Erstauftreten
 // ein neues Ticket / einen Push-Alarm aus (verhindert Ticket-Stürme!).
-func (a *AlertDispatcher) ReportProblem(ctx context.Context, scope store.AccessScope, tenantID, dedupKey, severity, title, details string) (*store.Incident, error) {
+// Titel und Details sind übersetzbar; Kanäle (Teams, PSA, E-Mail) erhalten die Standardsprache,
+// die Oberfläche übersetzt beim Abruf.
+func (a *AlertDispatcher) ReportProblem(ctx context.Context, scope store.AccessScope, tenantID, dedupKey, severity string, title, details store.I18nText) (*store.Incident, error) {
 	inc, created, err := a.repo.UpsertIncident(scope, &store.Incident{
-		TenantID: tenantID,
-		DedupKey: dedupKey,
-		Severity: severity,
-		Title:    title,
-		Details:  details,
+		TenantID:    tenantID,
+		DedupKey:    dedupKey,
+		Severity:    severity,
+		Title:       title.String(i18n.Default),
+		Details:     details.String(i18n.Default),
+		TitleText:   &title,
+		DetailsText: &details,
 	})
 	if err != nil {
 		return nil, err

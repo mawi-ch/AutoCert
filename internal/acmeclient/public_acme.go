@@ -467,7 +467,7 @@ func checkAlias(ctx context.Context, subject string, names []string, alias strin
 		return nil
 	}
 	for _, d := range names {
-		if diag := CheckCNAMEDelegation(ctx, d, alias); !diag.DelegationReady {
+		if diag := CheckCNAMEDelegation(ctx, d, alias, i18n.Default); !diag.DelegationReady {
 			return i18n.New("msg.dns.alias_cname_missing", diag.AcmeRecordFQDN, diag.ExpectedTargetFQDN)
 		}
 	}

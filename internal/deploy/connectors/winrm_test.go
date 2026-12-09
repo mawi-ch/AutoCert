@@ -25,6 +25,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 func testBundle(t *testing.T) deploy.CertBundle {
@@ -134,8 +135,8 @@ func TestWinRMDeploy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Deploy: %v", err)
 	}
-	if !strings.Contains(res.Message, "IIS") {
-		t.Errorf("Meldung: %q", res.Message)
+	if res.MessageKey != "msg.deploy.ok_winrm_iis" || !strings.Contains(res.Text(i18n.Default), "IIS") {
+		t.Errorf("Meldung: %q (%s)", res.Text(i18n.Default), res.MessageKey)
 	}
 	if len(scripts) < 2 {
 		t.Fatalf("erwartet Stück- und Abschlussbefehl, bekommen %d", len(scripts))
