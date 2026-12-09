@@ -157,7 +157,7 @@ func (p *Platform) handleDownloadGPOScript(w http.ResponseWriter, r *http.Reques
 	script := fmt.Sprintf(`<#
 .SYNOPSIS
   AutoCert Active Directory GPO Auto-Enrollment Deployment (v0.8.0-alpha)
-  Ersetzt eine klassische Microsoft Windows CA für Computer-, User- & DC-Zertifikate.
+  Replaces a classic Microsoft Windows CA for computer, user & DC certificates.
 #>
 [CmdletBinding()]
 param(
@@ -170,7 +170,7 @@ $ErrorActionPreference = "Stop"
 $WorkDir = "C:\ProgramData\AutoCert\AD"
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
 
-# 1. Issuing Sub-CA & Root-Kette lokal ablegen und in AD (NTAuthCertificates + Root) publizieren
+# 1. Store the issuing sub-CA & root chain locally and publish them in AD (NTAuthCertificates + root)
 $SubCACert = @"
 %s
 "@
@@ -186,11 +186,11 @@ if ($ChainCert.Trim() -ne "") {
 certutil -dspublish -f "$WorkDir\AutoCert-SubCA.cer" SubCA
 certutil -dspublish -f "$WorkDir\AutoCert-SubCA.cer" NTAuthCA
 
-# 2. Natives Windows Certificate Enrollment Policy (CEP auf Port 8445) registrieren
+# 2. Register the native Windows Certificate Enrollment Policy (CEP on port 8445)
 Write-Host "AutoCert CEP Policy URL: %s"
 Write-Host "AutoCert GPO Enroll URL: %s"
 
-# 3. GPO-Skript für Computer- & User-Auto-Enrollment (inkl. Strong-SID-Mapping) erzeugen
+# 3. Create the GPO script for computer & user auto-enrollment (including strong SID mapping)
 $EnrollScript = @'
 param([string]$Mode = "Computer")
 $EnrollURL = "%s"
@@ -237,7 +237,7 @@ Remove-Item -Force $InfPath,$CsrPath,$CertPath -ErrorAction SilentlyContinue
 '@
 
 Set-Content -Path "$WorkDir\Invoke-AutoCertEnroll.ps1" -Value $EnrollScript -Encoding UTF8
-Write-Host "GPO-Paket bereit unter $WorkDir. Mit New-GPO '$GPOName' als Computer-/User-Task ausrollen."
+Write-Host "GPO package ready in $WorkDir. Roll it out with New-GPO '$GPOName' as a computer/user task."
 `, cfg.ProvisionerUser, strings.TrimSpace(ca.CertPEM), strings.TrimSpace(ca.ChainPEM), cepURL, gpoEnrollURL, gpoEnrollURL, cfg.ProvisionerUser)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

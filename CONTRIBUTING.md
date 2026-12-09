@@ -42,7 +42,7 @@ Alle sichtbaren Texte sind zweisprachig (Deutsch = Referenz, Englisch). **Keine*
 **Backend**
 - Nutzersichtbare Fehler sind lokalisierbar: `i18n.New("msg.store.user_not_found")` (Fehler aus Store/PKI/Auth) bzw. `p.fail(w, r, status, "msg.api.…", args…)` im Handler. Texte stehen in `internal/i18n/messages_de.go` und `messages_en.go` (gleiche Schlüssel, gleiche Platzhalter – ein Test prüft das).
 - API-Antworten enthalten `{"error": "<übersetzt>", "code": "msg.…"}`; der Code ist sprachunabhängig stabil.
-- Logs und Audit-Einträge bleiben Deutsch; technische Fehlerdetails (Datenbank, Netzwerk, Krypto) werden nicht übersetzt.
+- Logs, Audit-Einträge, technische Fehlerdetails, CLI-Ausgaben, erzeugte Skripte und Texte für Maschinen (ACME-Fehler, PRTG, Prometheus) sind **englisch** und werden nicht übersetzt.
 
 **Dokumentation**
 - Jede Datei in `docs/de/` braucht dieselbe Datei in `docs/en/` (Test `docs/embed_test.go`). Dateinamen sind englisch und sprachneutral.
@@ -99,7 +99,7 @@ All visible text is bilingual (German = reference, English). **Never** hard-code
 **Backend**
 - User-visible errors are localizable: `i18n.New("msg.store.user_not_found")` (store/PKI/auth errors) or `p.fail(w, r, status, "msg.api.…", args…)` in handlers. Texts live in `internal/i18n/messages_de.go` and `messages_en.go` (same keys, same placeholders – a test enforces this).
 - API responses contain `{"error": "<translated>", "code": "msg.…"}`; the code is stable across languages.
-- Logs and audit entries stay German; technical error details (database, network, crypto) are not translated.
+- Logs, audit entries, technical error details, CLI output, generated scripts and machine-facing texts (ACME errors, PRTG, Prometheus) are **English** and not translated.
 
 **Documentation**
 - Every file in `docs/de/` needs the same file in `docs/en/` (test `docs/embed_test.go`). File names are English and language-neutral.

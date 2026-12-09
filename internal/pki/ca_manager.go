@@ -366,7 +366,7 @@ func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, c
 	}
 	cert, err := ParseCertPEM(certPEM)
 	if err != nil {
-		return nil, fmt.Errorf("ungültiges Sub-CA-Zertifikat: %w", err)
+		return nil, fmt.Errorf("invalid sub-CA certificate: %w", err)
 	}
 	if !cert.IsCA {
 		return nil, i18n.New("msg.pki.imported_not_ca")
@@ -498,7 +498,7 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 		return nil, err
 	}
 	if err := csr.CheckSignature(); err != nil {
-		return nil, fmt.Errorf("ungültige CSR-Signatur: %w", err)
+		return nil, fmt.Errorf("invalid CSR signature: %w", err)
 	}
 	cn := csr.Subject.CommonName
 	if cn == "" && len(csr.DNSNames) > 0 {

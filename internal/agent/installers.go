@@ -68,7 +68,7 @@ if ($%t) {
     $ntdsStore.Add($importedCert)
     $ntdsStore.Close()
 }
-# Sofortiges Neuladen des LDAPS-Zertifikats über Active Directory RootDSE (kein DC-Neustart nötig!)
+# Reload the LDAPS certificate immediately via Active Directory RootDSE (no DC restart needed!)
 $rootDSE = [ADSI]"LDAP://localhost/RootDSE"
 $rootDSE.Put("renewServerCertificate", 1)
 $rootDSE.SetInfo()
@@ -212,7 +212,7 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 		ReloadCommand string `json:"reload_command"`
 	}
 	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.FullChainPath == "" || cfg.PrivKeyPath == "" {
-		return nil, errors.New("agent_linux erfordert fullchain_path und privkey_path")
+		return nil, errors.New("agent_linux requires fullchain_path and privkey_path")
 	}
 	if err := os.MkdirAll(filepath.Dir(cfg.FullChainPath), 0o755); err != nil {
 		return nil, err
@@ -233,7 +233,7 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 		}
 		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return nil, fmt.Errorf("reload fehlgeschlagen: %w (%s)", err, string(out))
+			return nil, fmt.Errorf("reload failed: %w (%s)", err, string(out))
 		}
 	}
 	return &deploy.DeployResult{
@@ -255,7 +255,7 @@ func buildWinCertImportPrelude(bundle deploy.CertBundle) (string, error) {
 
 func runPowerShell(ctx context.Context, script string) (string, error) {
 	if runtime.GOOS != "windows" {
-		return "", errors.New("Windows-Konnektor kann nur unter Windows ausgeführt werden")
+		return "", errors.New("Windows connector can only run on Windows")
 	}
 	shell := "powershell.exe"
 	if _, err := exec.LookPath("pwsh.exe"); err == nil {

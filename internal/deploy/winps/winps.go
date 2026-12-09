@@ -35,11 +35,11 @@ func Quote(s string) string {
 func PFX(certPEM, chainPEM, keyPEM string) (pfx []byte, password string, err error) {
 	leaf, err := pki.ParseCertPEM(certPEM)
 	if err != nil {
-		return nil, "", fmt.Errorf("ungültiges Zertifikat: %w", err)
+		return nil, "", fmt.Errorf("invalid certificate: %w", err)
 	}
 	key, err := pki.ParsePrivateKeyPEM([]byte(keyPEM))
 	if err != nil {
-		return nil, "", fmt.Errorf("ungültiger privater Schlüssel: %w", err)
+		return nil, "", fmt.Errorf("invalid private key: %w", err)
 	}
 	var cas []*x509.Certificate
 	for rest := []byte(chainPEM); ; {
@@ -59,7 +59,7 @@ func PFX(certPEM, chainPEM, keyPEM string) (pfx []byte, password string, err err
 	password = hex.EncodeToString(buf)
 	pfx, err = pkcs12.LegacyDES.Encode(key, leaf, cas, password)
 	if err != nil {
-		return nil, "", fmt.Errorf("PFX-Erzeugung fehlgeschlagen: %w", err)
+		return nil, "", fmt.Errorf("PFX creation failed: %w", err)
 	}
 	return pfx, password, nil
 }
@@ -80,7 +80,7 @@ foreach ($c in $coll) {
     elseif ($c.Subject -ne $c.Issuer) { $ca.Add($c) }
 }
 $my.Close(); $ca.Close()
-if (-not $importedCert) { throw "Das Zertifikatspaket enthält keinen privaten Schlüssel." }
+if (-not $importedCert) { throw "The certificate package contains no private key." }
 `
 
 // IISBinding binds $importedCert to an HTTPS binding (with SNI if a host header is set).

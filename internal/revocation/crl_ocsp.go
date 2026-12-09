@@ -383,7 +383,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byt
 
 	var parsedReq ocspRequestASN1
 	if _, err := asn1.Unmarshal(reqDER, &parsedReq); err != nil || len(parsedReq.TBSRequest.RequestList) == 0 {
-		return nil, errors.New("ungültige RFC-6960 OCSP-Anfrage")
+		return nil, errors.New("invalid RFC 6960 OCSP request")
 	}
 
 	now := time.Now().UTC()

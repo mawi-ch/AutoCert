@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Ready for more languages:** the language toggle, server catalogs, template translations and manual are no longer hard-wired to German/English; dates follow the selected language. CONTRIBUTING.md describes how to add a language.
 - **Server messages translated:** the firewall matrix, DNS delegation check, deployment success messages, alerts (title and details) and module import errors now appear in the UI language. Alerts sent to Teams, PSA and email still use the default language (German).
 - **Code comments in English:** all comments in Go, TypeScript, scripts and configuration files are now in English; this is the project standard (AGENTS.md, CONTRIBUTING.md). Log and audit messages stay German.
+- **Technical texts in English:** errors returned to ACME clients, the command line (help and output), generated install and GPO scripts, Windows service descriptions, logs, new audit reasons, technical error details as well as the PRTG channels and Prometheus HELP texts are now English. **PRTG note:** the channel names changed (e.g. `Valid certificates` instead of `Gueltige Zertifikate`) – remap existing sensors. New installations create the tenant "Default tenant".
 
 ---
 

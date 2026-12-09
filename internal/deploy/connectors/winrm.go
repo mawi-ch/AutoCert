@@ -51,22 +51,22 @@ type winrmConfig struct {
 func parseWinRMConfig(raw json.RawMessage) (winrmConfig, error) {
 	var cfg winrmConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil {
-		return cfg, errors.New("winrm: ungültige Konfiguration")
+		return cfg, errors.New("winrm: invalid configuration")
 	}
 	cfg.Host = strings.TrimSpace(cfg.Host)
 	if cfg.Host == "" || strings.ContainsAny(cfg.Host, "/?#@ ") {
-		return cfg, errors.New("winrm erfordert einen gültigen Host (FQDN oder IP)")
+		return cfg, errors.New("winrm requires a valid host (FQDN or IP)")
 	}
 	if cfg.Port == 0 {
 		cfg.Port = 5986
 	}
 	if cfg.Port < 1 || cfg.Port > 65535 {
-		return cfg, errors.New("winrm: ungültiger Port")
+		return cfg, errors.New("winrm: invalid port")
 	}
 	cfg.CertSHA256 = strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(cfg.CertSHA256))
 	if cfg.CertSHA256 != "" {
 		if b, err := hex.DecodeString(cfg.CertSHA256); err != nil || len(b) != sha256.Size {
-			return cfg, errors.New("winrm: der Fingerabdruck muss ein SHA-256-Wert (64 Hex-Zeichen) sein")
+			return cfg, errors.New("winrm: the thumbprint must be a SHA-256 value (64 hex characters)")
 		}
 	}
 	switch cfg.Role {
@@ -95,7 +95,7 @@ func (w *WinRMConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, r
 	}
 	_ = json.Unmarshal(rawCreds, &creds)
 	if strings.TrimSpace(creds.Username) == "" || creds.Password == "" {
-		return nil, errors.New("winrm erfordert Benutzername und Passwort")
+		return nil, errors.New("winrm requires user name and password")
 	}
 	pfx, pw, err := winps.PFX(bundle.CertPEM, bundle.ChainPEM, bundle.PrivateKeyPEM)
 	if err != nil {
@@ -135,7 +135,7 @@ $pfxPw = %s
 		return nil, err
 	}
 	if !strings.Contains(out, "AUTOCERT_OK:") {
-		return nil, fmt.Errorf("winrm: unerwartete Antwort des Servers (%s)", truncate(out, 300))
+		return nil, fmt.Errorf("winrm: unexpected server response (%s)", truncate(out, 300))
 	}
 	key := "msg.deploy.ok_winrm"
 	switch cfg.Role {
@@ -201,11 +201,11 @@ func newWinRMClient(cfg winrmConfig, user, pass string) *winrmClient {
 		tlsCfg.InsecureSkipVerify = true
 		tlsCfg.VerifyPeerCertificate = func(raw [][]byte, _ [][]*x509.Certificate) error {
 			if len(raw) == 0 {
-				return errors.New("winrm: Server hat kein Zertifikat geliefert")
+				return errors.New("winrm: server presented no certificate")
 			}
 			sum := sha256.Sum256(raw[0])
 			if hex.EncodeToString(sum[:]) != want {
-				return errors.New("winrm: Fingerabdruck des Server-Zertifikats stimmt nicht überein")
+				return errors.New("winrm: thumbprint of the server certificate does not match")
 			}
 			return nil
 		}
@@ -287,16 +287,16 @@ func (c *winrmClient) post(ctx context.Context, envelope string) (*wsmanResponse
 	req.SetBasicAuth(c.user, c.pass)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("winrm: Verbindung zu %s fehlgeschlagen: %w", c.url, err)
+		return nil, fmt.Errorf("winrm: connection to %s failed: %w", c.url, err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, errors.New("winrm: Anmeldung abgelehnt (Benutzer, Passwort oder fehlende Rechte prüfen)")
+		return nil, errors.New("winrm: sign-in rejected (check user, password or missing permissions)")
 	}
 	var out wsmanResponse
 	if err := xml.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("winrm: HTTP %d ohne gültige Antwort", resp.StatusCode)
+		return nil, fmt.Errorf("winrm: HTTP %d without a valid response", resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
 		if out.Fault.Detail.Code == wsmanTimeoutCode {
@@ -319,7 +319,7 @@ func (c *winrmClient) createShell(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if r.ShellID == "" {
-		return "", errors.New("winrm: Server hat keine Shell angelegt")
+		return "", errors.New("winrm: server did not create a shell")
 	}
 	return r.ShellID, nil
 }
@@ -346,7 +346,7 @@ func (c *winrmClient) runPowerShell(ctx context.Context, shellID, script string)
 		return "", err
 	}
 	if r.CommandID == "" {
-		return "", errors.New("winrm: Server hat den Befehl nicht angenommen")
+		return "", errors.New("winrm: server did not accept the command")
 	}
 	var stdout, stderr strings.Builder
 	recv := `<rsp:Receive><rsp:DesiredStream CommandId="` + xmlEscape(r.CommandID) + `">stdout stderr</rsp:DesiredStream></rsp:Receive>`
@@ -371,7 +371,7 @@ func (c *winrmClient) runPowerShell(ctx context.Context, shellID, script string)
 		}
 		if rr.State.State == wsmanStateDone {
 			if rr.State.ExitCode != nil && *rr.State.ExitCode != 0 {
-				return "", fmt.Errorf("winrm: PowerShell-Fehler (Exit-Code %d): %s", *rr.State.ExitCode, truncate(cleanCLIXML(stderr.String()), 500))
+				return "", fmt.Errorf("winrm: PowerShell error (exit code %d): %s", *rr.State.ExitCode, truncate(cleanCLIXML(stderr.String()), 500))
 			}
 			return stdout.String(), nil
 		}

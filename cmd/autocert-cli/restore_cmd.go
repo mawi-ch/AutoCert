@@ -23,10 +23,10 @@ func backupPassword() (string, error) {
 		raw, err := os.ReadFile(f)
 		return strings.TrimRight(string(raw), "\r\n"), err
 	}
-	fmt.Fprint(os.Stderr, "Backup-Passwort (Eingabe sichtbar – besser AUTOCERT_BACKUP_PASSWORD_FILE): ")
+	fmt.Fprint(os.Stderr, "Backup password (input visible – prefer AUTOCERT_BACKUP_PASSWORD_FILE): ")
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && line == "" {
-		return "", errors.New("kein Passwort gelesen")
+		return "", errors.New("no password read")
 	}
 	return strings.TrimRight(line, "\r\n"), nil
 }
@@ -46,13 +46,13 @@ func backupRestore(path, dataDir, password string) error {
 	sqlitePath := envOr("AUTOCERT_SQLITE_PATH", filepath.Join(dataDir, "autocert.db"))
 	for _, f := range []string{keyFile, sqlitePath, filepath.Join(dataDir, "autocert_state.json")} {
 		if _, err := os.Stat(f); err == nil {
-			return fmt.Errorf("%s existiert bereits – Server stoppen und das alte Datenverzeichnis wegsichern, dann erneut starten", f)
+			return fmt.Errorf("%s already exists – stop the server, move the old data directory away, then try again", f)
 		}
 	}
 	var entries []audit.Entry
 	if len(b.Audit) > 0 {
 		if err := json.Unmarshal(b.Audit, &entries); err != nil {
-			return fmt.Errorf("Audit-Kette nicht lesbar: %w", err)
+			return fmt.Errorf("audit chain not readable: %w", err)
 		}
 	}
 	auditLog := audit.NewLogger("", "cef")
@@ -87,7 +87,7 @@ func backupRestore(path, dataDir, password string) error {
 	if err := os.WriteFile(keyFile, []byte(hex.EncodeToString(b.MasterKey)+"\n"), 0o600); err != nil {
 		return err
 	}
-	fmt.Printf("Wiederhergestellt: Stand vom %s (Version %s, %d Audit-Einträge) nach %s, Master-Key nach %s.\n",
+	fmt.Printf("Restored: state from %s (version %s, %d audit entries) to %s, master key to %s.\n",
 		b.CreatedAt.Format(time.RFC3339), b.Version, len(entries), sqlitePath, keyFile)
 	return nil
 }

@@ -37,7 +37,7 @@ func (v *EnvelopeVault) SealBackup(snapshot []byte) ([]byte, error) {
 func (v *EnvelopeVault) OpenBackup(file []byte) ([]byte, error) {
 	var env BackupEnvelope
 	if err := json.Unmarshal(file, &env); err != nil || env.Version != 2 || env.DEK == nil || env.Data == nil {
-		return nil, errors.New("ungültiges Backup-Format")
+		return nil, errors.New("invalid backup format")
 	}
 	dek, err := openGCM(v.masterKEK, env.DEK, []byte("backup-dek"))
 	if err != nil {

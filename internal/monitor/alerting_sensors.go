@@ -71,7 +71,7 @@ func (a *AlertDispatcher) ReportRecovery(ctx context.Context, scope store.Access
 var AlertChannels = []string{"ticket", "teams", "smtp", "m365"}
 
 // ErrChannelNotConfigured: the channel is not set up for the tenant.
-var ErrChannelNotConfigured = errors.New("Alarmkanal nicht eingerichtet")
+var ErrChannelNotConfigured = errors.New("alert channel not configured")
 
 // channelConfig merges global defaults and the tenant configuration (the tenant wins per field).
 func (a *AlertDispatcher) channelConfig(tenantID string) store.AlertChannelConfig {
@@ -227,7 +227,7 @@ func sendM365GraphMail(ctx context.Context, tenantID, clientID, clientSecret, se
 		AccessToken string `json:"access_token"`
 	}
 	if err := json.NewDecoder(tResp.Body).Decode(&tok); err != nil || tok.AccessToken == "" {
-		return fmt.Errorf("ungültiges OAuth2 Access-Token")
+		return fmt.Errorf("invalid OAuth2 access token")
 	}
 
 	toList := make([]map[string]any, 0, len(recipients))
@@ -322,12 +322,12 @@ func BuildMonitoringSummary(repo *store.Repository, scope store.AccessScope) Mon
 	// Direkt kompatibles Paessler PRTG Custom REST Sensor Format
 	sum.PRTG = map[string]any{
 		"result": []map[string]any{
-			{"channel": "Gueltige Zertifikate", "value": sum.ValidCertificates},
-			{"channel": "Warnung Ablauf (<=21d)", "value": sum.ExpiringWarning, "limitmaxwarning": 0, "limitmode": 1},
-			{"channel": "Kritisch Ablauf (<=7d)", "value": sum.ExpiringCritical, "limitmaxerror": 0, "limitmode": 1},
-			{"channel": "Kuerzeste Restlaufzeit (Tage)", "value": sum.MinDaysRemaining, "limitminwarning": 14, "limitminerror": 7, "limitmode": 1},
-			{"channel": "Offene Incidents", "value": sum.OpenIncidents, "limitmaxerror": 0, "limitmode": 1},
-			{"channel": "Fehlerhafte Live-Endpunkte", "value": sum.UnhealthyTargets, "limitmaxerror": 0, "limitmode": 1},
+			{"channel": "Valid certificates", "value": sum.ValidCertificates},
+			{"channel": "Expiry warning (<=21d)", "value": sum.ExpiringWarning, "limitmaxwarning": 0, "limitmode": 1},
+			{"channel": "Expiry critical (<=7d)", "value": sum.ExpiringCritical, "limitmaxerror": 0, "limitmode": 1},
+			{"channel": "Shortest remaining lifetime (days)", "value": sum.MinDaysRemaining, "limitminwarning": 14, "limitminerror": 7, "limitmode": 1},
+			{"channel": "Open incidents", "value": sum.OpenIncidents, "limitmaxerror": 0, "limitmode": 1},
+			{"channel": "Unhealthy live endpoints", "value": sum.UnhealthyTargets, "limitmaxerror": 0, "limitmode": 1},
 		},
 	}
 	return sum
@@ -335,19 +335,19 @@ func BuildMonitoringSummary(repo *store.Repository, scope store.AccessScope) Mon
 
 func RenderPrometheusMetrics(sum MonitoringSummary) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP autocert_certificates_total Anzahl verwalteter Zertifikate nach Status\n")
+	fmt.Fprintf(&b, "# HELP autocert_certificates_total Number of managed certificates by status\n")
 	fmt.Fprintf(&b, "# TYPE autocert_certificates_total gauge\n")
 	fmt.Fprintf(&b, "autocert_certificates_total{state=\"valid\"} %d\n", sum.ValidCertificates)
 	fmt.Fprintf(&b, "autocert_certificates_total{state=\"warning\"} %d\n", sum.ExpiringWarning)
 	fmt.Fprintf(&b, "autocert_certificates_total{state=\"critical\"} %d\n", sum.ExpiringCritical)
 	fmt.Fprintf(&b, "autocert_certificates_total{state=\"revoked\"} %d\n", sum.RevokedCount)
-	fmt.Fprintf(&b, "# HELP autocert_min_days_remaining Kuerzeste verbleibende Zertifikatslaufzeit in Tagen\n")
+	fmt.Fprintf(&b, "# HELP autocert_min_days_remaining Shortest remaining certificate lifetime in days\n")
 	fmt.Fprintf(&b, "# TYPE autocert_min_days_remaining gauge\n")
 	fmt.Fprintf(&b, "autocert_min_days_remaining %d\n", sum.MinDaysRemaining)
-	fmt.Fprintf(&b, "# HELP autocert_open_incidents Aktuell offene Incidents\n")
+	fmt.Fprintf(&b, "# HELP autocert_open_incidents Currently open incidents\n")
 	fmt.Fprintf(&b, "# TYPE autocert_open_incidents gauge\n")
 	fmt.Fprintf(&b, "autocert_open_incidents %d\n", sum.OpenIncidents)
-	fmt.Fprintf(&b, "# HELP autocert_unhealthy_endpoints Fehlerhafte Live-TLS-Endpunkte\n")
+	fmt.Fprintf(&b, "# HELP autocert_unhealthy_endpoints Unhealthy live TLS endpoints\n")
 	fmt.Fprintf(&b, "# TYPE autocert_unhealthy_endpoints gauge\n")
 	fmt.Fprintf(&b, "autocert_unhealthy_endpoints %d\n", sum.UnhealthyTargets)
 	return b.String()

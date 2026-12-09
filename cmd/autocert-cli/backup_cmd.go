@@ -35,9 +35,9 @@ func backupVerify(path string) error {
 	}
 	var state map[string]json.RawMessage
 	if err := json.Unmarshal(plain, &state); err != nil {
-		return fmt.Errorf("Snapshot ist kein gültiges JSON: %w", err)
+		return fmt.Errorf("snapshot is not valid JSON: %w", err)
 	}
-	fmt.Printf("OK: %s ist authentisch und entschlüsselbar (%d Bytes, %d Top-Level-Felder)\n", path, len(plain), len(state))
+	fmt.Printf("OK: %s is authentic and can be decrypted (%d bytes, %d top-level fields)\n", path, len(plain), len(state))
 	return nil
 }
 
@@ -48,11 +48,11 @@ func backupExtract(path, out string) error {
 		return err
 	}
 	if _, err := os.Stat(out); err == nil {
-		return fmt.Errorf("%s existiert bereits – bitte nicht überschreiben", out)
+		return fmt.Errorf("%s already exists – refusing to overwrite", out)
 	}
 	if err := os.WriteFile(out, plain, 0o600); err != nil {
 		return err
 	}
-	fmt.Printf("Snapshot nach %s geschrieben (Rechte 0600). Datei nach Gebrauch sicher löschen.\n", out)
+	fmt.Printf("Snapshot written to %s (mode 0600). Delete the file securely after use.\n", out)
 	return nil
 }

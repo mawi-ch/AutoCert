@@ -26,7 +26,7 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		oldDEKs[id] = t.WrappedDEK
 		raw, err := r.vault.UnwrapTenantDEK(id, t.WrappedDEK)
 		if err != nil {
-			return 0, fmt.Errorf("mandant %s DEK konnte vor Migration nicht gelesen werden: %w", t.Slug, err)
+			return 0, fmt.Errorf("tenant %s DEK could not be read before migration: %w", t.Slug, err)
 		}
 		rawDEKs[id] = raw
 	}

@@ -22,7 +22,7 @@ func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault
 		return
 	}
 	if err := os.MkdirAll(cfg.BackupDir, 0o700); err != nil {
-		log.Printf("Backup: Verzeichnis %s nicht nutzbar: %v", cfg.BackupDir, err)
+		log.Printf("backup: directory %s not usable: %v", cfg.BackupDir, err)
 		return
 	}
 	ticker := time.NewTicker(time.Duration(cfg.BackupScheduleHours) * time.Hour)
@@ -43,7 +43,7 @@ func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault
 			auditLog.Record("", "system-backup", "127.0.0.1", "backup.created", "backup", fname, nil)
 			repo.SyncAudit()
 			if n := pruneBackups(cfg.BackupDir, cfg.BackupRetentionDays, time.Now()); n > 0 {
-				log.Printf("Backup: %d abgelaufene Datei(en) gelöscht (Aufbewahrung %d Tage)", n, cfg.BackupRetentionDays)
+				log.Printf("backup: deleted %d expired file(s) (retention %d days)", n, cfg.BackupRetentionDays)
 			}
 		}
 	}
@@ -57,7 +57,7 @@ func createBackup(dir string, vault *acrypto.EnvelopeVault, repo *store.Reposito
 	}
 	content, err := vault.SealBackup(raw)
 	if err != nil {
-		return "", fmt.Errorf("Verschlüsselung: %w", err)
+		return "", fmt.Errorf("encryption: %w", err)
 	}
 	fname := filepath.Join(dir, fmt.Sprintf("autocert_backup_%s.enc", time.Now().UTC().Format("20060102_150405")))
 	tmp := fname + ".tmp"

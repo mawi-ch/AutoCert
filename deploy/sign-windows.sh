@@ -13,5 +13,5 @@ for f in "$@"; do
     osslsigncode sign -pkcs12 "$pfx" -readpass "$passfile" -h sha256 -n AutoCert -in "$f" -out "$f.signed"
   fi
   mv "$f.signed" "$f"
-  echo "signiert: $f"
+  echo "signed: $f"
 done

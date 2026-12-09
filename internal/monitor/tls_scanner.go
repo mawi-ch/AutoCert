@@ -112,7 +112,7 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 
 	state := tlsConn.ConnectionState()
 	if len(state.PeerCertificates) == 0 {
-		return &ProbeResult{HealthState: "critical"}, errors.New("kein Server-Zertifikat im TLS-Handshake erhalten")
+		return &ProbeResult{HealthState: "critical"}, errors.New("no server certificate received in the TLS handshake")
 	}
 
 	leaf := state.PeerCertificates[0]

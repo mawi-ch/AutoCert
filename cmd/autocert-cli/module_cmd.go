@@ -16,7 +16,7 @@ import (
 // keyFile, the public key is printed and entered in AutoCert under "Trusted keys".
 func moduleKeygen(keyFile string) error {
 	if _, err := os.Stat(keyFile); err == nil {
-		return fmt.Errorf("%s existiert bereits", keyFile)
+		return fmt.Errorf("%s already exists", keyFile)
 	}
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
@@ -37,7 +37,7 @@ func moduleSign(keyFile, manifestFile string) error {
 	}
 	seed, err := hex.DecodeString(strings.TrimSpace(string(seedHex)))
 	if err != nil || len(seed) != ed25519.SeedSize {
-		return errors.New("Schlüsseldatei enthält keinen Ed25519-Seed (64 Hex-Zeichen)")
+		return errors.New("key file does not contain an Ed25519 seed (64 hex characters)")
 	}
 	manifest, err := os.ReadFile(manifestFile)
 	if err != nil {
@@ -51,7 +51,7 @@ func moduleSign(keyFile, manifestFile string) error {
 	if err := os.WriteFile(sigFile, []byte(modules.Sign(priv, manifest)+"\n"), 0o644); err != nil {
 		return err
 	}
-	fmt.Printf("%s signiert (SHA-256 %s), Signatur: %s\nÖffentlicher Schlüssel: %s\n", manifestFile, modules.SHA256(manifest), sigFile,
+	fmt.Printf("%s signed (SHA-256 %s), signature: %s\nPublic key: %s\n", manifestFile, modules.SHA256(manifest), sigFile,
 		hex.EncodeToString(priv.Public().(ed25519.PublicKey)))
 	return nil
 }
@@ -66,7 +66,7 @@ func moduleCheck(manifestFile string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s %s (%s) ist gültig, SHA-256 %s\n", m.ID, m.Version, m.Kind, modules.SHA256(manifest))
+	fmt.Printf("%s %s (%s) is valid, SHA-256 %s\n", m.ID, m.Version, m.Kind, modules.SHA256(manifest))
 	for _, s := range m.Steps() {
 		fmt.Printf("  %-8s %-6s %s\n", s.Action, s.Method, s.Path)
 	}

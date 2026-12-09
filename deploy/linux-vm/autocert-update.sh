@@ -20,7 +20,7 @@ encrypt_to() {
   chmod 0600 "$1"
 }
 
-echo "[1/4] Erstelle verschlüsseltes Datenbank-Vorab-Backup (${BACKUP_BASE}.*)..."
+echo "[1/4] Creating encrypted pre-update database backup (${BACKUP_BASE}.*)..."
 # SQLite: stop the server briefly so database and WAL are consistent; start it again in any case afterwards.
 "${DC[@]}" stop autocert-server
 trap '"${DC[@]}" start autocert-server' EXIT
@@ -30,11 +30,11 @@ trap - EXIT
 
 PREV_IMAGE_ID="$(docker inspect --format='{{.Image}}' autocert-autocert-server-1 2>/dev/null || true)"
 
-echo "[2/4] Baue / lade aktualisiertes Container-Image..."
+echo "[2/4] Building / pulling the updated container image..."
 "${DC[@]}" pull || true
 "${DC[@]}" up -d --build
 
-echo "[3/4] Prüfe Healthcheck auf Port 8080 (/healthz)..."
+echo "[3/4] Checking health on port 8080 (/healthz)..."
 HEALTH_OK=0
 for _ in $(seq 1 15); do
   if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
@@ -45,7 +45,7 @@ for _ in $(seq 1 15); do
 done
 
 if [ "${HEALTH_OK}" -ne 1 ]; then
-  echo "[FEHLER] Healthcheck fehlgeschlagen! Führe sofortiges Rollback auf vorheriges Image durch..."
+  echo "[ERROR] Health check failed! Rolling back to the previous image immediately..."
   if [ -n "${PREV_IMAGE_ID}" ]; then
     docker tag "${PREV_IMAGE_ID}" autocert/server:latest
     "${DC[@]}" up -d --no-build
@@ -53,4 +53,4 @@ if [ "${HEALTH_OK}" -ne 1 ]; then
   exit 1
 fi
 
-echo "[4/4] Update erfolgreich abgeschlossen & Healthcheck OK."
+echo "[4/4] Update completed successfully & health check OK."

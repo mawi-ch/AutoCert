@@ -48,68 +48,68 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 	case "infomaniak":
 		var ik infomaniakSolver
 		if err := json.Unmarshal(credentialsJSON, &ik); err != nil || ik.APIToken == "" || ik.ZoneName == "" {
-			return nil, errors.New("infomaniak erfordert api_token und zone_name")
+			return nil, errors.New("infomaniak requires api_token and zone_name")
 		}
 		return &ik, nil
 	case "exoscale":
 		var ex exoscaleSolver
 		if err := json.Unmarshal(credentialsJSON, &ex); err != nil || ex.APIKey == "" || ex.APISecret == "" || ex.DomainID == "" {
-			return nil, errors.New("exoscale erfordert api_key, api_secret und domain_id")
+			return nil, errors.New("exoscale requires api_key, api_secret and domain_id")
 		}
 		return &ex, nil
 	case "ionos":
 		var ioS ionosSolver
 		if err := json.Unmarshal(credentialsJSON, &ioS); err != nil || ioS.APIKey == "" || ioS.ZoneID == "" {
-			return nil, errors.New("ionos erfordert api_key und zone_id")
+			return nil, errors.New("ionos requires api_key and zone_id")
 		}
 		return &ioS, nil
 	case "netcup":
 		var nc netcupSolver
 		if err := json.Unmarshal(credentialsJSON, &nc); err != nil || nc.CustomerNumber == "" || nc.APIKey == "" || nc.APIPassword == "" || nc.ZoneName == "" {
-			return nil, errors.New("netcup erfordert customer_number, api_key, api_password und zone_name")
+			return nil, errors.New("netcup requires customer_number, api_key, api_password and zone_name")
 		}
 		return &nc, nil
 	case "cloudflare":
 		var c cloudflareSolver
 		if err := json.Unmarshal(credentialsJSON, &c); err != nil || c.APIToken == "" || c.ZoneID == "" {
-			return nil, errors.New("cloudflare erfordert api_token und zone_id")
+			return nil, errors.New("cloudflare requires api_token and zone_id")
 		}
 		return &c, nil
 	case "hetzner":
 		var h hetznerSolver
 		if err := json.Unmarshal(credentialsJSON, &h); err != nil || h.APIToken == "" || h.ZoneID == "" {
-			return nil, errors.New("hetzner erfordert api_token und zone_id")
+			return nil, errors.New("hetzner requires api_token and zone_id")
 		}
 		return &h, nil
 	case "azure":
 		var a azureDNSSolver
 		if err := json.Unmarshal(credentialsJSON, &a); err != nil || a.SubscriptionID == "" || a.ZoneName == "" {
-			return nil, errors.New("azure erfordert subscription_id, resource_group, zone_name und bearer_token")
+			return nil, errors.New("azure requires subscription_id, resource_group, zone_name and bearer_token")
 		}
 		return &a, nil
 	case "powerdns", "infoblox":
 		var p powerDNSSolver
 		if err := json.Unmarshal(credentialsJSON, &p); err != nil || p.ServerURL == "" || p.APIKey == "" {
-			return nil, errors.New("powerdns/infoblox erfordert server_url, zone und api_key")
+			return nil, errors.New("powerdns/infoblox requires server_url, zone and api_key")
 		}
 		return &p, nil
 	case "rfc2136":
 		var r rfc2136Solver
 		if err := json.Unmarshal(credentialsJSON, &r); err != nil || r.Nameserver == "" || r.Zone == "" {
-			return nil, errors.New("rfc2136 erfordert nameserver, zone, tsig_key_name und tsig_secret_hex")
+			return nil, errors.New("rfc2136 requires nameserver, zone, tsig_key_name and tsig_secret_hex")
 		}
 		return &r, nil
 	case "webhook":
 		var w webhookDNSSolver
 		if err := json.Unmarshal(credentialsJSON, &w); err != nil || w.PresentURL == "" {
-			return nil, errors.New("webhook erfordert present_url und cleanup_url")
+			return nil, errors.New("webhook requires present_url and cleanup_url")
 		}
 		return &w, nil
 	default:
 		if id, ok := modules.IDFromCode(strings.TrimSpace(providerCode)); ok {
 			return newModuleSolver(id, credentialsJSON)
 		}
-		return nil, fmt.Errorf("nicht unterstützter DNS-01 Provider: %s", providerCode)
+		return nil, fmt.Errorf("unsupported DNS-01 provider: %s", providerCode)
 	}
 }
 
@@ -391,7 +391,7 @@ func (r *rfc2136Solver) sendDNSUpdate(ctx context.Context, fqdn, txtValue string
 	resp := make([]byte, 512)
 	n, err := conn.Read(resp)
 	if err != nil || n < 12 {
-		return fmt.Errorf("rfc2136 antwort ungültig: %w", err)
+		return fmt.Errorf("rfc2136 response invalid: %w", err)
 	}
 	rcode := resp[3] & 0x0f
 	if rcode != 0 {
@@ -747,7 +747,7 @@ func (nc *netcupSolver) modifyTXT(ctx context.Context, fqdn, txtValue string, de
 	_ = json.NewDecoder(resp.Body).Decode(&loginResp)
 	resp.Body.Close()
 	if loginResp.ResponseData.APISessionID == "" {
-		return errors.New("netcup CCP API-Login fehlgeschlagen")
+		return errors.New("netcup CCP API login failed")
 	}
 
 	host := strings.TrimSuffix(strings.TrimSuffix(fqdn, "."), "."+strings.TrimSuffix(nc.ZoneName, "."))

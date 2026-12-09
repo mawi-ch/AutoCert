@@ -7,7 +7,7 @@ import (
 	"errors"
 )
 
-var errNotWindows = errors.New("Windows-Dienstbetrieb wird nur unter Windows unterstützt")
+var errNotWindows = errors.New("Windows service mode is only supported on Windows")
 
 func IsService() bool { return false }
 

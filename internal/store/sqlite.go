@@ -29,23 +29,23 @@ type SQLiteBackend struct {
 
 func NewSQLiteBackend(ctx context.Context, dbPath string) (*SQLiteBackend, error) {
 	if dbPath == "" {
-		return nil, errors.New("SQLite-Pfad darf nicht leer sein")
+		return nil, errors.New("SQLite path must not be empty")
 	}
 	if dir := filepath.Dir(dbPath); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return nil, fmt.Errorf("SQLite-Verzeichnis erstellen fehlgeschlagen: %w", err)
+			return nil, fmt.Errorf("creating the SQLite directory failed: %w", err)
 		}
 	}
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
-		return nil, fmt.Errorf("SQLite öffnen fehlgeschlagen: %w", err)
+		return nil, fmt.Errorf("opening SQLite failed: %w", err)
 	}
 	// a single writer prevents SQLITE_BUSY on concurrent API writes
 	db.SetMaxOpenConns(1)
 
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("SQLite Ping fehlgeschlagen: %w", err)
+		return nil, fmt.Errorf("SQLite ping failed: %w", err)
 	}
 
 	pragmas := []string{
@@ -57,7 +57,7 @@ func NewSQLiteBackend(ctx context.Context, dbPath string) (*SQLiteBackend, error
 	for _, p := range pragmas {
 		if _, err := db.ExecContext(ctx, p); err != nil {
 			_ = db.Close()
-			return nil, fmt.Errorf("SQLite PRAGMA (%s) fehlgeschlagen: %w", p, err)
+			return nil, fmt.Errorf("SQLite PRAGMA (%s) failed: %w", p, err)
 		}
 	}
 
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS autocert_system_store (
 );`
 	if _, err := db.ExecContext(ctx, initSQL); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("SQLite-Schema initialisieren fehlgeschlagen: %w", err)
+		return nil, fmt.Errorf("initializing the SQLite schema failed: %w", err)
 	}
 	return &SQLiteBackend{db: db}, nil
 }
@@ -94,7 +94,7 @@ func (s *SQLiteBackend) LoadState(ctx context.Context) (rawState []byte, rawAudi
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, nil, false, nil
 		}
-		return nil, nil, nil, false, fmt.Errorf("fehler beim Laden aus SQLite: %w", err)
+		return nil, nil, nil, false, fmt.Errorf("error loading from SQLite: %w", err)
 	}
 	isEnc := isEncInt != 0
 	return []byte(stateStr), []byte(auditStr), &isEnc, true, nil

@@ -33,7 +33,7 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
-			deny("kein client-zertifikat")
+			deny("no client certificate")
 			return
 		}
 		leaf := r.TLS.PeerCertificates[0]
@@ -42,15 +42,15 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 
 		agent, cas, revoked, err := p.Repo.LookupAgentIdentity(agentID, fingerprint)
 		if err != nil {
-			deny("agent unbekannt")
+			deny("unknown agent")
 			return
 		}
 		if agent.MTLSCertThumbprint == "" {
-			deny("fuer diesen agenten ist kein mtls-zertifikat registriert")
+			deny("no mTLS certificate registered for this agent")
 			return
 		}
 		if subtle.ConstantTimeCompare([]byte(strings.ToUpper(agent.MTLSCertThumbprint)), []byte(fingerprint)) != 1 {
-			deny("fingerabdruck passt nicht zur agent-id")
+			deny("fingerprint does not match the agent ID")
 			return
 		}
 		if revoked {
@@ -58,7 +58,7 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if err := verifyAgentChain(leaf, r.TLS.PeerCertificates[1:], cas, time.Now()); err != nil {
-			deny("kettenpruefung fehlgeschlagen: " + err.Error())
+			deny("chain verification failed: " + err.Error())
 			return
 		}
 		next(w, r)
@@ -118,4 +118,4 @@ type agentAuthError string
 
 func (e agentAuthError) Error() string { return string(e) }
 
-const errNoTrustAnchor = agentAuthError("keine vertrauenswuerdige mandanten-ca vorhanden")
+const errNoTrustAnchor = agentAuthError("no trusted tenant CA available")

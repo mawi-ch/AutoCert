@@ -103,7 +103,7 @@ func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
 		TargetDir string `json:"target_dir"` // e.g. \\dc01.intern.lan\PKI\CRL or /var/www/crl
 	}
 	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.TargetDir == "" {
-		return errors.New("smb_share erfordert target_dir")
+		return errors.New("smb_share requires target_dir")
 	}
 	if err := os.MkdirAll(cfg.TargetDir, 0o755); err != nil {
 		return err
@@ -134,7 +134,7 @@ func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *st
 		Secret string `json:"hmac_secret"`
 	}
 	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.URL == "" {
-		return errors.New("webhook_rest erfordert url")
+		return errors.New("webhook_rest requires url")
 	}
 	body, err := json.Marshal(map[string]any{
 		"ca_slug":     bundle.CASlug,
@@ -165,7 +165,7 @@ func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *st
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("webhook antwortete mit HTTP %d", resp.StatusCode)
+		return fmt.Errorf("webhook responded with HTTP %d", resp.StatusCode)
 	}
 	return nil
 }
@@ -177,7 +177,7 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 		BearerToken string `json:"bearer_or_sas_token,omitempty"`
 	}
 	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.EndpointURL == "" {
-		return errors.New("s3_blob erfordert endpoint_url")
+		return errors.New("s3_blob requires endpoint_url")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, cfg.EndpointURL, bytes.NewReader(bundle.DER))
 	if err != nil {
@@ -194,7 +194,7 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("object-storage upload fehlgeschlagen (HTTP %d)", resp.StatusCode)
+		return fmt.Errorf("object storage upload failed (HTTP %d)", resp.StatusCode)
 	}
 	return nil
 }
@@ -209,7 +209,7 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 		RemotePath string `json:"remote_path"`
 	}
 	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.Host == "" || cfg.RemotePath == "" {
-		return errors.New("sftp_scp erfordert host und remote_path")
+		return errors.New("sftp_scp requires host and remote_path")
 	}
 	if cfg.Port == 0 {
 		cfg.Port = 22
@@ -244,7 +244,7 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 	cmd := exec.CommandContext(ctx, "scp", args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("scp fehler: %w (%s)", err, string(out))
+		return fmt.Errorf("scp error: %w (%s)", err, string(out))
 	}
 	return nil
 }
@@ -258,7 +258,7 @@ func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *stor
 		CDPDN         string `json:"cdp_dn"` // CN=SubCA,CN=Server,CN=CDP,CN=Public Key Services,CN=Services,CN=Configuration,DC=...
 	}
 	if err := json.Unmarshal(pub.ConfigJSON, &cfg); err != nil || cfg.LDAPSHostPort == "" || cfg.CDPDN == "" {
-		return errors.New("ad_ldap_cdp erfordert ldaps_host_port und cdp_dn")
+		return errors.New("ad_ldap_cdp requires ldaps_host_port and cdp_dn")
 	}
 	host, _, _ := net.SplitHostPort(cfg.LDAPSHostPort)
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
@@ -270,7 +270,7 @@ func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *stor
 		ServerName: host,
 	})
 	if err != nil {
-		return fmt.Errorf("AD LDAPS-CDP Verbindung fehlgeschlagen: %w", err)
+		return fmt.Errorf("AD LDAPS CDP connection failed: %w", err)
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))

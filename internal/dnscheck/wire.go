@@ -86,7 +86,7 @@ func readName(msg []byte, off int) (string, int, error) {
 			return strings.ToLower(strings.Join(labels, ".")), end, nil
 		case l&0xc0 == 0xc0:
 			if off+1 >= len(msg) || jumps > 20 {
-				return "", 0, errors.New("ungültige Namenskompression")
+				return "", 0, errors.New("invalid name compression")
 			}
 			if end < 0 {
 				end = off + 2
@@ -105,7 +105,7 @@ func readName(msg []byte, off int) (string, int, error) {
 
 func parseResponse(msg []byte, id uint16) (*response, error) {
 	if len(msg) < 12 || binary.BigEndian.Uint16(msg) != id {
-		return nil, errors.New("ungültige DNS-Antwort")
+		return nil, errors.New("invalid DNS response")
 	}
 	flags := binary.BigEndian.Uint16(msg[2:])
 	r := &response{RCode: int(flags & 0xf), AD: flags&0x20 != 0, AA: flags&0x400 != 0}
@@ -192,12 +192,12 @@ func query(ctx context.Context, server, name string, qtype uint16, recursive boo
 func SystemResolver() (string, error) {
 	raw, err := os.ReadFile("/etc/resolv.conf")
 	if err != nil {
-		return "", fmt.Errorf("kein DNS-Server konfiguriert (Systemeinstellung „DNS-Server für ACME-Prüfungen“): %w", err)
+		return "", fmt.Errorf("no DNS server configured (system setting \"DNS server for ACME checks\"): %w", err)
 	}
 	for _, line := range strings.Split(string(raw), "\n") {
 		if f := strings.Fields(line); len(f) >= 2 && f[0] == "nameserver" {
 			return net.JoinHostPort(f[1], "53"), nil
 		}
 	}
-	return "", errors.New("kein nameserver in /etc/resolv.conf")
+	return "", errors.New("no nameserver in /etc/resolv.conf")
 }

@@ -35,7 +35,7 @@ func (c *ModuleConnector) ValidateConfig(cfg json.RawMessage) error {
 	}
 	for _, f := range c.M.ConfigFields {
 		if f.Required && v[f.Key] == "" {
-			return errors.New("Feld " + f.Key + " fehlt")
+			return errors.New("Feld " + f.Key + " missing")
 		}
 	}
 	return nil

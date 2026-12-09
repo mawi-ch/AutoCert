@@ -58,7 +58,7 @@ func (r *Repository) LookupAgentIdentity(agentID, thumbprintSHA256 string) (agen
 	defer r.mu.RUnlock()
 	a, ok := r.state.Agents[agentID]
 	if !ok {
-		return nil, nil, false, errors.New("agent unbekannt")
+		return nil, nil, false, errors.New("unknown agent")
 	}
 	cp := *a
 	for _, ca := range r.state.CAs {
@@ -115,7 +115,7 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 		}
 		sealed, err := r.vault.SealTenantSecret(cp.TenantID, t.WrappedDEK, "agent_job", cp.ID, cp.PayloadJSON)
 		if err != nil {
-			return fmt.Errorf("agent-job nutzlast konnte nicht verschlüsselt werden: %w", err)
+			return fmt.Errorf("agent job payload could not be encrypted: %w", err)
 		}
 		cp.PayloadSealed = sealed
 		cp.PayloadJSON = nil
@@ -146,7 +146,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 	for _, j := range r.state.AgentJobs {
 		if (j.State == "queued" || j.State == "leased") && now.Sub(j.CreatedAt) > agentJobMaxAge {
 			j.State = "expired"
-			j.ResultMessage = "Auftrag nicht rechtzeitig abgeholt"
+			j.ResultMessage = "job not picked up in time"
 			scrubJobLocked(j)
 			changed = true
 			continue
@@ -167,7 +167,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 			plain, err := r.vault.OpenTenantSecret(j.TenantID, t.WrappedDEK, "agent_job", j.ID, j.PayloadSealed)
 			if err != nil {
 				j.State = "failed"
-				j.ResultMessage = "Nutzlast nicht entschlüsselbar"
+				j.ResultMessage = "payload cannot be decrypted"
 				scrubJobLocked(j)
 				changed = true
 				continue

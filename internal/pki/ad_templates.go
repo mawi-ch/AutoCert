@@ -94,10 +94,10 @@ func (e *Engine) SignADTemplateCSR(
 	}
 	csr, err := x509.ParseCertificateRequest(csrBytes)
 	if err != nil {
-		return nil, nil, fmt.Errorf("PKCS#10 CSR ungültig: %w", err)
+		return nil, nil, fmt.Errorf("PKCS#10 CSR invalid: %w", err)
 	}
 	if err := csr.CheckSignature(); err != nil {
-		return nil, nil, fmt.Errorf("CSR-Signatur ungültig: %w", err)
+		return nil, nil, fmt.Errorf("CSR signature invalid: %w", err)
 	}
 
 	if validityDays <= 0 {

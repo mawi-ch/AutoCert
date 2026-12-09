@@ -8,7 +8,7 @@ set -euo pipefail
 ADMIN_MGMT_CIDR="${1:-10.0.0.0/8}"
 SERVER_LAN_CIDR="${2:-10.0.0.0/8}"
 
-echo "[1/4] Systempakete aktualisieren & Unattended-Security-Upgrades aktivieren..."
+echo "[1/4] Updating system packages & enabling unattended security upgrades..."
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   ca-certificates curl gnupg ufw unattended-upgrades apt-listchanges openssl
@@ -19,7 +19,7 @@ APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF
 
-echo "[2/4] Firewall (UFW) härten – KEINE eingehenden Ports aus dem Internet!"
+echo "[2/4] Hardening the firewall (UFW) – NO inbound ports from the internet!"
 ufw --force reset
 ufw default deny incoming
 ufw default allow outgoing
@@ -36,12 +36,12 @@ ufw allow to any port 8080 proto tcp comment 'AutoCert Read-Only CRL & OCSP'
 
 ufw --force enable
 
-echo "[3/4] Sicheres Master-KEK Secret (600) vorbereiten..."
+echo "[3/4] Preparing the secure master KEK secret (600)..."
 install -d -m 0700 /opt/autocert/secrets /opt/autocert/data /opt/autocert/backups
 if [ ! -f /opt/autocert/secrets/autocert_master_key ]; then
   openssl rand -hex 32 > /opt/autocert/secrets/autocert_master_key
   chmod 0600 /opt/autocert/secrets/autocert_master_key
-  echo "Neuer 256-Bit Master-KEK unter /opt/autocert/secrets/autocert_master_key erzeugt."
+  echo "New 256-bit master KEK created at /opt/autocert/secrets/autocert_master_key."
 fi
 
-echo "[4/4] Fertig! Linux-VM ist gehärtet und bereit für AutoCert."
+echo "[4/4] Done! The Linux VM is hardened and ready for AutoCert."

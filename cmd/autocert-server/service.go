@@ -20,10 +20,10 @@ func handleServiceCommand(action string) error {
 	switch strings.ToLower(strings.TrimSpace(action)) {
 	case "install":
 		if err := winsvc.Install(windowsServiceName, "AutoCert Enterprise PKI & ACME Server",
-			"AutoCert – Zertifikats-Lebenszyklus, interne PKI, ACME und Windows AD Auto-Enrollment", false); err != nil {
+			"AutoCert – certificate lifecycle, internal PKI, ACME and Windows AD auto-enrollment", false); err != nil {
 			return err
 		}
-		fmt.Printf("Starten mit: sc start %s\n", windowsServiceName)
+		fmt.Printf("Start with: sc start %s\n", windowsServiceName)
 		return nil
 	case "uninstall", "remove":
 		return winsvc.Uninstall(windowsServiceName)

@@ -40,7 +40,7 @@ Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8
 - **Web UI:** `const { t } = useI18n(); t("namespace.key", { param })`. Add the key to **both** `web/src/i18n/locales/de/<ns>.ts` and `…/en/<ns>.ts` (same placeholders `{name}`). `npm run check:i18n` fails on missing keys, mismatched placeholders, unused keys and raw text in JSX/attributes/toasts. Purely technical strings go into `web/scripts/i18n-allow.json`.
 - **Backend:** user-visible errors are `i18n.New("msg.<area>.<name>", args…)` (lower layers) or `p.fail(w, r, status, "msg.api.<name>", args…)` / `p.failErr(w, r, status, err)` (handlers). Add the text to **both** `internal/i18n/messages_de.go` and `messages_en.go` with identical format verbs; tests enforce parity and that every referenced key exists. Never use `writeError` (removed) or `http.Error` with German text for API responses.
 - Server texts that end up in the UI (incidents, deploy results, firewall matrix, diagnostics) are stored or built as message keys and translated at the API boundary with the caller's language (`i18n.FromRequest(r)`, `store.I18nText`, `DeployResult.Text(lang)`) – never as finished German strings.
-- Logs, audit entries and technical error details stay German/untranslated by design.
+- Logs, audit entries, technical error details, CLI output, generated scripts and machine-facing texts (ACME problem details, PRTG channels, Prometheus HELP) are **English** and not translated.
 - **No fixed languages in code:** never branch on `"de"`/`"en"` outside the i18n infrastructure. Use `SUPPORTED_LANGS`/`nextLang`/`currentLang()` (web), `i18n.Supported()`/`i18n.Default` (Go), `docs.Supported`; format dates with the UI language. Adding a language is described in CONTRIBUTING.md ("Adding a language").
 - **Docs:** every file in `docs/de/` needs the same file name in `docs/en/` (English, language-neutral names). A test enforces it. Update the changelog in both languages under `[Unreleased]`.
 
@@ -55,7 +55,7 @@ Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8
 - Destructive UI actions use `useConfirm()`; hide unavailable controls with `useCan()`.
 
 ### Code conventions
-- Go 1.26, `gofmt`, `staticcheck` (config in `staticcheck.conf`). **Code comments are English** (Go, TypeScript, scripts, config) – also when editing older code. Log and audit messages stay German.
+- Go 1.26, `gofmt`, `staticcheck` (config in `staticcheck.conf`). **Code comments are English** (Go, TypeScript, scripts, config) – also when editing older code. Log and audit messages are English as well.
 - Add `//go:build`-aware code carefully: server and agent also build for Windows (`GOOS=windows go build ./cmd/...`).
 - Tenant isolation: every repository accessor takes an `AccessScope`; use `AssertScope`/`matchesTenantFilter`, never read `r.state` across tenants.
 - Frontend: strict TypeScript with `noUnusedLocals`; shared state via `useApp()`, not prop drilling; one feature per folder, PascalCase component files.

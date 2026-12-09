@@ -80,7 +80,7 @@ func relevantCAA(ctx context.Context, server, name string) ([]caaRecord, string,
 			return nil, "", err
 		}
 		if resp.RCode == 2 { // SERVFAIL: e.g. broken DNSSEC – CAs then refuse to issue
-			return nil, n, fmt.Errorf("SERVFAIL für %s", n)
+			return nil, n, fmt.Errorf("SERVFAIL for %s", n)
 		}
 		var recs []caaRecord
 		for _, a := range resp.Answer {
@@ -200,7 +200,7 @@ func zoneOf(ctx context.Context, server, host string) (string, error) {
 	if lastErr != nil {
 		return "", lastErr
 	}
-	return "", fmt.Errorf("keine Zone für %s gefunden", host)
+	return "", fmt.Errorf("no zone found for %s", host)
 }
 
 func soaSerial(r rr) (uint32, bool) {

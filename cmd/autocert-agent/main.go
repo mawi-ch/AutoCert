@@ -39,21 +39,21 @@ const windowsServiceName = "AutoCertAgent"
 
 func main() {
 	var (
-		selfTest      = flag.Bool("self-test", false, "Führt den kryptografischen Selbsttest für das Auto-Update aus")
+		selfTest      = flag.Bool("self-test", false, "Runs the cryptographic self-test for the auto-update")
 		serverURL     = flag.String("server", os.Getenv("AUTOCERT_SERVER_URL"), "AutoCert Agent-URL (Port 8446, z. B. https://autocert.intern.lan:8446)")
 		agentID       = flag.String("agent-id", os.Getenv("AUTOCERT_AGENT_ID"), "Eindeutige Agent-UUID")
-		clientCert    = flag.String("cert", os.Getenv("AUTOCERT_AGENT_CERT"), "mTLS Client-Zertifikat (PEM)")
+		clientCert    = flag.String("cert", os.Getenv("AUTOCERT_AGENT_CERT"), "mTLS client certificate (PEM)")
 		clientKey     = flag.String("key", os.Getenv("AUTOCERT_AGENT_KEY"), "mTLS Client-Private-Key (PEM)")
-		caCert        = flag.String("ca", os.Getenv("AUTOCERT_CA_CERT"), "Root/Sub-CA Zertifikat zur Serverprüfung (PEM)")
-		releasePubHex = flag.String("release-pubkey", os.Getenv("AUTOCERT_RELEASE_PUBKEY_HEX"), "Ed25519 Public Key für signierte Agent-Auto-Updates")
-		pollInterval  = flag.Duration("interval", 20*time.Second, "Abfrageintervall für neue Aufträge (rein ausgehend)")
-		serviceCmd    = flag.String("service", "", "Windows-Dienst verwalten: install (mit allen übrigen Parametern), uninstall, status")
+		caCert        = flag.String("ca", os.Getenv("AUTOCERT_CA_CERT"), "Root/sub-CA certificate for verifying the server (PEM)")
+		releasePubHex = flag.String("release-pubkey", os.Getenv("AUTOCERT_RELEASE_PUBKEY_HEX"), "Ed25519 public key for signed agent auto-updates")
+		pollInterval  = flag.Duration("interval", 20*time.Second, "Polling interval for new jobs (outbound only)")
+		serviceCmd    = flag.String("service", "", "Manage the Windows service: install (with all other parameters), uninstall, status")
 	)
 	flag.Parse()
 
 	if *serviceCmd != "" {
 		if err := handleServiceCommand(*serviceCmd); err != nil {
-			log.Fatalf("Dienst-Befehl fehlgeschlagen: %v", err)
+			log.Fatalf("service command failed: %v", err)
 		}
 		return
 	}
@@ -64,12 +64,12 @@ func main() {
 	}
 
 	if *serverURL == "" || *agentID == "" {
-		log.Fatal("autocert-agent benötigt --server (oder AUTOCERT_SERVER_URL) und --agent-id (oder AUTOCERT_AGENT_ID)")
+		log.Fatal("autocert-agent requires --server (or AUTOCERT_SERVER_URL) and --agent-id (or AUTOCERT_AGENT_ID)")
 	}
 
 	httpClient, err := buildMTLSClient(*clientCert, *clientKey, *caCert)
 	if err != nil {
-		log.Fatalf("mTLS-Konfiguration fehlgeschlagen: %v", err)
+		log.Fatalf("mTLS configuration failed: %v", err)
 	}
 
 	localInstaller := agent.NewLocalInstaller("")
@@ -96,7 +96,7 @@ func main() {
 			}
 		}
 		if err := winsvc.Run(windowsServiceName, run); err != nil {
-			log.Fatalf("Windows-Dienst Fehler: %v", err)
+			log.Fatalf("Windows service error: %v", err)
 		}
 		return
 	}
@@ -107,7 +107,7 @@ func main() {
 
 func runAgent(ctx context.Context, httpClient *http.Client, serverURL, agentID, releasePubHex string, pollInterval time.Duration,
 	localInstaller *agent.LocalInstaller, relayConnectors map[string]deploy.TargetConnector) {
-	log.Printf("AutoCert Agent %s (%s/%s) gestartet – verbinde rein ausgehend zu %s", AgentVersion, runtime.GOOS, runtime.GOARCH, serverURL)
+	log.Printf("AutoCert Agent %s (%s/%s) started – connecting outbound only to %s", AgentVersion, runtime.GOOS, runtime.GOARCH, serverURL)
 
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
@@ -116,7 +116,7 @@ func runAgent(ctx context.Context, httpClient *http.Client, serverURL, agentID, 
 		pollAndExecuteJobs(ctx, httpClient, serverURL, agentID, releasePubHex, localInstaller, relayConnectors)
 		select {
 		case <-ctx.Done():
-			log.Println("AutoCert Agent wird sauber beendet.")
+			log.Println("AutoCert Agent shutting down cleanly.")
 			return
 		case <-ticker.C:
 		}
@@ -138,24 +138,24 @@ func pollAndExecuteJobs(
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		log.Printf("Poll-Warnung: %v", err)
+		log.Printf("poll warning: %v", err)
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("Poll-Warnung: Server antwortet %s", resp.Status)
+		log.Printf("poll warning: server responded %s", resp.Status)
 		return
 	}
 
 	var jobs []store.AgentJob
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8*1024*1024)).Decode(&jobs); err != nil {
-		log.Printf("Poll-Warnung: Antwort nicht lesbar: %v", err)
+		log.Printf("poll warning: response not readable: %v", err)
 		return
 	}
 
 	for _, job := range jobs {
 		ok := true
-		msg := "ausgeführt"
+		msg := "done"
 		switch job.JobType {
 		case "deploy_cert":
 			var p struct {
@@ -222,7 +222,7 @@ func pollAndExecuteJobs(
 					ok = false
 					msg = pubErr.Error()
 				} else {
-					msg = "CRL lokal im Mandantennetz veröffentlicht (" + p.PublisherType + ")"
+					msg = "CRL published locally in the tenant network (" + p.PublisherType + ")"
 				}
 			}
 
@@ -230,10 +230,10 @@ func pollAndExecuteJobs(
 			if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
 				// In a container the binary is part of the image or mounted read-only.
 				ok = false
-				msg = "Agent läuft im Container: Update durch neues Image bzw. neue Programmdatei und Neustart des Containers"
+				msg = "agent runs in a container: update with a new image or binary and restart the container"
 			} else if releasePubHex == "" {
 				ok = false
-				msg = "kein Ed25519 Release-Public-Key konfiguriert"
+				msg = "no Ed25519 release public key configured"
 			} else {
 				var m updater.ReleaseManifest
 				_ = json.Unmarshal(job.PayloadJSON, &m)
@@ -256,7 +256,7 @@ func pollAndExecuteJobs(
 			}
 		}
 
-		log.Printf("Auftrag %s (%s): erfolgreich=%t – %s", job.ID, job.JobType, ok, msg)
+		log.Printf("job %s (%s): success=%t – %s", job.ID, job.JobType, ok, msg)
 		ackBody, _ := json.Marshal(map[string]any{"success": ok, "message": msg})
 		ackURL := fmt.Sprintf("%s/agent/v1/%s/jobs/%s/ack", baseURL, agentID, job.ID)
 		ackReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, ackURL, bytes.NewReader(ackBody))
@@ -274,10 +274,10 @@ func handleServiceCommand(action string) error {
 	case "install":
 		args := serviceArgs()
 		if !hasFlag(args, "server") || !hasFlag(args, "agent-id") {
-			return fmt.Errorf("install benötigt --server und --agent-id (sowie --cert, --key, --ca)")
+			return fmt.Errorf("install requires --server and --agent-id (plus --cert, --key, --ca)")
 		}
 		return winsvc.Install(windowsServiceName, "AutoCert Agent",
-			"AutoCert Agent – installiert Zertifikate lokal, verbindet nur ausgehend (mTLS, Port 8446)", true, args...)
+			"AutoCert Agent – installs certificates locally, connects outbound only (mTLS, port 8446)", true, args...)
 	case "uninstall", "remove":
 		return winsvc.Uninstall(windowsServiceName)
 	case "status":

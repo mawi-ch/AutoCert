@@ -23,17 +23,17 @@ func agentInstallScripts(name, serverURL, agentID, certPEM, keyPEM, chainPEM str
 	}, name)
 
 	win = fmt.Sprintf(`#Requires -RunAsAdministrator
-# AutoCert Agent „%[1]s“ – Installation als Windows-Dienst „AutoCertAgent“.
-# Aufruf im Ordner mit autocert-agent-windows-amd64.exe:
+# AutoCert Agent "%[1]s" – installation as Windows service "AutoCertAgent".
+# Run in the folder containing autocert-agent-windows-amd64.exe:
 #   powershell -ExecutionPolicy Bypass -File .\install-agent.ps1
-# Dieses Skript enthält den privaten Schlüssel des Agents: nach der Installation löschen.
+# This script contains the agent's private key: delete it after the installation.
 $ErrorActionPreference = "Stop"
 $dir = "C:\ProgramData\AutoCert"
 $exeName = "autocert-agent-windows-amd64.exe"
 $src = Join-Path $PSScriptRoot $exeName
-if (-not (Test-Path $src)) { throw "$exeName nicht gefunden - bitte neben dieses Skript legen." }
+if (-not (Test-Path $src)) { throw "$exeName not found - place it next to this script." }
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-# Nur SYSTEM und Administratoren dürfen den Ordner (und damit den Schlüssel) lesen.
+# Only SYSTEM and administrators may read the folder (and thus the key).
 icacls $dir /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
 Set-Content -Path "$dir\agent.crt" -Encoding ascii -Value @'
 %[4]s
@@ -51,19 +51,19 @@ if (Get-Service -Name AutoCertAgent -ErrorAction SilentlyContinue) {
 }
 Copy-Item $src $exe -Force
 & $exe --server "%[2]s" --agent-id "%[3]s" --cert "$dir\agent.crt" --key "$dir\agent.key" --ca "$dir\ca.crt" --service install
-if ($LASTEXITCODE -ne 0) { throw "Dienst-Installation fehlgeschlagen." }
-Write-Host "AutoCert Agent läuft als Dienst 'AutoCertAgent'. Protokoll: $dir\agent.log"
+if ($LASTEXITCODE -ne 0) { throw "Service installation failed." }
+Write-Host "AutoCert Agent runs as service 'AutoCertAgent'. Log: $dir\agent.log"
 `, label, serverURL, agentID, cert, key, chain)
 
 	linux = fmt.Sprintf(`#!/bin/sh
-# AutoCert Agent „%[1]s“ – Installation als systemd-Dienst „autocert-agent“.
-# Aufruf im Ordner mit autocert-agent-linux-amd64:  sudo sh ./install-agent.sh
-# Dieses Skript enthält den privaten Schlüssel des Agents: nach der Installation löschen.
+# AutoCert Agent "%[1]s" – installation as systemd service "autocert-agent".
+# Run in the folder containing autocert-agent-linux-amd64:  sudo sh ./install-agent.sh
+# This script contains the agent's private key: delete it after the installation.
 set -eu
-[ "$(id -u)" = 0 ] || { echo "Bitte als root ausführen."; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Please run as root."; exit 1; }
 BIN=autocert-agent-linux-amd64
 SRC="$(dirname "$0")/$BIN"
-[ -f "$SRC" ] || { echo "$BIN nicht gefunden - bitte neben dieses Skript legen."; exit 1; }
+[ -f "$SRC" ] || { echo "$BIN not found - place it next to this script."; exit 1; }
 install -d -m 700 /etc/autocert
 umask 077
 cat > /etc/autocert/agent.crt <<'AUTOCERT_PEM'
@@ -94,7 +94,7 @@ AUTOCERT_UNIT
 systemctl daemon-reload
 systemctl enable autocert-agent
 systemctl restart autocert-agent
-echo "AutoCert Agent läuft als Dienst autocert-agent (journalctl -u autocert-agent)."
+echo "AutoCert Agent runs as service autocert-agent (journalctl -u autocert-agent)."
 `, label, serverURL, agentID, cert, key, chain)
 	return win, linux
 }
@@ -115,9 +115,9 @@ func agentComposeFile(name, serverURL, agentID, certPEM, keyPEM, chainPEM string
 		}
 		return r
 	}, name)
-	return fmt.Sprintf(`# AutoCert Agent „%[1]s“ als Container – für Site-Relay und Dateiablage in eingebundene Ordner.
-# Im selben Ordner: autocert-agent-linux-amd64 (chmod +x). Start: docker compose up -d
-# Diese Datei enthält den privaten Schlüssel des Agents: Zugriff einschränken (chmod 600).
+	return fmt.Sprintf(`# AutoCert Agent "%[1]s" as a container – for site relay and file drop into mounted folders.
+# In the same folder: autocert-agent-linux-amd64 (chmod +x). Start: docker compose up -d
+# This file contains the agent's private key: restrict access (chmod 600).
 services:
   autocert-agent:
     image: gcr.io/distroless/static-debian12:nonroot
@@ -132,7 +132,7 @@ services:
       AUTOCERT_AGENT_CONTAINER: "1"
     volumes:
       - ./autocert-agent-linux-amd64:/autocert-agent:ro
-      # Dateiablage (Zielsystem „Linux-Server“): Zielordner einbinden; er muss für UID 65532 beschreibbar sein (chown 65532), z. B.
+      # File drop (target system "Linux server"): mount the target folder; it must be writable for UID 65532 (chown 65532), e.g.
       # - /srv/nginx/certs:/certs
     configs:
       - source: agent_crt

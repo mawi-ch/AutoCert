@@ -18,9 +18,9 @@ import (
 func main() {
 	var (
 		apiURL   = flag.String("url", envOr("AUTOCERT_URL", "https://localhost:8443"), "AutoCert Admin API URL (Port 8443)")
-		token    = flag.String("token", os.Getenv("AUTOCERT_TOKEN"), "Bearer Sitzungs- oder API-Token")
-		tenantID = flag.String("tenant", os.Getenv("AUTOCERT_TENANT_ID"), "Ziel-Mandanten-UUID")
-		insecure = flag.Bool("insecure", false, "Selbstsigniertes Bootstrap-Zertifikat beim Erstsetup akzeptieren")
+		token    = flag.String("token", os.Getenv("AUTOCERT_TOKEN"), "Bearer session or API token")
+		tenantID = flag.String("tenant", os.Getenv("AUTOCERT_TENANT_ID"), "Target tenant UUID")
+		insecure = flag.Bool("insecure", false, "Accept the self-signed bootstrap certificate during initial setup")
 	)
 	flag.Parse()
 
@@ -46,7 +46,7 @@ func main() {
 		}
 		req, err := http.NewRequest(method, base+path, rdr)
 		if err != nil {
-			fatalf("Fehler: %v", err)
+			fatalf("Error: %v", err)
 		}
 		req.Header.Set("Content-Type", "application/json")
 		if *token != "" {
@@ -57,7 +57,7 @@ func main() {
 		}
 		resp, err := client.Do(req)
 		if err != nil {
-			fatalf("Verbindungsfehler zu %s: %v", base, err)
+			fatalf("connection error to %s: %v", base, err)
 		}
 		defer resp.Body.Close()
 		raw, _ := io.ReadAll(resp.Body)
@@ -79,7 +79,7 @@ func main() {
 		call(http.MethodGet, "/api/v1/system/info", nil)
 	case "login":
 		if len(args) < 3 {
-			fatalf("Verwendung: autocert-cli login <username> <password> [totp]")
+			fatalf("Usage: autocert-cli login <username> <password> [totp]")
 		}
 		totp := ""
 		if len(args) >= 4 {
@@ -94,7 +94,7 @@ func main() {
 		call(http.MethodGet, "/api/v1/tenants", nil)
 	case "create-tenant":
 		if len(args) < 4 {
-			fatalf("Verwendung: autocert-cli create-tenant <slug> <name> <email>")
+			fatalf("Usage: autocert-cli create-tenant <slug> <name> <email>")
 		}
 		call(http.MethodPost, "/api/v1/tenants", map[string]string{
 			"slug": args[1], "name": args[2], "contact_email": args[3],
@@ -105,19 +105,19 @@ func main() {
 		call(http.MethodGet, "/api/v1/certificates", nil)
 	case "revoke":
 		if len(args) < 2 {
-			fatalf("Verwendung: autocert-cli revoke <cert-id>")
+			fatalf("Usage: autocert-cli revoke <cert-id>")
 		}
 		call(http.MethodPost, "/api/v1/certificates/"+args[1]+"/revoke", map[string]int{"reason": 1})
 	case "targets":
 		call(http.MethodGet, "/api/v1/targets", nil)
 	case "deploy":
 		if len(args) < 2 {
-			fatalf("Verwendung: autocert-cli deploy <target-id>")
+			fatalf("Usage: autocert-cli deploy <target-id>")
 		}
 		call(http.MethodPost, "/api/v1/targets/"+args[1]+"/deploy", nil)
 	case "probe":
 		if len(args) < 3 {
-			fatalf("Verwendung: autocert-cli probe <host> <port> [https|ldaps|smtp_starttls|imaps|rdp_tls]")
+			fatalf("Usage: autocert-cli probe <host> <port> [https|ldaps|smtp_starttls|imaps|rdp_tls]")
 		}
 		proto := "https"
 		if len(args) >= 4 {
@@ -132,21 +132,21 @@ func main() {
 		call(http.MethodGet, "/api/v1/monitoring/summary", nil)
 	case "backup-verify":
 		if len(args) < 2 {
-			fatalf("Aufruf: backup-verify <datei.enc>")
+			fatalf("Usage: backup-verify <file.enc>")
 		}
 		if err := backupVerify(args[1]); err != nil {
 			fatalf("%v", err)
 		}
 	case "backup-extract":
 		if len(args) < 3 {
-			fatalf("Aufruf: backup-extract <datei.enc> <ausgabe.json>")
+			fatalf("Usage: backup-extract <file.enc> <output.json>")
 		}
 		if err := backupExtract(args[1], args[2]); err != nil {
 			fatalf("%v", err)
 		}
 	case "backup-restore":
 		if len(args) < 2 {
-			fatalf("Aufruf: backup-restore <datei.acbk> [datenverzeichnis]")
+			fatalf("Usage: backup-restore <file.acbk> [data directory]")
 		}
 		dataDir := envOr("AUTOCERT_DATA_DIR", "./data")
 		if len(args) > 2 {
@@ -171,7 +171,7 @@ func main() {
 		case args[0] == "module-check" && len(args) == 2:
 			err = moduleCheck(args[1])
 		default:
-			fatalf("Aufruf: module-keygen <schlüssel> | module-sign <schlüssel> <module.json> | module-check <module.json>")
+			fatalf("Usage: module-keygen <keyfile> | module-sign <keyfile> <module.json> | module-check <module.json>")
 		}
 		if err != nil {
 			fatalf("%v", err)
@@ -183,27 +183,27 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println(`AutoCert CLI – Mandantenfähige PKI- & Zertifikatssteuerung
+	fmt.Println(`AutoCert CLI – multi-tenant PKI & certificate control
 
-Befehle:
-  login <user> <pass> [totp]          Anmelden & Bearer-Token abrufen
-  tenants                             Alle berechtigten Mandanten auflisten
-  create-tenant <slug> <name> <mail>  Neuen isolierten Mandanten (eigener DEK, isoliert) anlegen
-  cas                                 Interne Root- & Issuing Sub-CAs anzeigen
-  certs                               Verwaltete Zertifikate anzeigen
-  revoke <cert-id>                    Zertifikat widerrufen & sofortigen CRL-Push auslösen
-  targets                             Zielsysteme anzeigen
-  deploy <target-id>                  Sofortigen Zertifikats-Rollout auf Zielsystem starten
-  probe <host> <port> [proto]         Aktiven Live-TLS/STARTTLS/LDAPS/RDP Check ausführen
-  monitoring                          PRTG / Checkmk / Zabbix JSON-Zusammenfassung abrufen
-  audit-verify                        Kryptografische SHA-256 Audit-Hashkette verifizieren
-  backup-verify <datei.enc>           Backup offline entschlüsseln und prüfen (AUTOCERT_MASTER_KEY_FILE)
-  backup-extract <datei.enc> <out>    Backup entschlüsseln und als JSON ablegen (0600)
-  backup-restore <datei.acbk> [dir]   Backup-Download in leeres Datenverzeichnis wiederherstellen (Server gestoppt;
-                                      Passwort aus AUTOCERT_BACKUP_PASSWORD_FILE oder stdin)
-  module-check <module.json>          Modul lokal prüfen (gleiche Regeln wie der Server)
-  module-keygen <schlüsseldatei>      Ed25519-Schlüssel für Modul-Herausgeber erzeugen (gibt den öffentlichen aus)
-  module-sign <schlüssel> <module.json>  module.json prüfen und module.json.sig daneben schreiben`)
+Commands:
+  login <user> <pass> [totp]          Sign in & fetch a bearer token
+  tenants                             List all permitted tenants
+  create-tenant <slug> <name> <mail>  Create a new isolated tenant (own DEK)
+  cas                                 Show internal root & issuing sub-CAs
+  certs                               Show managed certificates
+  revoke <cert-id>                    Revoke a certificate & push the CRL immediately
+  targets                             Show target systems
+  deploy <target-id>                  Start an immediate certificate rollout to a target system
+  probe <host> <port> [proto]         Run an active live TLS/STARTTLS/LDAPS/RDP check
+  monitoring                          Fetch the PRTG / Checkmk / Zabbix JSON summary
+  audit-verify                        Verify the cryptographic SHA-256 audit hash chain
+  backup-verify <file.enc>            Decrypt and verify a backup offline (AUTOCERT_MASTER_KEY_FILE)
+  backup-extract <file.enc> <out>     Decrypt a backup and store it as JSON (0600)
+  backup-restore <file.acbk> [dir]    Restore a backup download into an empty data directory (server stopped;
+                                      password from AUTOCERT_BACKUP_PASSWORD_FILE or stdin)
+  module-check <module.json>          Check a module locally (same rules as the server)
+  module-keygen <keyfile>             Create an Ed25519 key for module publishers (prints the public key)
+  module-sign <keyfile> <module.json> Check module.json and write module.json.sig next to it`)
 }
 
 func envOr(k, def string) string {

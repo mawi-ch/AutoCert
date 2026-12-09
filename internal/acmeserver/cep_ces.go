@@ -62,7 +62,7 @@ func (h *CEPCESHandler) withModuleEnabled(next http.HandlerFunc) http.HandlerFun
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_ = json.NewEncoder(w).Encode(map[string]string{
-				"error": "Das Windows-CA / AD Auto-Enrollment Modul ist global deaktiviert (AUTOCERT_WINCA_ENABLED=false)",
+				"error": "The Windows CA / AD auto-enrollment module is disabled globally (AUTOCERT_WINCA_ENABLED=false)",
 			})
 			return
 		}
@@ -119,13 +119,13 @@ func (h *CEPCESHandler) handleCEP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 256*1024))
 	user, pass := extractWSSecurityUsernameToken(string(body))
 	if !h.authenticateWinCARequest(r.Context(), r, user, pass) {
-		http.Error(w, "Unauthorized (WS-Security UsernameToken oder mTLS erforderlich)", http.StatusUnauthorized)
+		http.Error(w, "Unauthorized (WS-Security UsernameToken or mTLS required)", http.StatusUnauthorized)
 		return
 	}
 
 	adCfg := h.repo.GetADEnrollmentConfig()
 	if adCfg.IssuingCAID == "" {
-		http.Error(w, "Keine Issuing Sub-CA für Windows Auto-Enrollment konfiguriert", http.StatusServiceUnavailable)
+		http.Error(w, "No issuing sub-CA configured for Windows auto-enrollment", http.StatusServiceUnavailable)
 		return
 	}
 
@@ -205,18 +205,18 @@ func (h *CEPCESHandler) handleCES(w http.ResponseWriter, r *http.Request) {
 
 	adCfg := h.repo.GetADEnrollmentConfig()
 	if adCfg.IssuingCAID == "" {
-		http.Error(w, "Keine Issuing Sub-CA für Windows Auto-Enrollment konfiguriert", http.StatusServiceUnavailable)
+		http.Error(w, "No issuing sub-CA configured for Windows auto-enrollment", http.StatusServiceUnavailable)
 		return
 	}
 
 	csrB64 := extractXMLTagValue(body, "BinarySecurityToken")
 	if csrB64 == "" {
-		http.Error(w, "Fehlendes PKCS#10 BinarySecurityToken im WSTEP Request", http.StatusBadRequest)
+		http.Error(w, "Missing PKCS#10 BinarySecurityToken in the WSTEP request", http.StatusBadRequest)
 		return
 	}
 	csrDER, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(strings.TrimSpace(csrB64), "\n", ""))
 	if err != nil {
-		http.Error(w, "Ungültiges Base64 BinarySecurityToken", http.StatusBadRequest)
+		http.Error(w, "Invalid base64 BinarySecurityToken", http.StatusBadRequest)
 		return
 	}
 
@@ -230,7 +230,7 @@ func (h *CEPCESHandler) handleCES(w http.ResponseWriter, r *http.Request) {
 	scope := store.AccessScope{IsSuperAdmin: true, TenantID: adCfg.TenantID, Actor: "wstep:" + user}
 	certRec, certDER, err := h.pki.SignADTemplateCSR(scope, adCfg.IssuingCAID, tplName, string(csrDER), objectSID, upn, adCfg.ValidityDays)
 	if err != nil {
-		http.Error(w, "Zertifikatssignierung fehlgeschlagen: "+err.Error(), http.StatusBadRequest)
+		http.Error(w, "Certificate signing failed: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -274,11 +274,11 @@ func (h *CEPCESHandler) handleGPOJSONEnroll(w http.ResponseWriter, r *http.Reque
 		UPN       string `json:"upn"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 128*1024)).Decode(&req); err != nil {
-		http.Error(w, "Ungültiges JSON-Format", http.StatusBadRequest)
+		http.Error(w, "Invalid JSON format", http.StatusBadRequest)
 		return
 	}
 	if !h.authenticateWinCARequest(r.Context(), r, req.Username, req.Password) {
-		http.Error(w, "Authentifizierung fehlgeschlagen", http.StatusUnauthorized)
+		http.Error(w, "Authentication failed", http.StatusUnauthorized)
 		return
 	}
 	adCfg := h.repo.GetADEnrollmentConfig()

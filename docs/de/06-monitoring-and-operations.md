@@ -21,12 +21,14 @@ Ad-hoc-Prüfungen beliebiger Hosts erfordern die Berechtigung `monitoring:probe`
 
 ### Paessler PRTG (`REST Custom v2` Sensor)
 Richte in PRTG einen Sensor auf `https://<autocert>:8443/api/v1/monitoring/summary` mit Bearer-Token (und optional Header `X-Tenant-ID` für mandantenspezifische Sensoren) ein. Das Feld `$.prtg.result` liefert fertige Kanäle inkl. Schwellenwerten:
-- `Gueltige Zertifikate`
-- `Warnung Ablauf (<=21d)`
-- `Kritisch Ablauf (<=7d)`
-- `Kuerzeste Restlaufzeit (Tage)` (Warnung `< 14`, Fehler `< 7`)
-- `Offene Incidents`
-- `Fehlerhafte Live-Endpunkte`
+- `Valid certificates` (gültige Zertifikate)
+- `Expiry warning (<=21d)` (Warnung Ablauf)
+- `Expiry critical (<=7d)` (kritischer Ablauf)
+- `Shortest remaining lifetime (days)` (kürzeste Restlaufzeit; Warnung `< 14`, Fehler `< 7`)
+- `Open incidents` (offene Vorfälle)
+- `Unhealthy live endpoints` (fehlerhafte Live-Endpunkte)
+
+Die Kanalnamen sind englisch. Bis Version 0.9.7 waren sie deutsch: bestehende PRTG-Sensoren nach dem Update neu zuordnen.
 
 ### Prometheus / Grafana
 Endpunkt: `GET /api/v1/metrics`

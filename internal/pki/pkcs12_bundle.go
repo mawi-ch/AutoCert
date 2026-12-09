@@ -28,11 +28,11 @@ func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, err
 	}
 	leaf, err := ParseCertPEM(certPEM)
 	if err != nil {
-		return nil, fmt.Errorf("ungültiges Zertifikat: %w", err)
+		return nil, fmt.Errorf("invalid certificate: %w", err)
 	}
 	signer, err := ParsePrivateKeyPEM([]byte(keyPEM))
 	if err != nil {
-		return nil, fmt.Errorf("ungültiger Private Key: %w", err)
+		return nil, fmt.Errorf("invalid private key: %w", err)
 	}
 
 	var caCerts []*x509.Certificate
@@ -52,7 +52,7 @@ func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, err
 
 	pfxBytes, err := pkcs12.Modern.Encode(signer, leaf, caCerts, exportPassword)
 	if err != nil {
-		return nil, fmt.Errorf("PKCS#12-Erzeugung fehlgeschlagen: %w", err)
+		return nil, fmt.Errorf("PKCS#12 creation failed: %w", err)
 	}
 	return pfxBytes, nil
 }
@@ -80,13 +80,13 @@ func (e *Engine) ImportCertificate(
 	if len(pfxBytes) > 0 {
 		privKeyAny, parsedLeaf, parsedCACerts, pErr := pkcs12.DecodeChain(pfxBytes, pfxPassword)
 		if pErr != nil {
-			return nil, fmt.Errorf("PFX-Datei konnte nicht entschlüsselt werden (Passwort prüfen): %w", pErr)
+			return nil, fmt.Errorf("PFX file could not be decrypted (check the password): %w", pErr)
 		}
 		leaf = parsedLeaf
 		chainList = parsedCACerts
 		derKey, mErr := x509.MarshalPKCS8PrivateKey(privKeyAny)
 		if mErr != nil {
-			return nil, fmt.Errorf("PFX-Schlüsselkonvertierung fehlgeschlagen: %w", mErr)
+			return nil, fmt.Errorf("PFX key conversion failed: %w", mErr)
 		}
 		privPEM = pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: derKey})
 		certPEM = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: leaf.Raw}))
@@ -98,13 +98,13 @@ func (e *Engine) ImportCertificate(
 	} else {
 		parsedLeaf, pErr := ParseCertPEM(certPEM)
 		if pErr != nil {
-			return nil, fmt.Errorf("ungültiges PEM-Zertifikat: %w", pErr)
+			return nil, fmt.Errorf("invalid PEM certificate: %w", pErr)
 		}
 		leaf = parsedLeaf
 		if strings.TrimSpace(keyPEM) != "" {
 			signer, kErr := ParsePrivateKeyPEM([]byte(keyPEM))
 			if kErr != nil {
-				return nil, fmt.Errorf("ungültiger Private-Key-PEM: %w", kErr)
+				return nil, fmt.Errorf("invalid private key PEM: %w", kErr)
 			}
 			if !publicKeysMatch(leaf.PublicKey, signer.Public()) {
 				return nil, i18n.New("msg.pki.key_cert_mismatch")

@@ -26,23 +26,23 @@ type ReleaseManifest struct {
 func ApplySignedAgentUpdate(pubKey ed25519.PublicKey, manifest ReleaseManifest, newBinary []byte, currentExecPath string) error {
 	sum := sha256.Sum256(newBinary)
 	if hex.EncodeToString(sum[:]) != manifest.SHA256Hex {
-		return errors.New("agent-update abgebrochen: SHA-256 Prüfsumme stimmt nicht überein")
+		return errors.New("agent update aborted: SHA-256 checksum does not match")
 	}
 	if !acrypto.VerifyReleaseArtifact(pubKey, manifest.Version, manifest.OSArch, newBinary, manifest.SignatureB64) {
-		return errors.New("agent-update abgebrochen: Ed25519-Signaturprüfung fehlgeschlagen")
+		return errors.New("agent update aborted: Ed25519 signature check failed")
 	}
 
 	stagedPath := currentExecPath + ".new"
 	backupPath := currentExecPath + ".prev"
 	if err := os.WriteFile(stagedPath, newBinary, 0o755); err != nil {
-		return fmt.Errorf("neues Agent-Binary konnte nicht geschrieben werden: %w", err)
+		return fmt.Errorf("new agent binary could not be written: %w", err)
 	}
 
 	// Run the self-test of the new binary BEFORE the swap!
 	testCmd := exec.Command(stagedPath, "--self-test")
 	if out, err := testCmd.CombinedOutput(); err != nil {
 		_ = os.Remove(stagedPath)
-		return fmt.Errorf("neues Agent-Binary bestand Selbsttest nicht: %w (%s)", err, string(out))
+		return fmt.Errorf("new agent binary failed the self-test: %w (%s)", err, string(out))
 	}
 
 	_ = os.Remove(backupPath)
@@ -53,7 +53,7 @@ func ApplySignedAgentUpdate(pubKey ed25519.PublicKey, manifest ReleaseManifest, 
 	if err := os.Rename(stagedPath, currentExecPath); err != nil {
 		// Immediate rollback to the working previous version!
 		_ = os.Rename(backupPath, currentExecPath)
-		return fmt.Errorf("austausch fehlgeschlagen, Rollback durchgeführt: %w", err)
+		return fmt.Errorf("swap failed, rollback done: %w", err)
 	}
 	return nil
 }

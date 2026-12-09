@@ -164,7 +164,7 @@ func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind str
 	if found && len(rawState) > 0 {
 		loaded := newEmptyState()
 		if err := json.Unmarshal(rawState, &loaded); err != nil {
-			return fmt.Errorf("fehler beim Dekodieren des %s-Zustands: %w", kind, err)
+			return fmt.Errorf("error decoding the %s state: %w", kind, err)
 		}
 		loaded.ensureMaps()
 		r.state = loaded
@@ -175,7 +175,7 @@ func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind str
 			var entries []audit.Entry
 			if json.Unmarshal(rawAudit, &entries) == nil && len(entries) > 0 {
 				if rErr := auditLog.Restore(entries); rErr != nil {
-					log.Printf("WARNUNG: Audit-Kette nicht übernommen: %v", rErr)
+					log.Printf("WARNING: audit chain not loaded: %v", rErr)
 				}
 			}
 		}
@@ -254,7 +254,7 @@ func (r *Repository) ExportSnapshot() ([]byte, error) {
 func (r *Repository) RestoreSnapshot(raw []byte) error {
 	loaded := newEmptyState()
 	if err := json.Unmarshal(raw, &loaded); err != nil {
-		return fmt.Errorf("Snapshot nicht lesbar: %w", err)
+		return fmt.Errorf("snapshot not readable: %w", err)
 	}
 	loaded.ensureMaps()
 	r.mu.Lock()

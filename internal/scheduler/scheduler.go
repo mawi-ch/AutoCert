@@ -161,7 +161,7 @@ func (s *Service) RunOnce(ctx context.Context) Status {
 		})
 		s.repo.SyncAudit()
 	}
-	log.Printf("[Scheduler] Zyklus #%d abgeschlossen (Probes=%d, Renewed=%d, CRLs=%d)", out.RunCount, probes, renewed, crls)
+	log.Printf("[Scheduler] cycle #%d done (probes=%d, renewed=%d, CRLs=%d)", out.RunCount, probes, renewed, crls)
 	return out
 }
 

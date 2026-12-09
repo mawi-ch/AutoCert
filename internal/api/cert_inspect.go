@@ -143,7 +143,7 @@ func isLoopbackURL(u string) bool {
 func inspectCertificate(in inspectInput) (*certInspection, error) {
 	certs := parsePEMCerts(in.CertPEM)
 	if len(certs) == 0 {
-		return nil, fmt.Errorf("kein Zertifikat im PEM")
+		return nil, fmt.Errorf("no certificate in the PEM")
 	}
 	leaf := certs[0]
 	res := &certInspection{
@@ -201,7 +201,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		opts.Roots = nil // System-Pool
 		chains, verr = leaf.Verify(opts)
 	} else if !hasRoot && verr == nil {
-		verr = fmt.Errorf("keine Wurzel-CA bekannt")
+		verr = fmt.Errorf("no root CA known")
 	}
 	if verr == nil && len(chains) > 0 {
 		for _, c := range chains[0][1:] {

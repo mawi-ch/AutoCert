@@ -42,7 +42,7 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 128*1024))
 	if err != nil {
-		return nil, newErr(http.StatusBadRequest, "malformed", "Body nicht lesbar")
+		return nil, newErr(http.StatusBadRequest, "malformed", "body not readable")
 	}
 	var jws struct {
 		Protected string `json:"protected"`
@@ -50,11 +50,11 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 		Signature string `json:"signature"`
 	}
 	if err := json.Unmarshal(body, &jws); err != nil {
-		return nil, newErr(http.StatusBadRequest, "malformed", "ungültiger JWS-Body")
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid JWS body")
 	}
 	protRaw, err := base64.RawURLEncoding.DecodeString(jws.Protected)
 	if err != nil {
-		return nil, newErr(http.StatusBadRequest, "malformed", "ungültiges JWS-Protected-Feld")
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid JWS protected field")
 	}
 	var h struct {
 		Alg   string          `json:"alg"`
@@ -64,13 +64,13 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 		JWK   json.RawMessage `json:"jwk"`
 	}
 	if err := json.Unmarshal(protRaw, &h); err != nil {
-		return nil, newErr(http.StatusBadRequest, "malformed", "ungültiger JWS-Header")
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid JWS header")
 	}
 	if !s.consumeNonce(h.Nonce) {
-		return nil, newErr(http.StatusBadRequest, "badNonce", "Nonce unbekannt, abgelaufen oder bereits verwendet")
+		return nil, newErr(http.StatusBadRequest, "badNonce", "nonce unknown, expired or already used")
 	}
 	if h.URL != s.baseURL+r.URL.Path {
-		return nil, newErr(http.StatusUnauthorized, "unauthorized", "JWS-URL passt nicht zur Anfrage")
+		return nil, newErr(http.StatusUnauthorized, "unauthorized", "JWS URL does not match the request")
 	}
 
 	out := &jwsRequest{}
@@ -85,27 +85,27 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 		// The account must have been created under exactly this source.
 		accID, inDir := strings.CutPrefix(h.KID, s.base(caSlug)+"/acct/")
 		if !inDir {
-			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "Konto gehört nicht zu diesem Verzeichnis")
+			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "account does not belong to this directory")
 		}
 		acc := s.loadAccount(accID)
 		if acc == nil || acc.CASlug != caSlug {
-			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "unbekanntes ACME-Konto")
+			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "unknown ACME account")
 		}
 		out.acc, out.key, out.thumbprint = acc, acc.Key, acc.Thumbprint
 	default:
-		return nil, newErr(http.StatusBadRequest, "malformed", "JWS braucht entweder jwk (new-account) oder kid")
+		return nil, newErr(http.StatusBadRequest, "malformed", "JWS needs either jwk (new-account) or kid")
 	}
 
 	sig, err := base64.RawURLEncoding.DecodeString(jws.Signature)
 	if err != nil {
-		return nil, newErr(http.StatusBadRequest, "malformed", "ungültige JWS-Signatur")
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid JWS signature")
 	}
 	if err := verifyJWS(h.Alg, out.key, []byte(jws.Protected+"."+jws.Payload), sig); err != nil {
 		return nil, newErr(http.StatusUnauthorized, "unauthorized", err.Error())
 	}
 	if jws.Payload != "" {
 		if out.payload, err = base64.RawURLEncoding.DecodeString(jws.Payload); err != nil {
-			return nil, newErr(http.StatusBadRequest, "malformed", "ungültiger JWS-Payload")
+			return nil, newErr(http.StatusBadRequest, "malformed", "invalid JWS payload")
 		}
 	}
 	return out, nil
@@ -115,7 +115,7 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 func parseJWK(raw json.RawMessage) (crypto.PublicKey, string, error) {
 	var k struct{ Kty, Crv, X, Y, N, E string }
 	if err := json.Unmarshal(raw, &k); err != nil {
-		return nil, "", errors.New("ungültiger JWK")
+		return nil, "", errors.New("invalid JWK")
 	}
 	b64 := base64.RawURLEncoding
 	var (
@@ -132,16 +132,16 @@ func parseJWK(raw json.RawMessage) (crypto.PublicKey, string, error) {
 		case "P-384":
 			curve, size = elliptic.P384(), 48
 		default:
-			return nil, "", fmt.Errorf("Kurve %q nicht unterstützt", k.Crv)
+			return nil, "", fmt.Errorf("curve %q not supported", k.Crv)
 		}
 		x, errX := b64.DecodeString(k.X)
 		y, errY := b64.DecodeString(k.Y)
 		if errX != nil || errY != nil || len(x) != size || len(y) != size {
-			return nil, "", errors.New("ungültige EC-Koordinaten")
+			return nil, "", errors.New("invalid EC coordinates")
 		}
 		ec, err := ecdsa.ParseUncompressedPublicKey(curve, append(append([]byte{4}, x...), y...))
 		if err != nil {
-			return nil, "", errors.New("EC-Punkt liegt nicht auf der Kurve")
+			return nil, "", errors.New("EC point is not on the curve")
 		}
 		pub = ec
 		canon = fmt.Sprintf(`{"crv":%q,"kty":"EC","x":%q,"y":%q}`, k.Crv, k.X, k.Y)
@@ -149,23 +149,23 @@ func parseJWK(raw json.RawMessage) (crypto.PublicKey, string, error) {
 		n, errN := b64.DecodeString(k.N)
 		e, errE := b64.DecodeString(k.E)
 		if errN != nil || errE != nil || len(e) == 0 || len(e) > 4 {
-			return nil, "", errors.New("ungültiger RSA-Schlüssel")
+			return nil, "", errors.New("invalid RSA key")
 		}
 		rk := &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}
 		if rk.N.BitLen() < 2048 || rk.E < 3 {
-			return nil, "", errors.New("RSA-Schlüssel zu schwach (mind. 2048 Bit)")
+			return nil, "", errors.New("RSA key too weak (at least 2048 bits)")
 		}
 		pub = rk
 		canon = fmt.Sprintf(`{"e":%q,"kty":"RSA","n":%q}`, k.E, k.N)
 	default:
-		return nil, "", fmt.Errorf("Schlüsseltyp %q nicht unterstützt", k.Kty)
+		return nil, "", fmt.Errorf("key type %q not supported", k.Kty)
 	}
 	sum := sha256.Sum256([]byte(canon))
 	return pub, b64.EncodeToString(sum[:]), nil
 }
 
 func verifyJWS(alg string, key crypto.PublicKey, input, sig []byte) error {
-	bad := errors.New("ungültige JWS-Signatur")
+	bad := errors.New("invalid JWS signature")
 	switch k := key.(type) {
 	case *ecdsa.PublicKey:
 		var digest []byte
@@ -177,7 +177,7 @@ func verifyJWS(alg string, key crypto.PublicKey, input, sig []byte) error {
 			d := sha512.Sum384(input)
 			digest = d[:]
 		default:
-			return fmt.Errorf("Algorithmus %q passt nicht zum Schlüssel", alg)
+			return fmt.Errorf("algorithm %q does not match the key", alg)
 		}
 		half := len(sig) / 2
 		if len(sig) != 2*((k.Curve.Params().BitSize+7)/8) {
@@ -188,7 +188,7 @@ func verifyJWS(alg string, key crypto.PublicKey, input, sig []byte) error {
 		}
 	case *rsa.PublicKey:
 		if alg != "RS256" {
-			return fmt.Errorf("Algorithmus %q passt nicht zum Schlüssel", alg)
+			return fmt.Errorf("algorithm %q does not match the key", alg)
 		}
 		d := sha256.Sum256(input)
 		if rsa.VerifyPKCS1v15(k, crypto.SHA256, d[:], sig) != nil {

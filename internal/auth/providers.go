@@ -295,7 +295,7 @@ func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUP
 	}
 	conn, err := tls.DialWithDialer(dialer, "tcp", ldapsHostPort, tlsCfg)
 	if err != nil {
-		return fmt.Errorf("LDAPS-Verbindung zu %s fehlgeschlagen: %w", ldapsHostPort, err)
+		return fmt.Errorf("LDAPS connection to %s failed: %w", ldapsHostPort, err)
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))

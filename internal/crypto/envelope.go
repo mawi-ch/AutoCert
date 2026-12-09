@@ -51,7 +51,7 @@ func NewEnvelopeVault(masterKEK []byte) (*EnvelopeVault, error) {
 // NewConfigurableEnvelopeVault initializes the vault with a selectable initial state for DB field encryption.
 func NewConfigurableEnvelopeVault(masterKEK []byte, encryptionEnabled bool) (*EnvelopeVault, error) {
 	if len(masterKEK) != KeySize {
-		return nil, fmt.Errorf("ungültige Master-KEK-Länge: erwartet %d Bytes, erhalten %d", KeySize, len(masterKEK))
+		return nil, fmt.Errorf("invalid master KEK length: expected %d bytes, got %d", KeySize, len(masterKEK))
 	}
 	kekCopy := make([]byte, KeySize)
 	copy(kekCopy, masterKEK)
@@ -78,7 +78,7 @@ func (v *EnvelopeVault) SetEncryptionEnabled(enabled bool) {
 // GenerateTenantDEK creates a new random 256-bit data encryption key for a tenant.
 func (v *EnvelopeVault) GenerateTenantDEK(tenantID string) (*SealedBlob, error) {
 	if tenantID == "" {
-		return nil, errors.New("tenantID darf für DEK-Erzeugung nicht leer sein")
+		return nil, errors.New("tenantID must not be empty for DEK generation")
 	}
 	dek := make([]byte, KeySize)
 	if _, err := rand.Read(dek); err != nil {
@@ -105,12 +105,12 @@ func (v *EnvelopeVault) WrapTenantDEK(tenantID string, dek []byte) (*SealedBlob,
 // UnwrapTenantDEK reads a tenant's DEK regardless of whether it is stored as v=0 (plain-text hex) or v=1 (KEK GCM).
 func (v *EnvelopeVault) UnwrapTenantDEK(tenantID string, wrappedDEK *SealedBlob) ([]byte, error) {
 	if wrappedDEK == nil {
-		return nil, errors.New("wrappedDEK ist nil")
+		return nil, errors.New("wrappedDEK is nil")
 	}
 	if wrappedDEK.Version == BlobVersionPlaintext {
 		raw, err := hex.DecodeString(wrappedDEK.Ciphertext)
 		if err != nil || len(raw) != KeySize {
-			return nil, errors.New("ungültiger unverschlüsselter Tenant-DEK")
+			return nil, errors.New("invalid unencrypted tenant DEK")
 		}
 		return raw, nil
 	}
@@ -129,7 +129,7 @@ func (v *EnvelopeVault) SealTenantSecret(tenantID string, wrappedDEK *SealedBlob
 	}
 	dek, err := v.UnwrapTenantDEK(tenantID, wrappedDEK)
 	if err != nil {
-		return nil, fmt.Errorf("mandanten-DEK konnte nicht entsperrt werden: %w", err)
+		return nil, fmt.Errorf("tenant DEK could not be unlocked: %w", err)
 	}
 	defer ZeroBytes(dek)
 
@@ -140,7 +140,7 @@ func (v *EnvelopeVault) SealTenantSecret(tenantID string, wrappedDEK *SealedBlob
 // OpenTenantSecret transparently reads a secret from both v=0 (plain text) and v=1 (AES-256-GCM).
 func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob, objectType, objectID string, blob *SealedBlob) ([]byte, error) {
 	if blob == nil {
-		return nil, errors.New("secret blob ist nil")
+		return nil, errors.New("secret blob is nil")
 	}
 	if blob.Version == BlobVersionPlaintext {
 		if blob.Encoding == "hex" {
@@ -153,7 +153,7 @@ func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob
 
 	dek, err := v.UnwrapTenantDEK(tenantID, wrappedDEK)
 	if err != nil {
-		return nil, fmt.Errorf("mandanten-DEK konnte nicht entsperrt werden: %w", err)
+		return nil, fmt.Errorf("tenant DEK could not be unlocked: %w", err)
 	}
 	defer ZeroBytes(dek)
 
@@ -186,7 +186,7 @@ func (v *EnvelopeVault) RewrapTenantSecret(tenantID string, currentDEK, newDEK *
 // and additionally stores it in the respective tenant storage mode.
 func (v *EnvelopeVault) SealRootCAKey(tenantID string, wrappedDEK *SealedBlob, caID string, rootKeyPEM []byte, passphrase string) (*SealedBlob, error) {
 	if len(passphrase) < 12 {
-		return nil, errors.New("root-CA-Passphrase muss mindestens 12 Zeichen lang sein")
+		return nil, errors.New("root CA passphrase must be at least 12 characters long")
 	}
 	salt := make([]byte, SaltSize)
 	if _, err := rand.Read(salt); err != nil {
@@ -213,11 +213,11 @@ func (v *EnvelopeVault) SealRootCAKey(tenantID string, wrappedDEK *SealedBlob, c
 // OpenRootCAKey briefly unlocks the private key of an own root CA in RAM for a signing operation.
 func (v *EnvelopeVault) OpenRootCAKey(tenantID string, wrappedDEK *SealedBlob, caID string, blob *SealedBlob, passphrase string) ([]byte, error) {
 	if blob == nil || blob.Salt == "" {
-		return nil, errors.New("ungültiger Root-CA-Keyblob (kein Salt vorhanden)")
+		return nil, errors.New("invalid root CA key blob (no salt present)")
 	}
 	salt, err := base64.RawStdEncoding.DecodeString(blob.Salt)
 	if err != nil {
-		return nil, fmt.Errorf("ungültiges Root-CA-Salt: %w", err)
+		return nil, fmt.Errorf("invalid root CA salt: %w", err)
 	}
 
 	innerBytes, err := v.OpenTenantSecret(tenantID, wrappedDEK, "root_ca_key", caID, blob)
@@ -234,7 +234,7 @@ func (v *EnvelopeVault) OpenRootCAKey(tenantID string, wrappedDEK *SealedBlob, c
 		}
 	}
 	if sep <= 0 {
-		return nil, errors.New("beschädigtes inneres Root-CA-Chiffrat")
+		return nil, errors.New("damaged inner root CA ciphertext")
 	}
 
 	passKey := deriveArgon2idKey(passphrase, salt)
@@ -248,7 +248,7 @@ func (v *EnvelopeVault) OpenRootCAKey(tenantID string, wrappedDEK *SealedBlob, c
 	innerAAD := []byte("root-ca-pass:" + tenantID + ":" + caID)
 	plain, err := openGCM(passKey, innerBlob, innerAAD)
 	if err != nil {
-		return nil, errors.New("entsperren der Root-CA fehlgeschlagen (falsche Passphrase oder manipulierte Daten)")
+		return nil, errors.New("unlocking the root CA failed (wrong passphrase or tampered data)")
 	}
 	return plain, nil
 }
@@ -256,7 +256,7 @@ func (v *EnvelopeVault) OpenRootCAKey(tenantID string, wrappedDEK *SealedBlob, c
 // HashPassword creates an Argon2id password hash in PHC format.
 func HashPassword(password string) (string, error) {
 	if len(password) < 10 {
-		return "", errors.New("passwort muss mindestens 10 Zeichen lang sein")
+		return "", errors.New("password must be at least 10 characters long")
 	}
 	salt := make([]byte, SaltSize)
 	if _, err := rand.Read(salt); err != nil {
@@ -372,11 +372,11 @@ func openGCM(key []byte, blob *SealedBlob, aad []byte) ([]byte, error) {
 	}
 	nonce, err := base64.RawStdEncoding.DecodeString(blob.Nonce)
 	if err != nil || len(nonce) != NonceSize {
-		return nil, errors.New("ungültige GCM-Nonce")
+		return nil, errors.New("invalid GCM nonce")
 	}
 	ct, err := base64.RawStdEncoding.DecodeString(blob.Ciphertext)
 	if err != nil {
-		return nil, errors.New("ungültiges GCM-Chiffrat")
+		return nil, errors.New("invalid GCM ciphertext")
 	}
 	return gcm.Open(nil, nonce, ct, aad)
 }

@@ -36,7 +36,7 @@ func parseReloadCommand(cmd string) ([]string, error) {
 		}
 	}
 	if !allowed {
-		return nil, errors.New("reload_command ist nicht freigegeben (Allowlist bzw. AUTOCERT_AGENT_ALLOWED_RELOAD am Agenten)")
+		return nil, errors.New("reload_command is not allowed (allowlist or AUTOCERT_AGENT_ALLOWED_RELOAD on the agent)")
 	}
 	return strings.Fields(cmd), nil
 }

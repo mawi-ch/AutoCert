@@ -24,7 +24,7 @@ import (
 func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Repository, auditLog *audit.Logger) error {
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "bootstrap"}
 	if len(repo.ListTenants(super)) == 0 {
-		if _, err := repo.CreateTenant(super, "default", "Standard-Mandant", cfg.BootstrapAdminEmail); err != nil {
+		if _, err := repo.CreateTenant(super, "default", "Default tenant", cfg.BootstrapAdminEmail); err != nil {
 			return err
 		}
 	}
@@ -56,7 +56,7 @@ func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Reposi
 		repo.SyncAudit()
 		if generated {
 			pwFile := filepath.Join(cfg.DataDir, "initial-admin-password.txt")
-			content := "Benutzer: " + u.Username + "\nEinmal-Passwort: " + pw + "\nWird nach der ersten Passwortänderung gelöscht.\n"
+			content := "User: " + u.Username + "\nOne-time password: " + pw + "\nDeleted after the first password change.\n"
 			if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 				return err
 			}
@@ -64,8 +64,8 @@ func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Reposi
 				return err
 			}
 			log.Printf("========================================================================")
-			log.Printf("INITIALER SUPER-ADMIN ERSTELLT: Benutzer=%q", u.Username)
-			log.Printf("Einmal-Passwort liegt in %s (Rechte 0600) – nach dem ersten Login ändern und TOTP-MFA aktivieren.", pwFile)
+			log.Printf("INITIAL SUPER ADMIN CREATED: user=%q", u.Username)
+			log.Printf("one-time password stored in %s (mode 0600) – change it after the first login and enable TOTP MFA.", pwFile)
 			log.Printf("========================================================================")
 		}
 	}
@@ -80,7 +80,7 @@ func ensureServerTLSCert(certPath, keyPath, baseDomain string) error {
 			if !bootstrapCertNeedsRenewal(raw, baseDomain) {
 				return nil
 			}
-			log.Printf("[TLS] Selbst erzeugtes Serverzertifikat enthält %q nicht – wird neu erzeugt", baseDomain)
+			log.Printf("[TLS] self-generated server certificate does not contain %q – regenerating", baseDomain)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(certPath), 0o700); err != nil {

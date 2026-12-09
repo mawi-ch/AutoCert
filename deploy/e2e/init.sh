@@ -33,4 +33,4 @@ caa-blocked CAA 0 issue "other.ca"
 ZONE
 chmod 644 ./*.pem ./*.key ./*.json tsig.hex tsig.b64
 chmod -R a+rwX bind
-echo "init: Test-CA, Pebble-Zertifikat, TSIG und Zone erzeugt"
+echo "init: test CA, Pebble certificate, TSIG and zone created"

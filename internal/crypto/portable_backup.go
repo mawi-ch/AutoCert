@@ -65,22 +65,22 @@ func (v *EnvelopeVault) SealPortableBackup(state, auditJSON []byte, version, pas
 func OpenPortableBackup(file []byte, password string) (*PortableBackup, error) {
 	var f portableFile
 	if err := json.Unmarshal(file, &f); err != nil || f.Version != 3 || f.Data == nil || f.KDF.Alg != "argon2id" || len(f.KDF.Salt) < 16 {
-		return nil, errors.New("keine AutoCert-Backup-Datei (Format v3)")
+		return nil, errors.New("not an AutoCert backup file (format v3)")
 	}
 	// Upper limits against manipulated parameters (memory/CPU), far above the written values.
 	if f.KDF.T == 0 || f.KDF.T > 10 || f.KDF.M == 0 || f.KDF.M > 1024*1024 || f.KDF.P == 0 || f.KDF.P > 16 {
-		return nil, errors.New("ungültige KDF-Parameter im Backup")
+		return nil, errors.New("invalid KDF parameters in the backup")
 	}
 	key := argon2.IDKey([]byte(password), f.KDF.Salt, f.KDF.T, f.KDF.M, f.KDF.P, KeySize)
 	defer ZeroBytes(key)
 	plain, err := openGCM(key, f.Data, portableAAD)
 	if err != nil {
-		return nil, errors.New("falsches Passwort oder beschädigte Datei")
+		return nil, errors.New("wrong password or damaged file")
 	}
 	defer ZeroBytes(plain)
 	var b PortableBackup
 	if err := json.Unmarshal(plain, &b); err != nil || len(b.MasterKey) != KeySize || len(b.State) == 0 {
-		return nil, errors.New("Backup-Inhalt unvollständig")
+		return nil, errors.New("backup content incomplete")
 	}
 	return &b, nil
 }

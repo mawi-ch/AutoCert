@@ -15,6 +15,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Weitere Sprachen vorbereitet:** Sprachumschalter, Server-Kataloge, Vorlagen-Übersetzungen und Handbuch sind nicht mehr fest auf Deutsch/Englisch verdrahtet; Datumsangaben folgen der gewählten Sprache. Wie eine Sprache dazukommt, steht in CONTRIBUTING.md.
 - **Server-Meldungen übersetzt:** Firewall-Matrix, DNS-Delegationsprüfung, Erfolgsmeldungen beim Verteilen, Alarme (Titel und Details) sowie Fehler beim Modul-Import erscheinen jetzt in der Sprache der Oberfläche. Alarme an Teams, PSA und E-Mail gehen weiterhin in der Standardsprache (Deutsch) hinaus.
 - **Code-Kommentare auf Englisch:** Alle Kommentare in Go, TypeScript, Skripten und Konfigurationsdateien sind jetzt englisch; das ist der Projektstandard (AGENTS.md, CONTRIBUTING.md). Log- und Audit-Meldungen bleiben deutsch.
+- **Technische Texte auf Englisch:** Fehlermeldungen an ACME-Clients, Kommandozeile (Hilfe und Ausgaben), erzeugte Installations- und GPO-Skripte, Windows-Dienstbeschreibungen, Logs, neue Audit-Begründungen, technische Fehlerdetails sowie die Kanäle für PRTG und die Prometheus-Beschreibungen sind jetzt englisch. **Achtung PRTG:** Die Kanalnamen haben sich geändert (z. B. `Valid certificates` statt `Gueltige Zertifikate`) – bestehende Sensoren neu zuordnen. Neue Installationen legen den Mandanten „Default tenant“ an.
 
 ---
 

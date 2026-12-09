@@ -142,10 +142,10 @@ func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, su
 		return nil, "", err
 	}
 	if len(allowedDomains) == 0 {
-		return nil, "", errors.New("EAB-Policy erfordert mindestens eine erlaubte Domain oder Wildcard")
+		return nil, "", errors.New("EAB policy requires at least one allowed domain or wildcard")
 	}
 	if (subCAID == "") == (dnsProviderID == "") {
-		return nil, "", errors.New("EAB-Token braucht genau ein Ziel: Sub-CA oder DNS-Provider")
+		return nil, "", errors.New("EAB token needs exactly one target: sub-CA or DNS provider")
 	}
 
 	rawHMAC := make([]byte, 32)
@@ -190,13 +190,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/acme/"), "/"), "/")
 	if len(parts) < 2 {
-		writeACMEError(w, http.StatusNotFound, "malformed", "ungültiger ACME-Endpunktpfad")
+		writeACMEError(w, http.StatusNotFound, "malformed", "invalid ACME endpoint path")
 		return
 	}
 	caSlug := parts[0]
 	if caSlug == "public" {
 		if len(parts) < 3 {
-			writeACMEError(w, http.StatusNotFound, "malformed", "ungültiger Public-ACME-Proxy-Pfad (/acme/public/{dnsProviderID}/...)")
+			writeACMEError(w, http.StatusNotFound, "malformed", "invalid public ACME proxy path (/acme/public/{dnsProviderID}/...)")
 			return
 		}
 		caSlug = "public:" + parts[1]
@@ -227,7 +227,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleNewOrder(w, r, src)
 	case "acct", "order", "authz", "chall", "finalize", "cert":
 		if id == "" {
-			writeACMEError(w, http.StatusNotFound, "malformed", "Ressourcen-ID fehlt")
+			writeACMEError(w, http.StatusNotFound, "malformed", "resource ID missing")
 			return
 		}
 		s.handleResource(w, r, src, action, id)
@@ -240,20 +240,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) source(caSlug string) (*acmeSource, *acmeErr) {
 	if dpID, ok := strings.CutPrefix(caSlug, "public:"); ok {
 		if !s.repo.IsPublicACMEEnabled() {
-			return nil, newErr(http.StatusServiceUnavailable, "serverInternal", "Public ACME Modul ist deaktiviert")
+			return nil, newErr(http.StatusServiceUnavailable, "serverInternal", "public ACME module is disabled")
 		}
 		dp, err := s.repo.GetDNSProvider(store.AccessScope{IsSuperAdmin: true}, dpID)
 		if err != nil {
-			return nil, newErr(http.StatusNotFound, "malformed", "DNS-Provider nicht gefunden")
+			return nil, newErr(http.StatusNotFound, "malformed", "DNS provider not found")
 		}
 		return &acmeSource{slug: caSlug, tenantID: dp.TenantID, id: dp.ID, proxy: true, open: dp.ACMEOpenAccess}, nil
 	}
 	if !s.repo.IsInternalPKIEnabled() {
-		return nil, newErr(http.StatusServiceUnavailable, "serverInternal", "Modul Interne PKI ist deaktiviert")
+		return nil, newErr(http.StatusServiceUnavailable, "serverInternal", "internal PKI module is disabled")
 	}
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
 	if err != nil || ca.Status != "active" {
-		return nil, newErr(http.StatusNotFound, "malformed", "Sub-CA nicht gefunden oder nicht aktiv")
+		return nil, newErr(http.StatusNotFound, "malformed", "sub-CA not found or not active")
 	}
 	return &acmeSource{slug: caSlug, tenantID: ca.TenantID, id: ca.ID, open: ca.ACMEOpenAccess}, nil
 }
@@ -288,7 +288,7 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 		ExternalAccountBinding *eabJWS `json:"externalAccountBinding"`
 	}
 	if err := json.Unmarshal(req.payload, &body); err != nil {
-		writeACMEError(w, http.StatusBadRequest, "malformed", "ungültiges Account-JSON")
+		writeACMEError(w, http.StatusBadRequest, "malformed", "invalid account JSON")
 		return
 	}
 
@@ -303,7 +303,7 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 		return
 	}
 	if body.OnlyReturnExisting {
-		writeACMEError(w, http.StatusBadRequest, "accountDoesNotExist", "kein Konto für diesen Schlüssel")
+		writeACMEError(w, http.StatusBadRequest, "accountDoesNotExist", "no account for this key")
 		return
 	}
 
@@ -316,7 +316,7 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 		}
 		acc.EABKID = tok.KID
 	} else if src.open == nil {
-		writeACMEError(w, http.StatusUnauthorized, "externalAccountRequired", "diese Quelle erfordert ein EAB-Token")
+		writeACMEError(w, http.StatusUnauthorized, "externalAccountRequired", "this source requires an EAB token")
 		return
 	}
 	if _, e := s.policy(acc, src, r); e != nil {
@@ -327,7 +327,7 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 	if err := s.repo.SaveACMEServerAccount(store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}, &store.ACMEServerAccount{
 		ID: acc.ID, TenantID: acc.TenantID, CASlug: acc.CASlug, EABKID: acc.EABKID, JWK: req.jwkRaw, Thumbprint: acc.Thumbprint,
 	}); err != nil {
-		writeACMEError(w, http.StatusInternalServerError, "serverInternal", "Konto konnte nicht gespeichert werden")
+		writeACMEError(w, http.StatusInternalServerError, "serverInternal", "account could not be saved")
 		return
 	}
 	s.mu.Lock()
@@ -347,40 +347,40 @@ func (s *Server) verifyEAB(r *http.Request, src *acmeSource, req *jwsRequest, ea
 	unauth := func(msg string) *acmeErr { return newErr(http.StatusUnauthorized, "unauthorized", msg) }
 	protRaw, err := base64.RawURLEncoding.DecodeString(eab.Protected)
 	if err != nil {
-		return nil, unauth("ungültiger EAB-Header")
+		return nil, unauth("invalid EAB header")
 	}
 	var h struct{ Alg, KID, URL string }
 	if json.Unmarshal(protRaw, &h) != nil || h.Alg != "HS256" || h.URL != s.baseURL+r.URL.Path {
-		return nil, unauth("EAB-Header unvollständig (alg HS256, kid, url)")
+		return nil, unauth("EAB header incomplete (alg HS256, kid, url)")
 	}
 	tok, err := s.repo.FindEABByKID(h.KID)
 	if err != nil || tok.TenantID != src.tenantID || !tokenTargets(tok, src) {
-		return nil, newErr(http.StatusUnauthorized, "unauthorized", "EAB-Token unbekannt oder für eine andere Quelle ausgestellt")
+		return nil, newErr(http.StatusUnauthorized, "unauthorized", "EAB token unknown or issued for another source")
 	}
 	if tok.ExpiresAt != nil && s.now().After(*tok.ExpiresAt) {
-		return nil, unauth("EAB-Token ist abgelaufen")
+		return nil, unauth("EAB token has expired")
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(eab.Payload)
 	if err != nil {
-		return nil, unauth("ungültiger EAB-Payload")
+		return nil, unauth("invalid EAB payload")
 	}
 	if _, thumb, err := parseJWK(payload); err != nil || thumb != req.thumbprint {
-		return nil, unauth("EAB bindet einen anderen Schlüssel als das Konto")
+		return nil, unauth("EAB binds a different key than the account")
 	}
 	tenant, err := s.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, tok.TenantID)
 	if err != nil {
-		return nil, newErr(http.StatusInternalServerError, "serverInternal", "Mandantenkontext fehlerhaft")
+		return nil, newErr(http.StatusInternalServerError, "serverInternal", "tenant context invalid")
 	}
 	rawHMAC, err := s.vault.OpenTenantSecret(tok.TenantID, tenant.WrappedDEK, "acme_eab", tok.ID, tok.HMACSecretSealed)
 	if err != nil {
-		return nil, newErr(http.StatusInternalServerError, "serverInternal", "EAB-Schlüsselprüfung fehlgeschlagen")
+		return nil, newErr(http.StatusInternalServerError, "serverInternal", "EAB key check failed")
 	}
 	mac := hmac.New(sha256.New, rawHMAC)
 	mac.Write([]byte(eab.Protected + "." + eab.Payload))
 	acrypto.ZeroBytes(rawHMAC)
 	gotSig, sigErr := base64.RawURLEncoding.DecodeString(eab.Signature)
 	if sigErr != nil || !hmac.Equal(mac.Sum(nil), gotSig) {
-		return nil, unauth("ungültige EAB-HMAC-Signatur")
+		return nil, unauth("invalid EAB HMAC signature")
 	}
 	return tok, nil
 }
@@ -398,22 +398,22 @@ func (s *Server) policy(acc *acmeAccountSession, src *acmeSource, r *http.Reques
 	if acc.EABKID != "" {
 		tok, err := s.repo.FindEABByKID(acc.EABKID)
 		if err != nil || (tok.ExpiresAt != nil && s.now().After(*tok.ExpiresAt)) {
-			return nil, newErr(http.StatusUnauthorized, "unauthorized", "EAB-Token des Kontos wurde widerrufen oder ist abgelaufen")
+			return nil, newErr(http.StatusUnauthorized, "unauthorized", "the account's EAB token was revoked or has expired")
 		}
 		p = accountPolicy{domains: tok.AllowedDomains, cidrs: tok.AllowedSourceCIDRs, preauth: tok.AllowPreauthorized}
 	} else {
 		if src.open == nil {
-			return nil, newErr(http.StatusUnauthorized, "externalAccountRequired", "Zugang ohne EAB ist für diese Quelle deaktiviert")
+			return nil, newErr(http.StatusUnauthorized, "externalAccountRequired", "access without EAB is disabled for this source")
 		}
 		p = accountPolicy{domains: src.open.AllowedDomains, cidrs: src.open.AllowedCIDRs}
 	}
 	// With the proxy the public CA validates via DNS-01 – internally there is no pre-authorization without EAB permission.
 	p.preauth = p.preauth || src.proxy
 	if len(p.domains) == 0 {
-		return nil, newErr(http.StatusForbidden, "unauthorized", "keine erlaubten Domains konfiguriert")
+		return nil, newErr(http.StatusForbidden, "unauthorized", "no allowed domains configured")
 	}
 	if len(p.cidrs) > 0 && !matchCIDRStrings(auth.ExtractRemoteIP(r), p.cidrs) {
-		return nil, newErr(http.StatusForbidden, "unauthorized", "Quell-IP ist für dieses Konto nicht freigeschaltet")
+		return nil, newErr(http.StatusForbidden, "unauthorized", "source IP is not allowed for this account")
 	}
 	return &p, nil
 }
@@ -433,18 +433,18 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 		Identifiers []acmeIdentifier `json:"identifiers"`
 	}
 	if err := json.Unmarshal(req.payload, &body); err != nil || len(body.Identifiers) == 0 {
-		writeACMEError(w, http.StatusBadRequest, "malformed", "keine Identifiers in Order angegeben")
+		writeACMEError(w, http.StatusBadRequest, "malformed", "no identifiers given in the order")
 		return
 	}
 	for i, ident := range body.Identifiers {
 		fqdn := strings.ToLower(strings.TrimSpace(ident.Value))
 		body.Identifiers[i].Value = fqdn
 		if ident.Type != "dns" {
-			writeACMEError(w, http.StatusBadRequest, "unsupportedIdentifier", "nur DNS-Identifier werden unterstützt")
+			writeACMEError(w, http.StatusBadRequest, "unsupportedIdentifier", "only DNS identifiers are supported")
 			return
 		}
 		if !MatchesDomainPolicy(fqdn, pol.domains) {
-			writeACMEError(w, http.StatusForbidden, "rejectedIdentifier", fmt.Sprintf("Domain %q ist durch die Richtlinie nicht freigegeben", fqdn))
+			writeACMEError(w, http.StatusForbidden, "rejectedIdentifier", fmt.Sprintf("domain %q is not allowed by the policy", fqdn))
 			return
 		}
 	}
@@ -484,11 +484,11 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		fail(w, e)
 		return
 	}
-	notFound := func() { writeACMEError(w, http.StatusNotFound, "malformed", "Ressource existiert nicht") }
+	notFound := func() { writeACMEError(w, http.StatusNotFound, "malformed", "resource does not exist") }
 
 	if action == "acct" {
 		if id != req.acc.ID {
-			writeACMEError(w, http.StatusUnauthorized, "unauthorized", "fremdes Konto")
+			writeACMEError(w, http.StatusUnauthorized, "unauthorized", "foreign account")
 			return
 		}
 		writeJSON(w, http.StatusOK, s.accountJSON(req.acc))
@@ -535,7 +535,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		writeJSON(w, http.StatusOK, out)
 	case "chall":
 		if !offers(az, challType) {
-			writeACMEError(w, http.StatusBadRequest, "malformed", "Challenge-Typ für diese Authz nicht angeboten")
+			writeACMEError(w, http.StatusBadRequest, "malformed", "challenge type not offered for this authz")
 			return
 		}
 		s.validateChallenge(r.Context(), req, order, az, challType)
@@ -578,16 +578,16 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 		txts, err := s.lookupTXT(ctx, name)
 		switch {
 		case err != nil:
-			status, reason = "invalid", "dns-01: "+name+" nicht auflösbar: "+err.Error()
+			status, reason = "invalid", "dns-01: "+name+" cannot be resolved: "+err.Error()
 		case !slices.Contains(txts, want):
-			status, reason = "invalid", "dns-01: kein passender TXT-Eintrag unter "+name
+			status, reason = "invalid", "dns-01: no matching TXT record at "+name
 		}
 	} else {
 		got, err := s.fetchHTTP01(ctx, az.Identifier.Value, az.Token)
 		if err != nil {
-			status, reason = "invalid", "http-01 nicht erreichbar: "+err.Error()
+			status, reason = "invalid", "http-01 not reachable: "+err.Error()
 		} else if strings.TrimSpace(got) != az.Token+"."+req.thumbprint {
-			status, reason = "invalid", "http-01 Key-Authorization stimmt nicht"
+			status, reason = "invalid", "http-01 key authorization does not match"
 		}
 	}
 	s.mu.Lock()
@@ -609,11 +609,11 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 var http01Client = &http.Client{
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
-			return errors.New("zu viele Weiterleitungen")
+			return errors.New("too many redirects")
 		}
 		port := req.URL.Port()
 		if (req.URL.Scheme != "http" && req.URL.Scheme != "https") || (port != "" && port != "80" && port != "443") {
-			return fmt.Errorf("Weiterleitung auf %s nicht erlaubt (nur http/https an Port 80/443)", req.URL.Redacted())
+			return fmt.Errorf("redirect to %s not allowed (only http/https on port 80/443)", req.URL.Redacted())
 		}
 		return nil
 	},
@@ -645,19 +645,19 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	status := order.Status
 	s.mu.Unlock()
 	if status != "ready" {
-		writeACMEError(w, http.StatusForbidden, "orderNotReady", "Order ist nicht bereit (Status "+status+")")
+		writeACMEError(w, http.StatusForbidden, "orderNotReady", "order is not ready (status "+status+")")
 		return
 	}
 	var body struct {
 		CSR string `json:"csr"`
 	}
 	if err := json.Unmarshal(req.payload, &body); err != nil || body.CSR == "" {
-		writeACMEError(w, http.StatusBadRequest, "badCSR", "CSR fehlt")
+		writeACMEError(w, http.StatusBadRequest, "badCSR", "CSR missing")
 		return
 	}
 	csrDER, err := base64.RawURLEncoding.DecodeString(body.CSR)
 	if err != nil {
-		writeACMEError(w, http.StatusBadRequest, "badCSR", "ungültiges Base64URL-CSR")
+		writeACMEError(w, http.StatusBadRequest, "badCSR", "invalid base64url CSR")
 		return
 	}
 	csr, err := x509.ParseCertificateRequest(csrDER)
@@ -679,7 +679,7 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 		proxyFn := s.publicProxyFn
 		s.mu.Unlock()
 		if proxyFn == nil {
-			writeACMEError(w, http.StatusServiceUnavailable, "serverInternal", "Public-ACME-Proxy Handler nicht konfiguriert")
+			writeACMEError(w, http.StatusServiceUnavailable, "serverInternal", "public ACME proxy handler not configured")
 			return
 		}
 		c, pErr := proxyFn(r.Context(), req.acc.TenantID, src.id, csr)
@@ -713,7 +713,7 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 // csrMatchesOrder requires the CSR to contain exactly the names of the order (RFC 8555 §7.4) and nothing else.
 func csrMatchesOrder(csr *x509.CertificateRequest, idents []acmeIdentifier) string {
 	if len(csr.IPAddresses)+len(csr.EmailAddresses)+len(csr.URIs) > 0 {
-		return "CSR darf nur DNS-Namen enthalten"
+		return "CSR may only contain DNS names"
 	}
 	want := make([]string, 0, len(idents))
 	for _, id := range idents {
@@ -729,7 +729,7 @@ func csrMatchesOrder(csr *x509.CertificateRequest, idents []acmeIdentifier) stri
 	slices.Sort(want)
 	slices.Sort(got)
 	if !slices.Equal(slices.Compact(want), slices.Compact(got)) {
-		return "CSR-Namen stimmen nicht mit der Order überein"
+		return "CSR names do not match the order"
 	}
 	return ""
 }

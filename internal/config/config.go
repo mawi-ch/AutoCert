@@ -121,7 +121,7 @@ func LoadServerConfig() (*ServerConfig, error) {
 	seenAddrs := make(map[string]bool)
 	for _, a := range addrs {
 		if seenAddrs[a] {
-			return nil, errors.New("sicherheitsverstoss: Admin-, ACME-, CRL-, Windows-CA- und Agent-Listener müssen auf getrennten Ports laufen")
+			return nil, errors.New("security violation: admin, ACME, CRL, Windows CA and agent listeners must run on separate ports")
 		}
 		seenAddrs[a] = true
 	}
@@ -129,7 +129,7 @@ func LoadServerConfig() (*ServerConfig, error) {
 	rawAllowlist := getEnv("AUTOCERT_ADMIN_IP_ALLOWLIST", DefaultRFC1918AllowlistCSV)
 	parsed, err := ParseCIDRList(rawAllowlist)
 	if err != nil {
-		return nil, fmt.Errorf("ungültiger CIDR-Eintrag in AUTOCERT_ADMIN_IP_ALLOWLIST: %w", err)
+		return nil, fmt.Errorf("invalid CIDR entry in AUTOCERT_ADMIN_IP_ALLOWLIST: %w", err)
 	}
 	cfg.AdminIPAllowlist = parsed
 
@@ -168,7 +168,7 @@ func LoadOrInitMasterKey(path string, allowAutoCreate bool) ([]byte, error) {
 	if err != nil {
 		if os.IsNotExist(err) && allowAutoCreate {
 			if mkErr := os.MkdirAll(filepath.Dir(path), 0o700); mkErr != nil {
-				return nil, fmt.Errorf("verzeichnis für Master-Key konnte nicht angelegt werden: %w", mkErr)
+				return nil, fmt.Errorf("directory for the master key could not be created: %w", mkErr)
 			}
 			raw := make([]byte, 32)
 			if _, rErr := rand.Read(raw); rErr != nil {
@@ -176,11 +176,11 @@ func LoadOrInitMasterKey(path string, allowAutoCreate bool) ([]byte, error) {
 			}
 			hexKey := hex.EncodeToString(raw)
 			if wErr := os.WriteFile(path, []byte(hexKey+"\n"), 0o600); wErr != nil {
-				return nil, fmt.Errorf("master-Key konnte nicht geschrieben werden: %w", wErr)
+				return nil, fmt.Errorf("master key could not be written: %w", wErr)
 			}
 			return raw, nil
 		}
-		return nil, fmt.Errorf("master-Key-Datei %q nicht lesbar: %w", path, err)
+		return nil, fmt.Errorf("master key file %q not readable: %w", path, err)
 	}
 
 	trimmed := strings.TrimSpace(string(data))
@@ -191,7 +191,7 @@ func LoadOrInitMasterKey(path string, allowAutoCreate bool) ([]byte, error) {
 	if len(trimmed) == 32 {
 		return []byte(trimmed), nil
 	}
-	return nil, errors.New("master-Key muss exakt 32 Bytes (roh oder 64 Zeichen Hex) lang sein")
+	return nil, errors.New("master key must be exactly 32 bytes (raw or 64 hex characters)")
 }
 
 func getEnv(key, fallback string) string {

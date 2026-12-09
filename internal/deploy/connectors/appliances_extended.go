@@ -51,7 +51,7 @@ func (p *PaloAltoConnector) Type() string { return "paloalto_panos" }
 func (p *PaloAltoConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg paloAltoConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.BaseURL) == "" {
-		return fmt.Errorf("paloalto_panos erfordert base_url")
+		return fmt.Errorf("paloalto_panos requires base_url")
 	}
 	return nil
 }
@@ -63,7 +63,7 @@ func (p *PaloAltoConnector) Deploy(ctx context.Context, bundle deploy.CertBundle
 	}
 	var creds paloAltoCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || strings.TrimSpace(creds.APIKey) == "" {
-		return nil, fmt.Errorf("paloalto_panos API Key fehlt im Vault")
+		return nil, fmt.Errorf("paloalto_panos API key missing in the vault")
 	}
 	certName := strings.TrimSpace(cfg.CertName)
 	if certName == "" {
@@ -142,7 +142,7 @@ func (h *HAProxyConnector) Type() string { return "haproxy" }
 func (h *HAProxyConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg haProxyConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.Host) == "" || strings.TrimSpace(cfg.BundlePath) == "" {
-		return fmt.Errorf("haproxy erfordert host und bundle_path")
+		return fmt.Errorf("haproxy requires host and bundle_path")
 	}
 	return nil
 }
@@ -154,7 +154,7 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	}
 	var creds sshCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.PrivateKeyPEM == "" {
-		return nil, fmt.Errorf("haproxy SSH Private Key fehlt im Vault")
+		return nil, fmt.Errorf("haproxy SSH private key missing in the vault")
 	}
 	if cfg.Port <= 0 {
 		cfg.Port = 22
@@ -200,7 +200,7 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("haproxy SSH Deploy fehlgeschlagen (%v): %s", err, strings.TrimSpace(string(out)))
+		return nil, fmt.Errorf("haproxy SSH deploy failed (%v): %s", err, strings.TrimSpace(string(out)))
 	}
 	return &deploy.DeployResult{
 		ObjectName: cfg.BundlePath,
@@ -231,7 +231,7 @@ func (k *KempConnector) Type() string { return "kemp_loadmaster" }
 func (k *KempConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg kempConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.BaseURL) == "" {
-		return fmt.Errorf("kemp_loadmaster erfordert base_url")
+		return fmt.Errorf("kemp_loadmaster requires base_url")
 	}
 	return nil
 }
@@ -243,7 +243,7 @@ func (k *KempConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, ra
 	}
 	var creds kempCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.Username == "" || creds.Password == "" {
-		return nil, fmt.Errorf("kemp_loadmaster Zugangsdaten fehlen im Vault")
+		return nil, fmt.Errorf("kemp_loadmaster credentials missing in the vault")
 	}
 	certName := strings.TrimSpace(cfg.CertName)
 	if certName == "" {
@@ -296,7 +296,7 @@ func (s *SophosConnector) Type() string { return "sophos_sfos" }
 func (s *SophosConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg sophosConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.BaseURL) == "" {
-		return fmt.Errorf("sophos_sfos erfordert base_url")
+		return fmt.Errorf("sophos_sfos requires base_url")
 	}
 	return nil
 }
@@ -308,7 +308,7 @@ func (s *SophosConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, 
 	}
 	var creds kempCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.Username == "" || creds.Password == "" {
-		return nil, fmt.Errorf("sophos_sfos Zugangsdaten fehlen im Vault")
+		return nil, fmt.Errorf("sophos_sfos credentials missing in the vault")
 	}
 	certName := strings.TrimSpace(cfg.CertName)
 	if certName == "" {
@@ -361,7 +361,7 @@ func (s *SynologyConnector) Type() string { return "synology_dsm" }
 func (s *SynologyConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg synologyConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.BaseURL) == "" {
-		return fmt.Errorf("synology_dsm erfordert base_url")
+		return fmt.Errorf("synology_dsm requires base_url")
 	}
 	return nil
 }
@@ -373,7 +373,7 @@ func (s *SynologyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle
 	}
 	var creds kempCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.Username == "" || creds.Password == "" {
-		return nil, fmt.Errorf("synology_dsm Zugangsdaten fehlen im Vault")
+		return nil, fmt.Errorf("synology_dsm credentials missing in the vault")
 	}
 	base := strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")
 	client := insecureHTTPClient(cfg.InsecureSkipTLS, 25*time.Second)
@@ -460,7 +460,7 @@ func (f *F5Connector) Type() string { return "f5_bigip" }
 func (f *F5Connector) ValidateConfig(raw json.RawMessage) error {
 	var cfg f5Config
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.BaseURL) == "" {
-		return fmt.Errorf("f5_bigip erfordert base_url")
+		return fmt.Errorf("f5_bigip requires base_url")
 	}
 	return nil
 }
@@ -472,7 +472,7 @@ func (f *F5Connector) Deploy(ctx context.Context, bundle deploy.CertBundle, rawC
 	}
 	var creds kempCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.Username == "" || creds.Password == "" {
-		return nil, fmt.Errorf("f5_bigip Zugangsdaten fehlen im Vault")
+		return nil, fmt.Errorf("f5_bigip credentials missing in the vault")
 	}
 	certName := strings.TrimSpace(cfg.CertName)
 	if certName == "" {

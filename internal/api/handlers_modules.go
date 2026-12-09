@@ -39,7 +39,7 @@ func LoadActiveModules(repo *store.Repository) {
 		}
 		mf, err := modules.Parse(m.ActiveManifest)
 		if err != nil {
-			log.Printf("[Module] %s übersprungen: %v", m.ID, err)
+			log.Printf("[Module] %s skipped: %v", m.ID, err)
 			continue
 		}
 		list = append(list, mf)

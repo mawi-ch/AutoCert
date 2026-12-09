@@ -114,7 +114,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	if cert.PrivateKeySealed != nil {
 		privPEM, err = e.vault.OpenTenantSecret(target.TenantID, tenant.WrappedDEK, "cert_key", cert.ID, cert.PrivateKeySealed)
 		if err != nil {
-			return nil, fmt.Errorf("zertifikatsschlüssel konnte nicht entschlüsselt werden: %w", err)
+			return nil, fmt.Errorf("certificate key could not be decrypted: %w", err)
 		}
 		defer acrypto.ZeroBytes(privPEM)
 	}
@@ -123,7 +123,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	if target.CredentialsSealed != nil {
 		rawCreds, err = e.vault.OpenTenantSecret(target.TenantID, tenant.WrappedDEK, "target_cred", target.ID, target.CredentialsSealed)
 		if err != nil {
-			return nil, fmt.Errorf("zielsystem-zugangsdaten konnten nicht entschlüsselt werden: %w", err)
+			return nil, fmt.Errorf("target system credentials could not be decrypted: %w", err)
 		}
 		defer acrypto.ZeroBytes(rawCreds)
 	}

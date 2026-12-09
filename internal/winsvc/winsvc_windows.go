@@ -71,12 +71,12 @@ func Install(name, displayName, description string, start bool, args ...string) 
 	exePath, _ = filepath.Abs(exePath)
 	m, err := mgr.Connect()
 	if err != nil {
-		return fmt.Errorf("Windows Service Manager nicht erreichbar (als Administrator ausführen): %w", err)
+		return fmt.Errorf("Windows service manager not reachable (run as administrator): %w", err)
 	}
 	defer m.Disconnect()
 	if existing, err := m.OpenService(name); err == nil {
 		existing.Close()
-		return fmt.Errorf("Dienst %q ist bereits installiert", name)
+		return fmt.Errorf("service %q is already installed", name)
 	}
 	s, err := m.CreateService(name, exePath, mgr.Config{
 		DisplayName: displayName,
@@ -94,10 +94,10 @@ func Install(name, displayName, description string, start bool, args ...string) 
 	}, uint32((24 * time.Hour).Seconds()))
 	if start {
 		if err := s.Start(); err != nil {
-			return fmt.Errorf("Dienst %q installiert, Start fehlgeschlagen: %w", name, err)
+			return fmt.Errorf("service %q installed, start failed: %w", name, err)
 		}
 	}
-	fmt.Printf("Windows-Dienst %q installiert (%s).\n", name, exePath)
+	fmt.Printf("Windows service %q installed (%s).\n", name, exePath)
 	return nil
 }
 
@@ -105,19 +105,19 @@ func Install(name, displayName, description string, start bool, args ...string) 
 func Uninstall(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
-		return fmt.Errorf("Windows Service Manager nicht erreichbar (als Administrator ausführen): %w", err)
+		return fmt.Errorf("Windows service manager not reachable (run as administrator): %w", err)
 	}
 	defer m.Disconnect()
 	s, err := m.OpenService(name)
 	if err != nil {
-		return fmt.Errorf("Dienst %q nicht gefunden: %w", name, err)
+		return fmt.Errorf("service %q not found: %w", name, err)
 	}
 	defer s.Close()
 	_, _ = s.Control(svc.Stop)
 	if err := s.Delete(); err != nil {
 		return err
 	}
-	fmt.Printf("Windows-Dienst %q entfernt.\n", name)
+	fmt.Printf("Windows service %q removed.\n", name)
 	return nil
 }
 
@@ -125,18 +125,18 @@ func Uninstall(name string) error {
 func Status(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
-		return fmt.Errorf("Windows Service Manager nicht erreichbar (als Administrator ausführen): %w", err)
+		return fmt.Errorf("Windows service manager not reachable (run as administrator): %w", err)
 	}
 	defer m.Disconnect()
 	s, err := m.OpenService(name)
 	if err != nil {
-		return fmt.Errorf("Dienst %q nicht installiert: %w", name, err)
+		return fmt.Errorf("service %q not installed: %w", name, err)
 	}
 	defer s.Close()
 	st, err := s.Query()
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Dienst %q Status: %v\n", name, st.State)
+	fmt.Printf("service %q status: %v\n", name, st.State)
 	return nil
 }

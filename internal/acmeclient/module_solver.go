@@ -18,7 +18,7 @@ type moduleSolver struct {
 	cred   map[string]string
 	mu     sync.Mutex
 	vars   map[string]map[string]string
-	values map[string][]string // fqdn → aktive TXT-Werte
+	values map[string][]string // fqdn → active TXT values
 }
 
 func newModuleSolver(id string, credentialsJSON []byte) (DNSChallengeSolver, error) {

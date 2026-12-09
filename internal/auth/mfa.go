@@ -71,7 +71,7 @@ func (m *Manager) CompleteTOTPSetup(u *store.User, code string) ([]string, error
 // RegenerateRecoveryCodes replaces the existing recovery codes (old ones become invalid).
 func (m *Manager) RegenerateRecoveryCodes(u *store.User) ([]string, error) {
 	if !u.TOTPEnabled {
-		return nil, errors.New("mfa nicht aktiv")
+		return nil, errors.New("mfa not active")
 	}
 	plain, hashes, err := GenerateRecoveryCodes()
 	if err != nil {

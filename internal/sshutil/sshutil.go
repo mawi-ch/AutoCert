@@ -17,13 +17,13 @@ var (
 // ValidateTarget checks user, host and port of an SSH target.
 func ValidateTarget(user, host string, port int) error {
 	if !userRe.MatchString(user) {
-		return errors.New("ungültiger SSH-Benutzername")
+		return errors.New("invalid SSH user name")
 	}
 	if net.ParseIP(host) == nil && !hostRe.MatchString(host) {
-		return errors.New("ungültiger SSH-Host")
+		return errors.New("invalid SSH host")
 	}
 	if port < 1 || port > 65535 {
-		return errors.New("ungültiger SSH-Port")
+		return errors.New("invalid SSH port")
 	}
 	return nil
 }
@@ -31,7 +31,7 @@ func ValidateTarget(user, host string, port int) error {
 // ValidatePath only allows simple path characters (no shell metacharacters, spaces or a leading '-').
 func ValidatePath(p string) error {
 	if !pathRe.MatchString(p) || p[0] == '-' {
-		return errors.New("ungültiger Remote-Pfad")
+		return errors.New("invalid remote path")
 	}
 	return nil
 }

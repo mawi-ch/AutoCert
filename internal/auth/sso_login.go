@@ -222,7 +222,7 @@ func (m *Manager) entraExchange(ctx context.Context, cfg *store.SSOProviderConfi
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := st.client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("Entra-Token-Abruf fehlgeschlagen: %w", err)
+		return "", fmt.Errorf("Entra token request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	var out struct {
@@ -293,7 +293,7 @@ func (m *Manager) entraKey(ctx context.Context, tenantID, kid string) (*rsa.Publ
 	}
 	resp, err := st.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("Entra-JWKS-Abruf fehlgeschlagen: %w", err)
+		return nil, fmt.Errorf("Entra JWKS request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	var set struct {

@@ -47,7 +47,7 @@ func (s *SSHWebserverConnector) Type() string { return s.ServerKind }
 func (s *SSHWebserverConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg sshWebConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.Host == "" || cfg.FullChainPath == "" || cfg.PrivKeyPath == "" {
-		return fmt.Errorf("%s erfordert host, fullchain_path und privkey_path", s.ServerKind)
+		return fmt.Errorf("%s requires host, fullchain_path and privkey_path", s.ServerKind)
 	}
 	return nil
 }
@@ -59,7 +59,7 @@ func (s *SSHWebserverConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 	}
 	var creds sshCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.PrivateKeyPEM == "" {
-		return nil, errors.New("SSH-Deployment erfordert private_key_pem")
+		return nil, errors.New("SSH deployment requires private_key_pem")
 	}
 	if cfg.Port == 0 {
 		cfg.Port = 22
@@ -144,7 +144,7 @@ fi
 	cmd.Stdin = strings.NewReader(remoteScript)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("%s rollout fehlgeschlagen (automatisches Rollback ausgeführt): %w (%s)", s.ServerKind, err, string(out))
+		return nil, fmt.Errorf("%s rollout failed (automatic rollback done): %w (%s)", s.ServerKind, err, string(out))
 	}
 
 	return &deploy.DeployResult{
@@ -155,14 +155,14 @@ fi
 }
 
 // =============================================================================
-// WinRM (JEA) – ersetzt durch WinRMConnector ("winrm")
+// WinRM (JEA) – replaced by WinRMConnector ("winrm")
 // =============================================================================
 
 // WinRMJEAConnector stays registered so existing target systems get a clear message:
 // the former variant only passed the thumbprint and could never install a certificate.
 type WinRMJEAConnector struct{}
 
-var errWinRMJEAReplaced = errors.New("der Typ winrm_jea wird nicht mehr unterstützt – bitte das Zielsystem mit der Vorlage „Windows Server per WinRM (ohne Agent)“ neu anlegen")
+var errWinRMJEAReplaced = errors.New("the type winrm_jea is no longer supported – please recreate the target system with the template \"Windows Server via WinRM (agentless)\"")
 
 func (w *WinRMJEAConnector) Type() string { return "winrm_jea" }
 
@@ -186,7 +186,7 @@ func (c *CloudWebhookConnector) ValidateConfig(raw json.RawMessage) error {
 		URL      string `json:"url"`
 	}
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.URL == "" {
-		return errors.New("cloud_webhook erfordert provider und url")
+		return errors.New("cloud_webhook requires provider and url")
 	}
 	return nil
 }

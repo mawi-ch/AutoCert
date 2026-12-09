@@ -109,14 +109,14 @@ func VerifyChain(entries []Entry) (bool, int64, error) {
 	expectedPrev := GenesisHash
 	for i, e := range entries {
 		if e.Seq != int64(i+1) {
-			return false, e.Seq, fmt.Errorf("sequenzlücke bei Index %d (gefunden Seq=%d)", i+1, e.Seq)
+			return false, e.Seq, fmt.Errorf("sequence gap at index %d (found seq=%d)", i+1, e.Seq)
 		}
 		if e.PrevHash != expectedPrev {
-			return false, e.Seq, errors.New("verkettungsbruch: prev_hash stimmt nicht mit Vorgänger überein")
+			return false, e.Seq, errors.New("chain break: prev_hash does not match the predecessor")
 		}
 		computed := ComputeEntryHash(e)
 		if e.EntryHash != computed {
-			return false, e.Seq, errors.New("manipulationsverdacht: entry_hash weicht vom Inhalt ab")
+			return false, e.Seq, errors.New("tampering suspected: entry_hash does not match the content")
 		}
 		expectedPrev = e.EntryHash
 	}
@@ -154,7 +154,7 @@ func (l *Logger) All() []Entry {
 func (l *Logger) Restore(entries []Entry) error {
 	ok, seq, err := VerifyChain(entries)
 	if !ok {
-		return fmt.Errorf("audit-Kette bei Sequenz %d beschädigt: %w", seq, err)
+		return fmt.Errorf("audit chain damaged at sequence %d: %w", seq, err)
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -245,13 +245,13 @@ func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
 	for _, e := range entries {
 		if e.MAC == "" {
 			if seenMAC {
-				return false, e.Seq, errors.New("manipulationsverdacht: MAC fehlt nach MAC-geschützten Einträgen")
+				return false, e.Seq, errors.New("tampering suspected: MAC missing after MAC-protected entries")
 			}
 			continue
 		}
 		seenMAC = true
 		if !hmac.Equal([]byte(e.MAC), []byte(computeMAC(key, e.EntryHash))) {
-			return false, e.Seq, errors.New("manipulationsverdacht: MAC ungültig (Kette ohne Schlüssel neu berechnet?)")
+			return false, e.Seq, errors.New("tampering suspected: invalid MAC (chain recomputed without the key?)")
 		}
 	}
 	return true, int64(len(entries)), nil

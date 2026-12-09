@@ -37,13 +37,13 @@ const maxRequestBody = 8 << 20
 func main() {
 	if len(os.Args) >= 3 && os.Args[1] == "--service" {
 		if err := handleServiceCommand(os.Args[2]); err != nil {
-			log.Fatalf("Service-Befehl fehlgeschlagen: %v", err)
+			log.Fatalf("service command failed: %v", err)
 		}
 		return
 	}
 	if isWindowsService() {
 		if err := runAsWindowsService(runServer); err != nil {
-			log.Fatalf("Windows-Dienst Fehler: %v", err)
+			log.Fatalf("Windows service error: %v", err)
 		}
 		return
 	}
@@ -53,7 +53,7 @@ func main() {
 }
 
 func runServer(ctx context.Context) {
-	log.Printf("Starte AutoCert Server %s ...", version.Version)
+	log.Printf("starting AutoCert Server %s ...", version.Version)
 
 	cfg, err := config.LoadServerConfig()
 	if err != nil {
@@ -62,16 +62,16 @@ func runServer(ctx context.Context) {
 
 	masterKEK, err := config.LoadOrInitMasterKey(cfg.MasterKeyFile, true)
 	if err != nil {
-		log.Fatalf("Vault Master-Key Fehler: %v", err)
+		log.Fatalf("vault master key error: %v", err)
 	}
 	vault, err := acrypto.NewConfigurableEnvelopeVault(masterKEK, cfg.DBEncryptionEnabled)
 	if err != nil {
-		log.Fatalf("EnvelopeVault Fehler: %v", err)
+		log.Fatalf("EnvelopeVault error: %v", err)
 	}
 
 	repo, err := store.NewRepository(vault, cfg.DataDir)
 	if err != nil {
-		log.Fatalf("Repository Fehler: %v", err)
+		log.Fatalf("repository error: %v", err)
 	}
 
 	auditLog := audit.NewLogger(cfg.SyslogAddr, cfg.SyslogFormat)
@@ -86,20 +86,20 @@ func runServer(ctx context.Context) {
 	sqBackend, err := store.NewSQLiteBackend(sqCtx, sqlitePath)
 	sqCancel()
 	if err != nil {
-		log.Fatalf("SQLite Verbindungsfehler (%s): %v", sqlitePath, err)
+		log.Fatalf("SQLite connection error (%s): %v", sqlitePath, err)
 	}
 	defer sqBackend.Close()
 
 	attachCtx, attachCancel := context.WithTimeout(context.Background(), 15*time.Second)
 	if err := repo.AttachBackend(attachCtx, sqBackend, "sqlite", auditLog); err != nil {
 		attachCancel()
-		log.Fatalf("SQLite-Zustandsinitialisierung fehlgeschlagen: %v", err)
+		log.Fatalf("SQLite state initialization failed: %v", err)
 	}
 	attachCancel()
-	log.Printf("[SQLite WAL] Verbunden auf %s (DB-Feldverschlüsselung aktiv=%v)", sqlitePath, vault.IsEncryptionEnabled())
+	log.Printf("[SQLite WAL] connected to %s (DB field encryption active=%v)", sqlitePath, vault.IsEncryptionEnabled())
 
 	if err := bootstrapInitialAdminAndTenant(cfg, repo, auditLog); err != nil {
-		log.Fatalf("Bootstrap Fehler: %v", err)
+		log.Fatalf("bootstrap error: %v", err)
 	}
 
 	if cfg.WinCAEnabled && !repo.IsWinCAEnabled() {
@@ -133,7 +133,7 @@ func runServer(ctx context.Context) {
 	cfg.PublicCRLBaseURL = persistedSys.PublicCRLBaseURL
 	// After the stored settings: the server address set in the GUI must be in the TLS certificate.
 	if err := ensureServerTLSCert(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.BaseDomain); err != nil {
-		log.Fatalf("TLS-Bootstrap Fehler: %v", err)
+		log.Fatalf("TLS bootstrap error: %v", err)
 	}
 	cfg.WinCAEnabled = persistedSys.WinCAEnabled
 	if persistedSys.RateLimitRPS > 0 {
@@ -166,17 +166,17 @@ func runServer(ctx context.Context) {
 		super := store.AccessScope{IsSuperAdmin: true, TenantID: tenantID, Actor: "public-acme-proxy"}
 		dp, err := repo.GetDNSProvider(super, dnsProviderID)
 		if err != nil || dp.TenantID != tenantID { // The super admin scope does not check the tenant itself
-			return "", fmt.Errorf("DNS-01 Provider %q im Mandanten nicht gefunden", dnsProviderID)
+			return "", fmt.Errorf("DNS-01 provider %q not found in the tenant", dnsProviderID)
 		}
 		var acc *store.ACMEAccount
 		if dp.ACMEAccountID != "" {
 			if acc, err = repo.GetACMEAccount(super, dp.ACMEAccountID); err != nil || acc.TenantID != tenantID {
-				return "", errors.New("das für den Proxy gewählte ACME-Konto existiert nicht mehr")
+				return "", errors.New("the ACME account selected for the proxy no longer exists")
 			}
 		} else if accs := repo.ListACMEAccounts(super); len(accs) == 1 {
 			acc = accs[0]
 		} else {
-			return "", errors.New("für den Public-ACME-Proxy dieses DNS-Providers ist kein eindeutiges ACME-Konto gewählt")
+			return "", errors.New("no unique ACME account is selected for the public ACME proxy of this DNS provider")
 		}
 		name := csr.Subject.CommonName
 		if name == "" && len(csr.DNSNames) > 0 {
@@ -297,38 +297,38 @@ func runServer(ctx context.Context) {
 	sched.Start(ctx)
 
 	go func() {
-		log.Printf("[Admin Web-UI & CLI %s] HTTPS aktiv auf %s", version.Version, cfg.AdminListenAddr)
+		log.Printf("[Admin web UI & CLI %s] HTTPS active on %s", version.Version, cfg.AdminListenAddr)
 		if sErr := adminSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
-			log.Fatalf("Admin-Listener Fehler: %v", sErr)
+			log.Fatalf("admin listener error: %v", sErr)
 		}
 	}()
 	go func() {
-		log.Printf("[Interner ACME & Public-Proxy %s] HTTPS aktiv auf %s", version.Version, cfg.EnrollListenAddr)
+		log.Printf("[Internal ACME & public proxy %s] HTTPS active on %s", version.Version, cfg.EnrollListenAddr)
 		if sErr := enrollSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
-			log.Fatalf("Enrollment-Listener Fehler: %v", sErr)
+			log.Fatalf("enrollment listener error: %v", sErr)
 		}
 	}()
 	go func() {
-		log.Printf("[RFC-5280 CRL & OCSP Read-Only %s] HTTP aktiv auf %s", version.Version, cfg.CRLListenAddr)
+		log.Printf("[RFC 5280 CRL & OCSP read-only %s] HTTP active on %s", version.Version, cfg.CRLListenAddr)
 		if sErr := crlSrv.ListenAndServe(); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
-			log.Fatalf("CRL-Listener Fehler: %v", sErr)
+			log.Fatalf("CRL listener error: %v", sErr)
 		}
 	}()
 	go func() {
-		log.Printf("[Windows CA / AD Auto-Enrollment %s] HTTPS aktiv auf %s (Modul aktiv=%v)", version.Version, cfg.WinCAListenAddr, repo.IsWinCAEnabled())
+		log.Printf("[Windows CA / AD auto-enrollment %s] HTTPS active on %s (module active=%v)", version.Version, cfg.WinCAListenAddr, repo.IsWinCAEnabled())
 		if sErr := winCASrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
-			log.Fatalf("Windows-CA-Listener Fehler: %v", sErr)
+			log.Fatalf("Windows CA listener error: %v", sErr)
 		}
 	}()
 	go func() {
-		log.Printf("[Agent & Site-Relay mTLS %s] HTTPS aktiv auf %s", version.Version, cfg.AgentListenAddr)
+		log.Printf("[Agent & site relay mTLS %s] HTTPS active on %s", version.Version, cfg.AgentListenAddr)
 		if sErr := agentSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
-			log.Fatalf("Agent-Listener Fehler: %v", sErr)
+			log.Fatalf("agent listener error: %v", sErr)
 		}
 	}()
 
 	<-ctx.Done()
-	log.Println("AutoCert Server fährt kontrolliert herunter...")
+	log.Println("AutoCert Server shutting down...")
 	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = adminSrv.Shutdown(shutCtx)

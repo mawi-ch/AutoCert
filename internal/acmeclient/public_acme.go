@@ -66,7 +66,7 @@ func ComputeDNS01KeyAuthDigest(token string, accountPub *ecdsa.PublicKey) (txtVa
 // ComputeECDSAJWKThumbprint computes the canonical RFC 7638 JWK thumbprint of a P-256 account key.
 func ComputeECDSAJWKThumbprint(pub *ecdsa.PublicKey) (string, error) {
 	if pub == nil || pub.Curve != elliptic.P256() {
-		return "", errors.New("ACME Account-Key erfordert P-256")
+		return "", errors.New("ACME account key requires P-256")
 	}
 	xBytes := pad32(pub.X.Bytes())
 	yBytes := pad32(pub.Y.Bytes())
@@ -140,7 +140,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	}
 	accPriv, ok := signerAny.(*ecdsa.PrivateKey)
 	if !ok {
-		return nil, errors.New("ACME-Account-Schlüssel muss ECDSA P-256 sein")
+		return nil, errors.New("ACME account key must be ECDSA P-256")
 	}
 
 	solver, err := m.solverFor(tenant, dnsProv)
@@ -278,7 +278,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 			}
 		}
 		if challURL == "" {
-			return nil, fmt.Errorf("CA bietet keine dns-01 Challenge für %s an", authz.Identifier.Value)
+			return nil, fmt.Errorf("CA offers no dns-01 challenge for %s", authz.Identifier.Value)
 		}
 
 		txtVal, _, err := ComputeDNS01KeyAuthDigest(challToken, &accPriv.PublicKey)
@@ -287,7 +287,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		}
 		effectiveRecord := ResolveChallengeRecordName(authz.Identifier.Value, dnsProv.ChallengeAliasDomain)
 		if err := solver.PresentTXT(ctx, effectiveRecord, txtVal); err != nil {
-			return nil, fmt.Errorf("DNS-01 TXT setzen fehlgeschlagen (%s): %w", effectiveRecord, err)
+			return nil, fmt.Errorf("setting the DNS-01 TXT failed (%s): %w", effectiveRecord, err)
 		}
 		cleanups = append(cleanups, cleanupTask{rec: effectiveRecord, val: txtVal})
 		step(ctx, subject, "txt_set", map[string]string{"record": effectiveRecord, "name": authz.Identifier.Value})
@@ -379,7 +379,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		_ = json.Unmarshal(pollRaw, &orderResp)
 	}
 	if orderResp.Certificate == "" {
-		return nil, errors.New("ACME-Order lieferte keine Zertifikats-URL")
+		return nil, errors.New("ACME order returned no certificate URL")
 	}
 
 	fullPEMBytes, _, _, err := m.signedPost(ctx, orderResp.Certificate, nonce, accPriv, kidURL, nil)
@@ -553,7 +553,7 @@ func (m *Manager) TestDNS01(ctx context.Context, scope store.AccessScope, tenant
 	val := base64.RawURLEncoding.EncodeToString(raw)
 	rec := ResolveChallengeRecordName(domain, dnsProv.ChallengeAliasDomain)
 	if err := solver.PresentTXT(ctx, rec, val); err != nil {
-		return fmt.Errorf("DNS-01 TXT setzen fehlgeschlagen (%s): %w", rec, err)
+		return fmt.Errorf("setting the DNS-01 TXT failed (%s): %w", rec, err)
 	}
 	step(ctx, domain, "txt_set", map[string]string{"record": rec, "name": domain})
 	defer func() {
@@ -668,7 +668,7 @@ func (m *Manager) signedPost(ctx context.Context, targetURL, nonce string, priv 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
 	nextNonce := resp.Header.Get("Replay-Nonce")
 	if resp.StatusCode >= 400 {
-		return nil, "", nextNonce, fmt.Errorf("ACME Fehler HTTP %d: %s", resp.StatusCode, string(body))
+		return nil, "", nextNonce, fmt.Errorf("ACME error HTTP %d: %s", resp.StatusCode, string(body))
 	}
 	return body, resp.Header.Get("Location"), nextNonce, nil
 }
@@ -718,7 +718,7 @@ func splitPEMBundle(bundle []byte) (leafPEM string, chainPEM string, leaf *x509.
 		}
 	}
 	if len(blocks) == 0 {
-		return "", "", nil, errors.New("kein Zertifikat im ACME-Bundle enthalten")
+		return "", "", nil, errors.New("no certificate in the ACME bundle")
 	}
 	leaf, err = x509.ParseCertificate(blocks[0].Bytes)
 	if err != nil {
