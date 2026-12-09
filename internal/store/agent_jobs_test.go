@@ -119,7 +119,7 @@ func TestTokenVersionBumpsOnSecurityRelevantChanges(t *testing.T) {
 
 	u, _ = repo.GetUserByID(a1.ID)
 	u.PasswordHash = "neu"
-	u.TokenVersion = 99 // Clientseitige Manipulation muss ignoriert werden
+	u.TokenVersion = 99 // Client-side manipulation must be ignored
 	_ = repo.SaveUser(super, u)
 	if got, _ := repo.GetUserByID(a1.ID); got.TokenVersion != 1 {
 		t.Fatalf("Passwortwechsel muss Version auf 1 setzen, ist %d", got.TokenVersion)

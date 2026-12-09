@@ -1,9 +1,9 @@
 import { useI18n } from "../i18n";
 
-// Microsoft-Dienste mit bekannten ECDSA-Problemen (Smartcard-/KDC-Logon, NPS/PEAP, Exchange-Hybrid).
+// Microsoft services with known ECDSA problems (smart card/KDC logon, NPS/PEAP, Exchange hybrid).
 const RSA_PROFILES = ["domain_controller", "nps_radius", "exchange_mail"];
 
-/** Kompatibilitäts-Hinweis zum gewählten Schlüsselalgorithmus (optional Profil- und CA-Ketten-Hinweis). */
+/** Compatibility hint for the selected key algorithm (optionally a profile and CA chain hint). */
 export function KeyAlgorithmHint({ alg, profile, ca = false }: { alg: string; profile?: string; ca?: boolean }) {
   const { t } = useI18n();
   const text: Record<string, string> = {

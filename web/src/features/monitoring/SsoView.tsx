@@ -2,7 +2,7 @@ import { Props, useMonitoringState } from "./useMonitoringState";
 import { SsoTab } from "./tabs/SsoTab";
 import { MonitoringContext } from "./MonitoringContext";
 
-/** Anmeldung & SSO (AD/LDAPS, Entra ID) – Tab der Seite „Benutzer & Anmeldung“. */
+/** Sign-in & SSO (AD/LDAPS, Entra ID) – tab of the "Users & sign-in" page. */
 export function SsoView(props: Props) {
   const state = useMonitoringState(props);
   return (

@@ -52,7 +52,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           </select>
         </label>
 
-        {/* Nur der Warnzustand gehört in die Kopfleiste; Speicher und Verschlüsselung stehen unter System. */}
+        {/* Only the warning state belongs in the top bar; storage and encryption are under System. */}
         {sys && !sys.db_encryption_enabled && (
           <span className="hidden xl:block">
             <span
@@ -109,7 +109,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           {dark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-slate-700" />}
         </button>
         <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-800 mx-1" aria-hidden="true" />
-        {/* Konto & MFA erreicht man über den eigenen Namen (früher eigener Menüpunkt). */}
+        {/* Account & MFA is reached via your own name (formerly a separate menu item). */}
         <button
           type="button"
           onClick={() => navigate("account")}

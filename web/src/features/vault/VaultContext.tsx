@@ -3,7 +3,7 @@ import type { VaultState } from "./useVaultState";
 
 export const VaultContext = createContext<VaultState | null>(null);
 
-/** Gemeinsamer Zustand der Vault-Ansicht für ihre Tabs. */
+/** Shared state of the vault view for its tabs. */
 export function useVaultCtx(): VaultState {
   const value = useContext(VaultContext);
   if (!value) throw new Error("useVaultCtx() muss innerhalb von <VaultContext.Provider> verwendet werden");

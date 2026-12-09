@@ -24,8 +24,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// PublisherDispatcher verteilt neu erzeugte Sperrlisten (DER, PEM, JSON, CSV) automatisiert an Drittsysteme
-// (entweder direkt vom AutoCert-Server oder via Job-Queue über den Site-Relay-Agenten im anderen Netz).
+// PublisherDispatcher automatically distributes newly created revocation lists (DER, PEM, JSON, CSV) to third-party systems
+// (either directly from the AutoCert server or via the job queue through the site relay agent in the other network).
 type PublisherDispatcher struct {
 	repo  *store.Repository
 	vault *acrypto.EnvelopeVault
@@ -35,7 +35,7 @@ func NewPublisherDispatcher(repo *store.Repository, vault *acrypto.EnvelopeVault
 	return &PublisherDispatcher{repo: repo, vault: vault}
 }
 
-// PublishAll führt alle aktiven CRL-Publisher einer CA aus.
+// PublishAll runs all active CRL publishers of a CA.
 func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.AccessScope, caID string, bundle *CRLBundle) []error {
 	pubs := d.repo.ListPublishersByCA(scope, caID)
 	var errs []error
@@ -46,7 +46,7 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 		}
 		var err error
 		if pub.RelayAgentID != "" {
-			// Anderes Netz ohne eingehende Ports: Übergabe an Site-Relay-Agent!
+			// Other network without inbound ports: hand over to the site relay agent!
 			payload, _ := json.Marshal(map[string]any{
 				"publisher_type": pub.PublisherType,
 				"config":         pub.ConfigJSON,
@@ -79,7 +79,7 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 	return errs
 }
 
-// ExecuteDirect führt den konkreten Drittsystem-Transfer einer Sperrliste durch.
+// ExecuteDirect performs the actual transfer of a revocation list to a third-party system.
 func (d *PublisherDispatcher) ExecuteDirect(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
 	switch pub.PublisherType {
 	case "smb_share":
@@ -100,7 +100,7 @@ func (d *PublisherDispatcher) ExecuteDirect(ctx context.Context, pub *store.CRLP
 // 1. SMB / UNC / Lokaler Webserver-Share (atomarer Temp-Write + Rename)
 func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
 	var cfg struct {
-		TargetDir string `json:"target_dir"` // z. B. \\dc01.intern.lan\PKI\CRL oder /var/www/crl
+		TargetDir string `json:"target_dir"` // e.g. \\dc01.intern.lan\PKI\CRL or /var/www/crl
 	}
 	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.TargetDir == "" {
 		return errors.New("smb_share erfordert target_dir")
@@ -199,7 +199,7 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 	return nil
 }
 
-// 4. SFTP / SCP Upload via OpenSSH BatchMode auf DMZ-/Webserver
+// 4. SFTP / SCP upload via OpenSSH BatchMode to a DMZ/web server
 func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundle) error {
 	var cfg struct {
 		Host       string `json:"host"`
@@ -249,7 +249,7 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, bundle *CRLBundl
 	return nil
 }
 
-// 5. Active Directory LDAP CRL Distribution Point (LDAPS Modify auf certificateRevocationList;binary)
+// 5. Active Directory LDAP CRL distribution point (LDAPS modify on certificateRevocationList;binary)
 func (d *PublisherDispatcher) publishViaADLDAPCDP(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
 	var cfg struct {
 		LDAPSHostPort string `json:"ldaps_host_port"` // z. B. dc01.intern.lan:636

@@ -26,10 +26,10 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Microsoft KDC / Smartcard Kerberos Authentication OID für Domain Controller LDAPS/Kerberos-Zertifikate
+// Microsoft KDC / smart card Kerberos authentication OID for domain controller LDAPS/Kerberos certificates
 var oidPKInitKDC = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 2, 3, 5}
 
-// Engine verwaltet die gesamte interne PKI (eigene Root-CA + Issuing Sub-CA sowie externe AD-CS/CSR Sub-CAs).
+// Engine manages the entire internal PKI (own root CA + issuing sub-CA as well as external AD CS/CSR sub-CAs).
 type Engine struct {
 	mu               sync.RWMutex
 	repo             *store.Repository
@@ -57,8 +57,8 @@ func (e *Engine) getCRLBaseURL() string {
 	return e.publicCRLBaseURL
 }
 
-// ResolveRevocationURLs liefert CDP-, OCSP- und AIA-URLs für Zertifikate, die von ca ausgestellt werden.
-// Eigene URLs der CA ersetzen je Liste den Standard aus den (kommagetrennten) Basis-URLs.
+// ResolveRevocationURLs returns CDP, OCSP and AIA URLs for certificates issued by ca.
+// The CA's own URLs replace, per list, the default from the (comma-separated) base URLs.
 func ResolveRevocationURLs(baseCSV string, ca *store.CertificateAuthority) (crlURLs, ocspURLs, aiaURLs []string) {
 	if ca == nil || ca.Slug == "" {
 		return nil, nil, nil
@@ -84,7 +84,7 @@ func ResolveRevocationURLs(baseCSV string, ca *store.CertificateAuthority) (crlU
 	return pick(ca.CustomCRLURLs, defCRL), pick(ca.CustomOCSPURLs, defOCSP), pick(ca.CustomAIAURLs, defAIA)
 }
 
-// CASubjectOptions erweitert Root- und Sub-CA-Zertifikate um optionale Subject- und CRL-Felder.
+// CASubjectOptions extends root and sub-CA certificates with optional subject and CRL fields.
 type CASubjectOptions struct {
 	Country       string
 	OrgUnit       string
@@ -109,13 +109,13 @@ func buildCASubject(commonName, org string, opts CASubjectOptions) pkix.Name {
 	return subj
 }
 
-// CreateRootCA erstellt eine neue eigene Root-CA und versiegelt deren Private Key per Argon2id-Passphrase + Tenant-DEK.
-// Im Regelbetrieb bleibt dieser Schlüssel gesperrt (Status: locked_offline).
+// CreateRootCA creates a new own root CA and seals its private key with an Argon2id passphrase + tenant DEK.
+// In regular operation this key stays locked (status: locked_offline).
 func (e *Engine) CreateRootCA(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg, rootPassphrase string, validityYears int) (*store.CertificateAuthority, error) {
 	return e.CreateRootCAWithOptions(scope, tenantID, slug, commonName, org, keyAlg, rootPassphrase, validityYears, CASubjectOptions{})
 }
 
-// CreateRootCAWithOptions erstellt eine Root-CA inkl. optionaler Subject-Felder (C, OU, L).
+// CreateRootCAWithOptions creates a root CA including optional subject fields (C, OU, L).
 func (e *Engine) CreateRootCAWithOptions(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg, rootPassphrase string, validityYears int, opts CASubjectOptions) (*store.CertificateAuthority, error) {
 	tenant, err := e.repo.GetTenant(scope, tenantID)
 	if err != nil {
@@ -189,9 +189,9 @@ func (e *Engine) CreateRootCAWithOptions(scope store.AccessScope, tenantID, slug
 	return ca, nil
 }
 
-// CreateIssuingSubCAFromRoot entsperrt die eigene Root-CA kurzzeitig im RAM per Passphrase,
-// signiert eine Issuing Sub-CA (inkl. RFC-5280 HTTP-CDP & OCSP-URLs sowie optionaler Name Constraints)
-// und verwirft den Root-Private-Key danach sofort wieder aus dem Speicher.
+// CreateIssuingSubCAFromRoot briefly unlocks the own root CA in RAM with the passphrase,
+// signs an issuing sub-CA (including RFC 5280 HTTP CDP & OCSP URLs and optional name constraints)
+// and discards the root private key from memory again immediately afterwards.
 func (e *Engine) CreateIssuingSubCAFromRoot(scope store.AccessScope, tenantID, rootCAID, rootPassphrase, slug, commonName, org, keyAlg string, validityYears int, permittedDomains []string) (*store.CertificateAuthority, error) {
 	return e.CreateIssuingSubCAWithOptions(scope, tenantID, rootCAID, rootPassphrase, slug, commonName, org, keyAlg, validityYears, permittedDomains, CASubjectOptions{})
 }
@@ -244,8 +244,8 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 		return nil, err
 	}
 
-	// Die Sperr-/AIA-Angaben im Sub-CA-Zertifikat stammen von der Root. OCSP nur mit eigenen URLs der Root:
-	// der eingebaute Responder kann für die passphrase-geschützte Root nicht signieren.
+	// The revocation/AIA information in the sub-CA certificate comes from the root. OCSP only with the root's own URLs:
+	// the built-in responder cannot sign for the passphrase-protected root.
 	crlURLs, _, aiaURLs := ResolveRevocationURLs(e.getCRLBaseURL(), rootCA)
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
@@ -306,8 +306,8 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 	return subCA, nil
 }
 
-// CreateExternalSubCACSR erzeugt einen Sub-CA Private Key im Vault und liefert einen X.509 CSR
-// zur Signierung durch eine bestehende Unternehmens-Root-CA (z. B. Microsoft AD CS oder Offline-Root-CA).
+// CreateExternalSubCACSR creates a sub-CA private key in the vault and returns an X.509 CSR
+// to be signed by an existing enterprise root CA (e.g. Microsoft AD CS or an offline root CA).
 func (e *Engine) CreateExternalSubCACSR(scope store.AccessScope, tenantID, slug, commonName, org, keyAlg string) (*store.CertificateAuthority, error) {
 	return e.CreateExternalSubCACSRWithOptions(scope, tenantID, slug, commonName, org, keyAlg, CASubjectOptions{})
 }
@@ -358,7 +358,7 @@ func (e *Engine) CreateExternalSubCACSRWithOptions(scope store.AccessScope, tena
 	return ca, nil
 }
 
-// ActivateExternalSubCA importiert das von der externen Root-CA / AD CS signierte Sub-CA-Zertifikat.
+// ActivateExternalSubCA imports the sub-CA certificate signed by the external root CA / AD CS.
 func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, chainPEM string) (*store.CertificateAuthority, error) {
 	ca, err := e.repo.GetCA(scope, caID)
 	if err != nil {
@@ -403,7 +403,7 @@ type IssueCertOptions struct {
 	ValidityDays    int
 }
 
-// IssueCertificate stellt ein internes End-Entity-Zertifikat (mit neuem Schlüsselpaar im Vault) über eine aktive Issuing Sub-CA aus.
+// IssueCertificate issues an internal end-entity certificate (with a new key pair in the vault) via an active issuing sub-CA.
 func (e *Engine) IssueCertificate(scope store.AccessScope, tenantID, subCAID, name, profile, commonName string, sanDNS, sanIPs []string, keyAlg string, validityDays int) (*store.Certificate, error) {
 	return e.IssueCertificateWithOptions(scope, tenantID, subCAID, IssueCertOptions{
 		Name:         name,
@@ -490,7 +490,7 @@ func (e *Engine) IssueCertificateWithOptions(scope store.AccessScope, tenantID, 
 	return record, nil
 }
 
-// SignACMECSR signiert einen vom internen ACME-Server validierten CSR (z. B. von Synology, win-acme, certbot).
+// SignACMECSR signs a CSR validated by the internal ACME server (e.g. from Synology, win-acme, certbot).
 func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequest, validityDays int) (*store.Certificate, error) {
 	sysScope := store.AccessScope{TenantID: tenantID, IsSuperAdmin: true, Actor: "internal-acme"}
 	tenant, err := e.repo.GetTenant(sysScope, tenantID)
@@ -545,7 +545,7 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 	return record, nil
 }
 
-// RevokeCertificate widerruft ein ausgestelltes Zertifikat gemäss RFC 5280.
+// RevokeCertificate revokes an issued certificate per RFC 5280.
 func (e *Engine) RevokeCertificate(scope store.AccessScope, certID string, reason int) (*store.Certificate, error) {
 	cert, err := e.repo.GetCertificate(scope, certID)
 	if err != nil {
@@ -561,7 +561,7 @@ func (e *Engine) RevokeCertificate(scope store.AccessScope, certID string, reaso
 	return cert, nil
 }
 
-// OpenSubCASigner entschlüsselt den Signierschlüssel einer aktiven Issuing Sub-CA im Speicher.
+// OpenSubCASigner decrypts the signing key of an active issuing sub-CA in memory.
 func (e *Engine) OpenSubCASigner(subCA *store.CertificateAuthority) (crypto.Signer, *x509.Certificate, error) {
 	if subCA.CAType == "root" || subCA.Status != "active" {
 		return nil, nil, i18n.New("msg.pki.only_active_subca_signs")
@@ -612,7 +612,7 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		return nil, nil, err
 	}
 
-	// Code-Signing-Zertifikate benennen einen Herausgeber, keinen Host.
+	// Code signing certificates name a publisher, not a host.
 	if len(sanDNS) == 0 && len(sanIPs) == 0 && cn != "" && profile != "code_signing" {
 		sanDNS = []string{cn}
 	}
@@ -692,7 +692,7 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 	return der, subCA, nil
 }
 
-// GenerateKeyPair erzeugt ein RSA-4096, ECDSA-P256 oder ECDSA-P384 Schlüsselpaar.
+// GenerateKeyPair creates an RSA-4096, ECDSA-P256 or ECDSA-P384 key pair.
 func GenerateKeyPair(alg string) (crypto.Signer, []byte, error) {
 	switch strings.ToUpper(strings.TrimSpace(alg)) {
 	case "RSA-4096":
@@ -738,7 +738,7 @@ func GenerateKeyPair(alg string) (crypto.Signer, []byte, error) {
 	}
 }
 
-// KeyAlgorithmOf benennt den Algorithmus eines öffentlichen Schlüssels wie GenerateKeyPair (z. B. für Client-CSRs).
+// KeyAlgorithmOf names the algorithm of a public key like GenerateKeyPair (e.g. for client CSRs).
 func KeyAlgorithmOf(pub any) string {
 	switch k := pub.(type) {
 	case *rsa.PublicKey:
@@ -776,7 +776,7 @@ func ParseCertPEM(certPEM string) (*x509.Certificate, error) {
 	return x509.ParseCertificate(block.Bytes)
 }
 
-// randomSerial liefert eine positive Seriennummer aus [1, 2^159-1]: nie 0 und höchstens 20 Oktette (RFC 5280 §4.1.2.2).
+// randomSerial returns a positive serial number from [1, 2^159-1]: never 0 and at most 20 octets (RFC 5280 §4.1.2.2).
 func randomSerial() (*big.Int, error) {
 	limit := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 159), big.NewInt(1))
 	n, err := rand.Int(rand.Reader, limit)
@@ -786,7 +786,7 @@ func randomSerial() (*big.Int, error) {
 	return n.Add(n, big.NewInt(1)), nil
 }
 
-// leafKeyUsage: KeyEncipherment nur für RSA-Schlüssel (RSA-Schlüsseltransport); ECDSA signiert nur (RFC 5480 §3).
+// leafKeyUsage: KeyEncipherment only for RSA keys (RSA key transport); ECDSA only signs (RFC 5480 §3).
 func leafKeyUsage(pub crypto.PublicKey) x509.KeyUsage {
 	if _, ok := pub.(*rsa.PublicKey); ok {
 		return x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment

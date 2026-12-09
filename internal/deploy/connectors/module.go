@@ -10,10 +10,10 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
-// ModuleConnector führt ein aktiviertes Zielsystem-Modul aus (nur Direktmodus).
+// ModuleConnector runs an activated target system module (direct mode only).
 type ModuleConnector struct{ M *modules.Manifest }
 
-// ModuleLookup ist der Engine-Fallback für Connector-Typen der Form module:<id>.
+// ModuleLookup is the engine fallback for connector types of the form module:<id>.
 func ModuleLookup(connectorType string) (deploy.TargetConnector, bool) {
 	id, ok := modules.IDFromCode(connectorType)
 	if !ok {

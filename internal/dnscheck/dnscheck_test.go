@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// fakeDNS beantwortet CAA-Fragen aus einer Tabelle (Name -> "flags tag value"-Einträge) per UDP.
+// fakeDNS answers CAA queries from a table (name -> "flags tag value" entries) via UDP.
 func fakeDNS(t *testing.T, caa map[string][]string, txt map[string]string, ad bool) string {
 	t.Helper()
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
@@ -54,7 +54,7 @@ func fakeDNS(t *testing.T, caa map[string][]string, txt map[string]string, ad bo
 				a = binary.BigEndian.AppendUint16(a, uint16(len(rd)))
 				answers = append(answers, append(a, rd...))
 			}
-			if qtype == typeSOA && name == "zone.test" { // wie Docker: SOA nur für den Zonennamen selbst, keine Autorität
+			if qtype == typeSOA && name == "zone.test" { // like Docker: SOA only for the zone name itself, no authority
 				rd := append([]byte{0, 0}, make([]byte, 20)...)
 				a := []byte{0xc0, 12}
 				a = binary.BigEndian.AppendUint16(a, typeSOA)
@@ -95,7 +95,7 @@ func TestCAA(t *testing.T) {
 		status       Status
 		code         string
 	}{
-		{"www.sub.example.test", "letsencrypt.org", OK, "caa_allowed"}, // Baumsuche bis example.test
+		{"www.sub.example.test", "letsencrypt.org", OK, "caa_allowed"}, // tree climbing up to example.test
 		{"www.example.test", "pki.goog", Fail, "caa_forbidden"},
 		{"*.example.test", "letsencrypt.org", Fail, "caa_forbidden"}, // issuewild ";" verbietet Wildcards
 		{"a.methods.test", "letsencrypt.org", Fail, "caa_method"},
@@ -114,7 +114,7 @@ func TestCAA(t *testing.T) {
 	if r := CheckDNSSEC(ctx, srv, "example.test"); r.Status != OK {
 		t.Errorf("AD-Bit nicht erkannt: %+v", r)
 	}
-	// Ohne auflösbare Nameserver (kein SOA/NS im Fake) entscheidet der rekursive Server.
+	// Without resolvable name servers (no SOA/NS in the fake) the recursive server decides.
 	if _, missing := TXTVisible(ctx, srv, "_acme-challenge.example.test", "token-123"); len(missing) != 0 {
 		t.Errorf("TXT nicht erkannt: fehlend %v", missing)
 	}

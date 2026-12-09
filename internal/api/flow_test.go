@@ -14,7 +14,7 @@ import (
 	"golang.org/x/crypto/ocsp"
 )
 
-// TestRevocationFlow: Sperren über die API -> CRL auf :8080 enthält die Seriennummer, OCSP meldet "revoked".
+// TestRevocationFlow: revoking via the API -> the CRL on :8080 contains the serial number, OCSP reports "revoked".
 func TestRevocationFlow(t *testing.T) {
 	e := newRBACEnv(t)
 	code, body := e.do("pki", "GET", "/api/v1/certificates/"+e.certID, nil)
@@ -55,7 +55,7 @@ func TestRevocationFlow(t *testing.T) {
 	if s := query(reqDER).Status; s != ocsp.Good {
 		t.Fatalf("vor dem Sperren: OCSP-Status %d statt good", s)
 	}
-	// Nonce (RFC 8954): dieselbe Anfrage mit requestExtensions [2] muss den Nonce unverändert zurückgeben.
+	// Nonce (RFC 8954): the same request with requestExtensions [2] must return the nonce unchanged.
 	var parsed struct {
 		TBS struct{ List []asn1.RawValue }
 	}
@@ -72,9 +72,9 @@ func TestRevocationFlow(t *testing.T) {
 		List []asn1.RawValue
 		Ext  []pkix.Extension `asn1:"explicit,tag:2"`
 	}{parsed.TBS.List, []pkix.Extension{nonce}}})
-	// x/crypto/ocsp gibt responseExtensions nicht heraus: die Antwort hier selbst zerlegen.
+	// x/crypto/ocsp does not expose responseExtensions: parse the response here ourselves.
 	nonceResp := pub("POST", "/ocsp/s", nonceReq).Body.Bytes()
-	query(nonceReq) // Signatur und Status prüfen
+	query(nonceReq) // Check signature and status
 	var outer struct {
 		Status asn1.Enumerated
 		Bytes  struct {
@@ -95,7 +95,7 @@ func TestRevocationFlow(t *testing.T) {
 	if err := errors.Join(err1, err2, err3); err != nil || len(data.Ext) != 1 || !data.Ext[0].Id.Equal(nonce.Id) || !bytes.Equal(data.Ext[0].Value, nonce.Value) {
 		t.Errorf("Nonce nicht zurückgegeben: %v %+v", err, data.Ext)
 	}
-	// Fremder Aussteller in der CertID -> "unauthorized" statt einer Antwort für die falsche CA.
+	// Foreign issuer in the CertID -> "unauthorized" instead of a response for the wrong CA.
 	foreign, _ := ocsp.CreateRequest(leaf, leaf, nil)
 	var respErr ocsp.ResponseError
 	if _, err := ocsp.ParseResponse(pub("POST", "/ocsp/s", foreign).Body.Bytes(), nil); !errors.As(err, &respErr) || respErr.Status != ocsp.Unauthorized {

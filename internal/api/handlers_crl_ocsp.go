@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// handleServeCACert liefert das CA-Zertifikat für AIA (caIssuers): <slug>.crt als DER, <slug>.pem als PEM.
+// handleServeCACert returns the CA certificate for AIA (caIssuers): <slug>.crt as DER, <slug>.pem as PEM.
 func (p *Platform) handleServeCACert(w http.ResponseWriter, r *http.Request) {
 	file := r.PathValue("file")
 	slug, isPEM := strings.CutSuffix(file, ".pem")

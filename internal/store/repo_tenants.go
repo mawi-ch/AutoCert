@@ -7,7 +7,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// CreateTenant legt einen isolierten Mandanten inkl. Tenant-DEK an.
+// CreateTenant creates an isolated tenant including the tenant DEK.
 func (r *Repository) CreateTenant(scope AccessScope, slug, name, email string) (*Tenant, error) {
 	if !scope.IsSuperAdmin {
 		return nil, ErrTenantAccessDenied

@@ -21,8 +21,8 @@ const (
 	maxResponse  = 1 << 20
 )
 
-// Run führt die Schritte einer Aktion aus. vars enthält cred/cfg/rec/cert und optional var (z. B. Werte aus
-// present für cleanup); zurück kommen alle extrahierten Werte. Fehlertexte enthalten keine geheimen Werte.
+// Run executes the steps of an action. vars contains cred/cfg/rec/cert and optionally var (e.g. values from
+// present for cleanup); all extracted values are returned. Error texts contain no secret values.
 func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[string]string, error) {
 	steps := m.parsed[action]
 	if vars["var"] == nil {
@@ -48,7 +48,7 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 		Timeout: stepTimeout,
 		Transport: &http.Transport{
 			Proxy:           http.ProxyFromEnvironment,
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- nur wenn das Modul das Feld deklariert und der Admin es setzt
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- only if the module declares the field and the admin sets it
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.Host != bu.Host {
@@ -138,7 +138,7 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 	return nil
 }
 
-// jsonPath liest a.b.0.c aus einem dekodierten JSON-Dokument; leer, wenn nicht vorhanden.
+// jsonPath reads a.b.0.c from a decoded JSON document; empty if not present.
 func jsonPath(doc any, path string) string {
 	cur := doc
 	for _, part := range strings.Split(path, ".") {
@@ -166,7 +166,7 @@ func jsonPath(doc any, path string) string {
 	return ""
 }
 
-// secretsOf maskiert geheime Felder, den privaten Schlüssel und extrahierte Werte (oft Tokens) in Fehlertexten.
+// secretsOf masks secret fields, the private key and extracted values (often tokens) in error texts.
 func secretsOf(m *Manifest, vars Vars) *strings.Replacer {
 	var pairs []string
 	add := func(s string) {
@@ -186,7 +186,7 @@ func secretsOf(m *Manifest, vars Vars) *strings.Replacer {
 	return strings.NewReplacer(pairs...)
 }
 
-// Values wandelt ein JSON-Objekt (Formularwerte) in Zeichenketten: Zahlen und Booleans wie in JSON.
+// Values converts a JSON object (form values) into strings: numbers and booleans as in JSON.
 func Values(raw []byte) (map[string]string, error) {
 	out := map[string]string{}
 	if len(strings.TrimSpace(string(raw))) == 0 {
@@ -212,7 +212,7 @@ func Values(raw []byte) (map[string]string, error) {
 	return out, nil
 }
 
-// CheckRequired meldet das erste fehlende Pflichtfeld.
+// CheckRequired reports the first missing required field.
 func (m *Manifest) CheckRequired(cred, cfg map[string]string) error {
 	for _, f := range m.Fields {
 		if f.Required && strings.TrimSpace(cred[f.Key]) == "" {
@@ -227,7 +227,7 @@ func (m *Manifest) CheckRequired(cred, cfg map[string]string) error {
 	return nil
 }
 
-// StepInfo beschreibt einen Schritt für die Prüfung vor der Aktivierung (Header nur mit Namen).
+// StepInfo describes a step for the review before activation (headers with names only).
 type StepInfo struct {
 	Action  string   `json:"action"`
 	Name    string   `json:"name"`
@@ -238,7 +238,7 @@ type StepInfo struct {
 	Uses    []string `json:"uses"`
 }
 
-// Steps listet alle Schritte in Ausführungsreihenfolge samt verwendeter Platzhalter.
+// Steps lists all steps in execution order including the placeholders used.
 func (m *Manifest) Steps() []StepInfo {
 	var out []StepInfo
 	for _, action := range []string{"deploy", "present", "cleanup"} {

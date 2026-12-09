@@ -40,7 +40,7 @@ func (p *Platform) handleActivateExternalSubCA(w http.ResponseWriter, r *http.Re
 	writeJSON(w, http.StatusOK, scrubCA(ca))
 }
 
-// --- Zertifikats-Tresor: Detailansicht, Auditierter Export (PEM & .pfx) & Fremd-Import ---
+// --- Certificate vault: detail view, audited export (PEM & .pfx) & foreign import ---
 
 func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	cert, err := p.Repo.GetCertificate(scope, r.PathValue("id"))
@@ -76,10 +76,10 @@ func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Req
 	})
 }
 
-// handleRenewCertificate stellt mit denselben Werten neu aus; das alte Zertifikat wird optional verzögert gesperrt.
+// handleRenewCertificate reissues with the same values; the old certificate is optionally revoked with a delay.
 func (p *Platform) handleRenewCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
-		RevokeAfterDays *int `json:"revoke_after_days"` // null = nicht sperren, 0 = sofort
+		RevokeAfterDays *int `json:"revoke_after_days"` // null = do not revoke, 0 = immediately
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4*1024)).Decode(&req); err != nil && err != io.EOF {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -133,7 +133,7 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 	}
 	var req struct {
 		Format      string `json:"format"`       // pem_cert, pem_fullchain, pem_bundle, pfx
-		PFXPassword string `json:"pfx_password"` // Pflicht bei format == "pfx"
+		PFXPassword string `json:"pfx_password"` // required when format == "pfx"
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -163,9 +163,9 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 		return
 
 	case "pem_bundle", "pfx":
-		// Strenge RBAC-Prüfung & verpflichtendes Audit-Log für Private-Key-Export!
+		// Strict RBAC check & mandatory audit log for private key export!
 		if !claims.HasPermission(scope.TenantID, auth.PermExportKey) {
-			// Verweigerte Export-Versuche sind sicherheitsrelevant und werden protokolliert.
+			// Denied export attempts are security-relevant and are logged.
 			p.Audit.Record(scope.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "cert.private_key_export_denied", "certificate", cert.ID, map[string]string{"format": req.Format})
 			p.Repo.SyncAudit()
 			p.fail(w, r, http.StatusForbidden, "msg.api.export_key_forbidden")
@@ -397,7 +397,7 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 			return
 		}
 	}
-	// Ziel ist entweder eine Sub-CA (interner ACME) oder ein DNS-Provider (Public-ACME-Proxy).
+	// The target is either a sub-CA (internal ACME) or a DNS provider (public ACME proxy).
 	var tenantID, subCAID, dirPath string
 	if req.DNSProviderID != "" {
 		dp, err := p.Repo.GetDNSProvider(scope, req.DNSProviderID)
@@ -438,8 +438,8 @@ func validCIDRs(cidrs []string) bool {
 	return true
 }
 
-// decodeOpenAccess liest {"open_access": null | {"allowed_domains": [...], "allowed_cidrs": [...]}}.
-// Ohne EAB sind Domains UND Quell-Netze Pflicht – sonst dürfte jeder im Listener-ACL beliebige Namen anfordern.
+// decodeOpenAccess reads {"open_access": null | {"allowed_domains": [...], "allowed_cidrs": [...]}}.
+// Without EAB, domains AND source networks are mandatory – otherwise anyone in the listener ACL could request arbitrary names.
 func decodeOpenAccess(r *http.Request) (*store.ACMEOpenAccess, string, bool) {
 	var req struct {
 		OpenAccess    *store.ACMEOpenAccess `json:"open_access"`

@@ -19,9 +19,9 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// CEPCESHandler implementiert den modularen Windows-CA-Listener (:8445) mit nativem
-// MS-XCEP (Certificate Enrollment Policy) und MS-WSTEP (Certificate Enrollment Service)
-// sowie dem GPO PowerShell/Agent JSON-Endpunkt.
+// CEPCESHandler implements the modular Windows CA listener (:8445) with native
+// MS-XCEP (Certificate Enrollment Policy) and MS-WSTEP (Certificate Enrollment Service)
+// plus the GPO PowerShell/agent JSON endpoint.
 type CEPCESHandler struct {
 	repo         *store.Repository
 	pki          *pki.Engine
@@ -71,7 +71,7 @@ func (h *CEPCESHandler) withModuleEnabled(next http.HandlerFunc) http.HandlerFun
 }
 
 func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Request, soapUser, soapPass string) bool {
-	// 1. mTLS Client-Zertifikat akzeptieren, sofern vorhanden
+	// 1. Accept an mTLS client certificate if present
 	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
 		return true
 	}
@@ -86,7 +86,7 @@ func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Re
 		return false
 	}
 
-	// 2. Prüfe konfigurierten GPO/CEP-Provisioner
+	// 2. Check the configured GPO/CEP provisioner
 	adCfg := h.repo.GetADEnrollmentConfig()
 	if adCfg != nil && adCfg.ProvisionerUser != "" && strings.EqualFold(user, adCfg.ProvisionerUser) && adCfg.ProvisionerPassHash != "" {
 		if acrypto.VerifyPassword(pass, adCfg.ProvisionerPassHash) {
@@ -94,7 +94,7 @@ func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Re
 		}
 	}
 
-	// 3. Prüfe Active Directory LDAPS Bind, sofern AD SSO konfiguriert ist
+	// 3. Check the Active Directory LDAPS bind if AD SSO is configured
 	sso := h.repo.GetSSOConfig()
 	if sso != nil && sso.ADEnabled && sso.ADLDAPSHostPort != "" && h.auth != nil {
 		upn := user
@@ -114,7 +114,7 @@ func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Re
 	return false
 }
 
-// handleCEP beantwortet MS-XCEP GetPolicies SOAP-Anfragen von Windows Auto-Enrollment Clients.
+// handleCEP answers MS-XCEP GetPolicies SOAP requests from Windows auto-enrollment clients.
 func (h *CEPCESHandler) handleCEP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 256*1024))
 	user, pass := extractWSSecurityUsernameToken(string(body))
@@ -193,7 +193,7 @@ func (h *CEPCESHandler) handleCEP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(resp))
 }
 
-// handleCES beantwortet MS-WSTEP RequestSecurityToken (PKCS#10 CSR -> signiertes X.509 Zertifikat).
+// handleCES answers MS-WSTEP RequestSecurityToken (PKCS#10 CSR -> signed X.509 certificate).
 func (h *CEPCESHandler) handleCES(w http.ResponseWriter, r *http.Request) {
 	bodyBytes, _ := io.ReadAll(io.LimitReader(r.Body, 512*1024))
 	body := string(bodyBytes)

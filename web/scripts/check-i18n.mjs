@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Prüft die Internationalisierung der Web-UI. Läuft in CI (`make check` bzw. `npm run check:i18n`).
+// Checks the internationalization of the web UI. Runs in CI (`make check` or `npm run check:i18n`).
 //
-//  1. Katalog-Parität:  jede Sprache hat in jedem Namespace exakt die Schlüssel der Referenzsprache (de).
-//  2. Platzhalter:      {name}-Platzhalter stimmen zwischen den Sprachen überein.
-//  3. Verwendung:       jeder im Code benutzte Schlüssel existiert; ungenutzte Schlüssel werden gemeldet.
-//  4. Hartkodierte UI-Texte: JSX-Text, Attribute (placeholder, title, aria-label, alt) und Toast-Meldungen müssen
-//     über t() laufen. Rein technische Texte stehen in scripts/i18n-allow.json.
+//  1. Catalog parity:   every language has exactly the keys of the reference language (de) in every namespace.
+//  2. Placeholders:     {name} placeholders match between the languages.
+//  3. Usage:            every key used in the code exists; unused keys are reported.
+//  4. Hard-coded UI texts: JSX text, attributes (placeholder, title, aria-label, alt) and toast messages must
+//     go through t(). Purely technical texts are listed in scripts/i18n-allow.json.
 //
-// Hinweis: Die Typprüfung (tsc) stellt zusätzlich sicher, dass nur existierende Schlüssel verwendet werden.
+// Note: the type check (tsc) additionally ensures that only existing keys are used.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,7 @@ const REF = "de";
 const errors = [];
 const warnings = [];
 
-// --- Kataloge einlesen (Objekt-Literale per AST, ohne Ausführung) ---
+// --- Read the catalogs (object literals via AST, without executing them) ---
 function readCatalog(lang) {
   const out = {};
   const dir = path.join(localesDir, lang);
@@ -62,7 +62,7 @@ for (const lang of LANGS) {
   }
 }
 
-// --- Quelltexte durchsuchen ---
+// --- Scan the source files ---
 const allow = new Set(JSON.parse(fs.readFileSync(path.join(root, "scripts", "i18n-allow.json"), "utf8")));
 const decode = (s) => s.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const hasWords = (s) => /[A-Za-zÄÖÜäöüß]{3,}/.test(s);
@@ -97,7 +97,7 @@ for (const file of sourceFiles) {
         if (hasWords(t) && !allow.has(t)) report(a, "Toast", t);
       }
     }
-    // Passwortfelder brauchen autoComplete oder {...secretInputProps}, sonst füllen Browser das Login-Passwort ein
+    // Password fields need autoComplete or {...secretInputProps}, otherwise browsers fill in the login password
     if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(sf) === "input") {
       const props = n.attributes.properties;
       const type = props.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === "type");
@@ -108,9 +108,9 @@ for (const file of sourceFiles) {
   })(sf);
 }
 
-// Unbenutzte Schlüssel (nur Warnung – Schlüssel können dynamisch zusammengesetzt werden)
+// Unused keys (warning only – keys can be assembled dynamically)
 for (const [ns, keys] of Object.entries(ref)) for (const k of Object.keys(keys)) if (!used.has(`${ns}.${k}`)) warnings.push(`unbenutzt: ${ns}.${k}`);
-// Verwendete, aber unbekannte Schlüssel (Namespace muss existieren, damit Zufallstreffer wie "a.b" nicht stören)
+// Used but unknown keys (the namespace must exist so random matches like "a.b" do not interfere)
 for (const u of used) {
   const [ns, k] = u.split(".");
   if (ref[ns] && !(k in ref[ns])) errors.push(`unbekannter Schlüssel im Code: ${u}`);

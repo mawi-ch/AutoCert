@@ -20,12 +20,12 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
-// Platform bündelt alle Subsysteme und erzeugt die fünf strikt voneinander isolierten HTTP-Handler:
-// 1. AdminHandler (:8443 HTTPS)  -> Web-UI & Admin/CLI REST-API (mit IP-Allowlist, Auth/MFA & RBAC)
-// 2. EnrollHandler (:8444 HTTPS) -> Interner RFC-8555 ACME-Server & Public-ACME-Proxy
-// 3. WinCAHandler (:8445 HTTPS)  -> Optionales Windows CEP/CES (GPO Auto-Enrollment)
-// 4. AgentHandler (:8446 HTTPS)  -> Agent/Site-Relay API (mTLS Pflicht)
-// 5. CRLHandler (:8080 HTTP)     -> Read-Only RFC-5280 CRL (DER/PEM/JSON/CSV) & RFC-6960 OCSP
+// Platform bundles all subsystems and creates the five strictly isolated HTTP handlers:
+// 1. AdminHandler (:8443 HTTPS)  -> web UI & admin/CLI REST API (with IP allowlist, auth/MFA & RBAC)
+// 2. EnrollHandler (:8444 HTTPS) -> internal RFC 8555 ACME server & public ACME proxy
+// 3. WinCAHandler (:8445 HTTPS)  -> optional Windows CEP/CES (GPO auto-enrollment)
+// 4. AgentHandler (:8446 HTTPS)  -> agent/site relay API (mTLS required)
+// 5. CRLHandler (:8080 HTTP)     -> read-only RFC 5280 CRL (DER/PEM/JSON/CSV) & RFC 6960 OCSP
 type Platform struct {
 	Cfg        *config.ServerConfig
 	Vault      *acrypto.EnvelopeVault
@@ -43,12 +43,12 @@ type Platform struct {
 	Alerts     *monitor.AlertDispatcher
 	Scheduler  *scheduler.Service
 
-	jobs        acmeJobs // öffentliche ACME-Bestellungen und DNS-01-Tests im Hintergrund
+	jobs        acmeJobs // public ACME orders and DNS-01 tests in the background
 	limiterOnce sync.Once
 	limiter     *auth.RateLimiter
 }
 
-// rateLimiter liefert den gemeinsamen Limiter aller Listener (Rate aus der Systemeinstellung, zur Laufzeit änderbar).
+// rateLimiter returns the limiter shared by all listeners (rate from the system setting, changeable at runtime).
 func (p *Platform) rateLimiter() *auth.RateLimiter {
 	p.limiterOnce.Do(func() {
 		rps := 0
@@ -60,11 +60,11 @@ func (p *Platform) rateLimiter() *auth.RateLimiter {
 	return p.limiter
 }
 
-// BuildAdminHandler erstellt den Handler ausschliesslich für Port 8443 (IP-Allowlist + SecurityHeaders).
+// BuildAdminHandler creates the handler exclusively for port 8443 (IP allowlist + SecurityHeaders).
 func (p *Platform) BuildAdminHandler() http.Handler {
 	mux := http.NewServeMux()
 
-	// Unauthentifizierte Login-Endpunkte (geschützt durch IP-Allowlist + Bruteforce-Guard)
+	// Unauthenticated login endpoints (protected by IP allowlist + brute-force guard)
 	mux.HandleFunc("POST /api/v1/auth/login", p.handleLogin)
 	mux.HandleFunc("GET /api/v1/auth/sso/providers", p.handlePublicSSOProviders)
 	mux.HandleFunc("GET /api/v1/auth/entra/login", p.handleEntraLoginURL)
@@ -133,7 +133,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/pki/cas/{id}/acme-access", p.withAuth(auth.PermManagePKI, p.handleUpdateCAACMEAccess))
 	mux.HandleFunc("POST /api/v1/pki/cas/{id}/activate", p.withAuth(auth.PermManagePKI, p.handleActivateExternalSubCA))
 
-	// Öffentliche ACME-Accounts & Schweizer/DACH DNS-01 Provider (0.3.0-alpha)
+	// Public ACME accounts & Swiss/DACH DNS-01 providers (0.3.0-alpha)
 	mux.HandleFunc("GET /api/v1/dns-providers/templates", p.withSession(p.handleListDNSTemplates))
 	mux.HandleFunc("GET /api/v1/dns-providers", p.withAuth(auth.PermReadTenant, p.handleListDNSProviders))
 	mux.HandleFunc("POST /api/v1/dns-providers", p.withAuth(auth.PermManagePKI, p.handleCreateDNSProvider))
@@ -207,7 +207,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	return p.dynamicIPAllowlistMiddleware("admin", secured)
 }
 
-// BuildEnrollmentHandler erstellt den strikt getrennten Handler für Port 8444 (Interner & Public-Proxy ACME-Server).
+// BuildEnrollmentHandler creates the strictly separate handler for port 8444 (internal & public proxy ACME server).
 func (p *Platform) BuildEnrollmentHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/acme/", p.ACMEServer)
@@ -217,10 +217,10 @@ func (p *Platform) BuildEnrollmentHandler() http.Handler {
 	return p.dynamicIPAllowlistMiddleware("acme", mux)
 }
 
-// BuildAgentHandler erstellt den strikt getrennten 5. Listener ausschliesslich für Port 8446 (AutoCert Agent & Site-Relay mTLS).
+// BuildAgentHandler creates the strictly separate 5th listener exclusively for port 8446 (AutoCert agent & site relay mTLS).
 func (p *Platform) BuildAgentHandler() http.Handler {
 	mux := http.NewServeMux()
-	// Alle Agent-Routen erfordern ein gültiges mTLS-Client-Zertifikat, das an die agentID gebunden ist.
+	// All agent routes require a valid mTLS client certificate bound to the agentID.
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs", p.withAgentMTLS(p.handleAgentLeaseJobs))
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.withAgentMTLS(p.handleAgentAckJob))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -229,7 +229,7 @@ func (p *Platform) BuildAgentHandler() http.Handler {
 	return p.dynamicIPAllowlistMiddleware("agent", mux)
 }
 
-// BuildPublicPKIHandler erstellt den Read-Only Plain-HTTP Handler für Port 8080 (RFC-5280 CRL & RFC-6960 OCSP).
+// BuildPublicPKIHandler creates the read-only plain HTTP handler for port 8080 (RFC 5280 CRL & RFC 6960 OCSP).
 func (p *Platform) BuildPublicPKIHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /crl/{file}", p.handleServeCRL)
@@ -242,8 +242,8 @@ func (p *Platform) BuildPublicPKIHandler() http.Handler {
 	return p.dynamicIPAllowlistMiddleware("crl", mux)
 }
 
-// BuildWinCAHandler erstellt den modularen 4. Listener ausschliesslich für Port 8445
-// (Windows CA / AD Auto-Enrollment: MS-XCEP, MS-WSTEP & GPO-Enrollment).
+// BuildWinCAHandler creates the modular 4th listener exclusively for port 8445
+// (Windows CA / AD auto-enrollment: MS-XCEP, MS-WSTEP & GPO enrollment).
 func (p *Platform) BuildWinCAHandler() http.Handler {
 	if p.CEPCES == nil {
 		return http.NotFoundHandler()

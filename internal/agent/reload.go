@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// Erlaubte Reload-Kommandos: bekannte, harmlose Muster. Weitere exakte Kommandos kann der Betreiber lokal am Agenten
-// über AUTOCERT_AGENT_ALLOWED_RELOAD (durch ';' getrennt) freigeben – der Server allein kann dem Agenten keine
-// beliebigen Befehle (die als privilegierter Benutzer laufen) mehr unterschieben.
+// Allowed reload commands: known, harmless patterns. The operator can allow further exact commands locally on the agent
+// via AUTOCERT_AGENT_ALLOWED_RELOAD (separated by ';') – the server alone can no longer slip arbitrary
+// commands (which run as a privileged user) to the agent.
 var reloadAllowed = []*regexp.Regexp{
 	regexp.MustCompile(`^systemctl (reload|restart|reload-or-restart) [A-Za-z0-9@._-]+(\.service)?$`),
 	regexp.MustCompile(`^service [A-Za-z0-9@._-]+ (reload|restart)$`),
@@ -17,7 +17,7 @@ var reloadAllowed = []*regexp.Regexp{
 	regexp.MustCompile(`^apachectl graceful$`),
 }
 
-// parseReloadCommand prüft das Kommando gegen die Allowlist und liefert die Argumente für exec ohne Shell.
+// parseReloadCommand checks the command against the allowlist and returns the arguments for exec without a shell.
 func parseReloadCommand(cmd string) ([]string, error) {
 	cmd = strings.TrimSpace(cmd)
 	allowed := false

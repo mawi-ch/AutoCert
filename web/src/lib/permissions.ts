@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Spiegel der serverseitigen Berechtigungsmatrix (internal/auth/providers.go, SessionClaims.HasPermission).
- * Dient ausschliesslich der Darstellung (Buttons ausblenden statt 403 provozieren) – die Durchsetzung
- * erfolgt immer im Backend.
+ * Mirror of the server-side permission matrix (internal/auth/providers.go, SessionClaims.HasPermission).
+ * Used exclusively for display (hide buttons instead of provoking 403) – enforcement
+ * always happens in the backend.
  */
 export type Perm =
   | "read_tenant"
@@ -24,7 +24,7 @@ export interface SessionRoles {
 const TENANT_ROLES: Record<string, Perm[]> = {
   TenantAdmin: ["read_tenant", "manage_users", "manage_pki", "issue_cert", "revoke_cert", "deploy_target", "verify_audit", "export_key", "probe"],
   PKIOperator: ["read_tenant", "manage_pki", "issue_cert", "revoke_cert", "export_key", "probe"],
-  // Darf ausrollen, den Schlüssel aber nicht herunterladen.
+  // May deploy, but not download the key.
   DeployOperator: ["read_tenant", "issue_cert", "deploy_target", "probe"],
   TenantAuditor: ["read_tenant", "verify_audit"],
 };
@@ -36,7 +36,7 @@ export function canPerm(roles: SessionRoles | null | undefined, perm: Perm): boo
   return (TENANT_ROLES[roles.tenant_role ?? ""] ?? []).includes(perm);
 }
 
-// Kleiner externer Store, damit alle Views die Rollen ohne zusätzliche Props lesen können.
+// Small external store so all views can read the roles without additional props.
 let current: SessionRoles | null = null;
 const listeners = new Set<() => void>();
 
@@ -50,7 +50,7 @@ function subscribe(cb: () => void) {
   return () => listeners.delete(cb);
 }
 
-/** Liefert eine Prüffunktion `can("revoke_cert")`, die bei Rollenwechsel neu rendert. */
+/** Returns a check function `can("revoke_cert")` that re-renders when roles change. */
 export function useCan(): (perm: Perm) => boolean {
   const roles = useSyncExternalStore(subscribe, () => current);
   return (perm: Perm) => canPerm(roles, perm);

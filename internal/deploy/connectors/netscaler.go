@@ -15,13 +15,13 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 )
 
-// NetScalerConnector verwaltet Zertifikate unterbrechungsfrei auf Citrix NetScaler / ADC Appliances
-// über die offizielle NITRO v1 REST-API (inkl. /nsconfig/ssl Upload, sslcertkey?action=update & nsconfig save).
+// NetScalerConnector manages certificates without interruption on Citrix NetScaler / ADC appliances
+// via the official NITRO v1 REST API (including /nsconfig/ssl upload, sslcertkey?action=update & nsconfig save).
 type NetScalerConnector struct{}
 
 type netScalerConfig struct {
 	BaseURL         string `json:"base_url"`     // z. B. https://adc01.intern.lan
-	CertKeyName     string `json:"certkey_name"` // Bestehender SSL-CertKey-Name auf den vServern (z. B. wildcard_kunde_ch)
+	CertKeyName     string `json:"certkey_name"` // existing SSL certkey name on the vServers (e.g. wildcard_customer_ch)
 	SaveConfig      bool   `json:"save_config"`
 	InsecureSkipTLS bool   `json:"insecure_skip_tls"`
 }
@@ -57,7 +57,7 @@ func (n *NetScalerConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 	certFileName := fmt.Sprintf("%s_%s.crt", cfg.CertKeyName, ts)
 	keyFileName := fmt.Sprintf("%s_%s.key", cfg.CertKeyName, ts)
 
-	// 1. Zertifikatskette & Private Key nach /nsconfig/ssl hochladen
+	// 1. Upload the certificate chain & private key to /nsconfig/ssl
 	if err := nitroUploadSystemFile(ctx, client, base, creds, certFileName, []byte(bundle.FullChainPEM)); err != nil {
 		return nil, fmt.Errorf("netscaler systemfile cert upload fehlgeschlagen: %w", err)
 	}
@@ -65,7 +65,7 @@ func (n *NetScalerConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 		return nil, fmt.Errorf("netscaler systemfile key upload fehlgeschlagen: %w", err)
 	}
 
-	// 2. Bestehendes sslcertkey-Objekt per action=update aktualisieren (alle vServer-Bindings bleiben aktiv!)
+	// 2. Update the existing sslcertkey object via action=update (all vServer bindings stay active!)
 	updatePayload, _ := json.Marshal(map[string]any{
 		"sslcertkey": map[string]any{
 			"certkey":       cfg.CertKeyName,
@@ -76,7 +76,7 @@ func (n *NetScalerConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 	})
 	updateURL := base + "/nitro/v1/config/sslcertkey?action=update"
 	if err := doNitroRequest(ctx, client, http.MethodPost, updateURL, creds, "application/vnd.com.citrix.netscaler.sslcertkey+json", updatePayload); err != nil {
-		// Falls CertKey noch gar nicht existiert: erstmalig anlegen
+		// If the certkey does not exist yet: create it for the first time
 		createURL := base + "/nitro/v1/config/sslcertkey"
 		createPayload, _ := json.Marshal(map[string]any{
 			"sslcertkey": map[string]any{

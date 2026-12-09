@@ -10,7 +10,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// Platzhalter {{ns.name|filter}}; der Filter ist Pflicht, damit jede Einsetzung bewusst kodiert wird.
+// Placeholders {{ns.name|filter}}; the filter is mandatory so every insertion is encoded deliberately.
 var placeholderRe = regexp.MustCompile(`\{\{\s*([a-z]+)\.([a-zA-Z0-9_]+)\s*\|\s*([a-z0-9]+)\s*\}\}`)
 
 type segment struct {
@@ -47,7 +47,7 @@ func parseTemplate(s string, check func(ns, name, filter string) error) (tmpl, e
 	return out, nil
 }
 
-// Vars sind die Werte je Bereich (cred, cfg, var, rec, cert).
+// Vars are the values per namespace (cred, cfg, var, rec, cert).
 type Vars map[string]map[string]string
 
 func (t tmpl) render(v Vars) (string, error) {
@@ -67,8 +67,8 @@ func (t tmpl) render(v Vars) (string, error) {
 		case "b64":
 			b.WriteString(base64.StdEncoding.EncodeToString([]byte(val)))
 		case "txtlist":
-			// Zeilen als JSON-Liste von TXT-Inhalten in Anführungszeichen (["\"a\"","\"b\""]), z. B. für RRset-APIs
-			list := []string{} // leer ⇒ [] (bei RRset-APIs: RRset löschen)
+			// lines as a JSON list of quoted TXT contents (["\"a\"","\"b\""]), e.g. for RRset APIs
+			list := []string{} // empty ⇒ [] (for RRset APIs: delete the RRset)
 			for _, line := range strings.Split(val, "\n") {
 				if line != "" {
 					list = append(list, `"`+strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(line)+`"`)
@@ -77,7 +77,7 @@ func (t tmpl) render(v Vars) (string, error) {
 			j, _ := json.Marshal(list)
 			b.Write(j)
 		case "pem":
-			b.WriteString(val) // nur für vom Server erzeugte PEM-Daten zugelassen (siehe parseStep)
+			b.WriteString(val) // only allowed for PEM data created by the server (see parseStep)
 		case "raw":
 			if strings.ContainsAny(val, "\r\n\x00") {
 				return "", i18n.New("msg.module.tpl_newline", s.ns, s.name)

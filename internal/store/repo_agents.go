@@ -51,8 +51,8 @@ func (r *Repository) DeleteAgent(scope AccessScope, id string) error {
 	return r.persistLocked()
 }
 
-// LookupAgentIdentity liefert (ohne Scope, nur für die interne mTLS-Authentisierung) den Agenten,
-// die Zertifikate der Mandanten-CAs und den Widerrufsstatus des Client-Zertifikats mit dem gegebenen SHA-256-Fingerprint.
+// LookupAgentIdentity returns (without a scope, only for the internal mTLS authentication) the agent,
+// the certificates of the tenant CAs and the revocation status of the client certificate with the given SHA-256 fingerprint.
 func (r *Repository) LookupAgentIdentity(agentID, thumbprintSHA256 string) (agent *Agent, cas []*CertificateAuthority, certRevoked bool, err error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -107,7 +107,7 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 	}
 	job.State = "queued"
 	cp := *job
-	// Nutzlast (enthält Private Key & Zugangsdaten) nie im Klartext im Zustand ablegen.
+	// Never store the payload (contains private key & credentials) in plain text in the state.
 	if r.vault != nil && len(cp.PayloadJSON) > 0 {
 		t, ok := r.state.Tenants[cp.TenantID]
 		if !ok {
@@ -125,18 +125,18 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 }
 
 const (
-	agentJobLeaseTimeout = 10 * time.Minute // nicht quittierte Jobs werden danach erneut ausgeliefert
-	agentJobMaxAge       = 24 * time.Hour   // nie abgeholte Jobs verfallen (inkl. Löschung der Nutzlast)
+	agentJobLeaseTimeout = 10 * time.Minute // unacknowledged jobs are delivered again afterwards
+	agentJobMaxAge       = 24 * time.Hour   // jobs never picked up expire (including deletion of the payload)
 )
 
-// scrubJobLocked entfernt die sensible Nutzlast eines Jobs unwiderruflich.
+// scrubJobLocked irrevocably removes the sensitive payload of a job.
 func scrubJobLocked(j *AgentJob) {
 	j.PayloadJSON = nil
 	j.PayloadSealed = nil
 }
 
-// LeaseAgentJobs liefert fällige Jobs des Agenten aus. Die Nutzlast wird erst hier – und nur für die
-// Antwort – entschlüsselt. Abgelaufene Jobs werden verworfen, verwaiste Leases erneut ausgeliefert.
+// LeaseAgentJobs delivers due jobs of the agent. The payload is only decrypted here – and only for the
+// response. Expired jobs are discarded, orphaned leases are delivered again.
 func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -197,7 +197,7 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 		return i18n.New("msg.store.job_not_leased")
 	}
 	now := time.Now().UTC()
-	scrubJobLocked(j) // Private Key & Zugangsdaten sofort nach Abschluss löschen
+	scrubJobLocked(j) // Delete private key & credentials immediately after completion
 	j.CompletedAt = &now
 	if len(message) > 2000 {
 		message = message[:2000]
@@ -208,7 +208,7 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	} else {
 		j.State = "failed"
 	}
-	// Das Zielsystem wartet mit "queued_for_agent:<job>" auf genau diese Quittung.
+	// The target system waits with "queued_for_agent:<job>" for exactly this acknowledgement.
 	for _, tg := range r.state.Targets {
 		if tg.TenantID != j.TenantID || tg.LastDeployStatus != "queued_for_agent:"+jobID {
 			continue

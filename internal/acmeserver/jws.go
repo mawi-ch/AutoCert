@@ -17,7 +17,7 @@ import (
 	"strings"
 )
 
-// acmeErr ist ein RFC-8555-Problem (urn:ietf:params:acme:error:<Typ>).
+// acmeErr is an RFC 8555 problem (urn:ietf:params:acme:error:<type>).
 type acmeErr struct {
 	code   int
 	typ    string
@@ -26,16 +26,16 @@ type acmeErr struct {
 
 func newErr(code int, typ, detail string) *acmeErr { return &acmeErr{code, typ, detail} }
 
-// jwsRequest ist eine geprüfte ACME-Anfrage: Signatur, Nonce und URL stimmen.
+// jwsRequest is a verified ACME request: signature, nonce and URL match.
 type jwsRequest struct {
-	payload    []byte // nil bei POST-as-GET
+	payload    []byte // nil for POST-as-GET
 	key        crypto.PublicKey
 	thumbprint string
-	jwkRaw     json.RawMessage     // nur bei new-account
-	acc        *acmeAccountSession // nur bei kid-Anfragen
+	jwkRaw     json.RawMessage     // only for new-account
+	acc        *acmeAccountSession // only for kid requests
 }
 
-// readJWS prüft eine RFC-8555-Anfrage vollständig (§6.2–6.5). withJWK=true nur für new-account.
+// readJWS fully verifies an RFC 8555 request (§6.2–6.5). withJWK=true only for new-account.
 func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequest, *acmeErr) {
 	if r.Method != http.MethodPost {
 		return nil, newErr(http.StatusMethodNotAllowed, "malformed", "ACME-Ressourcen erwarten POST")
@@ -82,7 +82,7 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 		}
 		out.jwkRaw = h.JWK
 	case !withJWK && h.KID != "" && len(h.JWK) == 0:
-		// Das Konto muss unter genau dieser Quelle angelegt worden sein.
+		// The account must have been created under exactly this source.
 		accID, inDir := strings.CutPrefix(h.KID, s.base(caSlug)+"/acct/")
 		if !inDir {
 			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "Konto gehört nicht zu diesem Verzeichnis")
@@ -111,7 +111,7 @@ func (s *Server) readJWS(r *http.Request, caSlug string, withJWK bool) (*jwsRequ
 	return out, nil
 }
 
-// parseJWK liest einen öffentlichen EC- (P-256/P-384) oder RSA-Schlüssel (≥ 2048 Bit) und liefert den RFC-7638-Thumbprint.
+// parseJWK reads a public EC (P-256/P-384) or RSA key (≥ 2048 bits) and returns the RFC 7638 thumbprint.
 func parseJWK(raw json.RawMessage) (crypto.PublicKey, string, error) {
 	var k struct{ Kty, Crv, X, Y, N, E string }
 	if err := json.Unmarshal(raw, &k); err != nil {
@@ -208,7 +208,7 @@ func (s *Server) consumeNonce(n string) bool {
 	return ok && s.now().Before(exp)
 }
 
-// base ist die Basis-URL einer Quelle: /acme/<slug> bzw. /acme/public/<dnsProviderID>.
+// base is the base URL of a source: /acme/<slug> or /acme/public/<dnsProviderID>.
 func (s *Server) base(caSlug string) string {
 	if dp, ok := strings.CutPrefix(caSlug, "public:"); ok {
 		return s.baseURL + "/acme/public/" + dp

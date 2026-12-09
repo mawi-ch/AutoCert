@@ -9,7 +9,7 @@ import { plainInputProps } from "../../lib/noAutofill";
 const input =
   "w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
 
-/** Bearbeiten (Name, Challenge-Zone, Propagationszeit) und DNS-01-Testlauf ohne CA für einen DNS-Provider. */
+/** Edit (name, challenge zone, propagation time) and DNS-01 test run without a CA for a DNS provider. */
 export function DnsProviderTools({
   provider,
   onClose,

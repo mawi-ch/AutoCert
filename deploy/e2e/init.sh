@@ -1,5 +1,5 @@
 #!/bin/sh
-# Erzeugt bei jedem Lauf frisch: Test-CA + TLS-Zertifikat für Pebble, TSIG-Schlüssel und die BIND-Zone e2e.test.
+# Creates fresh on every run: test CA + TLS certificate for Pebble, TSIG key and the BIND zone e2e.test.
 set -eu
 cd /certs
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=AutoCert E2E Test CA" -keyout ca.key -out ca.pem 2>/dev/null

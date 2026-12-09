@@ -1,4 +1,4 @@
-# Test-API für die Erweiterungsmodule (e2e): DNS-Records per nsupdate in BIND, Zertifikate im Speicher. Nur HTTPS.
+# Test API for the extension modules (e2e): DNS records via nsupdate in BIND, certificates in memory. HTTPS only.
 import json, ssl, subprocess, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 

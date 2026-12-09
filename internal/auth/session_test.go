@@ -100,7 +100,7 @@ func TestLogoutRevokesAndRefreshKeepsAbsoluteLimit(t *testing.T) {
 		t.Fatalf("anderes Token derselben Person bleibt gültig: %v", err)
 	}
 
-	// Absolute Grenze: Refresh nahe am Limit kürzt das Token auf den Rest; danach ist Schluss.
+	// Absolute limit: a refresh close to the limit shortens the token to the remainder; after that it ends.
 	nearEnd := time.Now().Add(5 * time.Minute).Unix()
 	c3, _, _ := m.issueSessionUntil(u, nearEnd)
 	if c3.ExpiresAt != nearEnd {

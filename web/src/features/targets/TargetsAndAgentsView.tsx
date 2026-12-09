@@ -16,7 +16,7 @@ export function TargetsAndAgentsView(props: Props) {
   return (
     <TargetsContext.Provider value={state}>
       <div className="space-y-6">
-        {/* Unter-Navigation */}
+        {/* Sub-navigation */}
         <div className="space-y-4">
           <div>
             <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
@@ -44,10 +44,10 @@ export function TargetsAndAgentsView(props: Props) {
           />
         </div>
 
-        {/* ==================== 1. ZIELSYSTEME & ROLLOUT ==================== */}
+        {/* ==================== 1. TARGET SYSTEMS & ROLLOUT ==================== */}
         {subTab === "targets" && <TargetsTab />}
 
-        {/* ==================== 2. AGENTEN & SITE-RELAY ==================== */}
+        {/* ==================== 2. AGENTS & SITE RELAY ==================== */}
         {subTab === "agents" && <AgentsTab />}
       </div>
     </TargetsContext.Provider>

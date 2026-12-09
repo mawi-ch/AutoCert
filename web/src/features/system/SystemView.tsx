@@ -56,10 +56,10 @@ export function SystemView() {
           />
         </div>
 
-        {/* SUB-TAB 2: SICHERHEIT & SCHEDULER */}
+        {/* SUB-TAB 2: SECURITY & SCHEDULER */}
         {sysSubTab === "security" && <SystemSecurityTab />}
 
-        {/* SUB-TAB 1: ZUGANGSPUNKTE, IP-ACLs & PARAMETER */}
+        {/* SUB-TAB 1: ACCESS POINTS, IP ACLs & PARAMETERS */}
         {sysSubTab === "endpoints" && <SystemAccessTab />}
 
         {sysSubTab === "network" && <FirewallMatrixView tenantId={selectedTenantId} pushToast={pushToast} />}

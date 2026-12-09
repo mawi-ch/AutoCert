@@ -24,7 +24,7 @@ func insecureHTTPClient(skipTLS bool, timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: skipTLS}, // #nosec G402 -- explizit pro Target für Bootstrap-Certs konfigurierbar
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: skipTLS}, // #nosec G402 -- explicitly configurable per target for bootstrap certificates
 		},
 	}
 }

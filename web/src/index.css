@@ -2,8 +2,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Hellmodus: Akzent-Textfarben 300–500 sind für dunklen Grund gewählt und auf Weiss kaum lesbar (Kontrast < 3:1).
-   Ausserhalb immer dunkler Blöcke (Code, Toasts) werden sie auf Stufe 700 bzw. slate-500 abgedunkelt. */
+/* Light mode: accent text colors 300–500 are chosen for a dark background and barely readable on white (contrast < 3:1).
+   Outside always-dark blocks (code, toasts) they are darkened to level 700 or slate-500. */
 html:not(.dark) :is(.text-amber-300, .text-amber-400, .text-amber-500):not(#root :is(.bg-slate-950, .bg-slate-900, .bg-slate-800, .bg-emerald-950\/90, .bg-rose-950\/90) *, .bg-slate-950, .bg-slate-900) {
   color: var(--color-amber-700);
 }
@@ -31,19 +31,19 @@ html:not(.dark) .text-slate-400:not(#root :is(.bg-slate-950, .bg-slate-900, .bg-
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
-  /* Formularelemente dürfen nie breiter als ihr Container werden (z. B. lange <option>-Texte auf schmalen Bildschirmen). */
+  /* Form elements must never become wider than their container (e.g. long <option> texts on narrow screens). */
   select, input, textarea {
     max-width: 100%;
     min-width: 0;
   }
 
-  /* Sichtbarer Tastaturfokus für alle bedienbaren Elemente ohne eigene Fokusdarstellung. */
+  /* Visible keyboard focus for all interactive elements without their own focus styling. */
   :focus-visible {
     outline: 2px solid var(--color-sky-500);
     outline-offset: 2px;
   }
 
-  /* Bewegung reduzieren, wenn das Betriebssystem es verlangt. */
+  /* Reduce motion when the operating system asks for it. */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

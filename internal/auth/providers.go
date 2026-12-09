@@ -33,19 +33,19 @@ const (
 	PermDeployTarget  Permission = "targets:deploy"
 	PermReadTenant    Permission = "tenant:read"
 	PermVerifyAudit   Permission = "audit:verify"
-	// PermExportKey erlaubt den Export privater Schlüssel (PEM-Bundle / PFX). Bewusst getrennt von PermIssueCert:
-	// Wer Zertifikate ausstellen oder ausrollen darf, muss die Schlüssel nicht herunterladen können.
+	// PermExportKey allows exporting private keys (PEM bundle / PFX). Deliberately separate from PermIssueCert:
+	// whoever may issue or deploy certificates does not need to be able to download the keys.
 	PermExportKey Permission = "certs:export_key"
-	// PermProbe erlaubt aktive TLS-Prüfungen beliebiger Hosts durch den Server (Netzwerkzugriff aus Serversicht).
+	// PermProbe allows active TLS checks of arbitrary hosts by the server (network access from the server's point of view).
 	PermProbe Permission = "monitoring:probe"
 )
 
-// IsGlobal meldet, ob die Sitzung eine mandantenübergreifende (MSP-)Rolle hat.
+// IsGlobal reports whether the session has a cross-tenant (MSP) role.
 func (c *SessionClaims) IsGlobal() bool {
 	return c != nil && (c.GlobalRole == "GlobalSuperAdmin" || c.GlobalRole == "GlobalAuditor")
 }
 
-// SessionClaims enthält die kryptografisch signierten Sitzungs- und Mandanteninformationen.
+// SessionClaims contains the cryptographically signed session and tenant information.
 type SessionClaims struct {
 	Subject    string `json:"sub"`
 	Username   string `json:"usr"`
@@ -54,26 +54,26 @@ type SessionClaims struct {
 	TenantRole string `json:"trole,omitempty"`
 	AuthSource string `json:"src"`
 	IssuedAt   int64  `json:"iat"`
-	ExpiresAt  int64  `json:"exp"` // Idle-Ablauf: kurz, wird bei Aktivität per Refresh verlängert
-	// JTI identifiziert die Sitzung eindeutig (Logout-Sperrliste).
+	ExpiresAt  int64  `json:"exp"` // idle expiry: short, extended by refresh on activity
+	// JTI uniquely identifies the session (logout revocation list).
 	JTI string `json:"jti,omitempty"`
-	// Ver muss der aktuellen User.TokenVersion entsprechen – sonst wurde die Sitzung serverseitig entwertet.
+	// Ver must match the current User.TokenVersion – otherwise the session was invalidated on the server.
 	Ver int `json:"ver"`
-	// SessionExp ist die absolute Maximaldauer der Sitzung; Refresh verlängert sie nicht.
+	// SessionExp is the absolute maximum lifetime of the session; refresh does not extend it.
 	SessionExp int64 `json:"sexp,omitempty"`
-	// Restriction ist nicht Teil des Tokens, sondern wird bei jeder Prüfung aus dem Konto abgeleitet:
-	// "password_change" (Passwortwechsel erzwungen) oder "mfa_setup" (MFA-Einrichtung für Admins erzwungen).
+	// Restriction is not part of the token but derived from the account on every check:
+	// "password_change" (password change enforced) or "mfa_setup" (MFA setup enforced for admins).
 	Restriction string `json:"-"`
 }
 
 const (
-	// SessionIdleTTL: Gültigkeit eines einzelnen Tokens (Inaktivitäts-Timeout).
+	// SessionIdleTTL: validity of a single token (inactivity timeout).
 	SessionIdleTTL = 30 * time.Minute
-	// SessionMaxTTL: absolute Obergrenze einer Sitzung, auch bei durchgehender Aktivität.
+	// SessionMaxTTL: absolute upper limit of a session, even with continuous activity.
 	SessionMaxTTL = 8 * time.Hour
 )
 
-// HasPermission prüft, ob die Sitzung eine bestimmte Aktion im Zielmandanten ausführen darf.
+// HasPermission checks whether the session may perform a given action in the target tenant.
 func (c *SessionClaims) HasPermission(targetTenantID string, perm Permission) bool {
 	if c == nil || time.Now().Unix() >= c.ExpiresAt {
 		return false
@@ -94,7 +94,7 @@ func (c *SessionClaims) HasPermission(targetTenantID string, perm Permission) bo
 		return perm == PermManagePKI || perm == PermIssueCert || perm == PermRevokeCert || perm == PermReadTenant ||
 			perm == PermExportKey || perm == PermProbe
 	case "DeployOperator":
-		// Darf ausrollen (der Key geht dabei direkt ans Zielsystem), aber den Schlüssel nicht herunterladen.
+		// May deploy (the key goes directly to the target system), but not download the key.
 		return perm == PermIssueCert || perm == PermDeployTarget || perm == PermReadTenant || perm == PermProbe
 	case "TenantAuditor":
 		return perm == PermReadTenant || perm == PermVerifyAudit
@@ -103,7 +103,7 @@ func (c *SessionClaims) HasPermission(targetTenantID string, perm Permission) bo
 	}
 }
 
-// Scope wandelt SessionClaims in einen verbindlichen Mandanten-AccessScope um.
+// Scope converts SessionClaims into a binding tenant AccessScope.
 func (c *SessionClaims) Scope(requestedTenantID string) store.AccessScope {
 	isSuper := c.GlobalRole == "GlobalSuperAdmin"
 	effectiveTenant := c.TenantID
@@ -117,19 +117,19 @@ func (c *SessionClaims) Scope(requestedTenantID string) store.AccessScope {
 	}
 }
 
-// Manager verwaltet lokale Anmeldung (Argon2id + TOTP), Active Directory (LDAPS),
-// Microsoft Entra ID (OIDC/PKCE) sowie signierte Sitzungs- und CLI-Tokens.
+// Manager handles local sign-in (Argon2id + TOTP), Active Directory (LDAPS),
+// Microsoft Entra ID (OIDC/PKCE) and signed session and CLI tokens.
 type Manager struct {
 	signingSecret []byte
 	repo          *store.Repository
 	vault         *crypto.EnvelopeVault
 
 	revMu   sync.Mutex
-	revoked map[string]int64 // JTI -> Ablaufzeit des Tokens (Unix); nur bis dahin relevant
+	revoked map[string]int64 // JTI -> expiry time of the token (Unix); only relevant until then
 
-	loginMu         sync.Mutex // serialisiert TOTP-/Recovery-Prüfung samt Speichern (Replay-Schutz)
+	loginMu         sync.Mutex // serializes TOTP/recovery checks including saving (replay protection)
 	pendingMu       sync.Mutex
-	pending         map[string]pendingTOTP // userID -> noch nicht bestätigtes TOTP-Geheimnis
+	pending         map[string]pendingTOTP // userID -> not yet confirmed TOTP secret
 	requireAdminMFA bool
 
 	entraOnce sync.Once
@@ -148,9 +148,9 @@ func NewManager(masterKey []byte, repo *store.Repository, vault *crypto.Envelope
 	}
 }
 
-// RevokeSession sperrt die Sitzung (JTI) bis zum Ablauf ihres Tokens (Logout).
-// Hinweis: Die Sperrliste liegt im Speicher; nach einem Server-Neustart gelten ungesperrte Tokens
-// höchstens noch SessionIdleTTL. Für "überall abmelden" dient die User.TokenVersion.
+// RevokeSession revokes the session (JTI) until its token expires (logout).
+// Note: the revocation list is in memory; after a server restart unrevoked tokens remain valid for
+// at most SessionIdleTTL. User.TokenVersion serves "sign out everywhere".
 func (m *Manager) RevokeSession(c *SessionClaims) {
 	if c == nil || c.JTI == "" {
 		return
@@ -176,8 +176,8 @@ func (m *Manager) isRevoked(jti string) bool {
 	return ok && exp > time.Now().Unix()
 }
 
-// ReissueSession stellt für eine bereits geprüfte Sitzung ein frisches Token aus (Refresh bzw. nach
-// Passwort-/MFA-Änderung). Die absolute Sitzungsobergrenze (sexp) bleibt unverändert.
+// ReissueSession issues a fresh token for an already verified session (refresh or after a
+// password/MFA change). The absolute session limit (sexp) stays unchanged.
 func (m *Manager) ReissueSession(old *SessionClaims) (*SessionClaims, string, error) {
 	u, err := m.repo.GetUserByID(old.Subject)
 	if err != nil || u.Disabled {
@@ -191,7 +191,7 @@ var (
 	dummyHash     string
 )
 
-// dummyPasswordHash liefert einen gültigen Argon2id-Hash, gegen den bei unbekannten Benutzern geprüft wird.
+// dummyPasswordHash returns a valid Argon2id hash that unknown users are checked against.
 func dummyPasswordHash() string {
 	dummyHashOnce.Do(func() {
 		raw := make([]byte, 16)
@@ -201,11 +201,11 @@ func dummyPasswordHash() string {
 	return dummyHash
 }
 
-// AuthenticateLocal prüft Benutzername, Argon2id-Passwort und (falls aktiviert) den TOTP-Zweitfaktor.
+// AuthenticateLocal checks the user name, the Argon2id password and (if enabled) the TOTP second factor.
 func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*SessionClaims, string, error) {
 	u, err := m.repo.FindUserByUsername(username)
 	if err != nil || u.Disabled || u.AuthSource != "local" {
-		// Gleiche Rechenzeit wie bei einem existierenden Konto: verhindert User-Enumeration per Timing.
+		// Same computation time as for an existing account: prevents user enumeration via timing.
 		crypto.VerifyPassword(password, dummyPasswordHash())
 		return nil, "", i18n.New("msg.auth.invalid_credentials")
 	}
@@ -222,10 +222,10 @@ func (m *Manager) AuthenticateLocal(username, password, totpCode string) (*Sessi
 	return m.issueSessionUntil(u, 0)
 }
 
-// verifySecondFactor prüft TOTP-Code oder Wiederherstellungscode. Fail-closed: ist MFA aktiv, aber das Geheimnis
-// nicht lesbar, wird die Anmeldung abgelehnt. Ein TOTP-Zeitschritt wird nur einmal akzeptiert (Replay-Schutz),
-// Wiederherstellungscodes sind Einmalcodes. Prüfung und Speichern laufen unter einem Mutex, damit zwei parallele
-// Anmeldungen denselben Code nicht beide verbrauchen können.
+// verifySecondFactor checks a TOTP code or recovery code. Fail-closed: if MFA is active but the secret
+// is not readable, the sign-in is rejected. A TOTP time step is only accepted once (replay protection),
+// recovery codes are one-time codes. Checking and saving run under a mutex so that two parallel
+// sign-ins cannot both consume the same code.
 func (m *Manager) verifySecondFactor(stale *store.User, code string) (*store.User, error) {
 	m.loginMu.Lock()
 	defer m.loginMu.Unlock()
@@ -261,12 +261,12 @@ func (m *Manager) verifySecondFactor(stale *store.User, code string) (*store.Use
 	return u, nil
 }
 
-// SetRequireAdminMFA erzwingt für Administratorrollen (global sowie TenantAdmin) mit lokalem Konto die MFA-Einrichtung.
+// SetRequireAdminMFA enforces MFA setup for administrator roles (global and TenantAdmin) with a local account.
 func (m *Manager) SetRequireAdminMFA(v bool) { m.requireAdminMFA = v }
 
-// restrictionFor leitet die Zugriffsbeschränkung eines Kontos ab (leer = uneingeschränkt).
+// restrictionFor derives the access restriction of an account (empty = unrestricted).
 func (m *Manager) restrictionFor(u *store.User) string {
-	if u.AuthSource == "entra_oidc" { // MFA liefert der Identitätsanbieter
+	if u.AuthSource == "entra_oidc" { // MFA is provided by the identity provider
 		return ""
 	}
 	if u.AuthSource == "local" && u.MustChangePassword {
@@ -279,8 +279,8 @@ func (m *Manager) restrictionFor(u *store.User) string {
 	return ""
 }
 
-// AuthenticateADLDAPS führt einen direkten TLS-1.2/1.3-geschützten LDAP-Simple-Bind gegen einen
-// Windows Active Directory Domain Controller (Port 636) durch.
+// AuthenticateADLDAPS performs a direct TLS 1.2/1.3 protected LDAP simple bind against a
+// Windows Active Directory domain controller (port 636).
 func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUPN, password string, tlsCfg *tls.Config) error {
 	if userUPN == "" || password == "" {
 		return i18n.New("msg.auth.ad_empty_credentials")
@@ -331,7 +331,7 @@ func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUP
 	return nil
 }
 
-// SignToken signiert SessionClaims als kompaktes HMAC-SHA256-Token.
+// SignToken signs SessionClaims as a compact HMAC-SHA256 token.
 func (m *Manager) SignToken(claims *SessionClaims) (string, error) {
 	payload, err := json.Marshal(claims)
 	if err != nil {
@@ -342,7 +342,7 @@ func (m *Manager) SignToken(claims *SessionClaims) (string, error) {
 	return encoded + "." + base64.RawURLEncoding.EncodeToString(sig), nil
 }
 
-// VerifyToken verifiziert Signatur und Ablaufzeit eines Bearer-Tokens zeitkonstant.
+// VerifyToken verifies signature and expiry of a bearer token in constant time.
 func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 2 {
@@ -368,8 +368,8 @@ func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
 	if m.isRevoked(claims.JTI) {
 		return nil, i18n.New("msg.auth.session_logged_out")
 	}
-	// Serverseitige Gültigkeitsprüfung: Konto muss existieren, aktiv sein und die Token-Version muss passen.
-	// Damit wirken Löschen, Sperren, Rollen-/Mandantenwechsel, Passwort- und MFA-Änderungen sofort.
+	// Server-side validity check: the account must exist, be active and the token version must match.
+	// That way deletion, locking, role/tenant changes, password and MFA changes take effect immediately.
 	if m.repo != nil {
 		u, uErr := m.repo.GetUserByID(claims.Subject)
 		if uErr != nil || u.Disabled || u.TokenVersion != claims.Ver {
@@ -380,8 +380,8 @@ func (m *Manager) VerifyToken(token string) (*SessionClaims, error) {
 	return &claims, nil
 }
 
-// issueSessionUntil erzeugt ein kurzlebiges Token. sessionExp == 0 startet eine neue Sitzung (max. SessionMaxTTL),
-// sonst bleibt die absolute Obergrenze der bestehenden Sitzung erhalten.
+// issueSessionUntil creates a short-lived token. sessionExp == 0 starts a new session (max. SessionMaxTTL),
+// otherwise the absolute limit of the existing session is kept.
 func (m *Manager) issueSessionUntil(u *store.User, sessionExp int64) (*SessionClaims, string, error) {
 	now := time.Now().UTC()
 	if sessionExp == 0 {
@@ -415,7 +415,7 @@ func (m *Manager) issueSessionUntil(u *store.User, sessionExp int64) (*SessionCl
 	return claims, tok, err
 }
 
-// SealUserTOTPSecret speichert das TOTP-Geheimnis eines Benutzers (global oder mandantengebunden) im Vault.
+// SealUserTOTPSecret stores the TOTP secret of a user (global or tenant-bound) in the vault.
 func (m *Manager) SealUserTOTPSecret(u *store.User, rawSecret string) (*crypto.SealedBlob, error) {
 	if u.TenantID == "" {
 		gDEK, err := m.vault.WrapTenantDEK("global-users", m.signingSecret)

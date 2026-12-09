@@ -13,12 +13,12 @@ const csv = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-/** Alarmkanäle als Karten: je Kanal Status, Hilfe, Felder und ein eigener Test (speichert vorher alle Kanäle). */
+/** Alert channels as cards: per channel status, help, fields and its own test (saves all channels first). */
 export function AlertsTab() {
   const { t } = useI18n();
   const s = useMonitoringCtx();
   const { pushToast, busy, setBusy } = s;
-  // Aufgeklappt: eingerichtete Kanäle; sobald man auf- oder zuklappt bzw. tippt, gilt die eigene Wahl.
+  // Expanded: configured channels; as soon as you expand, collapse or type, your own choice applies.
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const keepOpen = (id: string, v: boolean) => setOpen((o) => (o[id] === v ? o : { ...o, [id]: v }));
 

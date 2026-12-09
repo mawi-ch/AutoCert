@@ -39,7 +39,7 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		TenantID   string `json:"tenant_id"`
 		TenantRole string `json:"tenant_role"`
 		Disabled   bool   `json:"disabled"`
-		AuthSource string `json:"auth_source"` // local (Standard), ad_ldaps, entra_oidc – SSO-Konten ohne Passwort, Benutzername = UPN
+		AuthSource string `json:"auth_source"` // local (default), ad_ldaps, entra_oidc – SSO accounts without a password, user name = UPN
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -94,7 +94,7 @@ func (p *Platform) handleCreateUser(w http.ResponseWriter, r *http.Request, clai
 		Username:     req.Username,
 		Email:        req.Email,
 		PasswordHash: hash,
-		// Vom Administrator gesetzte Passwörter sind dem Admin bekannt: der Benutzer muss sie beim ersten Login ändern.
+		// Passwords set by the administrator are known to the admin: the user must change them at the first login.
 		MustChangePassword: !sso,
 		GlobalRole:         req.GlobalRole,
 		TenantID:           req.TenantID,
@@ -154,7 +154,7 @@ func (p *Platform) handleUpdateUser(w http.ResponseWriter, r *http.Request, clai
 			return
 		}
 		u.PasswordHash = hash
-		u.MustChangePassword = true // Admin-Reset: der Benutzer muss beim nächsten Login ein eigenes Passwort setzen
+		u.MustChangePassword = true // Admin reset: the user must set their own password at the next login
 	}
 	if req.GlobalRole != nil {
 		if !scope.IsSuperAdmin && strings.TrimSpace(*req.GlobalRole) != "" {

@@ -2,7 +2,7 @@ import { Award, ChevronDown, Globe, Plus, Upload } from "lucide-react";
 import { useApp } from "../app/AppContext";
 import { useI18n } from "../i18n";
 
-/** Ein Einstieg für alle Wege zu einem Zertifikat; die Formulare bleiben in ihren Bereichen. */
+/** One entry point for all ways to a certificate; the forms stay in their sections. */
 export function NewCertificateMenu({ onImport }: { onImport: () => void }) {
   const { t } = useI18n();
   const { navigate } = useApp();

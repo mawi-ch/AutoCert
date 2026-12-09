@@ -11,7 +11,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// --- Dauerhafte Live-TLS-Endpunkt-Überwachung & Incidents ---
+// --- Single sign-on (AD LDAPS & Entra ID) ---
 
 func (p *Platform) handlePublicSSOProviders(w http.ResponseWriter, _ *http.Request) {
 	cfg := p.Repo.GetSSOConfig()
@@ -31,8 +31,8 @@ func (p *Platform) handleEntraLoginURL(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"auth_url": u})
 }
 
-// handleEntraCallback ist die Redirect-URI der Entra-App. Das Sitzungs-Token steht nie in der URL:
-// die UI erhält nur einen Einmal-Code (#/sso/<code>) und tauscht ihn per POST.
+// handleEntraCallback is the redirect URI of the Entra app. The session token is never in the URL:
+// the UI only receives a one-time code (#/sso/<code>) and exchanges it via POST.
 func (p *Platform) handleEntraCallback(w http.ResponseWriter, r *http.Request) {
 	ip := auth.ExtractRemoteIP(r).String()
 	q := r.URL.Query()

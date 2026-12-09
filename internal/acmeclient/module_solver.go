@@ -10,9 +10,9 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
-// moduleSolver führt ein aktiviertes DNS-Modul aus. Die in present extrahierten Werte (z. B. die Record-ID)
-// werden je TXT gemerkt und an cleanup übergeben. Für RRset-APIs liefert rec.values alle TXT-Werte, die
-// gerade unter demselben Namen stehen sollen (Wildcard + Apex in einer Bestellung).
+// moduleSolver runs an enabled DNS module. The values extracted in present (e.g. the record ID)
+// are remembered per TXT and passed to cleanup. For RRset APIs, rec.values returns all TXT values that
+// should currently exist under the same name (wildcard + apex in one order).
 type moduleSolver struct {
 	m      *modules.Manifest
 	cred   map[string]string
@@ -69,7 +69,7 @@ func (s *moduleSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) er
 	s.values[fqdn] = rest
 	s.mu.Unlock()
 	if prev == nil {
-		return nil // present ist gescheitert, es gibt nichts aufzuräumen
+		return nil // present failed, there is nothing to clean up
 	}
 	_, err := s.m.Run(ctx, "cleanup", modules.Vars{"cred": s.cred, "rec": s.recVars(fqdn, txtValue, rest), "var": prev})
 	return err

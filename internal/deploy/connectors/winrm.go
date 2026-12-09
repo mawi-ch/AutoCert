@@ -28,12 +28,12 @@ import (
 )
 
 // =============================================================================
-// WinRM-Konnektor: agentenlose Installation auf Windows-Servern (WS-Management über HTTPS, NTLM)
+// WinRM connector: agentless installation on Windows servers (WS-Management over HTTPS, NTLM)
 // =============================================================================
 
-// WinRMConnector überträgt das Zertifikat als PFX mit Einmalpasswort in Stücken in eine Temp-Datei,
-// importiert es nach LocalMachine\My und bindet es optional an IIS oder RDP. Der Klartext-Schlüssel
-// liegt nie auf dem Ziel; die Temp-Datei wird nach dem Import gelöscht.
+// WinRMConnector transfers the certificate as a PFX with a one-time password in chunks into a temp file,
+// imports it into LocalMachine\My and optionally binds it to IIS or RDP. The plain-text key
+// never lies on the target; the temp file is deleted after the import.
 type WinRMConnector struct{}
 
 func (w *WinRMConnector) Type() string { return "winrm" }
@@ -41,7 +41,7 @@ func (w *WinRMConnector) Type() string { return "winrm" }
 type winrmConfig struct {
 	Host       string `json:"host"`
 	Port       int    `json:"port"`
-	CertSHA256 string `json:"cert_sha256"` // optional: Fingerabdruck des WinRM-Zertifikats (selbstsigniert)
+	CertSHA256 string `json:"cert_sha256"` // optional: thumbprint of the WinRM certificate (self-signed)
 	Role       string `json:"role"`        // store, iis, rdp
 	IISSite    string `json:"iis_site"`
 	HostHeader string `json:"host_header"`
@@ -151,8 +151,8 @@ $pfxPw = %s
 	}, nil
 }
 
-// winrmChunk: Base64-Zeichen je Befehl. Ein Befehl wird als UTF-16-Base64 übergeben (Faktor ~2,7);
-// so bleibt er klar unter der Windows-Grenze von 32 767 Zeichen je Befehlszeile.
+// winrmChunk: Base64 characters per command. A command is passed as UTF-16 Base64 (factor ~2.7);
+// this keeps it well below the Windows limit of 32,767 characters per command line.
 const winrmChunk = 6000
 
 func chunkString(s string, n int) []string {
@@ -184,7 +184,7 @@ const (
 	wsmanActCommand  = "http://schemas.microsoft.com/wbem/wsman/1/windows/shell/Command"
 	wsmanActReceive  = "http://schemas.microsoft.com/wbem/wsman/1/windows/shell/Receive"
 	wsmanStateDone   = "http://schemas.microsoft.com/wbem/wsman/1/windows/shell/CommandState/Done"
-	wsmanTimeoutCode = "2150858793" // Receive ohne neue Ausgabe innerhalb OperationTimeout – erneut abfragen
+	wsmanTimeoutCode = "2150858793" // Receive without new output within OperationTimeout – poll again
 )
 
 type winrmClient struct {
@@ -196,7 +196,7 @@ type winrmClient struct {
 func newWinRMClient(cfg winrmConfig, user, pass string) *winrmClient {
 	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: cfg.Host}
 	if cfg.CertSHA256 != "" {
-		// Festgelegter Fingerabdruck ersetzt die Kettenprüfung (typisch: selbstsigniertes WinRM-Zertifikat).
+		// A pinned thumbprint replaces the chain check (typical: self-signed WinRM certificate).
 		want := cfg.CertSHA256
 		tlsCfg.InsecureSkipVerify = true
 		tlsCfg.VerifyPeerCertificate = func(raw [][]byte, _ [][]*x509.Certificate) error {
@@ -214,13 +214,13 @@ func newWinRMClient(cfg winrmConfig, user, pass string) *winrmClient {
 		TLSClientConfig:     tlsCfg,
 		DialContext:         (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
 		TLSHandshakeTimeout: 15 * time.Second,
-		MaxIdleConnsPerHost: 1, // NTLM authentisiert die Verbindung; eine wiederverwendete Verbindung spart Handshakes
+		MaxIdleConnsPerHost: 1, // NTLM authenticates the connection; a reused connection saves handshakes
 	}
 	return &winrmClient{
 		url:  "https://" + net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)) + "/wsman",
 		user: user,
 		pass: pass,
-		// Basic-Anmeldung bleibt aus (Negotiator-Standard): nur NTLM/Negotiate.
+		// Basic sign-in stays off (negotiator default): NTLM/Negotiate only.
 		http: &http.Client{Timeout: 90 * time.Second, Transport: ntlmssp.Negotiator{RoundTripper: transport}},
 	}
 }
@@ -330,8 +330,8 @@ func (c *winrmClient) deleteShell(shellID string) {
 	_, _ = c.post(ctx, c.envelope(wsmanActDelete, shellID, "", ""))
 }
 
-// runPowerShell startet powershell.exe mit dem Skript als -EncodedCommand und sammelt stdout,
-// bis der Befehl beendet ist. Ein Exit-Code ≠ 0 wird mit der (bereinigten) Fehlerausgabe gemeldet.
+// runPowerShell starts powershell.exe with the script as -EncodedCommand and collects stdout
+// until the command has finished. An exit code ≠ 0 is reported with the (cleaned) error output.
 func (c *winrmClient) runPowerShell(ctx context.Context, shellID, script string) (string, error) {
 	u := utf16.Encode([]rune(script))
 	b := make([]byte, 2*len(u))
@@ -380,7 +380,7 @@ func (c *winrmClient) runPowerShell(ctx context.Context, shellID, script string)
 
 var clixmlErr = regexp.MustCompile(`<S S="Error">(.*?)</S>`)
 
-// cleanCLIXML macht die serialisierte Fehlerausgabe von powershell.exe lesbar.
+// cleanCLIXML makes the serialized error output of powershell.exe readable.
 func cleanCLIXML(s string) string {
 	if !strings.HasPrefix(strings.TrimSpace(s), "#< CLIXML") {
 		return s

@@ -7,7 +7,7 @@ interface SidebarProps {
   groups: NavGroup[];
   activeTab: TabKey;
   version: string;
-  /** Mobile: Seitenleiste als ausklappbares Menü. Ab `lg` ist sie immer sichtbar. */
+  /** Mobile: sidebar as an expandable menu. From `lg` on it is always visible. */
   open: boolean;
   onSelect: (tab: TabKey) => void;
   onClose: () => void;

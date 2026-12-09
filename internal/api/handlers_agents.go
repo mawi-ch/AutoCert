@@ -22,9 +22,9 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 	var req struct {
 		Name        string `json:"name"`
 		Hostname    string `json:"hostname"`
-		OSArch      string `json:"os_arch"` // windows/amd64 oder linux/amd64
+		OSArch      string `json:"os_arch"` // windows/amd64 or linux/amd64
 		IsSiteRelay bool   `json:"is_site_relay"`
-		IssuingCAID string `json:"issuing_ca_id"` // Optional: stellt sofort ein mTLS-Client-Zertifikat aus
+		IssuingCAID string `json:"issuing_ca_id"` // Optional: issues an mTLS client certificate right away
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -37,14 +37,14 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 	if req.OSArch == "" {
 		req.OSArch = "windows/amd64"
 	}
-	// Ohne Client-Zertifikat kann sich ein Agent nicht authentisieren – die Ausstellung ist daher Pflicht.
+	// Without a client certificate an agent cannot authenticate – issuing one is therefore mandatory.
 	if strings.TrimSpace(req.IssuingCAID) == "" {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.agent_ca_required")
 		return
 	}
 
 	agentID := store.NewUUID()
-	// Der Agent spricht ausschliesslich den mTLS-Agent-Listener (Standard :8446) an – nicht den ACME-Port.
+	// The agent talks exclusively to the mTLS agent listener (default :8446) – not to the ACME port.
 	agentAddr := p.Cfg.AgentListenAddr
 	if strings.TrimSpace(agentAddr) == "" {
 		agentAddr = ":8446"
@@ -73,9 +73,9 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		certPEM = cert.CertPEM
 		caChainPEM = cert.ChainPEM
 	}
-	// Der Agent prüft den Server mit ca.crt; Port 8446 meldet sich mit dem Server-TLS-Zertifikat, nicht mit der
-	// Mandanten-CA. Deshalb gehört es mit hinein.
-	// shortcut: wird das Server-Zertifikat ersetzt (neue Basis-Domain, eigenes Zertifikat), braucht der Agent ein neues ca.crt.
+	// The agent verifies the server with ca.crt; port 8446 presents the server TLS certificate, not the
+	// tenant CA. That is why it is included.
+	// shortcut: if the server certificate is replaced (new base domain, own certificate), the agent needs a new ca.crt.
 	if serverPEM, rErr := os.ReadFile(p.Cfg.TLSCertFile); rErr == nil && strings.Contains(string(serverPEM), "BEGIN CERTIFICATE") {
 		caChainPEM = strings.TrimSpace(caChainPEM+"\n"+string(serverPEM)) + "\n"
 	}

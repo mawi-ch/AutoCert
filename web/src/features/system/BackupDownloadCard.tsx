@@ -9,7 +9,7 @@ import { secretInputProps } from "../../lib/noAutofill";
 
 const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
 
-/** Komplett-Backup als eine mit Passwort verschlüsselte Datei; Wiederherstellung offline mit autocert-cli backup-restore. */
+/** Full backup as one password-encrypted file; restore offline with autocert-cli backup-restore. */
 export function BackupDownloadCard() {
   const { t } = useI18n();
   const { busy, setBusy, pushToast } = useApp();

@@ -6,10 +6,10 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Die Store-Strukturen werden für die Persistenz serialisiert und tragen daher versiegelte Geheimnisse
-// (Private Keys, Zugangsdaten, Tenant-DEK). Antworten der REST-API dürfen diese Felder NIE enthalten – sonst
-// kann jeder Leser (z. B. TenantAuditor) sie über Listen-Endpunkte abgreifen; im Klartext-Modus (v=0) wären es
-// sogar die Schlüssel im Klartext. Alle scrub*-Funktionen arbeiten auf Kopien und verändern den Zustand nicht.
+// The store structs are serialized for persistence and therefore carry sealed secrets
+// (private keys, credentials, tenant DEK). REST API responses must NEVER contain these fields – otherwise
+// any reader (e.g. TenantAuditor) could grab them via list endpoints; in plain-text mode (v=0) they would
+// even be the keys in plain text. All scrub* functions work on copies and do not change the state.
 
 func scrubCA(ca *store.CertificateAuthority) *store.CertificateAuthority {
 	if ca == nil {
@@ -90,8 +90,8 @@ func scrubAgents(in []*store.Agent) []*store.Agent {
 	return out
 }
 
-// scrubTenant entfernt den (gewrappten) Tenant-DEK. Die GUI benötigt nur die Information, ob der Mandant
-// verschlüsselt ist (wrapped_dek.v), daher bleibt die Versionsnummer erhalten – ohne Schlüsselmaterial.
+// scrubTenant removes the (wrapped) tenant DEK. The GUI only needs to know whether the tenant
+// is encrypted (wrapped_dek.v), so the version number is kept – without key material.
 func scrubTenant(t *store.Tenant) *store.Tenant {
 	if t == nil {
 		return nil

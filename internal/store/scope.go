@@ -4,7 +4,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// AccessScope definiert den verbindlichen Sicherheitskontext für jede Datenzugriffstransaktion.
+// AccessScope defines the binding security context for every data access transaction.
 type AccessScope struct {
 	TenantID     string
 	IsSuperAdmin bool
@@ -13,7 +13,7 @@ type AccessScope struct {
 
 var ErrTenantAccessDenied = i18n.New("msg.store.tenant_access_denied")
 
-// AssertScope prüft die Mandantenberechtigung für jeden Zugriff auf den Zustand.
+// AssertScope checks the tenant permission for every access to the state.
 func AssertScope(scope AccessScope, resourceTenantID string) error {
 	if scope.IsSuperAdmin {
 		return nil

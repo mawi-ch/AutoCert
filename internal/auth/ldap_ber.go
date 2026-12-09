@@ -4,7 +4,7 @@ import (
 	"encoding/asn1"
 )
 
-// berTLV kodiert ein BER-Element mit korrekter Längenkodierung (auch für Längen > 127).
+// berTLV encodes a BER element with correct length encoding (also for lengths > 127).
 func berTLV(tag byte, content []byte) []byte {
 	n := len(content)
 	var hdr []byte
@@ -21,7 +21,7 @@ func berTLV(tag byte, content []byte) []byte {
 	return append(hdr, content...)
 }
 
-// buildLDAPSimpleBindPacket kodiert einen RFC-4511 LDAPv3 BindRequest in ASN.1 BER.
+// buildLDAPSimpleBindPacket encodes an RFC 4511 LDAPv3 BindRequest in ASN.1 BER.
 func buildLDAPSimpleBindPacket(msgID int, bindDN, password string) []byte {
 	idBytes, _ := asn1.Marshal(msgID)
 	verBytes, _ := asn1.Marshal(3)
@@ -32,7 +32,7 @@ func buildLDAPSimpleBindPacket(msgID int, bindDN, password string) []byte {
 	return berTLV(0x30, append(idBytes, bindApp...))
 }
 
-// ldapMessageLen liefert die Gesamtlänge der ersten LDAPMessage im Puffer; ok=false, wenn sie noch unvollständig ist.
+// ldapMessageLen returns the total length of the first LDAPMessage in the buffer; ok=false if it is still incomplete.
 func ldapMessageLen(buf []byte) (int, bool) {
 	if len(buf) < 2 || buf[0] != 0x30 {
 		return 0, false
@@ -56,8 +56,8 @@ func ldapMessageLen(buf []byte) (int, bool) {
 	return hdr + l, true
 }
 
-// isLDAPBindSuccess parst die LDAPMessage strikt (SEQUENCE{ messageID, [APPLICATION 1] BindResponse{ resultCode … } })
-// und akzeptiert nur resultCode 0 mit der erwarteten messageID.
+// isLDAPBindSuccess parses the LDAPMessage strictly (SEQUENCE{ messageID, [APPLICATION 1] BindResponse{ resultCode … } })
+// and only accepts resultCode 0 with the expected messageID.
 func isLDAPBindSuccess(packet []byte, wantMsgID int) bool {
 	var msg asn1.RawValue
 	if rest, err := asn1.Unmarshal(packet, &msg); err != nil || len(rest) > 0 || msg.Tag != asn1.TagSequence || !msg.IsCompound {

@@ -28,7 +28,7 @@ func TestFortiGateFortiMailFortiPAMAndNetScalerConnectors(t *testing.T) {
 		PrivateKeyPEM: "-----BEGIN PRIVATE KEY-----\nKEY\n-----END PRIVATE KEY-----\n",
 	}
 
-	// 1. FortiGate Test (Import + SSL-VPN + Admin-GUI + VIP)
+	// 1. FortiGate test (import + SSL VPN + admin GUI + VIP)
 	fg := &FortiGateConnector{}
 	fgCfg, _ := json.Marshal(map[string]any{
 		"base_url":          mockAppliance.URL,
@@ -43,7 +43,7 @@ func TestFortiGateFortiMailFortiPAMAndNetScalerConnectors(t *testing.T) {
 		t.Fatalf("FortiGate Deploy fehlgeschlagen: %v", err)
 	}
 
-	// 2. FortiMail Test
+	// 2. FortiMail test
 	fm := &FortiMailConnector{}
 	fmCfg, _ := json.Marshal(map[string]any{
 		"base_url":          mockAppliance.URL,
@@ -54,7 +54,7 @@ func TestFortiGateFortiMailFortiPAMAndNetScalerConnectors(t *testing.T) {
 		t.Fatalf("FortiMail Deploy fehlgeschlagen: %v", err)
 	}
 
-	// 3. FortiPAM Test
+	// 3. FortiPAM test
 	fp := &FortiPAMConnector{}
 	fpCfg, _ := json.Marshal(map[string]any{
 		"base_url":          mockAppliance.URL,
@@ -66,7 +66,7 @@ func TestFortiGateFortiMailFortiPAMAndNetScalerConnectors(t *testing.T) {
 		t.Fatalf("FortiPAM Deploy fehlgeschlagen: %v", err)
 	}
 
-	// 4. Citrix NetScaler NITRO Test
+	// 4. Citrix NetScaler NITRO test
 	ns := &NetScalerConnector{}
 	nsCfg, _ := json.Marshal(map[string]any{
 		"base_url":          mockAppliance.URL,

@@ -13,12 +13,12 @@ func TestTOTPRFC6238AndBruteforceAndIPAllowlist(t *testing.T) {
 	}
 
 	now := time.Unix(1700000000, 0).UTC()
-	// Code berechnen und validieren
+	// Compute and validate a code
 	if VerifyTOTP(secret, "000000", now) && VerifyTOTP(secret, "999999", now) {
 		t.Fatal("ungültige TOTP-Codes akzeptiert")
 	}
 
-	// Bruteforce-Schutz nach 3 Fehlversuchen testen
+	// Test brute-force protection after 3 failed attempts
 	guard := NewBruteforceGuard(3, 15)
 	if guard.IsBlocked("10.10.1.50", "admin") {
 		t.Fatal("frischer Benutzer darf nicht blockiert sein")
@@ -44,7 +44,7 @@ func TestTOTPRFC6238AndBruteforceAndIPAllowlist(t *testing.T) {
 		t.Fatal("externe IP fälschlich durchgelassen")
 	}
 
-	// RBAC Mandanten-Isolation prüfen
+	// Check RBAC tenant isolation
 	claims := &SessionClaims{
 		Subject:    "u1",
 		Username:   "operator-kunde-a",

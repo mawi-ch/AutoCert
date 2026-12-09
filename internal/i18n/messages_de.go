@@ -1,7 +1,7 @@
 package i18n
 
-// Meldungen (Deutsch – Referenzsprache). Schlüssel: msg.<bereich>.<name>.
-// Platzhalter sind fmt-Verben und müssen in allen Sprachen in gleicher Anzahl und Reihenfolge stehen.
+// Messages (German – reference language). Keys: msg.<area>.<name>.
+// Placeholders are fmt verbs and must appear in the same number and order in all languages.
 var de = map[string]string{
 	"msg.auth.password_weak":                    "Das Passwort ist zu schwach (zu häufig, zu einfach oder enthält den Benutzernamen)",
 	"msg.auth.password_same":                    "Das neue Passwort muss sich vom aktuellen unterscheiden",

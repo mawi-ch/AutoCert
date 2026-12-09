@@ -6,13 +6,13 @@ export function useSystemState() {
   const { sysSettings } = useApp();
   const [initialCRLBaseURL, setInitialCRLBaseURL] = useState("");
   const [schedStatus, setSchedStatus] = useState<SchedulerStatusItem | null>(null);
-  // Beim Öffnen den aktuellen Scheduler-Status laden.
+  // Load the current scheduler status when opening.
   useEffect(() => {
     apiRequest<SchedulerStatusItem>("/api/v1/system/scheduler/status")
       .then(setSchedStatus)
       .catch(() => undefined);
   }, []);
-  // Referenzwert für den Hinweis "CRL-Basis-URL geändert": der beim Öffnen gespeicherte Wert.
+  // Reference value for the "CRL base URL changed" notice: the value saved when opening.
   useEffect(() => {
     if (sysSettings && initialCRLBaseURL === "") setInitialCRLBaseURL(sysSettings.public_crl_base_url || "");
   }, [sysSettings, initialCRLBaseURL]);

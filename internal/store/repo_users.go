@@ -44,7 +44,7 @@ func (r *Repository) SaveUser(scope AccessScope, u *User) error {
 				return ErrLastSuperAdmin
 			}
 		}
-		// Sitzungs-Invalidierung: Die Token-Version wird ausschliesslich serverseitig geführt.
+		// Session invalidation: the token version is managed exclusively on the server.
 		u.TokenVersion = prev.TokenVersion
 		if prev.PasswordHash != u.PasswordHash || prev.GlobalRole != u.GlobalRole ||
 			prev.TenantRole != u.TenantRole || prev.TenantID != u.TenantID ||

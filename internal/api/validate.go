@@ -13,14 +13,14 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Eingabeprüfung für CAs und Zertifikate. Jede Funktion liefert einen i18n-Schlüssel samt Argumenten, leer = gültig.
+// Input validation for CAs and certificates. Every function returns an i18n key with arguments, empty = valid.
 
 var (
 	slugRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 	countryRe  = regexp.MustCompile(`^[A-Z]{2}$`)
 	keyAlgs    = map[string]bool{"ECDSA-P256": true, "ECDSA-P384": true, "RSA-2048": true, "RSA-4096": true}
 	hostLabel  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
-	maxLeafDay = 825 // Apple-Grenze für TLS-Serverzertifikate, auch privater CAs
+	maxLeafDay = 825 // Apple limit for TLS server certificates, also from private CAs
 )
 
 type invalid struct {
@@ -30,7 +30,7 @@ type invalid struct {
 
 func bad(key string, args ...any) *invalid { return &invalid{key, args} }
 
-// validHostname prüft einen DNS-Namen; wildcard erlaubt "*." als erstes Label.
+// validHostname checks a DNS name; wildcard allows "*." as the first label.
 func validHostname(name string, wildcard bool) bool {
 	name = strings.TrimSuffix(strings.ToLower(name), ".")
 	if wildcard {
@@ -47,13 +47,13 @@ func validHostname(name string, wildcard bool) bool {
 	return true
 }
 
-// validAliasDomain: leer oder ein voller DNS-Name mit mindestens einem Punkt (fängt z. B. vom Browser eingefüllte
-// Benutzernamen wie "admin" ab, die den TXT an einen Ort schreiben, den die CA nie abfragt).
+// validAliasDomain: empty or a full DNS name with at least one dot (catches e.g. user names filled in by the
+// browser like "admin", which would write the TXT to a place the CA never queries).
 func validAliasDomain(alias string) bool {
 	return alias == "" || (strings.Contains(alias, ".") && validHostname(alias, false))
 }
 
-// validDNSServer: host oder host:port (IP oder DNS-Name).
+// validDNSServer: host or host:port (IP or DNS name).
 func validDNSServer(s string) bool {
 	host, port, err := net.SplitHostPort(s)
 	if err != nil {
@@ -65,7 +65,7 @@ func validDNSServer(s string) bool {
 	return net.ParseIP(host) != nil || validHostname(host, false)
 }
 
-// validateDNSZoneServers liefert den ersten ungültigen Eintrag (leer = alles gültig); höchstens 50 Zonen.
+// validateDNSZoneServers returns the first invalid entry (empty = all valid); at most 50 zones.
 func validateDNSZoneServers(global string, zones []store.DNSZoneServer) string {
 	if g := strings.TrimSpace(global); g != "" && !validDNSServer(g) {
 		return g
@@ -81,8 +81,8 @@ func validateDNSZoneServers(global string, zones []store.DNSZoneServer) string {
 	return ""
 }
 
-// redundantWithWildcard liefert ein Namenspaar, bei dem ein Name schon vom Wildcard der Anfrage abgedeckt ist
-// (*.x deckt y.x ab); Let's Encrypt lehnt solche Orders ab.
+// redundantWithWildcard returns a pair of names where one name is already covered by the wildcard of the request
+// (*.x covers y.x); Let's Encrypt rejects such orders.
 func redundantWithWildcard(names []string) (wild, name string) {
 	for _, w := range names {
 		w = strings.ToLower(strings.TrimSpace(w))
@@ -99,7 +99,7 @@ func redundantWithWildcard(names []string) (wild, name string) {
 	return "", ""
 }
 
-// validateCASubject prüft Slug (global eindeutig, weil er in der ACME-URL steht), Namen, Land und Algorithmus.
+// validateCASubject checks the slug (globally unique because it is part of the ACME URL), names, country and algorithm.
 func (p *Platform) validateCASubject(slug, cn, org, ou, country, locality, keyAlg string, orgRequired bool) *invalid {
 	switch {
 	case !slugRe.MatchString(slug):
@@ -130,7 +130,7 @@ func validateRange(field string, v, lo, hi int) *invalid {
 	return nil
 }
 
-// validateSANs prüft DNS-, IP- und E-Mail-SANs, statt ungültige still zu verwerfen.
+// validateSANs checks DNS, IP and e-mail SANs instead of silently dropping invalid ones.
 func validateSANs(dns, ips, emails []string) *invalid {
 	for _, d := range dns {
 		if !validHostname(strings.TrimSpace(d), true) {
@@ -151,7 +151,7 @@ func validateSANs(dns, ips, emails []string) *invalid {
 	return nil
 }
 
-// validatePermittedDomains: Namensbeschränkungen der Sub-CA (RFC 5280 §4.2.1.10), optional mit führendem Punkt.
+// validatePermittedDomains: name constraints of the sub-CA (RFC 5280 §4.2.1.10), optionally with a leading dot.
 func validatePermittedDomains(in []string) *invalid {
 	for _, d := range in {
 		if !validHostname(strings.TrimPrefix(strings.TrimSpace(d), "."), false) {
@@ -161,11 +161,11 @@ func validatePermittedDomains(in []string) *invalid {
 	return nil
 }
 
-// profiles sind die Profile von pki.signEndEntity (leer = tls_server).
+// profiles are the profiles of pki.signEndEntity (empty = tls_server).
 var profiles = map[string]bool{"": true, "tls_server": true, "tls_client": true, "tls_server_client": true,
 	"domain_controller": true, "nps_radius": true, "exchange_mail": true, "code_signing": true}
 
-// failInvalid antwortet 400 mit der übersetzten Meldung; true, wenn die Eingabe ungültig war.
+// failInvalid responds 400 with the translated message; true if the input was invalid.
 func (p *Platform) failInvalid(w http.ResponseWriter, r *http.Request, checks ...*invalid) bool {
 	for _, c := range checks {
 		if c != nil {

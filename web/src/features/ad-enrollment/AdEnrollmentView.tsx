@@ -117,7 +117,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
 
   return (
     <div className="space-y-6">
-      {/* Globaler Modul-Schalter */}
+      {/* Global module switch */}
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-2xl space-y-1">
           <div className="flex items-center gap-2.5">
@@ -162,7 +162,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
         )}
       </div>
 
-      {/* Grafische Architektur: offen nur, solange das Modul aus ist */}
+      {/* Architecture graphic: open only while the module is off */}
       <details
         open={!cfg?.win_ca_enabled}
         className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
@@ -256,7 +256,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
       </details>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Konfiguration */}
+        {/* Configuration */}
         <div className="lg:col-span-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-sky-500" /> {t("adEnrollment.adTemplatesProvisionerAccess")}

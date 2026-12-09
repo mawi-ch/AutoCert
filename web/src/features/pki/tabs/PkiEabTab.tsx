@@ -9,7 +9,7 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
   const { t } = useI18n();
   const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData, navigate } = useApp();
   const { eabSubCA, subCAs } = usePkiCtx();
-  // Ziel: "ca:<id>" (interner ACME) oder "dp:<id>" (Public-ACME-Proxy); Standard ist die aktive Sub-CA.
+  // Target: "ca:<id>" (internal ACME) or "dp:<id>" (public ACME proxy); the default is the active sub-CA.
   const [target, setTarget] = useState("");
   const effectiveTarget = target || (eabSubCA ? `ca:${eabSubCA}` : "");
   const [eabCidrs, setEabCidrs] = useState("");

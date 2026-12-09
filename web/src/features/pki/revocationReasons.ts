@@ -1,6 +1,6 @@
 import type { TFunction } from "../../i18n";
 
-/** RFC-5280-Widerrufsgründe, die AutoCert unterstützt (Wert = CRLReason-Code). */
+/** RFC 5280 revocation reasons supported by AutoCert (value = CRLReason code). */
 export function revokeReasonOptions(t: TFunction): { value: string; label: string }[] {
   return [
     { value: "0", label: t("pki.reasonUnspecified") },

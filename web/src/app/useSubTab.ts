@@ -1,6 +1,6 @@
 import { useApp } from "./AppContext";
 
-/** Untertab der aktuellen Seite aus der URL (`#/<tab>/<untertab>`); unbekannte Werte fallen auf den ersten zurück. */
+/** Subtab of the current page from the URL (`#/<tab>/<subtab>`); unknown values fall back to the first one. */
 export function useSubTab<T extends string>(ids: readonly T[]): [T, (id: T) => void] {
   const { activeTab, subTab, navigate } = useApp();
   const current = (ids as readonly string[]).includes(subTab) ? (subTab as T) : ids[0];

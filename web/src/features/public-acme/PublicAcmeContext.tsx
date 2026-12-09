@@ -3,7 +3,7 @@ import type { PublicAcmeState } from "./usePublicAcmeState";
 
 export const PublicAcmeContext = createContext<PublicAcmeState | null>(null);
 
-/** Gemeinsamer Zustand der PublicAcme-Ansicht für ihre Tabs. */
+/** Shared state of the PublicAcme view for its tabs. */
 export function usePublicAcmeCtx(): PublicAcmeState {
   const value = useContext(PublicAcmeContext);
   if (!value) throw new Error("usePublicAcmeCtx() muss innerhalb von <PublicAcmeContext.Provider> verwendet werden");

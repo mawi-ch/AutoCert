@@ -14,7 +14,7 @@ interface Hit {
   sub?: string;
 }
 
-/** Schnellsuche (Strg+K): Seiten, Zertifikate, Zielsysteme und CAs; Pfeiltasten, Enter, Escape. */
+/** Quick search (Ctrl+K): pages, certificates, target systems and CAs; arrow keys, Enter, Escape. */
 export function CommandPalette({ groups, onClose }: { groups: NavGroup[]; onClose: () => void }) {
   const { t } = useI18n();
   const { certs, targets, cas, navigate } = useApp();
@@ -57,7 +57,7 @@ export function CommandPalette({ groups, onClose }: { groups: NavGroup[]; onClos
     [groups, certs, targets, cas],
   );
   const needle = q.trim().toLowerCase();
-  // Ohne Eingabe nur die Seiten, sonst die ersten 12 Treffer über alles.
+  // Without input only the pages, otherwise the first 12 matches across everything.
   const list = needle
     ? all.filter((h) => `${h.label} ${h.detail ?? ""}`.toLowerCase().includes(needle)).slice(0, 12)
     : all.filter((h) => h.key.startsWith("p"));
@@ -95,7 +95,7 @@ export function CommandPalette({ groups, onClose }: { groups: NavGroup[]; onClos
               else if (e.key === "ArrowUp") setActive(Math.max(sel - 1, 0));
               else if (e.key === "Enter") go(list[sel]);
               else if (e.key === "Tab")
-                e.preventDefault(); // Fokus bleibt im Dialog
+                e.preventDefault(); // focus stays in the dialog
               else return;
               e.preventDefault();
             }}

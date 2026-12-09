@@ -88,8 +88,8 @@ func main() {
 		runAgent(ctx, httpClient, strings.TrimRight(*serverURL, "/"), *agentID, *releasePubHex, *pollInterval, localInstaller, relayConnectors)
 	}
 	if winsvc.IsService() {
-		// Ein Dienst hat keine Konsole: Protokoll neben die Zertifikate schreiben.
-		// shortcut: die Datei wächst ohne Rotation, bei Bedarf auf Rotation umstellen.
+		// A service has no console: write the log next to the certificates.
+		// shortcut: the file grows without rotation; switch to rotation if needed.
 		if *clientCert != "" {
 			if f, err := os.OpenFile(filepath.Join(filepath.Dir(*clientCert), "agent.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 				log.SetOutput(f)
@@ -169,7 +169,7 @@ func pollAndExecuteJobs(
 				ok = false
 				msg = uErr.Error()
 			} else if p.ExecutionMode == "site_relay" {
-				// Site-Relay-Modus im Kundennetz: führt FortiGate/FortiMail/FortiPAM/NetScaler/SSH lokal im LAN aus!
+				// Site relay mode in another network: runs FortiGate/FortiMail/FortiPAM/NetScaler/SSH locally in the LAN.
 				if conn, exists := relayConnectors[p.ConnectorType]; exists {
 					res, dErr := conn.Deploy(ctx, p.Bundle, p.Config, p.Credentials)
 					if dErr != nil {
@@ -194,7 +194,7 @@ func pollAndExecuteJobs(
 			}
 
 		case "publish_crl":
-			// Lokaler CRL-Push ins Kunden-Active-Directory (LDAP-CDP) oder Kunden-SMB-Share via Site-Relay!
+			// Local CRL push into the Active Directory (LDAP CDP) or an SMB share of the other network via site relay.
 			var p struct {
 				PublisherType string          `json:"publisher_type"`
 				Config        json.RawMessage `json:"config"`
@@ -228,7 +228,7 @@ func pollAndExecuteJobs(
 
 		case "agent_update":
 			if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
-				// Im Container ist die Programmdatei Teil des Images bzw. schreibgeschützt eingebunden.
+				// In a container the binary is part of the image or mounted read-only.
 				ok = false
 				msg = "Agent läuft im Container: Update durch neues Image bzw. neue Programmdatei und Neustart des Containers"
 			} else if releasePubHex == "" {
@@ -267,8 +267,8 @@ func pollAndExecuteJobs(
 	}
 }
 
-// handleServiceCommand richtet den Windows-Dienst ein. Bei install werden alle übrigen Parameter
-// (mit absoluten Dateipfaden) in den Dienst übernommen, damit er ohne Konsole gleich startet.
+// handleServiceCommand sets up the Windows service. On install all other parameters
+// (with absolute file paths) are passed to the service so it starts right away without a console.
 func handleServiceCommand(action string) error {
 	switch strings.ToLower(strings.TrimSpace(action)) {
 	case "install":
@@ -286,7 +286,7 @@ func handleServiceCommand(action string) error {
 	return fmt.Errorf("unbekannter --service Befehl %q (erlaubt: install, uninstall, status)", action)
 }
 
-// serviceArgs übernimmt alle gesetzten Flags außer --service; Dateipfade werden absolut.
+// serviceArgs takes over all set flags except --service; file paths become absolute.
 func serviceArgs() []string {
 	var args []string
 	flag.Visit(func(f *flag.Flag) {

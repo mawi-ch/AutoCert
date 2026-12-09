@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// ServerConfig enthält die gesamte typisierte und validierte Server-Konfiguration.
+// ServerConfig contains the entire typed and validated server configuration.
 type ServerConfig struct {
 	Env              string
 	BaseDomain       string
@@ -21,7 +21,7 @@ type ServerConfig struct {
 	// Strikte 5-Port-Listener-Trennung
 	AdminListenAddr  string // Standard :8443 (HTTPS: Web-UI & Admin/CLI API)
 	EnrollListenAddr string // Standard :8444 (HTTPS: Interner & Public-Proxy ACME-Server)
-	CRLListenAddr    string // Standard :8080 (Plain HTTP Read-Only: CRL & OCSP gemäss RFC 5280)
+	CRLListenAddr    string // default :8080 (plain HTTP read-only: CRL & OCSP per RFC 5280)
 	WinCAListenAddr  string // Standard :8445 (HTTPS: Modulares Windows CA / CEP-CES & GPO)
 	AgentListenAddr  string // Standard :8446 (HTTPS/mTLS: AutoCert Agent & Site-Relay Polling)
 	WinCAEnabled     bool   // Globaler Modul-Schalter (AUTOCERT_WINCA_ENABLED, Default false)
@@ -46,9 +46,9 @@ type ServerConfig struct {
 	BootstrapAdminUser     string
 	BootstrapAdminEmail    string
 	BootstrapAdminPassword string
-	RequireAdminMFA        bool // Administratoren müssen TOTP-MFA einrichten, bevor sie die API nutzen dürfen
+	RequireAdminMFA        bool // Administrators must set up TOTP MFA before they may use the API
 
-	// Globale Auth-Provider (pro Mandant zusätzlich in DB konfigurierbar)
+	// Global auth providers (additionally configurable per tenant in the DB)
 	EntraEnabled      bool
 	EntraTenantID     string
 	EntraClientID     string
@@ -61,7 +61,7 @@ type ServerConfig struct {
 	LDAPBindPassword string
 	LDAPBaseDN       string
 
-	// Verschlüsselte Auto-Backups & Syslog/CEF
+	// Encrypted auto backups & syslog/CEF
 	BackupDir           string
 	BackupScheduleHours int
 	BackupRetentionDays int
@@ -69,7 +69,7 @@ type ServerConfig struct {
 	SyslogFormat        string
 }
 
-// LoadServerConfig lädt und validiert die Server-Konfiguration aus Umgebungsvariablen (inkl. optionaler .env-Datei).
+// LoadServerConfig loads and validates the server configuration from environment variables (including an optional .env file).
 func LoadServerConfig() (*ServerConfig, error) {
 	LoadDotEnv()
 	cfg := &ServerConfig{
@@ -138,7 +138,7 @@ func LoadServerConfig() (*ServerConfig, error) {
 
 const DefaultRFC1918AllowlistCSV = "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
-// ParseCIDRList parst eine kommagetrennte Liste von IPv4/IPv6-CIDRs oder einzelnen IPs.
+// ParseCIDRList parses a comma-separated list of IPv4/IPv6 CIDRs or single IPs.
 func ParseCIDRList(rawCSV string) ([]*net.IPNet, error) {
 	var out []*net.IPNet
 	for _, entry := range strings.FieldsFunc(rawCSV, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
@@ -162,7 +162,7 @@ func ParseCIDRList(rawCSV string) ([]*net.IPNet, error) {
 	return out, nil
 }
 
-// LoadOrInitMasterKey lädt den 32-Byte Master-KEK für Auto-Unseal oder legt ihn im Dev-/Erststartmodus sicher an.
+// LoadOrInitMasterKey loads the 32-byte master KEK for auto-unseal or creates it securely in dev/first-start mode.
 func LoadOrInitMasterKey(path string, allowAutoCreate bool) ([]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {

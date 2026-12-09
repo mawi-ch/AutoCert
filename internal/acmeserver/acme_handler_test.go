@@ -34,7 +34,7 @@ type testClient struct {
 	dir  string // z. B. ts.URL+"/acme/alpha-subca"
 	key  *ecdsa.PrivateKey
 	kid  string
-	last string // Typ des letzten Fehlers
+	last string // type of the last error
 }
 
 func newClient(t *testing.T, ts *httptest.Server, slug string) *testClient {
@@ -56,7 +56,7 @@ func (c *testClient) nonce() string {
 	return resp.Header.Get("Replay-Nonce")
 }
 
-// signed baut einen JWS; nonce="" holt eine frische.
+// signed builds a JWS; nonce="" fetches a fresh one.
 func (c *testClient) signed(url string, payload any, nonce string) []byte {
 	if nonce == "" {
 		nonce = c.nonce()
@@ -168,7 +168,7 @@ func TestACMEServerFlows(t *testing.T) {
 	ts := httptest.NewServer(s)
 	defer ts.Close()
 	s.baseURL = ts.URL
-	challenges := map[string]string{} // Token → Antwort des simulierten Webservers
+	challenges := map[string]string{} // token → response of the simulated web server
 	s.fetchHTTP01 = func(_ context.Context, _ string, token string) (string, error) { return challenges[token], nil }
 
 	setOpen := func(oa *store.ACMEOpenAccess) {
@@ -242,7 +242,7 @@ func TestACMEServerFlows(t *testing.T) {
 			t.Skip("vorheriger Test fehlgeschlagen")
 		}
 		s.mu.Lock()
-		s.accounts = map[string]*acmeAccountSession{} // Cache weg wie nach einem Neustart
+		s.accounts = map[string]*acmeAccountSession{} // drop the cache like after a restart
 		s.mu.Unlock()
 		if code, _ := owner.order("www.alpha.intern"); code != http.StatusCreated {
 			t.Fatalf("Order nach Neustart: %d %s", code, owner.last)
@@ -251,7 +251,7 @@ func TestACMEServerFlows(t *testing.T) {
 		s.accounts = map[string]*acmeAccountSession{}
 		s.mu.Unlock()
 		kid := owner.kid
-		owner.kid = "" // new-account mit jwk: gleicher Schlüssel muss das gespeicherte Konto liefern
+		owner.kid = "" // new-account with jwk: the same key must return the stored account
 		if code := owner.register(nil); code != http.StatusOK || owner.kid != kid {
 			t.Fatalf("bestehendes Konto nach Neustart nicht gefunden: %d %s", code, owner.last)
 		}
@@ -307,7 +307,7 @@ func TestACMEServerFlows(t *testing.T) {
 		if code, _ := c.order("evil.example"); code != http.StatusForbidden {
 			t.Fatalf("fremde Domain akzeptiert: %d", code)
 		}
-		// Wildcard: nur dns-01; falscher TXT → invalid, richtiger TXT → valid
+		// wildcard: dns-01 only; wrong TXT → invalid, correct TXT → valid
 		thumbJSON0, _ := json.Marshal(c.jwk())
 		_, thumb0, _ := parseJWK(thumbJSON0)
 		for _, good := range []bool{false, true} {

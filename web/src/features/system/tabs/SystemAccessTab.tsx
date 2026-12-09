@@ -26,7 +26,7 @@ export function SystemAccessTab() {
   } = useApp();
   const { initialCRLBaseURL, setInitialCRLBaseURL } = useSystemCtx();
   const confirm = useConfirm();
-  // Zuletzt gespeicherter Stand: Grundlage für die Rückfrage bei folgenschweren Änderungen.
+  // Last saved state: basis for the confirmation on consequential changes.
   const [saved, setSaved] = useState<SystemSettingsItem | null>(sysSettings);
   useEffect(() => {
     if (!saved && sysSettings) setSaved(sysSettings);
@@ -166,7 +166,7 @@ export function SystemAccessTab() {
             {t("system.secFeatures")}
           </h4>
 
-          {/* Kombinierte Module, Zugangspunkte & IP-ACLs */}
+          {/* Combined modules, access points & IP ACLs */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden">
             <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -242,7 +242,7 @@ export function SystemAccessTab() {
                 </div>
               </div>
 
-              {/* 2. ACME Enrollment (Public & Intern) */}
+              {/* 2. ACME enrollment (public & internal) */}
               <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                 <div className="lg:col-span-3">
                   <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">

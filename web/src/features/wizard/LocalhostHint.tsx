@@ -3,7 +3,7 @@ import { useI18n } from "../../i18n";
 import { Callout } from "../../components/Callout";
 import { hostConfigured } from "./useOnboarding";
 
-/** Warnt, solange der Server unter "localhost" läuft: ACME-, EAB- und Agent-URLs wären für Clients unbrauchbar. */
+/** Warns as long as the server runs under "localhost": ACME, EAB and agent URLs would be useless for clients. */
 export function LocalhostHint() {
   const { t } = useI18n();
   const { sys, navigate } = useApp();

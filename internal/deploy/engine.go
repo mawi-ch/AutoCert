@@ -14,7 +14,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// CertBundle übergibt das vollständige Zertifikatspaket im Arbeitsspeicher an einen Konnektor.
+// CertBundle passes the complete certificate package in memory to a connector.
 type CertBundle struct {
 	CertID           string `json:"cert_id"`
 	CertName         string `json:"cert_name"`
@@ -32,12 +32,12 @@ type DeployResult struct {
 	ObjectName string    `json:"object_name"`
 	Message    string    `json:"message"`
 	DeployedAt time.Time `json:"deployed_at"`
-	// MessageKey/MessageArgs: übersetzbare Meldung (msg.deploy.…); Text liefert sie in der gewünschten Sprache.
+	// MessageKey/MessageArgs: translatable message (msg.deploy.…); Text returns it in the requested language.
 	MessageKey  string `json:"-"`
 	MessageArgs []any  `json:"-"`
 }
 
-// Text liefert die Erfolgsmeldung in der Sprache lang (ohne Schlüssel: Message unverändert).
+// Text returns the success message in the language lang (without a key: Message unchanged).
 func (r *DeployResult) Text(lang i18n.Lang) string {
 	if r == nil {
 		return ""
@@ -48,22 +48,22 @@ func (r *DeployResult) Text(lang i18n.Lang) string {
 	return r.Message
 }
 
-// TargetConnector definiert das einheitliche Interface für alle Push-Konnektoren
-// (identisch ausführbar auf dem zentralen Server UND auf dem Kunden-Site-Relay-Agenten!).
+// TargetConnector defines the common interface for all push connectors
+// (runs identically on the central server AND on the customer's site relay agent!).
 type TargetConnector interface {
 	Type() string
 	ValidateConfig(cfg json.RawMessage) error
 	Deploy(ctx context.Context, bundle CertBundle, cfg json.RawMessage, creds json.RawMessage) (*DeployResult, error)
 }
 
-// Engine koordiniert Direct-Push, Agent-Local-Pull und Site-Relay-Deployments.
+// Engine coordinates direct push, agent local pull and site relay deployments.
 type Engine struct {
 	mu         sync.RWMutex
 	connectors map[string]TargetConnector
 	repo       *store.Repository
 	vault      *acrypto.EnvelopeVault
 	audit      *audit.Logger
-	// Fallback liefert Connectoren, die nicht fest registriert sind (aktivierte Module, module:<id>).
+	// Fallback returns connectors that are not registered statically (activated modules, module:<id>).
 	Fallback func(connectorType string) (TargetConnector, bool)
 }
 
@@ -92,7 +92,7 @@ func (e *Engine) GetConnector(connectorType string) (TargetConnector, bool) {
 	return c, ok
 }
 
-// DeployToTarget rollt das zugewiesene Zertifikat auf ein Zielsystem aus (Direct, Agent-Local oder Site-Relay).
+// DeployToTarget deploys the assigned certificate to a target system (direct, agent local or site relay).
 func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, targetID string) (*DeployResult, error) {
 	target, err := e.repo.GetTarget(scope, targetID)
 	if err != nil {
@@ -141,7 +141,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		PrivateKeyPEM:    string(privPEM),
 	}
 
-	// Modus 1: Lokaler Agent (Windows DC, Exchange, NPS, RDS, IIS) ODER Site-Relay in einem anderen Netz (Segment, Filiale, auch ohne VPN)
+	// Mode 1: local agent (Windows DC, Exchange, NPS, RDS, IIS) OR site relay in another network (segment, branch, also without VPN)
 	if target.ExecutionMode == "agent_local" || target.ExecutionMode == "site_relay" {
 		if target.AgentID == "" {
 			return nil, i18n.New("msg.deploy.agent_required")

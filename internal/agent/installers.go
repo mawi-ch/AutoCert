@@ -17,9 +17,9 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/deploy/winps"
 )
 
-// LocalInstaller führt privilegierte Zertifikatsinstallationen LOKAL auf Windows- und Linux-Servern aus
-// (Domain Controller LDAPS/KDC, Microsoft Exchange, Windows NPS RADIUS, Microsoft RDS/Terminalserver, IIS & Linux),
-// sodass auf dem zentralen AutoCert-Server KEINE Domain-Admin-Zugangsdaten gespeichert werden müssen!
+// LocalInstaller performs privileged certificate installations LOCALLY on Windows and Linux servers
+// (domain controller LDAPS/KDC, Microsoft Exchange, Windows NPS RADIUS, Microsoft RDS/terminal server, IIS & Linux),
+// so NO domain admin credentials have to be stored on the central AutoCert server.
 type LocalInstaller struct {
 	WorkDir string
 }
@@ -50,7 +50,7 @@ func (li *LocalInstaller) Install(ctx context.Context, connectorType string, bun
 	}
 }
 
-// 1. Windows Domain Controller (LDAPS Port 636 & KDC Kerberos inkl. sofortigem RootDSE Reload ohne Reboot!)
+// 1. Windows domain controller (LDAPS port 636 & KDC Kerberos including an immediate RootDSE reload without reboot)
 func (li *LocalInstaller) installWindowsDomainController(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
 		EnableNTDSStore bool `json:"enable_ntds_store"`
@@ -243,8 +243,8 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 	}, nil
 }
 
-// buildWinCertImportPrelude importiert Zertifikat und Schlüssel im Speicher (ohne Klartext-Schlüsseldatei)
-// nach LocalMachine\My; danach steht das Zertifikat in $importedCert.
+// buildWinCertImportPrelude imports certificate and key in memory (without a plain-text key file)
+// into LocalMachine\My; afterwards the certificate is in $importedCert.
 func buildWinCertImportPrelude(bundle deploy.CertBundle) (string, error) {
 	pfx, pw, err := winps.PFX(bundle.CertPEM, bundle.ChainPEM, bundle.PrivateKeyPEM)
 	if err != nil {

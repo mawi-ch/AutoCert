@@ -1,4 +1,4 @@
-# Einheitliche Zeilenenden im Repository und Arbeitsverzeichnis (LF), unabhängig vom Betriebssystem.
+# Uniform line endings in the repository and working tree (LF), regardless of the operating system.
 * text=auto eol=lf
 *.ps1 text eol=crlf
 *.bat text eol=crlf

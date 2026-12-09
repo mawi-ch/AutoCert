@@ -7,7 +7,7 @@ import { nextLang, useI18n } from "../../i18n";
 const inputClass =
   "w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500";
 
-/** Anmeldeseite (Benutzername, Passwort, optional TOTP). Nach Erfolg übernimmt `useAppState` das Token und lädt die Daten. */
+/** Sign-in page (user name, password, optionally TOTP). After success `useAppState` takes over the token and loads the data. */
 export function LoginView() {
   const { t, lang, setLang } = useI18n();
   const { busy, setBusy, loginError, setLoginError, setToken, pushToast, toasts } = useApp();
@@ -28,7 +28,7 @@ export function LoginView() {
     apiRequest<{ ad_enabled: boolean; ad_domain_suffix: string; entra_enabled: boolean }>("/api/v1/auth/sso/providers")
       .then(setSso)
       .catch(() => setSso(null));
-    // Rückkehr von Microsoft: #/sso/<einmal-code> gegen das Sitzungs-Token tauschen (das Token steht nie in der URL).
+    // Return from Microsoft: exchange #/sso/<one-time code> for the session token (the token is never in the URL).
     const m = window.location.hash.match(/^#\/sso\/([^/]+)$/);
     if (!m) return;
     history.replaceState(null, "", "#/");

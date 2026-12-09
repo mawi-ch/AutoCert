@@ -31,7 +31,7 @@ export default function VaultAndCrlView(props: Props) {
     setShowImport,
   } = state;
   const { subTab, navigate, targets } = useApp();
-  // Detailansicht folgt der Adresse #/vault/<id>: Direktlinks und Zurück-Taste funktionieren.
+  // The detail view follows the address #/vault/<id>: direct links and the back button work.
   useEffect(() => {
     if (!props.certs.some((c) => c.id === subTab)) {
       setSelectedCert(null);
@@ -49,7 +49,7 @@ export default function VaultAndCrlView(props: Props) {
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Setter sind stabil, pushToast nicht zwingend
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setters are stable, pushToast is not necessarily
   }, [subTab, props.certs]);
   const closeDetail = () => navigate("vault");
   const [revokeReason, setRevokeReason] = useState(1);

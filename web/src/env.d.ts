@@ -1,4 +1,4 @@
 /// <reference types="vite/client" />
 
-/** Version aus package.json (per vite `define`). */
+/** Version from package.json (via vite `define`). */
 declare const __APP_VERSION__: string;

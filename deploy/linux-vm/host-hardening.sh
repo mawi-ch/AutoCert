@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# AutoCert – Gehärtetes Linux-VM Basis-Setup (Debian 12 / Ubuntu 24.04 Minimal)
-# Richtet automatische OS-Sicherheitsupdates und strikte 3-Zonen-Firewallregeln ein
+# AutoCert – hardened Linux VM base setup (Debian 12 / Ubuntu 24.04 minimal)
+# Sets up automatic OS security updates and strict 3-zone firewall rules
 # ==============================================================================
 set -euo pipefail
 
@@ -24,14 +24,14 @@ ufw --force reset
 ufw default deny incoming
 ufw default allow outgoing
 
-# SSH & Admin-Web-UI (8443) NUR aus dem freigegebenen Admin-/Jump-Host-Netz!
+# SSH & admin web UI (8443) ONLY from the approved admin/jump host network!
 ufw allow from "${ADMIN_MGMT_CIDR}" to any port 22 proto tcp comment 'SSH Admin Mgmt'
 ufw allow from "${ADMIN_MGMT_CIDR}" to any port 8443 proto tcp comment 'AutoCert Admin UI & CLI'
 
-# Interner ACME & Agent/Site-Relay Port (8444) aus Server-/Agenten-Netz
+# Internal ACME & agent/site relay port (8444) from the server/agent network
 ufw allow from "${SERVER_LAN_CIDR}" to any port 8444 proto tcp comment 'AutoCert Internal ACME & Agent mTLS'
 
-# RFC-5280 CRL & OCSP (8080 HTTP Read-Only) für interne Clients zur Sperrlistenprüfung
+# RFC 5280 CRL & OCSP (8080 HTTP read-only) for internal clients checking revocation
 ufw allow to any port 8080 proto tcp comment 'AutoCert Read-Only CRL & OCSP'
 
 ufw --force enable

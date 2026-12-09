@@ -17,7 +17,7 @@ import {
 } from "../api";
 import { TAB_KEYS, type TabKey, type ToastMsg } from "./types";
 
-// Seiten, die in andere aufgegangen sind: alte Lesezeichen und Links führen an die neue Stelle.
+// Pages that were merged into others: old bookmarks and links lead to the new place.
 const MOVED: Record<string, { tab: TabKey; sub: string }> = {
   ad_enroll: { tab: "client_access", sub: "ad" },
   sso: { tab: "users", sub: "sso" },
@@ -25,7 +25,7 @@ const MOVED: Record<string, { tab: TabKey; sub: string }> = {
   "targets/scanner": { tab: "monitoring", sub: "probe" },
 };
 
-/** Liest `#/<tab>/<untertab…>`; andere Anker (z. B. der Skip-Link `#main`) ändern die Route nicht (null). */
+/** Reads `#/<tab>/<subtab…>`; other anchors (e.g. the skip link `#main`) do not change the route (null). */
 function parseHash(): { tab: TabKey; sub: string } | null {
   const [prefix, tab, ...rest] = window.location.hash.split("/");
   const sub = rest.join("/");
@@ -40,7 +40,7 @@ export function useAppState() {
   const [token, setToken] = useState<string>(() => sessionStorage.getItem("autocert_token") || "");
   const [me, setMe] = useState<UserMe | null>(null);
   const [sys, setSys] = useState<SystemInfo | null>(null);
-  // Rollen für die Darstellung (Buttons ausblenden) an alle Views weitergeben; durchgesetzt wird im Backend.
+  // Pass roles for display (hiding buttons) to all views; enforcement happens in the backend.
   useEffect(() => {
     setSessionRoles(me);
   }, [me]);
@@ -53,7 +53,7 @@ export function useAppState() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  /** Wechselt Seite und Untertab über die URL, damit Zurück-Taste und Links funktionieren. */
+  /** Switches page and subtab via the URL so the back button and links work. */
   const navigate = useCallback((tab: TabKey, sub = "") => {
     window.location.hash = `#/${tab}${sub ? `/${sub}` : ""}`;
     setRoute({ tab, sub });
@@ -123,7 +123,7 @@ export function useAppState() {
       try {
         const meResp = await apiRequest<UserMe>("/api/v1/auth/me", { token: tok });
         if (meResp.restriction) {
-          // Eingeschränkte Sitzung (Passwortwechsel/MFA-Einrichtung erzwungen): nur das Konto-Menü laden.
+          // Restricted session (password change/MFA setup enforced): only load the account menu.
           setMe(meResp);
           navigate("account");
           return;

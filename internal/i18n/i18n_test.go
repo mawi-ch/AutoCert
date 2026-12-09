@@ -57,7 +57,7 @@ func TestSupportedStartsWithDefault(t *testing.T) {
 	}
 }
 
-// Jeder im Quelltext verwendete Schlüssel "msg.…" muss im Katalog stehen.
+// Every key "msg.…" used in the source code must be in the catalog.
 func TestAllReferencedKeysExist(t *testing.T) {
 	re := regexp.MustCompile(`"(msg\.[a-z0-9_]+(?:\.[a-z0-9_]+)+)"`)
 	root := filepath.Join("..", "..")
@@ -87,7 +87,7 @@ func TestParseAcceptLanguage(t *testing.T) {
 		"en":                      EN,
 		"en-US,en;q=0.9,de;q=0.8": EN,
 		"de-CH,de;q=0.9":          DE,
-		"fr-FR,fr;q=0.9,en;q=0.5": EN, // erste unterstützte Sprache
+		"fr-FR,fr;q=0.9,en;q=0.5": EN, // first supported language
 		"fr":                      DE,
 		"EN_gb":                   EN,
 	}
@@ -117,7 +117,7 @@ func TestTranslateAndErrors(t *testing.T) {
 		t.Error("errors.Is muss über Wrapper funktionieren")
 	}
 
-	// Verschachtelung: Ursache wird mitübersetzt
+	// nesting: the cause is translated as well
 	inner := New("msg.store.user_not_found")
 	outer := Wrap("msg.api.subca_not_found", inner)
 	if got := outer.Localize(EN); got != "Issuing sub-CA not found: User not found" {

@@ -19,7 +19,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// --- Dauerhafte Live-TLS-Endpunkt-Überwachung & Incidents ---
+// --- Continuous live TLS endpoint monitoring & incidents ---
 
 func (p *Platform) handleListEndpoints(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	writeJSON(w, http.StatusOK, p.Repo.ListEndpoints(scope))
@@ -155,14 +155,14 @@ func (p *Platform) handleResolveIncident(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, http.StatusOK, inc)
 }
 
-// --- Alarmkanäle (Microsoft Teams, PSA-Webhook, SMTP / M365) ---
+// --- Alert channels (Microsoft Teams, PSA webhook, SMTP / M365) ---
 
 func (p *Platform) handleGetAlertConfig(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	cfg := p.Repo.GetAlertConfig(scope, scope.TenantID)
 	if cfg == nil {
 		cfg = &store.AlertChannelConfig{TenantID: scope.TenantID, SMTPTo: []string{}}
 	}
-	// Secrets aus Sicherheitsgründen maskieren
+	// Mask secrets for security reasons
 	masked := *cfg
 	masked.TeamsWebhookURL = maskWebhookURL(masked.TeamsWebhookURL)
 	masked.TicketHookURL = maskWebhookURL(masked.TicketHookURL)
@@ -235,7 +235,7 @@ func (p *Platform) handleSaveAlertConfig(w http.ResponseWriter, r *http.Request,
 
 func (p *Platform) handleSendTestAlert(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
-		Channel string `json:"channel"` // leer = alle Kanäle über einen Test-Incident
+		Channel string `json:"channel"` // empty = all channels via a test incident
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&req)
 	if req.Channel != "" {
@@ -273,7 +273,7 @@ func (p *Platform) handleSendTestAlert(w http.ResponseWriter, r *http.Request, c
 
 const secretMask = "••••••••"
 
-// maskWebhookURL verbirgt Pfad und Query einer Webhook-URL (enthalten meist das Zugriffstoken); nur Schema und Host bleiben sichtbar.
+// maskWebhookURL hides path and query of a webhook URL (they usually contain the access token); only scheme and host remain visible.
 func maskWebhookURL(raw string) string {
 	if raw == "" {
 		return ""
@@ -285,7 +285,7 @@ func maskWebhookURL(raw string) string {
 	return u.Scheme + "://" + u.Host + "/" + secretMask
 }
 
-// keepIfMasked liefert den gespeicherten Wert zurück, wenn der Client die maskierte Darstellung unverändert zurückschickt.
+// keepIfMasked returns the stored value when the client sends back the masked representation unchanged.
 func keepIfMasked(submitted, stored string) string {
 	if stored != "" && submitted == maskWebhookURL(stored) {
 		return stored

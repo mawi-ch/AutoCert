@@ -1,8 +1,8 @@
-// Package docs bettet die Projektdokumentation (docs/<sprache>/*.md) ins Binary ein, damit die
-// Web-UI Handbuch und Changelog ohne zusätzliche Dateien ausliefern kann.
+// Package docs embeds the project documentation (docs/<language>/*.md) into the binary so the
+// web UI can serve the manual and changelog without extra files.
 //
-// Layout: pro Sprache ein Ordner mit identischen Dateinamen, z. B. docs/de/02-installation-and-hardening.md
-// und docs/en/02-installation-and-hardening.md. Das Changelog liegt als changelog.md im jeweiligen Ordner.
+// Layout: one folder per language with identical file names, e.g. docs/de/02-installation-and-hardening.md
+// and docs/en/02-installation-and-hardening.md. The changelog is changelog.md in each folder.
 package docs
 
 import (
@@ -13,15 +13,15 @@ import (
 	"strings"
 )
 
-// Eine neue Sprache: Ordner docs/<sprache>/ mit denselben Dateinamen anlegen und hier ergänzen.
+// A new language: create docs/<language>/ with the same file names and add it here.
 //
 //go:embed de/*.md en/*.md
 var embeddedFS embed.FS
 
-// DefaultLang ist die Fallback-Sprache für fehlende Übersetzungen.
+// DefaultLang is the fallback language for missing translations.
 const DefaultLang = "de"
 
-// Supported listet die verfügbaren Dokumentationssprachen (die eingebetteten Ordner, Standardsprache zuerst).
+// Supported lists the available documentation languages (the embedded folders, default language first).
 var Supported = embeddedLangs()
 
 func embeddedLangs() []string {
@@ -43,7 +43,7 @@ type DocEntry struct {
 
 const changelogFile = "changelog.md"
 
-// Kapitel, die nicht Teil des nummerierten Handbuchs sind (Entscheidungsprotokoll & Architekturplan).
+// Chapters that are not part of the numbered manual (decision log & architecture plan).
 var excludedFromManual = map[string]bool{
 	changelogFile:               true,
 	"00-design-interview.md":    true,
@@ -52,7 +52,7 @@ var excludedFromManual = map[string]bool{
 
 var leadingNumPrefix = regexp.MustCompile(`^(?:\d{1,2}\s*[–\-.:]\s*)`)
 
-// NormalizeLang reduziert beliebige Eingaben (z. B. "en-US", "EN") auf eine unterstützte Sprache.
+// NormalizeLang reduces any input (e.g. "en-US", "EN") to a supported language.
 func NormalizeLang(lang string) string {
 	lang = strings.ToLower(strings.TrimSpace(lang))
 	for _, s := range Supported {
@@ -63,13 +63,13 @@ func NormalizeLang(lang string) string {
 	return DefaultLang
 }
 
-// LoadAll liefert Changelog und Handbuch in der Standardsprache (Rückwärtskompatibilität).
+// LoadAll returns the changelog and manual in the default language (backward compatibility).
 func LoadAll() (changelog string, chapters []DocEntry) {
 	return LoadAllForLang(DefaultLang)
 }
 
-// LoadAllForLang liefert Changelog und fortlaufend nummerierte Handbuchkapitel (1..N) in der gewünschten Sprache.
-// Fehlt eine Datei in der Zielsprache, wird auf die Standardsprache zurückgefallen.
+// LoadAllForLang returns the changelog and consecutively numbered manual chapters (1..N) in the requested language.
+// If a file is missing in the target language, it falls back to the default language.
 func LoadAllForLang(lang string) (changelog string, chapters []DocEntry) {
 	lang = NormalizeLang(lang)
 	read := func(name string) ([]byte, bool) {
@@ -85,7 +85,7 @@ func LoadAllForLang(lang string) (changelog string, chapters []DocEntry) {
 		changelog = string(raw)
 	}
 
-	// Die Dateiliste kommt immer aus der Standardsprache, damit Reihenfolge und IDs in allen Sprachen identisch sind.
+	// The file list always comes from the default language so order and IDs are identical in all languages.
 	entries, err := embeddedFS.ReadDir(DefaultLang)
 	if err != nil {
 		return changelog, nil

@@ -47,8 +47,8 @@ func (r *Repository) GetCABySlugUnauthenticated(caSlug string) (*CertificateAuth
 	return nil, i18n.New("msg.store.ca_not_found")
 }
 
-// NextCRLNumber erhöht die persistierte CRL-Nummer der CA und liefert die neue Nummer
-// (RFC 5280 §5.2.3: streng monoton steigend, ein Wert pro ausgestellter CRL).
+// NextCRLNumber increments the persisted CRL number of the CA and returns the new number
+// (RFC 5280 §5.2.3: strictly monotonically increasing, one value per issued CRL).
 func (r *Repository) NextCRLNumber(caID string) (int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -98,7 +98,7 @@ func (r *Repository) SaveCertificate(scope AccessScope, cert *Certificate) error
 	return r.persistLocked()
 }
 
-// UpdateCertificateMetadata ändert nur Verantwortliche und Notiz – unter Lock, damit parallele Erneuerungen nicht überschrieben werden.
+// UpdateCertificateMetadata only changes owners and note – under the lock so parallel renewals are not overwritten.
 func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner, notes string) (*Certificate, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

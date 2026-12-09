@@ -1,5 +1,5 @@
-// Package sshutil validiert Eingaben, die an ssh/scp übergeben oder in Remote-Skripte eingebettet werden
-// (Schutz vor Argument- und Kommando-Injection durch manipulierte Zielkonfigurationen).
+// Package sshutil validates input that is passed to ssh/scp or embedded in remote scripts
+// (protection against argument and command injection through manipulated target configurations).
 package sshutil
 
 import (
@@ -14,7 +14,7 @@ var (
 	pathRe = regexp.MustCompile(`^[A-Za-z0-9_./@:+,\-]{1,512}$`)
 )
 
-// ValidateTarget prüft Benutzer, Host und Port eines SSH-Ziels.
+// ValidateTarget checks user, host and port of an SSH target.
 func ValidateTarget(user, host string, port int) error {
 	if !userRe.MatchString(user) {
 		return errors.New("ungültiger SSH-Benutzername")
@@ -28,7 +28,7 @@ func ValidateTarget(user, host string, port int) error {
 	return nil
 }
 
-// ValidatePath erlaubt nur einfache Pfadzeichen (keine Shell-Metazeichen, Leerzeichen oder führendes '-').
+// ValidatePath only allows simple path characters (no shell metacharacters, spaces or a leading '-').
 func ValidatePath(p string) error {
 	if !pathRe.MatchString(p) || p[0] == '-' {
 		return errors.New("ungültiger Remote-Pfad")

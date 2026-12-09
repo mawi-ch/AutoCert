@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// Jede deutsche Datei braucht eine englische Entsprechung mit identischem Namen (und umgekehrt),
-// sonst fällt die Doku in einer Sprache unbemerkt zurück bzw. auseinander.
+// Every German file needs an English counterpart with the same name (and vice versa),
+// otherwise the docs silently fall back or drift apart in one language.
 func TestEveryLanguageHasTheSameFiles(t *testing.T) {
 	names := map[string]map[string]bool{}
 	for _, lang := range Supported {

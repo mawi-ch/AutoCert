@@ -21,7 +21,7 @@ export function OrderCertificateTab() {
   const [ordKeyAlg, setOrdKeyAlg] = useState("ECDSA-P256");
   const [jobId, setJobId] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
-  // Die Bestellung läuft im Hintergrund; der Verlauf wird live gezeigt, auch ein Neuladen bricht sie nicht ab.
+  // The order runs in the background; the history is shown live, and even a reload does not abort it.
   const job = useAcmeJob(jobId, (j: AcmeJob) => {
     setHistoryKey((k) => k + 1);
     if (j.status === "ok") {

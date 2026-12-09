@@ -22,7 +22,7 @@ func TestRateLimiterBurstThenBlockAndPerClientIsolation(t *testing.T) {
 	if !l.Allow("b", 1) {
 		t.Fatal("anderer Client darf vom Limit eines Clients nicht betroffen sein")
 	}
-	// Mit höherem Multiplikator (CRL/OCSP hinter NAT) ist deutlich mehr erlaubt
+	// With a higher multiplier (CRL/OCSP behind NAT) considerably more is allowed
 	big := 0
 	for i := 0; i < 200; i++ {
 		if l.Allow("crl", 4) {
@@ -37,7 +37,7 @@ func TestRateLimiterBurstThenBlockAndPerClientIsolation(t *testing.T) {
 	if !l.Allow("a", 1) {
 		t.Fatal("nach kurzer Wartezeit muss wieder ein Token verfügbar sein")
 	}
-	// Laufzeitänderung
+	// change at runtime
 	l.SetRate(1)
 	if burstFor(l.rps) != 20 {
 		t.Fatalf("Mindest-Burst 20 erwartet, ist %v", burstFor(l.rps))
@@ -66,7 +66,7 @@ func TestRateLimitMiddlewareReturns429WithRetryAfterAndIPv6Prefix(t *testing.T) 
 		t.Errorf("ACME: erwartet rateLimited-Problem, erhalten %d %s", acme.Code, acme.Body.String())
 	}
 
-	// Zwei Adressen im selben /64 teilen sich ein Kontingent (Angreifer rotiert sonst innerhalb seines Präfixes)
+	// Two addresses in the same /64 share one quota (otherwise an attacker rotates within their prefix)
 	a := httptest.NewRequest("GET", "/", nil)
 	a.RemoteAddr = "[2001:db8:1:2::1]:1000"
 	b := httptest.NewRequest("GET", "/", nil)

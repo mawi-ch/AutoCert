@@ -14,7 +14,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
-// Eine Order mit mehreren Namen legt mehrere TXT an; jeder muss mit seiner eigenen ID gelöscht werden.
+// An order with several names creates several TXT records; each must be deleted with its own ID.
 func TestRecordIDsPerRecord(t *testing.T) {
 	var r recordIDs
 	r.put("_acme-challenge.a.example.ch", "v1", "id-a")
@@ -24,7 +24,7 @@ func TestRecordIDsPerRecord(t *testing.T) {
 		{"_acme-challenge.a.example.ch", "v1", "id-a"},
 		{"_acme-challenge.example.ch", "v3", "id-wild"},
 		{"_acme-challenge.example.ch", "v2", "id-apex"},
-		{"_acme-challenge.example.ch", "v2", ""}, // schon gelöscht
+		{"_acme-challenge.example.ch", "v2", ""}, // already deleted
 	} {
 		if got := r.take(c.fqdn, c.val); got != c.want {
 			t.Errorf("take(%s, %s) = %q, erwartet %q", c.fqdn, c.val, got, c.want)
@@ -79,8 +79,8 @@ func TestModuleSolverCleansUpEveryRecord(t *testing.T) {
 	}
 }
 
-// RRset-APIs (z. B. deSEC) ersetzen alle Werte eines Namens: rec.values muss beim Anlegen alle aktiven
-// Werte enthalten und beim Aufräumen die übrigen, zuletzt eine leere Liste.
+// RRset APIs (e.g. deSEC) replace all values of a name: rec.values must contain all active values
+// when creating and the remaining ones when cleaning up, finally an empty list.
 func TestModuleSolverRRsetValues(t *testing.T) {
 	var bodies []string
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

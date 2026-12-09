@@ -1,6 +1,6 @@
-// Package winps erzeugt die PowerShell-Bausteine, mit denen Agent (lokal) und WinRM-Connector (entfernt)
-// ein Zertifikat in Windows importieren und an IIS bzw. RDS binden – beide nutzen dieselben Skripte.
-// Alle Skripte laufen auch unter Windows PowerShell 5.1 (.NET Framework), nicht nur unter pwsh.
+// Package winps creates the PowerShell building blocks with which the agent (local) and the WinRM connector (remote)
+// import a certificate into Windows and bind it to IIS or RDS – both use the same scripts.
+// All scripts also run under Windows PowerShell 5.1 (.NET Framework), not only under pwsh.
 package winps
 
 import (
@@ -15,8 +15,8 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-// Quote liefert s als PowerShell-String in einfachen Anführungszeichen (keine Variablen-Auflösung).
-// Steuerzeichen werden entfernt, damit ein Wert keine neue Befehlszeile beginnen kann.
+// Quote returns s as a PowerShell string in single quotes (no variable expansion).
+// Control characters are removed so a value cannot start a new command line.
 func Quote(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {
@@ -24,14 +24,14 @@ func Quote(s string) string {
 		}
 		return r
 	}, s)
-	// Auch typografische Anführungszeichen beenden in PowerShell einen String.
+	// Typographic quotes also end a string in PowerShell.
 	r := strings.NewReplacer("'", "''", "‘", "''", "’", "''", "‚", "''", "‛", "''")
 	return "'" + r.Replace(s) + "'"
 }
 
-// PFX packt Zertifikat, Kette und Schlüssel mit einem zufälligen Einmalpasswort.
-// 3DES/SHA1 statt AES, weil Windows Server 2016 und älter AES-geschützte PFX nicht importieren;
-// das Passwort schützt die Datei nur auf dem Transportweg und lebt nur für diesen Import.
+// PFX packs certificate, chain and key with a random one-time password.
+// 3DES/SHA1 instead of AES because Windows Server 2016 and older cannot import AES-protected PFX;
+// the password only protects the file in transit and lives only for this import.
 func PFX(certPEM, chainPEM, keyPEM string) (pfx []byte, password string, err error) {
 	leaf, err := pki.ParseCertPEM(certPEM)
 	if err != nil {
@@ -64,9 +64,9 @@ func PFX(certPEM, chainPEM, keyPEM string) (pfx []byte, password string, err err
 	return pfx, password, nil
 }
 
-// ImportScript importiert das PFX aus den Variablen $pfxB64 und $pfxPw: Zertifikat mit Schlüssel nach
-// LocalMachine\My, Zwischenzertifikate nach LocalMachine\CA. Selbstsignierte Wurzeln werden bewusst
-// nicht vertrauenswürdig gemacht. Danach steht das Zertifikat in $importedCert.
+// ImportScript imports the PFX from the variables $pfxB64 and $pfxPw: certificate with key into
+// LocalMachine\My, intermediate certificates into LocalMachine\CA. Self-signed roots are deliberately
+// not made trusted. Afterwards the certificate is in $importedCert.
 const ImportScript = `$ErrorActionPreference = "Stop"
 $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]'MachineKeySet,PersistKeySet'
 $coll = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
@@ -83,7 +83,7 @@ $my.Close(); $ca.Close()
 if (-not $importedCert) { throw "Das Zertifikatspaket enthält keinen privaten Schlüssel." }
 `
 
-// IISBinding bindet $importedCert an eine HTTPS-Bindung (mit SNI, wenn ein Host-Header gesetzt ist).
+// IISBinding binds $importedCert to an HTTPS binding (with SNI if a host header is set).
 func IISBinding(site, hostHeader string, port int) string {
 	if strings.TrimSpace(site) == "" {
 		site = "Default Web Site"
@@ -106,7 +106,7 @@ $binding.AddSslCertificate($importedCert.Thumbprint, "my")
 `, Quote(site), Quote(hostHeader), port, sslFlags)
 }
 
-// RDSRoles setzt $importedCert für die genannten RDS-Rollen; unbekannte Rollen werden ignoriert.
+// RDSRoles sets $importedCert for the given RDS roles; unknown roles are ignored.
 func RDSRoles(roles []string, connectionBroker string) string {
 	if len(roles) == 0 {
 		roles = []string{"RDSessionHost"}

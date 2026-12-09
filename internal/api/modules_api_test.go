@@ -58,7 +58,7 @@ func TestModulesLifecycle(t *testing.T) {
 	if code, body := e.do("super", "POST", "/api/v1/modules/upload", moduleZip(t, testDNSModule, "")); code != 201 || !strings.Contains(body, `"status":"inactive"`) {
 		t.Fatalf("Upload: %d %s", code, body)
 	}
-	// Inaktiv: nicht in den Vorlagen, Provider lässt sich nicht anlegen.
+	// Inactive: not in the templates, a provider cannot be created.
 	if _, body := e.do("pki", "GET", "/api/v1/dns-providers/templates", nil); strings.Contains(body, "module:test.rest-dns") {
 		t.Error("inaktives Modul in den Vorlagen")
 	}
@@ -82,7 +82,7 @@ func TestModulesLifecycle(t *testing.T) {
 		t.Errorf("Entfernen trotz Nutzung: erwartet 409, erhalten %d", code)
 	}
 
-	// Neue, signierte Version: bis zur Freigabe läuft die alte weiter; mit vertrauenswürdigem Schlüssel keine Bestätigung nötig.
+	// New, signed version: the old one keeps running until approval; with a trusted key no confirmation is needed.
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	if code, body := e.do("super", "POST", "/api/v1/modules/keys", map[string]string{"name": "Test AG", "public_key_hex": hex.EncodeToString(pub)}); code != 201 {
 		t.Fatalf("Schlüssel: %d %s", code, body)

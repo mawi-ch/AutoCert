@@ -3,7 +3,7 @@ import { useI18n } from "../i18n";
 import { crlBaseConfigured } from "../features/wizard/useOnboarding";
 import { Callout } from "./Callout";
 
-/** Warnt, solange die Sperrlisten-URL auf localhost zeigt: sie steht fest in jedem neu ausgestellten Zertifikat. */
+/** Warns as long as the revocation list URL points to localhost: it is fixed in every newly issued certificate. */
 export function CrlBaseCallout() {
   const { t } = useI18n();
   const { sys, sysSettings, navigate } = useApp();

@@ -5,16 +5,16 @@ import (
 	"strings"
 )
 
-// agentInstallScripts erzeugt je ein Installationsskript für Windows und Linux. Die Skripte enthalten
-// Client-Zertifikat, Schlüssel und CA-Kette und richten den Agent als Dienst ein; die Programmdatei
-// muss neben dem Skript liegen (der Download braucht eine Sitzung, die der Zielserver nicht hat).
+// agentInstallScripts creates one install script each for Windows and Linux. The scripts contain the
+// client certificate, key and CA chain and set the agent up as a service; the binary
+// must be next to the script (the download needs a session the target server does not have).
 func agentInstallScripts(name, serverURL, agentID, certPEM, keyPEM, chainPEM string) (win, linux string) {
 	pem := func(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\r", "")) }
 	cert, key, chain := pem(certPEM), pem(keyPEM), pem(chainPEM)
 	if chain == "" {
 		chain = cert
 	}
-	// Agent-Name nur als Kommentar; Zeilenumbrüche würden das Skript brechen.
+	// Agent name only as a comment; line breaks would break the script.
 	label := strings.Map(func(r rune) rune {
 		if r < 0x20 {
 			return ' '
@@ -99,8 +99,8 @@ echo "AutoCert Agent läuft als Dienst autocert-agent (journalctl -u autocert-ag
 	return win, linux
 }
 
-// agentComposeFile erzeugt eine docker-compose.yml, die den Linux-Agent in einem schlanken Container startet.
-// Zertifikat, Schlüssel und Kette stehen als Compose-Configs in der Datei; die Programmdatei liegt daneben.
+// agentComposeFile creates a docker-compose.yml that starts the Linux agent in a slim container.
+// Certificate, key and chain are compose configs in the file; the binary is next to it.
 func agentComposeFile(name, serverURL, agentID, certPEM, keyPEM, chainPEM string) string {
 	indent := func(s string) string {
 		s = strings.TrimSpace(strings.ReplaceAll(s, "\r", ""))

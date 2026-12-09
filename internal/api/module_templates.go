@@ -5,7 +5,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
-// Aktivierte Module erscheinen als zusätzliche Vorlagen in den Formularen für DNS-Provider und Zielsysteme.
+// Activated modules appear as additional templates in the forms for DNS providers and target systems.
 
 func moduleDNSTemplates(lang string) []acmeclient.ProviderTemplate {
 	var out []acmeclient.ProviderTemplate
@@ -40,7 +40,7 @@ func moduleFieldSpecs(fields []modules.Field, lang string) []targetFieldSpec {
 func moduleTargetTemplates(lang string) []targetTemplate {
 	var out []targetTemplate
 	for _, m := range modules.Active(modules.KindTarget) {
-		// shortcut: nur Direktmodus – der Agent kennt Module nicht; Site-Relay braucht dort einen Modul-Abgleich.
+		// shortcut: direct mode only – the agent does not know modules; site relay would need module syncing there.
 		out = append(out, targetTemplate{Type: modules.Code(m.ID), Name: m.Name, Category: "module", DefaultMode: "direct",
 			Description: modules.Text(m.Description, lang), ConfigFields: moduleFieldSpecs(m.ConfigFields, lang),
 			CredentialFields: moduleFieldSpecs(m.Fields, lang)})

@@ -24,7 +24,7 @@ func (p *Platform) handleListDNSTemplates(w http.ResponseWriter, r *http.Request
 
 func (p *Platform) handleListDNSProviders(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	list := p.Repo.ListDNSProviders(scope)
-	// Keine geheimen API-Tokens im Klartext über Listen-GET zurückgeben
+	// Do not return secret API tokens in plain text via list GET
 	sanitized := make([]map[string]any, 0, len(list))
 	for _, item := range list {
 		encMode := "v=1 (AES-256-GCM)"
@@ -70,7 +70,7 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Vorab-Validierung aller Pflichtfelder des gewählten DNS-01-Treibers!
+	// Validate all required fields of the selected DNS-01 driver up front!
 	if _, err := acmeclient.NewSolver(req.ProviderCode, req.Credentials); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
@@ -131,7 +131,7 @@ func (p *Platform) handleDeleteDNSProvider(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
-// handleUpdateDNSProvider ändert Name, Challenge-Zone und Propagationszeit; Zugangsdaten bleiben unverändert.
+// handleUpdateDNSProvider changes name, challenge zone and propagation time; credentials stay unchanged.
 func (p *Platform) handleUpdateDNSProvider(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
 		Name                      string `json:"name"`
@@ -172,7 +172,7 @@ func (p *Platform) handleUpdateDNSProvider(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]any{"id": dp.ID, "name": dp.Name, "challenge_alias_domain": dp.ChallengeAliasDomain, "propagation_timeout_seconds": dp.PropagationTimeoutSeconds})
 }
 
-// handleTestDNSProvider startet einen DNS-01-Test ohne CA (Test-TXT setzen, Propagation prüfen, löschen) als Job.
+// handleTestDNSProvider starts a DNS-01 test without a CA (set a test TXT, check propagation, delete) as a job.
 func (p *Platform) handleTestDNSProvider(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
 		Domain string `json:"domain"`
@@ -369,7 +369,7 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Im Hintergrund: die Bestellung dauert (Propagation, Validierung) und darf nicht am Browser-Tab hängen.
+	// In the background: the order takes time (propagation, validation) and must not depend on the browser tab.
 	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
 	job := p.jobs.start(tenantID, "order", req.CommonName, func(ctx context.Context) (string, error) {
 		cert, err := p.ACMEClient.RequestOrRenewPublicCert(ctx, scope, tenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp)

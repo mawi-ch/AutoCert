@@ -14,7 +14,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Backup-Download -> Restore in ein leeres Verzeichnis -> der Server-Startpfad lädt Mandant, Audit-Kette und Master-Key.
+// Backup download -> restore into an empty directory -> the server start path loads tenant, audit chain and master key.
 func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	kek := bytes.Repeat([]byte{7}, 32)

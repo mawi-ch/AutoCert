@@ -1,9 +1,9 @@
-// Package i18n liefert serverseitig übersetzte Meldungen (Deutsch/Englisch) für API-Antworten.
+// Package i18n provides server-side translated messages for API responses.
 //
-// Meldungen werden über stabile Schlüssel (msg.<bereich>.<name>) referenziert; die Texte stehen in
-// messages_de.go (Referenzsprache) und messages_en.go. Lokalisierbare Fehler tragen ihren Schlüssel
-// durch alle Schichten (Error) und werden erst an der API-Grenze in die Sprache des Aufrufers
-// (Header Accept-Language) übersetzt. Logs und Audit-Einträge bleiben Deutsch.
+// Messages are referenced by stable keys (msg.<area>.<name>); the texts live in
+// messages_de.go (reference language) and messages_<code>.go per further language. Localizable errors carry
+// their key through all layers (Error) and are only translated into the caller's language
+// (Accept-Language header) at the API boundary. Logs and audit entries stay German.
 package i18n
 
 import (
@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// Lang ist ein unterstützter Sprachcode.
+// Lang is a supported language code.
 type Lang string
 
 const (
@@ -23,10 +23,10 @@ const (
 	Default      = DE
 )
 
-// catalogs enthält alle Sprachen; eine neue Sprache braucht eine Datei messages_<code>.go und einen Eintrag hier.
+// catalogs contains all languages; a new language needs a file messages_<code>.go and an entry here.
 var catalogs = map[Lang]map[string]string{DE: de, EN: en}
 
-// Supported listet die unterstützten Sprachen (Standardsprache zuerst, dann alphabetisch).
+// Supported lists the supported languages (default language first, then alphabetical).
 func Supported() []Lang {
 	out := []Lang{Default}
 	for l := range catalogs {
@@ -38,8 +38,8 @@ func Supported() []Lang {
 	return out
 }
 
-// Parse ermittelt aus einem Accept-Language-Header die bevorzugte unterstützte Sprache
-// (erste passende Angabe; q-Werte werden nicht gewichtet, Browser sortieren bereits nach Präferenz).
+// Parse determines the preferred supported language from an Accept-Language header
+// (first matching entry; q values are not weighted, browsers already sort by preference).
 func Parse(header string) Lang {
 	for _, part := range strings.Split(header, ",") {
 		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))
@@ -52,7 +52,7 @@ func Parse(header string) Lang {
 	return Default
 }
 
-// FromRequest liefert die Sprache des Aufrufers.
+// FromRequest returns the caller's language.
 func FromRequest(r *http.Request) Lang {
 	if r == nil {
 		return Default
@@ -69,8 +69,8 @@ func lookup(lang Lang, key string) (string, bool) {
 	return "", false
 }
 
-// T übersetzt einen Schlüssel und setzt die Argumente ein (fmt-Verben). Argumente vom Typ error werden
-// ihrerseits in die Zielsprache übersetzt. Unbekannte Schlüssel fallen auf Deutsch, dann auf den Schlüssel zurück.
+// T translates a key and inserts the arguments (fmt verbs). Arguments of type error are
+// translated into the target language as well. Unknown keys fall back to the default language, then to the key.
 func T(lang Lang, key string, args ...any) string {
 	msg, ok := lookup(lang, key)
 	if !ok {
@@ -92,18 +92,18 @@ func T(lang Lang, key string, args ...any) string {
 	return fmt.Sprintf(msg, conv...)
 }
 
-// Error ist ein lokalisierbarer Fehler. Error() liefert die deutsche Meldung (für Logs), Localize die Zielsprache.
+// Error is a localizable error. Error() returns the default-language message (for logs), Localize the target language.
 type Error struct {
 	Key   string
 	Args  []any
 	cause error
 }
 
-// New erzeugt einen lokalisierbaren Fehler.
+// New creates a localizable error.
 func New(key string, args ...any) *Error { return &Error{Key: key, Args: args} }
 
-// Wrap erzeugt einen lokalisierbaren Fehler, der eine Ursache umschliesst. Die Ursache ist das letzte Argument
-// (der Meldungstext enthält dafür ein %s) und bleibt über errors.Unwrap erreichbar.
+// Wrap creates a localizable error that wraps a cause. The cause is the last argument
+// (the message text contains a %s for it) and stays reachable via errors.Unwrap.
 func Wrap(key string, cause error, args ...any) *Error {
 	return &Error{Key: key, Args: append(append([]any{}, args...), cause), cause: cause}
 }
@@ -112,8 +112,8 @@ func (e *Error) Error() string             { return T(Default, e.Key, e.Args...)
 func (e *Error) Unwrap() error             { return e.cause }
 func (e *Error) Localize(lang Lang) string { return T(lang, e.Key, e.Args...) }
 
-// Message liefert die Meldung eines beliebigen Fehlers in der Zielsprache. Lokalisierbare Fehler werden
-// übersetzt, alle anderen unverändert ausgegeben (technische Details bleiben im Original).
+// Message returns the message of any error in the target language. Localizable errors are
+// translated, all others are output unchanged (technical details stay in the original).
 func Message(lang Lang, err error) string {
 	if err == nil {
 		return ""
@@ -125,7 +125,7 @@ func Message(lang Lang, err error) string {
 	return err.Error()
 }
 
-// Key liefert den Schlüssel eines lokalisierbaren Fehlers ("" für andere Fehler).
+// Key returns the key of a localizable error ("" for other errors).
 func Key(err error) string {
 	var e *Error
 	if errors.As(err, &e) {

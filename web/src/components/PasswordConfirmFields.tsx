@@ -11,7 +11,7 @@ interface Props {
   className: string;
 }
 
-/** Neues Passwort + Wiederholung. Die Abweichung wird per setCustomValidity gemeldet, damit das Formular nicht absendet. */
+/** New password + repetition. A mismatch is reported via setCustomValidity so the form does not submit. */
 export function PasswordConfirmFields({ value, onChange, placeholder, minLength, className }: Props) {
   const { t } = useI18n();
   const [repeat, setRepeat] = useState("");
@@ -20,7 +20,7 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
   const repeatRef = useRef<HTMLInputElement>(null);
   const mismatch = repeat !== value;
 
-  // Eltern setzen nach Erfolg value="" – dann auch die Wiederholung leeren.
+  // Parents set value="" after success – then clear the repetition as well.
   useEffect(() => {
     if (value === "") {
       setRepeat("");

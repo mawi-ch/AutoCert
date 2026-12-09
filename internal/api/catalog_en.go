@@ -4,11 +4,11 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 )
 
-// catalogEN übersetzt die deutschen Texte der Zielsystem- und DNS-Vorlagen. Schlüssel ist der deutsche Text;
-// fehlt ein Eintrag, bleibt der Text unverändert (Produktnamen, Feldnamen wie "VDOM"). Ein Test prüft, dass
-// jeder deutsch aussehende Text hier steht.
+// catalogEN translates the German texts of the target and DNS templates. The key is the German text;
+// if an entry is missing, the text stays unchanged (product names, field names like "VDOM"). A test checks that
+// every German-looking text is listed here.
 var catalogEN = map[string]string{
-	// --- Zielsysteme ---
+	// --- Targets ---
 	"Importiert Zertifikate per FortiOS API und bindet SSL-VPN, Admin-GUI und Firewall-VIPs unterbrechungsfrei um.": "Imports certificates via the FortiOS API and rebinds SSL VPN, admin GUI and firewall VIPs without interruption.",
 	"Virtuelle Domain der FortiGate; ohne VDOM-Betrieb bleibt es bei „root“.":                                       "Virtual domain of the FortiGate; without VDOMs keep “root”.",
 	"An SSL-VPN Portal binden":                       "Bind to SSL VPN portal",
@@ -167,13 +167,13 @@ var catalogEN = map[string]string{
 	"Mit HMAC-Secret signiert AutoCert jede Anfrage im Header X-AutoCert-Signature (sha256=<HMAC-SHA256 des Bodys als Hex>).":                                                                  "With an HMAC secret, AutoCert signs every request in the X-AutoCert-Signature header (sha256=<HMAC-SHA256 of the body as hex>).",
 }
 
-// templateCatalogs ordnet jeder weiteren Sprache ihren Katalog zu (Deutsch ist die Quelle der Vorlagen).
-// Eine neue Sprache braucht nur einen weiteren Eintrag hier.
+// templateCatalogs maps every additional language to its catalog (German is the source of the templates).
+// A new language only needs another entry here.
 var templateCatalogs = map[string]map[string]string{
 	"en": catalogEN,
 }
 
-// templateTranslator liefert die Übersetzungsfunktion für lang; ok ist false, wenn es keinen Katalog gibt.
+// templateTranslator returns the translation function for lang; ok is false if there is no catalog.
 func templateTranslator(lang string) (tr func(string) string, ok bool) {
 	cat, ok := templateCatalogs[lang]
 	if !ok {
@@ -203,7 +203,7 @@ func localizeFields(fs []targetFieldSpec, tr func(string) string) []targetFieldS
 	return out
 }
 
-// localizeTargetTemplates liefert die Vorlagen in der Sprache der Anfrage (Deutsch ist die Quelle).
+// localizeTargetTemplates returns the templates in the language of the request (German is the source).
 func localizeTargetTemplates(ts []targetTemplate, lang string) []targetTemplate {
 	tr, ok := templateTranslator(lang)
 	if !ok {

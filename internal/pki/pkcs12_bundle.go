@@ -20,8 +20,8 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-// ExportPKCS12 erzeugt ein passwortgeschütztes PKCS#12 (.pfx) Archiv inkl. Zertifikatskette
-// (kompatibel mit Windows Server, IIS, Exchange, NPS, FortiGate und Citrix NetScaler).
+// ExportPKCS12 creates a password-protected PKCS#12 (.pfx) archive including the certificate chain
+// (compatible with Windows Server, IIS, Exchange, NPS, FortiGate and Citrix NetScaler).
 func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, error) {
 	if len(exportPassword) < 6 {
 		return nil, i18n.New("msg.pki.pfx_password_short")
@@ -57,8 +57,8 @@ func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, err
 	return pfxBytes, nil
 }
 
-// ImportCertificate liest entweder ein hochgeladenes .pfx/.p12-Archiv ODER PEM-Daten (Cert + Chain + optionaler Key)
-// ein, prüft die kryptografische Schlüssel-Übereinstimmung und speichert das Zertifikat im Mandanten-Vault.
+// ImportCertificate reads either an uploaded .pfx/.p12 archive OR PEM data (cert + chain + optional key),
+// checks that the keys match cryptographically and stores the certificate in the tenant vault.
 func (e *Engine) ImportCertificate(
 	scope store.AccessScope,
 	tenantID, name string,

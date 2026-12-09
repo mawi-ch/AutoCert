@@ -6,7 +6,7 @@ import { useCan } from "../../lib/permissions";
 
 const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs";
 
-/** Verantwortlich + Notiz eines Zertifikats; bearbeitbar mit issue_cert, sonst nur Anzeige. */
+/** Owner + note of a certificate; editable with issue_cert, otherwise display only. */
 export function CertMetaForm({ cert, onSaved }: { cert: CertItem; onSaved: (c: CertItem) => void }) {
   const { t } = useI18n();
   const can = useCan();

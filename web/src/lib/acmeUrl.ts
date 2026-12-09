@@ -1,6 +1,6 @@
 import type { SystemInfo } from "../api";
 
-/** Basis-URL des ACME-Listeners wie der Server sie selbst ausgibt (Basis-Domain + laufender Port). */
+/** Base URL of the ACME listener as the server itself reports it (base domain + running port). */
 export function acmeBaseUrl(sys: SystemInfo | null): string {
   const addr = sys?.listeners.enroll_acme || ":8444";
   const port = addr.slice(addr.lastIndexOf(":") + 1) || "8444";

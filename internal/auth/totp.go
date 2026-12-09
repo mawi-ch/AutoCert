@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// GenerateTOTPSecret erzeugt ein neues RFC-6238-kompatibles 20-Byte Base32-TOTP-Geheimnis
-// sowie die otpauth://-URI für Authenticator-Apps (Microsoft Authenticator, Bitwarden, Google Authenticator).
+// GenerateTOTPSecret creates a new RFC 6238 compatible 20-byte Base32 TOTP secret
+// and the otpauth:// URI for authenticator apps (Microsoft Authenticator, Bitwarden, Google Authenticator).
 func GenerateTOTPSecret(issuer, accountName string) (secretBase32 string, otpauthURI string, err error) {
 	raw := make([]byte, 20)
 	if _, err := rand.Read(raw); err != nil {
@@ -30,15 +30,15 @@ func GenerateTOTPSecret(issuer, accountName string) (secretBase32 string, otpaut
 	return secret, u, nil
 }
 
-// VerifyTOTP prüft einen 6-stelligen RFC-6238-TOTP-Code mit +/- 1 Zeitfenster Toleranz (30s).
+// VerifyTOTP checks a 6-digit RFC 6238 TOTP code with a tolerance of +/- 1 time window (30s).
 func VerifyTOTP(secretBase32, code string, now time.Time) bool {
 	_, ok := VerifyTOTPStep(secretBase32, code, now)
 	return ok
 }
 
-// VerifyTOTPStep wie VerifyTOTP, liefert zusätzlich den Zeitschritt des akzeptierten Codes. Der Aufrufer speichert ihn
-// und lehnt Codes mit einem Schritt <= dem zuletzt akzeptierten ab (Schutz vor Wiederverwendung/Replay).
-// Der Vergleich erfolgt zeitkonstant.
+// VerifyTOTPStep works like VerifyTOTP and also returns the time step of the accepted code. The caller stores it
+// and rejects codes with a step <= the last accepted one (protection against reuse/replay).
+// The comparison runs in constant time.
 func VerifyTOTPStep(secretBase32, code string, now time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != 6 {
@@ -55,7 +55,7 @@ func VerifyTOTPStep(secretBase32, code string, now time.Time) (int64, bool) {
 
 	step := now.UTC().Unix() / 30
 	matched := int64(-1)
-	for offset := int64(-1); offset <= 1; offset++ { // alle Fenster prüfen, kein vorzeitiger Abbruch
+	for offset := int64(-1); offset <= 1; offset++ { // check all windows, no early exit
 		if subtle.ConstantTimeCompare([]byte(computeHOTP(key, uint64(step+offset))), []byte(code)) == 1 {
 			matched = step + offset
 		}

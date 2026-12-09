@@ -8,8 +8,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// runCAAChecks prüft einmal täglich, ob CAA die Erneuerung öffentlicher Zertifikate verbieten würde, und alarmiert
-// vorher (dns-caa-<id>) statt erst bei der fehlgeschlagenen Erneuerung.
+// runCAAChecks checks once a day whether CAA would forbid the renewal of public certificates and alerts
+// beforehand (dns-caa-<id>) instead of only when the renewal fails.
 func (s *Service) runCAAChecks(ctx context.Context, super store.AccessScope) {
 	if s.acme == nil || !s.repo.IsPublicACMEEnabled() || time.Since(s.lastCAACheck) < 24*time.Hour {
 		return

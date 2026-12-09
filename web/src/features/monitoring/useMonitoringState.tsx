@@ -25,7 +25,7 @@ export function useMonitoringState(props: Props) {
   const [busy, setBusy] = useState(false);
   const [endpoints, setEndpoints] = useState<MonitoredEndpointItem[]>([]);
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
-  // Alarmkanäle
+  // alert channels
   const [teamsUrl, setTeamsUrl] = useState("");
   const [ticketUrl, setTicketUrl] = useState("");
   const [ticketKey, setTicketKey] = useState("");
@@ -82,7 +82,7 @@ export function useMonitoringState(props: Props) {
         if (ssoCfg) setSso(ssoCfg);
       }
     } catch {
-      // Initialer Render
+      // initial render
     }
   }
   useEffect(() => {

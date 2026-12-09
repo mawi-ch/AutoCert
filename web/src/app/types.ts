@@ -1,4 +1,4 @@
-/** Alle Seiten; die Reihenfolge ist egal, die Navigation steht in useNavGroups. Teil der URL: #/<tab>/<untertab>. */
+/** All pages; the order does not matter, the navigation lives in useNavGroups. Part of the URL: #/<tab>/<subtab>. */
 export const TAB_KEYS = [
   "dashboard",
   "vault",

@@ -9,7 +9,7 @@ import (
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 )
 
-// openBackupFile entschlüsselt eine Backup-Datei offline mit dem Master-Key (AUTOCERT_MASTER_KEY_FILE).
+// openBackupFile decrypts a backup file offline with the master key (AUTOCERT_MASTER_KEY_FILE).
 func openBackupFile(path string) ([]byte, error) {
 	keyFile := envOr("AUTOCERT_MASTER_KEY_FILE", "./secrets/autocert_master_key")
 	kek, err := config.LoadOrInitMasterKey(keyFile, false)
@@ -27,7 +27,7 @@ func openBackupFile(path string) ([]byte, error) {
 	return vault.OpenBackup(raw)
 }
 
-// backupVerify prüft Entschlüsselung, Authentizität und JSON-Struktur und gibt eine Kurzübersicht aus.
+// backupVerify checks decryption, authenticity and JSON structure and prints a short summary.
 func backupVerify(path string) error {
 	plain, err := openBackupFile(path)
 	if err != nil {
@@ -41,7 +41,7 @@ func backupVerify(path string) error {
 	return nil
 }
 
-// backupExtract schreibt den entschlüsselten Snapshot (enthält weiterhin versiegelte Geheimnisse) mit Rechten 0600.
+// backupExtract writes the decrypted snapshot (which still contains sealed secrets) with mode 0600.
 func backupExtract(path, out string) error {
 	plain, err := openBackupFile(path)
 	if err != nil {

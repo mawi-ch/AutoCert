@@ -63,7 +63,7 @@ const input =
 const btn =
   "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-40";
 
-/** Erweiterungsmodule (Zielsysteme und DNS-Provider) installieren, prüfen und freigeben – nur GlobalSuperAdmin. */
+/** Install, review and approve extension modules (target systems and DNS providers) – GlobalSuperAdmin only. */
 export function ModulesView() {
   const { t } = useI18n();
   const { pushToast } = useApp();

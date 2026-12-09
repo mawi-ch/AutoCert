@@ -19,8 +19,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// AlertDispatcher verwaltet zustandsbasierte Incidents (Deduplizierung, Auto-Create & Auto-Resolve)
-// für PSA-/Ticketsysteme, Microsoft Teams Adaptive Cards und SMTP-E-Mail-Alarme.
+// AlertDispatcher manages state-based incidents (deduplication, auto-create & auto-resolve)
+// for PSA/ticket systems, Microsoft Teams adaptive cards and SMTP e-mail alerts.
 type AlertDispatcher struct {
 	repo            *store.Repository
 	TeamsWebhookURL string
@@ -35,10 +35,10 @@ func NewAlertDispatcher(repo *store.Repository) *AlertDispatcher {
 	return &AlertDispatcher{repo: repo}
 }
 
-// ReportProblem öffnet oder aktualisiert einen deduplizierten Incident und löst nur beim Erstauftreten
-// ein neues Ticket / einen Push-Alarm aus (verhindert Ticket-Stürme!).
-// Titel und Details sind übersetzbar; Kanäle (Teams, PSA, E-Mail) erhalten die Standardsprache,
-// die Oberfläche übersetzt beim Abruf.
+// ReportProblem opens or updates a deduplicated incident and only triggers a new ticket / push alert
+// on the first occurrence (prevents ticket storms!).
+// Title and details are translatable; channels (Teams, PSA, e-mail) receive the default language,
+// the UI translates when fetching.
 func (a *AlertDispatcher) ReportProblem(ctx context.Context, scope store.AccessScope, tenantID, dedupKey, severity string, title, details store.I18nText) (*store.Incident, error) {
 	inc, created, err := a.repo.UpsertIncident(scope, &store.Incident{
 		TenantID:    tenantID,
@@ -58,8 +58,8 @@ func (a *AlertDispatcher) ReportProblem(ctx context.Context, scope store.AccessS
 	return inc, nil
 }
 
-// ReportRecovery schliesst einen offenen Incident automatisch bei Selbstheilung (z. B. erfolgreicher Re-Deploy)
-// und sendet ein incident.resolved Event an das angebundene PSA-/Ticketsystem.
+// ReportRecovery automatically closes an open incident on self-healing (e.g. a successful re-deploy)
+// and sends an incident.resolved event to the connected PSA/ticket system.
 func (a *AlertDispatcher) ReportRecovery(ctx context.Context, scope store.AccessScope, tenantID, dedupKey string) {
 	inc, resolved, err := a.repo.ResolveIncidentByDedupKey(scope, tenantID, dedupKey)
 	if err == nil && resolved && inc != nil {
@@ -67,13 +67,13 @@ func (a *AlertDispatcher) ReportRecovery(ctx context.Context, scope store.Access
 	}
 }
 
-// AlertChannels sind die Alarmkanäle in fester Reihenfolge.
+// AlertChannels are the alert channels in a fixed order.
 var AlertChannels = []string{"ticket", "teams", "smtp", "m365"}
 
-// ErrChannelNotConfigured: der Kanal ist für den Mandanten nicht eingerichtet.
+// ErrChannelNotConfigured: the channel is not set up for the tenant.
 var ErrChannelNotConfigured = errors.New("Alarmkanal nicht eingerichtet")
 
-// channelConfig vereint globale Vorgaben und die Mandanten-Konfiguration (Mandant gewinnt pro Feld).
+// channelConfig merges global defaults and the tenant configuration (the tenant wins per field).
 func (a *AlertDispatcher) channelConfig(tenantID string) store.AlertChannelConfig {
 	c := store.AlertChannelConfig{TeamsWebhookURL: a.TeamsWebhookURL, TicketHookURL: a.TicketHookURL, TicketHMACKey: a.TicketHMACKey,
 		SMTPHostPort: a.SMTPHostPort, SMTPFrom: a.SMTPFrom, SMTPTo: a.SMTPTo}
@@ -105,11 +105,11 @@ func (a *AlertDispatcher) channelConfig(tenantID string) store.AlertChannelConfi
 func (a *AlertDispatcher) dispatchEvent(ctx context.Context, eventType string, inc *store.Incident) {
 	c := a.channelConfig(inc.TenantID)
 	for _, ch := range AlertChannels {
-		_ = sendChannel(ctx, c, ch, eventType, inc) // Alarmierung ist best effort; Fehler zeigt der Kanal-Test
+		_ = sendChannel(ctx, c, ch, eventType, inc) // alerting is best effort; the channel test shows errors
 	}
 }
 
-// SendTest schickt einen Test-Alarm nur über einen Kanal und meldet dessen Fehler.
+// SendTest sends a test alert via one channel only and reports its error.
 func (a *AlertDispatcher) SendTest(ctx context.Context, channel string, inc *store.Incident) error {
 	return sendChannel(ctx, a.channelConfig(inc.TenantID), channel, "incident.test", inc)
 }
@@ -136,7 +136,7 @@ func postJSON(ctx context.Context, target string, body []byte, hdr map[string]st
 
 func sendChannel(ctx context.Context, c store.AlertChannelConfig, channel, eventType string, inc *store.Incident) error {
 	switch channel {
-	case "ticket": // PSA / Ticketsystem Webhook (mit Korrelations-ID & HMAC-SHA256 Signatur)
+	case "ticket": // PSA / ticket system webhook (with correlation ID & HMAC-SHA256 signature)
 		if c.TicketHookURL == "" {
 			return ErrChannelNotConfigured
 		}
@@ -191,7 +191,7 @@ func sendChannel(ctx context.Context, c store.AlertChannelConfig, channel, event
 		}
 		msg := fmt.Sprintf("Subject: [AutoCert %s] %s (%s)\r\n\r\n%s\r\n", strings.ToUpper(inc.Severity), inc.Title, eventType, inc.Details)
 		return smtp.SendMail(c.SMTPHostPort, nil, c.SMTPFrom, c.SMTPTo, []byte(msg))
-	case "m365": // Microsoft 365 Graph API OAuth2 Mail.Send (ohne Basic-Auth SMTP)
+	case "m365": // Microsoft 365 Graph API OAuth2 Mail.Send (without basic auth SMTP)
 		if !c.M365Enabled || c.M365TenantID == "" || c.M365ClientID == "" || c.M365ClientSecret == "" || c.M365SenderUPN == "" || len(c.M365Recipients) == 0 {
 			return ErrChannelNotConfigured
 		}
@@ -266,7 +266,7 @@ func sendM365GraphMail(ctx context.Context, tenantID, clientID, clientSecret, se
 	return nil
 }
 
-// MonitoringSummary liefert strukturierte Kennzahlen für PRTG (REST Custom v2), Checkmk, Zabbix & Prometheus.
+// MonitoringSummary returns structured metrics for PRTG (REST Custom v2), Checkmk, Zabbix & Prometheus.
 type MonitoringSummary struct {
 	TotalCertificates int `json:"total_certificates"`
 	ValidCertificates int `json:"valid_certificates"`

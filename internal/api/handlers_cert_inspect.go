@@ -9,8 +9,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// handleInspectCertificate liefert Details, Kette und Prüfungen eines Zertifikats; nie den Schlüssel selbst.
-// ?online=1 lädt zusätzlich die CRL – nur mit monitoring:probe, weil der Server dabei die URL aus dem Zertifikat abruft.
+// handleInspectCertificate returns details, chain and checks of a certificate; never the key itself.
+// ?online=1 also fetches the CRL – only with monitoring:probe, because the server then fetches the URL from the certificate.
 func (p *Platform) handleInspectCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	cert, err := p.Repo.GetCertificate(scope, r.PathValue("id"))
 	if err != nil {
@@ -33,7 +33,7 @@ func (p *Platform) handleInspectCertificate(w http.ResponseWriter, r *http.Reque
 				in.KeyPEM = keyPEM
 				defer acrypto.ZeroBytes(keyPEM)
 			} else {
-				in.KeyPEM = []byte{} // vorhanden, aber nicht lesbar: Prüfung schlägt fehl statt "extern"
+				in.KeyPEM = []byte{} // present but not readable: the check fails instead of "external"
 			}
 		}
 	}

@@ -62,7 +62,7 @@ func decodePS(t *testing.T, b64 string) string {
 	return string(utf16.Decode(u))
 }
 
-// fakeWSMan spielt die vier WS-Man-Aufrufe nach; der erste Receive liefert den Timeout-Fault.
+// fakeWSMan replays the four WS-Man calls; the first Receive returns the timeout fault.
 func fakeWSMan(t *testing.T, scripts *[]string, exitCode int) http.HandlerFunc {
 	var mu sync.Mutex
 	timedOut := false
@@ -165,15 +165,15 @@ func TestWinRMErrors(t *testing.T) {
 	var scripts []string
 	srv := httptest.NewTLSServer(fakeWSMan(t, &scripts, 1))
 	defer srv.Close()
-	// Falscher Fingerabdruck: keine Verbindung, Zugangsdaten werden nicht gesendet.
+	// Wrong thumbprint: no connection, credentials are not sent.
 	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, strings.Repeat("0", 64), "store"), creds); err == nil || !strings.Contains(err.Error(), "Fingerabdruck") {
 		t.Errorf("falscher Fingerabdruck: %v", err)
 	}
-	// Ohne Fingerabdruck gilt die normale Zertifikatsprüfung (Testzertifikat ist nicht vertrauenswürdig).
+	// Without a thumbprint the normal certificate check applies (the test certificate is not trusted).
 	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, "", "store"), creds); err == nil {
 		t.Error("unbekanntes Zertifikat ohne Fingerabdruck muss abgelehnt werden")
 	}
-	// Exit-Code ≠ 0: lesbare Fehlermeldung aus CLIXML.
+	// Exit code ≠ 0: readable error message from CLIXML.
 	_, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, pinOf(srv), "store"), creds)
 	if err == nil || !strings.Contains(err.Error(), "Zugriff verweigert") {
 		t.Errorf("PowerShell-Fehler: %v", err)

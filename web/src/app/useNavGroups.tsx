@@ -33,8 +33,8 @@ export interface NavGroup {
 }
 
 /**
- * Navigation nach Ziel: Zertifikate → Quellen (woher) → Betrieb (Clients, Verteilung, Überwachung) → Administration.
- * Badges spiegeln Modulstatus und Mengen wider. Konto & MFA liegt im Benutzermenü oben rechts.
+ * Navigation by goal: certificates → sources (where from) → operations (clients, deployment, monitoring) → administration.
+ * Badges reflect module status and counts. Account & MFA is in the user menu at the top right.
  */
 export function useNavGroups(): NavGroup[] {
   const { t } = useI18n();
@@ -44,7 +44,7 @@ export function useNavGroups(): NavGroup[] {
   const isSuperAdmin = me?.global_role === "GlobalSuperAdmin";
   const icon = "w-4 h-4";
   const off = t("app.off");
-  // Die Einrichtung bleibt im Menü, bis jeder Schritt erledigt oder übersprungen ist.
+  // The setup stays in the menu until every step is done or skipped.
   const steps = tracks.flatMap((tr) => tr.steps);
   const setupLeft = steps.filter((st) => !st.done && !st.skipped).length;
   const groups: NavGroup[] = [

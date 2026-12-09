@@ -15,7 +15,7 @@ import {
 } from "../../../lib/labels";
 
 const SOURCES = ["public_acme", "internal_ca", "imported"] as const;
-// Ziel der Dashboard-Kacheln: nur, was in ≤21 Tagen abläuft oder abgelaufen ist.
+// Target of the dashboard tiles: only what expires in ≤21 days or has expired.
 const EXPIRING = "expiring";
 
 export function VaultCertificatesTab() {
@@ -28,13 +28,13 @@ export function VaultCertificatesTab() {
   const isActive = (c: { status: string }) =>
     c.status !== "revoked" && c.status !== "renewed";
   const [search, setSearch] = useState("");
-  // #/vault/import (z. B. vom Dashboard) öffnet direkt den Import.
+  // #/vault/import (e.g. from the dashboard) opens the import directly.
   useEffect(() => {
     if (subTab !== "import") return;
     setShowImport(true);
     navigate("vault");
   }, [subTab, setShowImport, navigate]);
-  // #/vault/<quelle> filtert, #/vault/<zertifikats-id> öffnet die Detailansicht (VaultAndCrlView).
+  // #/vault/<source> filters, #/vault/<certificate id> opens the detail view (VaultAndCrlView).
   const source =
     (SOURCES as readonly string[]).includes(subTab) || subTab === EXPIRING
       ? subTab
@@ -56,7 +56,7 @@ export function VaultCertificatesTab() {
         (c.notes || "").toLowerCase().includes(q)
       );
     })
-    // Was zuerst abläuft, steht oben; gesperrte und ersetzte ans Ende.
+    // What expires first is at the top; revoked and replaced ones at the end.
     .sort(
       (a, b) =>
         Number(a.status === "revoked" || a.status === "renewed") -
@@ -66,7 +66,7 @@ export function VaultCertificatesTab() {
   const openCertDetails = (id: string) => navigate("vault", id);
   const renewable =
     source === EXPIRING ? filteredCerts.filter((c) => c.renewable) : [];
-  // Nacheinander statt parallel: schont die CA/ACME-Ratenlimits; zugeordnete Zielsysteme verteilt der Server neu.
+  // One after another instead of in parallel: spares the CA/ACME rate limits; the server redeploys assigned target systems.
   async function renewAll() {
     const decision = await confirm({
       title: t("vault.renewAllTitle"),
@@ -208,7 +208,7 @@ export function VaultCertificatesTab() {
                         <Download className="w-3.5 h-3.5" />{" "}
                         {t("vault.detailsPfx")}
                       </button>
-                      {/* Erneuern läuft über die Detailansicht (Frist bis zur Sperrung des alten Zertifikats). */}
+                      {/* Renewal runs via the detail view (delay until the old certificate is revoked). */}
                       {c.renewable &&
                         isActive(c) &&
                         expiry(c.not_after).level !== "ok" &&

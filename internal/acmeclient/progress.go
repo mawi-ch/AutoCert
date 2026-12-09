@@ -8,17 +8,17 @@ import (
 	"strings"
 )
 
-// ProgressFunc empfängt die Schritte einer Bestellung oder eines DNS-Tests (Code für die übersetzten UI-Texte, Argumente).
+// ProgressFunc receives the steps of an order or a DNS test (code for the translated UI texts, arguments).
 type ProgressFunc func(code string, args map[string]string)
 
 type progressKey struct{}
 
-// WithProgress hängt einen Empfänger für die Bestellschritte an den Kontext.
+// WithProgress attaches a receiver for the order steps to the context.
 func WithProgress(ctx context.Context, fn ProgressFunc) context.Context {
 	return context.WithValue(ctx, progressKey{}, fn)
 }
 
-// step schreibt einen Bestellschritt ins Server-Log (ohne Geheimnisse) und meldet ihn an einen angehängten Empfänger.
+// step writes an order step to the server log (without secrets) and reports it to an attached receiver.
 func step(ctx context.Context, subject, code string, args map[string]string) {
 	keys := make([]string, 0, len(args))
 	for k := range args {

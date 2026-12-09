@@ -14,15 +14,15 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// StateBackend abstrahiert die persistente Speicherung (heute nur SQLite).
-// Ein weiteres Backend implementiert dieses Interface und wird in cmd/autocert-server/main.go per AttachBackend angehängt.
+// StateBackend abstracts persistent storage (currently SQLite only).
+// Another backend implements this interface and is attached in cmd/autocert-server/main.go via AttachBackend.
 type StateBackend interface {
 	LoadState(ctx context.Context) (rawState []byte, rawAudit []byte, encEnabled *bool, found bool, err error)
 	SaveState(ctx context.Context, encryptionEnabled bool, state *persistedState, auditEntries []audit.Entry) error
 	Close()
 }
 
-// SQLiteBackend speichert den AutoCert-Zustand und die SHA-256-Audit-Hashkette lokal in einer SQLite-WAL-Datei (ohne CGO).
+// SQLiteBackend stores the AutoCert state and the SHA-256 audit hash chain locally in an SQLite WAL file (without CGO).
 type SQLiteBackend struct {
 	db *sql.DB
 }
@@ -40,7 +40,7 @@ func NewSQLiteBackend(ctx context.Context, dbPath string) (*SQLiteBackend, error
 	if err != nil {
 		return nil, fmt.Errorf("SQLite öffnen fehlgeschlagen: %w", err)
 	}
-	// Einzelner Writer verhindert SQLITE_BUSY bei gleichzeitigen API-Schreibvorgängen
+	// a single writer prevents SQLITE_BUSY on concurrent API writes
 	db.SetMaxOpenConns(1)
 
 	if err := db.PingContext(ctx); err != nil {

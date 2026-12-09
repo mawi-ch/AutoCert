@@ -24,8 +24,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// AuthenticatePassword meldet lokale Konten (Argon2id) und AD-Konten (LDAPS-Bind gegen den konfigurierten DC) an.
-// AD-Konten müssen vorab angelegt sein (Rolle!); ohne "@" wird der Domain-Suffix aus der SSO-Konfiguration ergänzt.
+// AuthenticatePassword signs in local accounts (Argon2id) and AD accounts (LDAPS bind against the configured DC).
+// AD accounts must be created beforehand (role!); without "@" the domain suffix from the SSO configuration is appended.
 func (m *Manager) AuthenticatePassword(ctx context.Context, username, password, totpCode string) (*SessionClaims, string, error) {
 	sso := m.repo.GetSSOConfig()
 	u, err := m.repo.FindUserByUsername(username)
@@ -51,7 +51,7 @@ func (m *Manager) AuthenticatePassword(ctx context.Context, username, password, 
 	return m.issueSessionUntil(u, 0)
 }
 
-// --- Microsoft Entra ID: Authorization Code + PKCE, geprüftes ID-Token, Einmal-Code für die UI ---
+// --- Microsoft Entra ID: authorization code + PKCE, verified ID token, one-time code for the UI ---
 
 const (
 	entraFlowTTL  = 10 * time.Minute
@@ -79,7 +79,7 @@ type entraState struct {
 	keys      map[string]*rsa.PublicKey
 	keysAt    time.Time
 	keysFor   string
-	authority string       // Standard https://login.microsoftonline.com (Tests: Fake-IdP)
+	authority string       // default https://login.microsoftonline.com (tests: fake IdP)
 	client    *http.Client // Standard 10 s Timeout
 }
 
@@ -102,11 +102,11 @@ func randToken(n int) string {
 }
 
 func entraConfigured(cfg *store.SSOProviderConfig) bool {
-	// Nur eine konkrete Tenant-GUID: "common"/"organizations" würde Konten fremder Tenants zulassen.
+	// Only a concrete tenant GUID: "common"/"organizations" would allow accounts of foreign tenants.
 	return cfg.EntraEnabled && guidRe.MatchString(cfg.EntraTenantID) && cfg.EntraClientID != "" && cfg.EntraRedirectURL != ""
 }
 
-// EntraLoginURL startet einen Login: State, PKCE-Verifier und Nonce bleiben serverseitig (10 Minuten, einmalig).
+// EntraLoginURL starts a sign-in: state, PKCE verifier and nonce stay on the server (10 minutes, single use).
 func (m *Manager) EntraLoginURL(cfg *store.SSOProviderConfig) (string, error) {
 	if !entraConfigured(cfg) {
 		return "", i18n.New("msg.api.entra_not_configured")
@@ -141,8 +141,8 @@ func (m *Manager) EntraLoginURL(cfg *store.SSOProviderConfig) (string, error) {
 	return fmt.Sprintf("%s/%s/oauth2/v2.0/authorize?%s", st.authority, cfg.EntraTenantID, q.Encode()), nil
 }
 
-// EntraCallback tauscht den Code, prüft das ID-Token (Signatur, iss, aud, exp/nbf, nonce) und ordnet es einem
-// vorab angelegten Entra-Konto zu. Ergebnis ist ein Einmal-Code (60 s), den die UI gegen das Sitzungs-Token tauscht.
+// EntraCallback exchanges the code, verifies the ID token (signature, iss, aud, exp/nbf, nonce) and maps it to a
+// previously created Entra account. The result is a one-time code (60 s) that the UI exchanges for the session token.
 func (m *Manager) EntraCallback(ctx context.Context, cfg *store.SSOProviderConfig, state, code string) (oneTime, username string, err error) {
 	if !entraConfigured(cfg) {
 		return "", "", i18n.New("msg.api.entra_not_configured")
@@ -191,7 +191,7 @@ func (m *Manager) EntraCallback(ctx context.Context, cfg *store.SSOProviderConfi
 	return oneTime, username, nil
 }
 
-// RedeemSSOCode löst einen Einmal-Code genau einmal ein.
+// RedeemSSOCode redeems a one-time code exactly once.
 func (m *Manager) RedeemSSOCode(code string) (*SessionClaims, string, error) {
 	st := m.entra()
 	st.mu.Lock()
@@ -277,7 +277,7 @@ func (m *Manager) verifyEntraIDToken(ctx context.Context, cfg *store.SSOProvider
 	return c, nil
 }
 
-// entraKey liefert den Signaturschlüssel aus der JWKS des Tenants (1 h gecacht, bei unbekannter kid neu geladen).
+// entraKey returns the signing key from the tenant's JWKS (cached for 1 h, reloaded for an unknown kid).
 func (m *Manager) entraKey(ctx context.Context, tenantID, kid string) (*rsa.PublicKey, error) {
 	st := m.entra()
 	st.mu.Lock()

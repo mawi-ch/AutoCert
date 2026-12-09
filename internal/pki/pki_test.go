@@ -36,7 +36,7 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 
 	engine := pki.NewEngine(repo, vault, "http://crl.alpha.intern:8080")
 
-	// 1. Eigene Root-CA mit Passphrase erstellen (bleibt locked_offline)
+	// 1. Create an own root CA with a passphrase (stays locked_offline)
 	rootCA, err := engine.CreateRootCA(tScope, tenant.ID, "alpha-root", "Alpha Root CA G1", "Kunde Alpha AG", "ECDSA-P384", "RootOfflinePass#2026!", 15)
 	if err != nil {
 		t.Fatalf("CreateRootCA fehlgeschlagen: %v", err)
@@ -45,13 +45,13 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		t.Fatalf("Root-CA muss im Status locked_offline sein, erhalten: %s", rootCA.Status)
 	}
 
-	// 2. Issuing Sub-CA aus Root-CA ableiten
+	// 2. Derive an issuing sub-CA from the root CA
 	subCA, err := engine.CreateIssuingSubCAFromRoot(tScope, tenant.ID, rootCA.ID, "RootOfflinePass#2026!", "alpha-subca", "Alpha Issuing CA 01", "Kunde Alpha AG", "ECDSA-P256", 5, []string{"alpha.intern"})
 	if err != nil {
 		t.Fatalf("CreateIssuingSubCAFromRoot fehlgeschlagen: %v", err)
 	}
 
-	// 3. Domain-Controller LDAPS/KDC Zertifikat ausstellen & Kette prüfen
+	// 3. Issue a domain controller LDAPS/KDC certificate & check the chain
 	dcCert, err := engine.IssueCertificate(tScope, tenant.ID, subCA.ID, "DC01 LDAPS", "domain_controller", "dc01.alpha.intern", []string{"dc01.alpha.intern"}, []string{"10.0.1.10"}, "ECDSA-P256", 90)
 	if err != nil {
 		t.Fatalf("IssueCertificate fehlgeschlagen: %v", err)
@@ -76,7 +76,7 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		t.Fatalf("X.509 Chain-Verifikation fehlgeschlagen: %v", err)
 	}
 
-	// 4. Zertifikat widerrufen und RFC-5280 CRL (DER, PEM, JSON, CSV) + OCSP prüfen
+	// 4. Revoke the certificate and check the RFC 5280 CRL (DER, PEM, JSON, CSV) + OCSP
 	if _, err := engine.RevokeCertificate(tScope, dcCert.ID, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		t.Fatalf("erwartet 1 widerrufenes Zertifikat in CRL, gefunden: %d", len(parsedCRL.RevokedCertificateEntries))
 	}
 
-	// OCSP-Anfrage testen
+	// test an OCSP request
 	ocspReq := struct {
 		TBSRequest struct {
 			RequestList []struct {
@@ -131,7 +131,7 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		t.Fatalf("OCSP-Responder fehlgeschlagen: %v", err)
 	}
 
-	// EAB-Domain-Policy prüfen
+	// check the EAB domain policy
 	if !acmeserver.MatchesDomainPolicy("nas01.app.alpha.intern", []string{"*.app.alpha.intern"}) {
 		t.Fatal("Wildcard-EAB-Policy nicht erkannt")
 	}
@@ -139,7 +139,7 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		t.Fatal("nicht erlaubte Domain fälschlich akzeptiert")
 	}
 
-	// 5. PKCS#12 (.pfx) Export & Re-Import Roundtrip prüfen (0.4.0-alpha)
+	// 5. Check the PKCS#12 (.pfx) export & re-import roundtrip (0.4.0-alpha)
 	srvCert, err := engine.IssueCertificate(tScope, tenant.ID, subCA.ID, "Web Portal", "tls_server", "portal.alpha.intern", []string{"portal.alpha.intern"}, nil, "ECDSA-P256", 90)
 	if err != nil {
 		t.Fatalf("IssueCertificate für PFX-Test fehlgeschlagen: %v", err)
@@ -167,7 +167,7 @@ func TestResolveRevocationURLs(t *testing.T) {
 	if len(crl) != 2 || len(ocsp) != 2 || aia[1] != "http://pki2.intern:8080/ca/issuing-01.crt" {
 		t.Fatalf("Standard aus Basis-URLs falsch: %v %v %v", crl, ocsp, aia)
 	}
-	// Eigene URLs ersetzen je Liste den Standard; leere Listen behalten ihn.
+	// Own URLs replace the default per list; empty lists keep it.
 	ca.CustomCRLURLs = []string{"ldap:///CN=issuing-01,CN=CDP"}
 	ca.CustomAIAURLs = []string{"http://aia.intern/issuing-01.crt"}
 	crl, ocsp, aia = pki.ResolveRevocationURLs("http://pki1.intern:8080", ca)
@@ -176,7 +176,7 @@ func TestResolveRevocationURLs(t *testing.T) {
 	}
 }
 
-// KeyEncipherment nur bei RSA, Code-Signing ohne SAN und nur mit DigitalSignature, Seriennummer positiv.
+// KeyEncipherment only for RSA, code signing without SAN and only with DigitalSignature, serial number positive.
 func TestKeyUsagePerAlgorithmAndCodeSigning(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)

@@ -10,9 +10,9 @@ export function setOnUnauthorized(fn: () => void) {
   onUnauthorizedHandler = fn;
 }
 
-// --- Sitzungs-Verlängerung (Sliding Session) ---------------------------------------------------
-// Tokens sind kurzlebig (Idle-Timeout, serverseitig 30 min). Bei Aktivität wird das Token nach 10 min erneuert;
-// ohne Aktivität läuft es ab. Die absolute Sitzungsgrenze (8 h) setzt der Server durch.
+// --- Session extension (sliding session) ------------------------------------------------------
+// Tokens are short-lived (idle timeout, 30 min on the server). With activity the token is renewed after 10 min;
+// without activity it expires. The server enforces the absolute session limit (8 h).
 const REFRESH_AFTER_SECONDS = 600;
 let refreshInFlight: Promise<void> | null = null;
 
@@ -25,7 +25,7 @@ function tokenIssuedAt(tok: string): number {
   }
 }
 
-/** Übernimmt ein vom Server neu ausgestelltes Token (z. B. nach Passwort-/MFA-Änderung). */
+/** Adopts a token newly issued by the server (e.g. after a password/MFA change). */
 export function adoptSessionToken(tok?: string) {
   if (tok) sessionStorage.setItem("autocert_token", tok);
 }
@@ -44,7 +44,7 @@ async function refreshSessionIfDue(path: string): Promise<void> {
         });
         if (res.ok) adoptSessionToken(((await res.json()) as { token?: string }).token);
       } catch {
-        /* Netzwerkfehler: das bestehende Token bleibt bis zum Ablauf gültig */
+        /* network error: the existing token stays valid until it expires */
       } finally {
         refreshInFlight = null;
       }
@@ -61,7 +61,7 @@ export async function apiRequest<T>(
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  // Das im sessionStorage gehaltene (ggf. erneuerte) Token hat Vorrang vor einem übergebenen, evtl. veralteten.
+  // The (possibly renewed) token kept in sessionStorage takes precedence over a passed, possibly stale one.
   const tok = sessionStorage.getItem("autocert_token") || options.token || "";
   const tid = options.tenantId ?? sessionStorage.getItem("autocert_tenant") ?? "";
   headers["Accept-Language"] = currentLang();
@@ -75,8 +75,8 @@ export async function apiRequest<T>(
   });
 
   const data = await res.json().catch(() => ({}));
-  // 401 bei Login und bei der Passwort-Bestätigung (Passwort ändern, MFA) heisst "falsches Passwort",
-  // nicht "Sitzung abgelaufen" – dort darf die Sitzung nicht beendet werden.
+  // 401 at login and at password confirmation (change password, MFA) means "wrong password",
+  // not "session expired" – the session must not be ended there.
   const isCredentialCheck =
     path === "/api/v1/auth/login" ||
     path === "/api/v1/auth/change-password" ||
@@ -91,7 +91,7 @@ export async function apiRequest<T>(
   return data as T;
 }
 
-/** Lädt eine Datei mit Sitzungstoken herunter; mit body als POST (z. B. Backup mit Passwort). */
+/** Downloads a file with the session token; with body as POST (e.g. backup with password). */
 export async function downloadAuthorizedFile(path: string, filename: string, body?: unknown): Promise<void> {
   const headers: Record<string, string> = { "Accept-Language": currentLang() };
   const tok = sessionStorage.getItem("autocert_token") ?? "";

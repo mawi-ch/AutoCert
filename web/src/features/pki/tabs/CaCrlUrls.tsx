@@ -10,14 +10,14 @@ type Kind = "crl" | "ocsp" | "aia";
 const KINDS: Kind[] = ["crl", "ocsp", "aia"];
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
-/** CDP-, OCSP- und AIA-URLs, die eine CA in die von ihr ausgestellten Zertifikate schreibt. Eigene URLs ersetzen je Feld den Standard. */
+/** CDP, OCSP and AIA URLs that a CA writes into the certificates it issues. Own URLs replace the default per field. */
 export function CaCrlUrls({ ca, crlBase }: { ca: CAItem; crlBase: string }) {
   const { t } = useI18n();
   const can = useCan();
   const { busy, setBusy, pushToast, loadTenantScopedData, selectedTenantId, token } = useApp();
   const base = crlBase.split(/[,;\n]/)[0].trim().replace(/\/+$/, "");
   const custom: Record<Kind, string[]> = { crl: ca.custom_crl_urls ?? [], ocsp: ca.custom_ocsp_urls ?? [], aia: ca.custom_aia_urls ?? [] };
-  // Root: der eingebaute OCSP-Responder signiert nicht für die Root, daher kein Standard.
+  // Root: the built-in OCSP responder does not sign for the root, hence no default.
   const defaults: Record<Kind, string[]> = {
     crl: [`${base}/crl/${ca.slug}.crl`],
     ocsp: ca.ca_type === "root" ? [] : [`${base}/ocsp/${ca.slug}`],
@@ -88,7 +88,7 @@ export function CaCrlUrls({ ca, crlBase }: { ca: CAItem; crlBase: string }) {
   );
   return (
     <div className="flex items-start gap-1.5">
-      {/* Standard-URLs zugeklappt; nur Abweichungen sind auf einen Blick sichtbar. */}
+      {/* Default URLs collapsed; only deviations are visible at a glance. */}
       {hasCustom ? (
         <div className="min-w-0 space-y-1">
           <span className="inline-flex font-sans px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">

@@ -27,7 +27,7 @@ func TestServerTLSCertFollowsBaseDomain(t *testing.T) {
 	if bytes.Equal(first, renewed) || bootstrapCertNeedsRenewal(renewed, "pki.example.ch") {
 		t.Error("Zertifikat nach Namensänderung nicht neu erzeugt")
 	}
-	// Unlesbare Dateien (z. B. ein anderes Format) gelten als vom Betreiber hinterlegt.
+	// Unreadable files (e.g. a different format) are treated as provided by the operator.
 	if bootstrapCertNeedsRenewal([]byte("kein PEM"), "other.example.ch") {
 		t.Error("fremde Datei als erneuerungsbedürftig erkannt")
 	}

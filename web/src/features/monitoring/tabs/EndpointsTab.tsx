@@ -14,13 +14,13 @@ export function EndpointsTab() {
   const can = useCan();
   const { certs, onRefresh, onFirewallChange, pushToast, busy, setBusy, endpoints, incidents, loadAll } =
     useMonitoringCtx();
-  // Endpunkt-Formular
+  // endpoint form
   const [epName, setEpName] = useState("");
   const [epHost, setEpHost] = useState("");
   const [epPort, setEpPort] = useState(443);
   const [epProto, setEpProto] = useState("https");
   const [epExpectedCert, setEpExpectedCert] = useState("");
-  // Formular nur auf Abruf; ohne Endpunkte ist es der leere Zustand.
+  // Form only on demand; without endpoints it is the empty state.
   const [showForm, setShowForm] = useState(false);
   const formOpen = showForm || endpoints.length === 0;
   async function handleAddEndpoint(e: React.FormEvent) {

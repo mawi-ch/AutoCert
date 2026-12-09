@@ -32,14 +32,14 @@ type User struct {
 	GlobalRole       string             `json:"global_role,omitempty"`
 	TenantRole       string             `json:"tenant_role,omitempty"`
 	Disabled         bool               `json:"disabled"`
-	// TokenVersion wird bei sicherheitsrelevanten Änderungen (Passwort, Rollen, Mandant, MFA, Sperre)
-	// serverseitig erhöht und macht alle zuvor ausgestellten Sitzungs-Tokens sofort ungültig.
+	// TokenVersion is incremented on the server on security-relevant changes (password, roles, tenant, MFA, lock)
+	// and immediately invalidates all previously issued session tokens.
 	TokenVersion int `json:"token_version"`
-	// MustChangePassword erzwingt vor jeder weiteren Aktion einen Passwortwechsel (Bootstrap-/Admin-gesetzte Passwörter).
+	// MustChangePassword enforces a password change before any further action (bootstrap/admin-set passwords).
 	MustChangePassword bool `json:"must_change_password,omitempty"`
-	// RecoveryCodeHashes: SHA-256 der noch unverbrauchten Einmal-Wiederherstellungscodes (MFA-Verlust).
+	// RecoveryCodeHashes: SHA-256 of the not yet used one-time recovery codes (lost MFA).
 	RecoveryCodeHashes []string `json:"recovery_code_hashes,omitempty"`
-	// TOTPLastStep: zuletzt akzeptierter TOTP-Zeitschritt – verhindert die Wiederverwendung eines Codes.
+	// TOTPLastStep: last accepted TOTP time step – prevents reuse of a code.
 	TOTPLastStep int64      `json:"totp_last_step,omitempty"`
 	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
@@ -60,11 +60,11 @@ type CertificateAuthority struct {
 	PrivateKeySealed   *crypto.SealedBlob `json:"private_key_sealed"`
 	CRLNumber          int64              `json:"crl_number"`
 	CRLValidityHours   int                `json:"crl_validity_hours"`
-	CustomCRLURLs      []string           `json:"custom_crl_urls,omitempty"` // ersetzt die Standard-CDP der ausgestellten Zertifikate
+	CustomCRLURLs      []string           `json:"custom_crl_urls,omitempty"` // replaces the default CDP of the issued certificates
 	CustomOCSPURLs     []string           `json:"custom_ocsp_urls,omitempty"`
 	CustomAIAURLs      []string           `json:"custom_aia_urls,omitempty"`
 	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
-	ACMEOpenAccess     *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME nur mit EAB
+	ACMEOpenAccess     *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME only with EAB
 	NotBefore          time.Time          `json:"not_before"`
 	NotAfter           time.Time          `json:"not_after"`
 	CreatedAt          time.Time          `json:"created_at"`
@@ -78,8 +78,8 @@ type DNSProvider struct {
 	ChallengeAliasDomain      string             `json:"challenge_alias_domain,omitempty"`
 	CredentialsSealed         *crypto.SealedBlob `json:"credentials_sealed"`
 	PropagationTimeoutSeconds int                `json:"propagation_timeout_seconds"`
-	ACMEAccountID             string             `json:"acme_account_id,omitempty"`  // öffentliches Konto für den ACME-Proxy
-	ACMEOpenAccess            *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = Proxy nur mit EAB
+	ACMEAccountID             string             `json:"acme_account_id,omitempty"`  // public account for the ACME proxy
+	ACMEOpenAccess            *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = proxy only with EAB
 	CreatedAt                 time.Time          `json:"created_at"`
 }
 
@@ -131,15 +131,15 @@ type Certificate struct {
 	LastRenewedAt    *time.Time         `json:"last_renewed_at,omitempty"`
 	LastError        string             `json:"last_error,omitempty"`
 	CreatedAt        time.Time          `json:"created_at"`
-	// RenewedByID zeigt auf das Nachfolgezertifikat; RevokeAt sperrt das ersetzte Zertifikat zu diesem Zeitpunkt (superseded).
+	// RenewedByID points to the successor certificate; RevokeAt revokes the replaced certificate at that time (superseded).
 	RenewedByID string     `json:"renewed_by_id,omitempty"`
 	RevokeAt    *time.Time `json:"revoke_at,omitempty"`
-	// Renewable wird nicht gespeichert, sondern nur für API-Antworten berechnet (scrubCert), da der Schlüssel dort fehlt.
+	// Renewable is not stored but only computed for API responses (scrubCert), because the key is missing there.
 	Renewable bool `json:"renewable,omitempty"`
 }
 
-// ACMEServerAccount ist ein Konto eines Clients am internen ACME-Server bzw. Public-Proxy (RFC 8555 §7.3).
-// Gespeichert wird nur der öffentliche Schlüssel (JWK); Orders und Nonces bleiben im Speicher.
+// ACMEServerAccount is a client account at the internal ACME server or public proxy (RFC 8555 §7.3).
+// Only the public key (JWK) is stored; orders and nonces stay in memory.
 type ACMEServerAccount struct {
 	ID         string          `json:"id"`
 	TenantID   string          `json:"tenant_id"`
@@ -154,7 +154,7 @@ type EABToken struct {
 	ID                     string             `json:"id"`
 	TenantID               string             `json:"tenant_id"`
 	IssuingCAID            string             `json:"issuing_ca_id"`
-	DNSProviderID          string             `json:"dns_provider_id,omitempty"` // gesetzt = Token gilt für den Public-ACME-Proxy dieses Providers
+	DNSProviderID          string             `json:"dns_provider_id,omitempty"` // set = the token applies to the public ACME proxy of this provider
 	Description            string             `json:"description"`
 	KID                    string             `json:"kid"`
 	HMACSecretSealed       *crypto.SealedBlob `json:"hmac_secret_sealed"`
@@ -222,7 +222,7 @@ type AgentJob struct {
 	JobType       string          `json:"job_type"` // deploy_cert, publish_crl, tls_probe, agent_update
 	ConnectorType string          `json:"connector_type,omitempty"`
 	PayloadJSON   json.RawMessage `json:"payload_json,omitempty"`
-	// PayloadSealed hält die Nutzlast (inkl. Private Key & Zugangsdaten) mandantenverschlüsselt im Ruhezustand.
+	// PayloadSealed keeps the payload (including private key & credentials) tenant-encrypted at rest.
 	PayloadSealed *crypto.SealedBlob `json:"payload_sealed,omitempty"`
 	LeasedAt      *time.Time         `json:"leased_at,omitempty"`
 	State         string             `json:"state"` // queued, leased, completed, failed, expired
@@ -260,7 +260,7 @@ type Incident struct {
 	Severity string `json:"severity"` // info, warning, critical
 	Title    string `json:"title"`
 	Details  string `json:"details"`
-	// TitleText/DetailsText: übersetzbare Fassung; Title/Details enthalten den Text in der Standardsprache.
+	// TitleText/DetailsText: translatable version; Title/Details contain the text in the default language.
 	TitleText         *I18nText  `json:"title_text,omitempty"`
 	DetailsText       *I18nText  `json:"details_text,omitempty"`
 	State             string     `json:"state"` // open, acknowledged, resolved
@@ -316,7 +316,7 @@ type ADEnrollmentConfig struct {
 	UpdatedAt             time.Time `json:"updated_at"`
 }
 
-// SystemRuntimeSettings speichert schaltbare PKI-Module, Listener-Ports und Betriebsparameter in der Datenbank.
+// SystemRuntimeSettings stores switchable PKI modules, listener ports and operating parameters in the database.
 type SystemRuntimeSettings struct {
 	PublicACMEEnabled        bool   `json:"public_acme_enabled"`
 	InternalPKIEnabled       bool   `json:"internal_pki_enabled"`
@@ -338,23 +338,23 @@ type SystemRuntimeSettings struct {
 	BruteforceLockoutMinutes int    `json:"bruteforce_lockout_minutes"`
 	BackupScheduleHours      int    `json:"backup_schedule_hours"`
 	BackupRetentionDays      int    `json:"backup_retention_days"`
-	// ACMEDNSResolver: DNS-Server (host[:port]) für dns-01-Prüfungen des internen ACME; leer = System-Resolver.
+	// ACMEDNSResolver: DNS server (host[:port]) for dns-01 checks of the internal ACME; empty = system resolver.
 	ACMEDNSResolver string `json:"acme_dns_resolver,omitempty"`
-	// DNSZoneServers: eigener DNS-Server je Zone (Split-DNS); gilt für die Zone und alle Namen darunter.
+	// DNSZoneServers: own DNS server per zone (split DNS); applies to the zone and all names below it.
 	DNSZoneServers []DNSZoneServer `json:"dns_zone_servers,omitempty"`
-	// RevokeReplacedAfterDays: automatisch ersetzte Zertifikate nach so vielen Tagen sperren (0 = nicht sperren).
+	// RevokeReplacedAfterDays: revoke automatically replaced certificates after this many days (0 = do not revoke).
 	RevokeReplacedAfterDays int       `json:"revoke_replaced_after_days"`
 	UpdatedAt               time.Time `json:"updated_at"`
 }
 
-// DNSZoneServer ordnet einer DNS-Zone einen DNS-Server (host[:port]) zu.
+// DNSZoneServer maps a DNS zone to a DNS server (host[:port]).
 type DNSZoneServer struct {
 	Zone   string `json:"zone"`
 	Server string `json:"server"`
 }
 
-// DNSServerFor liefert den DNS-Server für einen Namen: den der längsten passenden Zone, sonst ACMEDNSResolver
-// (leer = System-Resolver).
+// DNSServerFor returns the DNS server for a name: the one of the longest matching zone, otherwise ACMEDNSResolver
+// (empty = system resolver).
 func (s SystemRuntimeSettings) DNSServerFor(name string) string {
 	name = strings.TrimSuffix(strings.ToLower(name), ".")
 	best, server := -1, s.ACMEDNSResolver
@@ -367,7 +367,7 @@ func (s SystemRuntimeSettings) DNSServerFor(name string) string {
 	return server
 }
 
-// ACMEOpenAccess erlaubt ACME-Konten ohne EAB – nur aus AllowedCIDRs und nur für AllowedDomains (beides Pflicht).
+// ACMEOpenAccess allows ACME accounts without EAB – only from AllowedCIDRs and only for AllowedDomains (both mandatory).
 type ACMEOpenAccess struct {
 	AllowedDomains []string `json:"allowed_domains"`
 	AllowedCIDRs   []string `json:"allowed_cidrs"`

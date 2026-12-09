@@ -2,7 +2,7 @@ import { Network } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 
-/** Hinweis nach Änderungen an Modulen/Ports: die Firewall-Matrix muss geprüft und bestätigt werden. */
+/** Notice after changes to modules/ports: the firewall matrix must be reviewed and confirmed. */
 export function FirewallHintBanner() {
   const { t } = useI18n();
   const { fwHint, setFwHint, activeTab, subTab, navigate } = useApp();

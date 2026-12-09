@@ -36,7 +36,7 @@ const (
 	GoogleTrustProductionURL = "https://dv.acme-v02.api.pki.goog/directory"
 )
 
-// Manager führt ausgehende RFC-8555 ACME-Bestellungen und automatische Erneuerungen per DNS-01 durch.
+// Manager runs outbound RFC 8555 ACME orders and automatic renewals via DNS-01.
 type Manager struct {
 	repo       *store.Repository
 	vault      *acrypto.EnvelopeVault
@@ -51,7 +51,7 @@ func NewManager(repo *store.Repository, vault *acrypto.EnvelopeVault) *Manager {
 	}
 }
 
-// ComputeDNS01KeyAuthDigest berechnet aus Challenge-Token und JWK-Thumbprint den RFC-8555 TXT-Wert:
+// ComputeDNS01KeyAuthDigest computes the RFC 8555 TXT value from the challenge token and JWK thumbprint:
 // BASE64URL(SHA256(token + "." + jwkThumbprint))
 func ComputeDNS01KeyAuthDigest(token string, accountPub *ecdsa.PublicKey) (txtValue string, keyAuth string, err error) {
 	thumb, err := ComputeECDSAJWKThumbprint(accountPub)
@@ -63,7 +63,7 @@ func ComputeDNS01KeyAuthDigest(token string, accountPub *ecdsa.PublicKey) (txtVa
 	return base64.RawURLEncoding.EncodeToString(sum[:]), keyAuth, nil
 }
 
-// ComputeECDSAJWKThumbprint berechnet den kanonischen RFC-7638 JWK-Thumbprint eines P-256 Account-Keys.
+// ComputeECDSAJWKThumbprint computes the canonical RFC 7638 JWK thumbprint of a P-256 account key.
 func ComputeECDSAJWKThumbprint(pub *ecdsa.PublicKey) (string, error) {
 	if pub == nil || pub.Curve != elliptic.P256() {
 		return "", errors.New("ACME Account-Key erfordert P-256")
@@ -78,7 +78,7 @@ func ComputeECDSAJWKThumbprint(pub *ecdsa.PublicKey) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(sum[:]), nil
 }
 
-// BuildEABJWS erstellt das RFC-8555 External Account Binding (HS256) Objekt für ZeroSSL, GTS, Sectigo, DigiCert & SwissSign.
+// BuildEABJWS builds the RFC 8555 external account binding (HS256) object for ZeroSSL, GTS, Sectigo, DigiCert & SwissSign.
 func BuildEABJWS(eabKID string, eabHMAC []byte, accountPub *ecdsa.PublicKey, newAccountURL string) (map[string]string, error) {
 	jwkMap := ecdsaPublicJWK(accountPub)
 	jwkBytes, err := json.Marshal(jwkMap)
@@ -106,13 +106,13 @@ func BuildEABJWS(eabKID string, eabHMAC []byte, accountPub *ecdsa.PublicKey, new
 	}, nil
 }
 
-// RequestOrRenewPublicCert führt den kompletten ausgehenden ACME DNS-01 Ablauf (inkl. CNAME-Delegation) aus.
+// RequestOrRenewPublicCert runs the complete outbound ACME DNS-01 flow (including CNAME delegation).
 func (m *Manager) RequestOrRenewPublicCert(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider) (*store.Certificate, error) {
 	return m.order(ctx, scope, tenantID, name, commonName, sanDNS, keyAlg, acmeAcc, dnsProv, nil)
 }
 
-// RequestPublicCertForCSR bestellt für den CSR eines Clients (Public-ACME-Proxy): Der Schlüssel bleibt beim Client,
-// AutoCert speichert nur das Zertifikat und erneuert es nicht selbst.
+// RequestPublicCertForCSR orders for a client's CSR (public ACME proxy): the key stays with the client,
+// AutoCert only stores the certificate and does not renew it itself.
 func (m *Manager) RequestPublicCertForCSR(ctx context.Context, scope store.AccessScope, tenantID, name string, csr *x509.CertificateRequest, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider) (*store.Certificate, error) {
 	cn := csr.Subject.CommonName
 	if cn == "" && len(csr.DNSNames) > 0 {
@@ -127,7 +127,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, err
 	}
 
-	// 1. Account-Key & DNS-Credentials im RAM entschlüsseln
+	// 1. Decrypt the account key & DNS credentials in RAM
 	accKeyPEM, err := m.vault.OpenTenantSecret(tenantID, tenant.WrappedDEK, "acme_acc_key", acmeAcc.ID, acmeAcc.AccountKeySealed)
 	if err != nil {
 		return nil, err
@@ -165,7 +165,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, err
 	}
 
-	// CAA vorab prüfen: verbietet der DNS die CA, früh mit verständlicher Meldung abbrechen statt mit einem CA-Fehler.
+	// Check CAA first: if DNS forbids the CA, abort early with a clear message instead of a CA error.
 	if srv, sErr := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).DNSServerFor(subject)); sErr == nil {
 		if bad := dnscheck.Forbidden(ctx, srv, dir.caaIssuer(acmeAcc.DirectoryURL), uniqueDomains(commonName, sanDNS)); bad != nil {
 			return nil, i18n.New("msg.dns.caa_forbidden", bad.Args["checked"], bad.Args["name"], dir.caaIssuer(acmeAcc.DirectoryURL))
@@ -204,7 +204,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	}
 	step(ctx, subject, "account", map[string]string{"email": acmeAcc.Email})
 
-	// 4. Neue Order für FQDN / Wildcard anlegen
+	// 4. Create a new order for the FQDN / wildcard
 	identifiers := make([]map[string]string, 0, len(allDomains))
 	for _, d := range allDomains {
 		identifiers = append(identifiers, map[string]string{"type": "dns", "value": d})
@@ -228,7 +228,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	}
 	step(ctx, subject, "order_created", map[string]string{"names": strings.Join(allDomains, ", ")})
 
-	// 5. Alle DNS-01 Authorizations lösen (inkl. sicherer CNAME-Delegation!)
+	// 5. Solve all DNS-01 authorizations (including secure CNAME delegation)
 	type cleanupTask struct{ rec, val string }
 	var cleanups []cleanupTask
 	defer func() {
@@ -240,8 +240,8 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		}
 	}()
 
-	// Erst alle TXT setzen, dann gemeinsam auf die Nameserver warten, dann alle Challenges auslösen: So dauert die
-	// Propagation einmal statt einmal pro Name.
+	// Set all TXT records first, then wait for the name servers together, then trigger all challenges: this way
+	// propagation takes once instead of once per name.
 	type pendingChallenge struct{ name, url, rec, val string }
 	var pending []pendingChallenge
 	for _, authzURL := range orderResp.Authorizations {
@@ -294,7 +294,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		pending = append(pending, pendingChallenge{authz.Identifier.Value, challURL, effectiveRecord, txtVal})
 	}
 
-	// Erst auslösen, wenn alle autoritativen Nameserver alle Werte liefern – sonst verbrennt die CA die Authorization.
+	// Only trigger once all authoritative name servers return all values – otherwise the CA burns the authorization.
 	timeout := propagationTimeout(dnsProv)
 	deadline := time.Now().Add(timeout)
 	for _, pc := range pending {
@@ -311,7 +311,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		step(ctx, subject, "challenge_triggered", map[string]string{"name": pc.name})
 	}
 
-	// RFC 8555 §7.5.1: Die CA prüft asynchron – erst finalisieren, wenn die Order "ready" ist.
+	// RFC 8555 §7.5.1: the CA validates asynchronously – only finalize once the order is "ready".
 	if orderResp.Status != "ready" {
 		step(ctx, subject, "validating", nil)
 	}
@@ -339,7 +339,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 
 	step(ctx, subject, "validated", nil)
 
-	// 6. CSR des Clients übernehmen oder Schlüsselpaar & CSR erzeugen, dann Order finalisieren
+	// 6. Take over the client's CSR or create a key pair & CSR, then finalize the order
 	var certKeyPEM, csrDER []byte
 	if clientCSR != nil {
 		csrDER = clientCSR.Raw
@@ -368,7 +368,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	_ = json.Unmarshal(finRaw, &orderResp)
 	step(ctx, subject, "finalized", nil)
 
-	// Auf Ausstellung warten falls Status noch processing ist
+	// Wait for issuance if the status is still processing
 	for i := 0; i < 15 && orderResp.Certificate == ""; i++ {
 		time.Sleep(2 * time.Second)
 		pollRaw, _, nNonce, pErr := m.signedPost(ctx, orderURL, nonce, accPriv, kidURL, nil)
@@ -436,7 +436,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	return record, nil
 }
 
-// solverFor entschlüsselt die Zugangsdaten des DNS-Providers und liefert den passenden DNS-01-Treiber.
+// solverFor decrypts the DNS provider credentials and returns the matching DNS-01 driver.
 func (m *Manager) solverFor(tenant *store.Tenant, dnsProv *store.DNSProvider) (DNSChallengeSolver, error) {
 	dnsCreds, err := m.vault.OpenTenantSecret(tenant.ID, tenant.WrappedDEK, "dns_creds", dnsProv.ID, dnsProv.CredentialsSealed)
 	if err != nil {
@@ -460,8 +460,8 @@ func orDash(s string) string {
 	return s
 }
 
-// checkAlias prüft bei gesetzter Challenge-Zone, ob _acme-challenge.<name> per CNAME dorthin zeigt – sonst findet
-// die CA den TXT nicht, obwohl AutoCert ihn erfolgreich gesetzt hat.
+// checkAlias checks, when a challenge zone is set, whether _acme-challenge.<name> points there via CNAME – otherwise
+// the CA does not find the TXT although AutoCert set it successfully.
 func checkAlias(ctx context.Context, subject string, names []string, alias string) error {
 	if alias == "" {
 		return nil
@@ -475,8 +475,8 @@ func checkAlias(ctx context.Context, subject string, names []string, alias strin
 	return nil
 }
 
-// waitTXT wartet, bis alle autoritativen Nameserver den TXT-Wert liefern (so prüft auch die CA).
-// deadline gilt für alle TXT einer Order gemeinsam; timeout steht nur in den Meldungen.
+// waitTXT waits until all authoritative name servers return the TXT value (the CA checks the same way).
+// deadline applies to all TXT records of an order together; timeout is only used in messages.
 func (m *Manager) waitTXT(ctx context.Context, subject, record, value string, deadline time.Time, timeout time.Duration) error {
 	srv, err := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).DNSServerFor(record))
 	if err != nil {
@@ -502,7 +502,7 @@ func (m *Manager) waitTXT(ctx context.Context, subject, record, value string, de
 	}
 }
 
-// authzFailure liefert den Grund der CA für eine gescheiterte Challenge (RFC 8555 §7.1.4: challenges[].error).
+// authzFailure returns the CA's reason for a failed challenge (RFC 8555 §7.1.4: challenges[].error).
 func (m *Manager) authzFailure(ctx context.Context, authzURLs []string, nonce string, priv *ecdsa.PrivateKey, kid string) error {
 	for _, u := range authzURLs {
 		raw, _, next, err := m.signedPost(ctx, u, nonce, priv, kid, nil)
@@ -534,8 +534,8 @@ func (m *Manager) authzFailure(ctx context.Context, authzURLs []string, nonce st
 	return i18n.New("msg.acme.order_invalid")
 }
 
-// TestDNS01 prüft einen DNS-Provider ohne CA: CNAME-Delegation, Test-TXT setzen, Sichtbarkeit auf allen autoritativen
-// Nameservern abwarten, TXT wieder löschen. So fallen API-, Zonen- und Alias-Fehler vor einer Bestellung auf.
+// TestDNS01 checks a DNS provider without a CA: CNAME delegation, set a test TXT, wait for visibility on all
+// authoritative name servers, delete the TXT again. This surfaces API, zone and alias errors before an order.
 func (m *Manager) TestDNS01(ctx context.Context, scope store.AccessScope, tenantID, domain string, dnsProv *store.DNSProvider) error {
 	tenant, err := m.repo.GetTenant(scope, tenantID)
 	if err != nil {
@@ -573,7 +573,7 @@ type acmeDirectory struct {
 	} `json:"meta"`
 }
 
-// caaIssuer: die CAA-Kennung aus dem Verzeichnis (RFC 8555 §7.1.1), sonst aus der bekannten Liste.
+// caaIssuer: the CAA identifier from the directory (RFC 8555 §7.1.1), otherwise from the known list.
 func (d *acmeDirectory) caaIssuer(dirURL string) string {
 	if len(d.Meta.CAAIdentities) > 0 {
 		return strings.ToLower(d.Meta.CAAIdentities[0])
@@ -581,7 +581,7 @@ func (d *acmeDirectory) caaIssuer(dirURL string) string {
 	return dnscheck.IssuerForDirectory(dirURL)
 }
 
-// CAAIssuer lädt das Verzeichnis und liefert die CAA-Kennung der CA ("" = unbekannt).
+// CAAIssuer loads the directory and returns the CA's CAA identifier ("" = unknown).
 func (m *Manager) CAAIssuer(ctx context.Context, dirURL string) string {
 	dir, err := m.fetchDirectory(ctx, dirURL)
 	if err != nil {

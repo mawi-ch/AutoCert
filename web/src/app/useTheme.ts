@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_KEY = "autocert_theme";
 
-/** Hell/Dunkel-Modus: gespeicherte Auswahl, sonst dunkel. Setzt die `dark`-Klasse am <html>-Element. */
+/** Light/dark mode: saved choice, otherwise dark. Sets the `dark` class on the <html> element. */
 export function useTheme() {
   const [dark, setDark] = useState<boolean>(() => {
     const saved = localStorage.getItem(STORAGE_KEY);

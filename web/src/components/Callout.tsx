@@ -16,7 +16,7 @@ const TONES = {
   },
 } as const;
 
-/** Auffälliger Hinweis für Einstellungen mit weitreichenden Folgen (kräftiger Rand, Titel, optionale Aktion). */
+/** Prominent notice for settings with far-reaching consequences (strong border, title, optional action). */
 export function Callout({
   tone,
   title,

@@ -6,7 +6,7 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { currentLang, useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 
-/** Erneuern mit denselben Werten; das alte Zertifikat wird optional nach n Tagen gesperrt (leer = nie). */
+/** Renew with the same values; the old certificate is optionally revoked after n days (empty = never). */
 export function CertRenewForm({ cert }: { cert: CertItem }) {
   const { t } = useI18n();
   const can = useCan();

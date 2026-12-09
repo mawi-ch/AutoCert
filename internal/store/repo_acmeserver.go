@@ -6,7 +6,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// SaveACMEServerAccount speichert ein Client-Konto des internen ACME-Servers (bleibt über Neustarts erhalten).
+// SaveACMEServerAccount stores a client account of the internal ACME server (survives restarts).
 func (r *Repository) SaveACMEServerAccount(scope AccessScope, a *ACMEServerAccount) error {
 	if err := AssertScope(scope, a.TenantID); err != nil {
 		return err
@@ -21,8 +21,8 @@ func (r *Repository) SaveACMEServerAccount(scope AccessScope, a *ACMEServerAccou
 	return r.persistLocked()
 }
 
-// FindACMEServerAccount liefert ein Konto per ID; der ACME-Server prüft Verzeichnis und Signatur selbst
-// (wie FindEABByKID ohne Mandanten-Scope, weil ACME-Anfragen nicht angemeldet sind).
+// FindACMEServerAccount returns an account by ID; the ACME server checks directory and signature itself
+// (like FindEABByKID without a tenant scope, because ACME requests are not signed in).
 func (r *Repository) FindACMEServerAccount(id string) (*ACMEServerAccount, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -33,7 +33,7 @@ func (r *Repository) FindACMEServerAccount(id string) (*ACMEServerAccount, error
 	return nil, i18n.New("msg.store.acme_account_not_found")
 }
 
-// FindACMEServerAccountByKey liefert das Konto eines Schlüssels unter einem Verzeichnis (RFC 8555 §7.3.1).
+// FindACMEServerAccountByKey returns the account of a key under a directory (RFC 8555 §7.3.1).
 func (r *Repository) FindACMEServerAccountByKey(caSlug, thumbprint string) (*ACMEServerAccount, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

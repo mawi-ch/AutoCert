@@ -7,10 +7,10 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// guardProbeDial wird als net.Dialer.Control erst NACH der DNS-Auflösung aufgerufen und sieht die tatsächliche
-// Ziel-IP (schützt daher auch vor DNS-Rebinding). Der Probe darf interne Hosts prüfen (Kernaufgabe von AutoCert),
-// aber nicht Adressen, die nie ein legitimes TLS-Ziel sind und missbraucht werden könnten – insbesondere die
-// Cloud-Metadaten-Dienste unter 169.254.169.254 bzw. fe80::/10.
+// guardProbeDial is called as net.Dialer.Control only AFTER DNS resolution and sees the actual
+// target IP (so it also protects against DNS rebinding). The probe may check internal hosts (AutoCert's core task),
+// but not addresses that are never a legitimate TLS target and could be abused – in particular the
+// cloud metadata services at 169.254.169.254 and fe80::/10.
 func guardProbeDial(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {

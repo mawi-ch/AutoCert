@@ -36,8 +36,8 @@ func (p *Platform) withAuth(requiredPerm auth.Permission, next func(http.Respons
 }
 
 func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Handler) http.Handler {
-	// Rate-Limit pro Quelladresse und Listener. Er greift NACH der IP-ACL (gesperrte Adressen verbrauchen kein Token).
-	// CRL/OCSP wird oft von wenigen Proxy-/NAT-Adressen für viele Clients abgefragt und erhält ein höheres Kontingent.
+	// Rate limit per source address and listener. It applies AFTER the IP ACL (blocked addresses use no token).
+	// CRL/OCSP is often queried by a few proxy/NAT addresses for many clients and gets a higher quota.
 	mult := 1.0
 	if listenerKey == "crl" {
 		mult = 4
@@ -77,8 +77,8 @@ func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Ha
 	})
 }
 
-// withSession prüft nur die gültige Anmeldung (unabhängig davon, ob bereits ein Mandant ausgewählt ist),
-// ideal für /api/v1/auth/me, Passwortwechsel, TOTP-MFA und globale Systeminfos.
+// withSession only checks for a valid sign-in (regardless of whether a tenant is already selected),
+// ideal for /api/v1/auth/me, password change, TOTP MFA and global system info.
 func (p *Platform) withSession(next func(http.ResponseWriter, *http.Request, *auth.SessionClaims)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		hdr := strings.TrimSpace(r.Header.Get("Authorization"))
@@ -98,8 +98,8 @@ func (p *Platform) withSession(next func(http.ResponseWriter, *http.Request, *au
 	}
 }
 
-// restricted blockiert Konten mit erzwungenem Passwortwechsel bzw. erzwungener MFA-Einrichtung für alle Endpunkte
-// außer denen, die zur Behebung nötig sind. Gibt true zurück, wenn die Anfrage abgewiesen wurde.
+// restricted blocks accounts with an enforced password change or enforced MFA setup for all endpoints
+// except those needed to resolve it. Returns true if the request was rejected.
 func (p *Platform) restricted(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) bool {
 	if claims.Restriction == "" || auth.RestrictedPathAllowed(r.Method, r.URL.Path) {
 		return false

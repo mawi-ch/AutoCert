@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-// target: Login -> Token extrahieren -> Zertifikat hochladen; Basis-URL und TLS-Ausnahme kommen aus der Konfiguration.
+// target: login -> extract token -> upload certificate; base URL and TLS exception come from the configuration.
 const targetManifest = `{
   "schema": 1, "kind": "target", "id": "test.rest-target", "version": "1.0.0",
   "name": "REST Target", "publisher": "Test",
@@ -140,13 +140,13 @@ func TestRunTarget(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "wrong-pass-123") || !strings.Contains(err.Error(), "401") {
 		t.Errorf("Fehler ohne Geheimnis erwartet: %v", err)
 	}
-	// Ohne TLS-Ausnahme wird das Testzertifikat abgelehnt.
+	// Without a TLS exception the test certificate is rejected.
 	v := vars("s3cret-pass")
 	v["cfg"]["insecure_skip_tls"] = "false"
 	if _, err := m.Run(context.Background(), "deploy", v); err == nil {
 		t.Error("unbekanntes Zertifikat akzeptiert")
 	}
-	// Weiterleitung auf einen fremden Host wird nicht verfolgt.
+	// A redirect to a foreign host is not followed.
 	rm, err := Parse(mutate(t, func(x map[string]any) {
 		x["actions"] = map[string]any{"deploy": []any{map[string]any{"name": "r", "method": "GET", "path": "/redirect"}}}
 	}))
@@ -156,7 +156,7 @@ func TestRunTarget(t *testing.T) {
 	if _, err := rm.Run(context.Background(), "deploy", vars("s3cret-pass")); err == nil || !strings.Contains(err.Error(), "nicht erlaubt") {
 		t.Errorf("Weiterleitung auf fremden Host: %v", err)
 	}
-	// expect_text: HTTP 200 mit Fehlermeldung im Body (z. B. PAN-OS) gilt als Fehler.
+	// expect_text: HTTP 200 with an error message in the body (e.g. PAN-OS) counts as an error.
 	for text, wantErr := range map[string]bool{`"token"`: false, `status="success"`: true} {
 		em, err := Parse(mutate(t, func(x map[string]any) { step(x, 0)["expect_text"] = text }))
 		if err != nil {
@@ -168,7 +168,7 @@ func TestRunTarget(t *testing.T) {
 	}
 }
 
-// Das PAN-OS-Modul muss gültige multipart-Uploads und einen Partial Commit senden.
+// The PAN-OS module must send valid multipart uploads and a partial commit.
 func TestPanOSModuleRequests(t *testing.T) {
 	raw, err := os.ReadFile("../../docs/examples/module-target-paloalto/module.json")
 	if err != nil {
@@ -222,7 +222,7 @@ func TestPanOSModuleRequests(t *testing.T) {
 	}
 }
 
-// Die mitgelieferten Beispiel- und Herstellermodule müssen gültig bleiben.
+// The bundled example and vendor modules must stay valid.
 func TestExampleModulesParse(t *testing.T) {
 	files, _ := filepath.Glob("../../docs/examples/*/module.json")
 	if len(files) < 5 {

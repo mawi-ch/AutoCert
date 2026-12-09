@@ -9,12 +9,12 @@ export const LOCALE_LABELS: Record<Lang, string> = {
   en: "English",
 };
 
-/** Struktur aller Übersetzungen: Namespace → Schlüssel → Text. Die deutsche Sprachdatei ist die Referenz. */
+/** Structure of all translations: namespace → key → text. The German language file is the reference. */
 export type Messages = {
   [N in keyof typeof de]: { [K in keyof (typeof de)[N]]: string };
 };
 
-/** Alle gültigen Übersetzungsschlüssel in der Form `namespace.key` (vom Compiler geprüft). */
+/** All valid translation keys in the form `namespace.key` (checked by the compiler). */
 export type MessageKey = {
   [N in keyof Messages & string]: `${N}.${keyof Messages[N] & string}`;
 }[keyof Messages & string];

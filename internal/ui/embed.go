@@ -10,7 +10,7 @@ import (
 //go:embed dist/*
 var embeddedDist embed.FS
 
-// Handler liefert die eingebettete Single-Page-Web-Applikation ohne externe Laufzeitabhängigkeiten aus.
+// Handler serves the embedded single-page web application without external runtime dependencies.
 func Handler() http.Handler {
 	sub, err := fs.Sub(embeddedDist, "dist")
 	if err != nil {

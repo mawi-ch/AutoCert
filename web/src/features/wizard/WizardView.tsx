@@ -93,7 +93,7 @@ function AlertingStep() {
   );
 }
 
-/** Grundeinrichtung: Server-Adresse, CRL-/OCSP-Basis-URL und Module. Speichert über die Systemeinstellungen (nur Superadmin). */
+/** Basic setup: server address, CRL/OCSP base URL and modules. Saves via the system settings (superadmin only). */
 function BasicStep({
   id,
   onSaved,
@@ -108,7 +108,7 @@ function BasicStep({
       ? sysSettings.base_domain
       : "";
   const [address, setAddress] = useState(host);
-  // Vorschlag aus der Server-Adresse, solange die CRL-Basis noch auf localhost zeigt.
+  // Suggestion from the server address as long as the CRL base still points to localhost.
   const [url, setUrl] = useState(
     sysSettings && crlBaseConfigured(sysSettings.public_crl_base_url)
       ? sysSettings.public_crl_base_url
@@ -244,7 +244,7 @@ function BasicStep({
   );
 }
 
-/** Schritt-für-Schritt-Assistent je Schnellstart-Spur: #/wizard/<spur>/<schritt>. Bettet die bestehenden Formulare ein. */
+/** Step-by-step wizard per quick-start track: #/wizard/<track>/<step>. Embeds the existing forms. */
 export function WizardView() {
   const { t } = useI18n();
   const { subTab, navigate } = useApp();
@@ -320,7 +320,7 @@ export function WizardView() {
         );
       case "alerting":
         return <AlertingStep />;
-      default: // Verteilen und MFA: eigene Seiten mit mehr Kontext
+      default: // deployment and MFA: own pages with more context
         return (
           <button
             type="button"

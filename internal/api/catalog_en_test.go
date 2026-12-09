@@ -7,7 +7,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 )
 
-// Deutsch erkennbar an Umlauten oder häufigen Wörtern; Produkt- und Feldnamen ("VDOM", "API Token") brauchen keinen Eintrag.
+// German is recognized by umlauts or common words; product and field names ("VDOM", "API Token") need no entry.
 var looksGerman = regexp.MustCompile(`[äöüÄÖÜß]|\b(und|oder|der|die|das|den|dem|des|für|mit|nicht|ein|eine|auf|nur|aus|bei|von|zum|zur|wird|ist|Pfad|Benutzer|Benutzername|Passwort|Zertifikat|Dienst|Dienste|Zielsystem|Konto|Verwendung|Kundennummer|Zonen|Befehl|Objektname|erlauben|binden|anlegen|erstellen|setzen|Lokaler|Eigener)\b`)
 
 func TestCatalogTextsHaveEnglish(t *testing.T) {
@@ -35,7 +35,7 @@ func TestCatalogTextsHaveEnglish(t *testing.T) {
 			}
 		}
 	}
-	// Einträge, die keinen Vorlagentext mehr treffen, sind veraltet.
+	// Entries that no longer match any template text are stale.
 	used := map[string]bool{}
 	for _, s := range texts {
 		used[s] = true

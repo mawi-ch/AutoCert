@@ -119,7 +119,7 @@ export function DnsProvidersTab() {
   return (
     <>
       <div className="space-y-6">
-        {/* 1. Ganz oben sofort sichtbar: Eingerichtete DNS-01 Provider */}
+        {/* 1. Visible right at the top: configured DNS-01 providers */}
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <h3 className="text-base font-bold">
@@ -422,7 +422,7 @@ export function DnsProvidersTab() {
           </div>
         )}
 
-        {/* CNAME-Rechner – zugeklappt, nur bei Delegation gebraucht */}
+        {/* CNAME calculator – collapsed, only needed for delegation */}
         <details className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
           <summary className="cursor-pointer">
             <h3 className="text-base font-bold inline-flex items-center gap-2">
@@ -505,7 +505,7 @@ export function DnsProvidersTab() {
           )}
         </details>
 
-        {/* Grafische Erklärung: Direkt-API vs. CNAME-Delegation – zugeklappt, sie ist Nachschlagewissen */}
+        {/* Graphic explanation: direct API vs. CNAME delegation – collapsed, it is reference material */}
         <details className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
           <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
             <h3 className="text-sm font-bold inline-flex items-center gap-2">

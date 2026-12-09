@@ -28,9 +28,9 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Server implementiert einen RFC-8555-konformen internen ACME-Server (certbot, lego, acme.sh, win-acme, Synology)
-// und den Public-ACME-Proxy. Konten sind per JWS an ihren Schlüssel gebunden. Zugang entweder per EAB-Token
-// oder – falls die Quelle es erlaubt – ohne EAB über eine Richtlinie aus Domains und Quell-Netzen.
+// Server implements an RFC 8555 compliant internal ACME server (certbot, lego, acme.sh, win-acme, Synology)
+// and the public ACME proxy. Accounts are bound to their key via JWS. Access is either via EAB token
+// or – if the source allows it – without EAB through a policy of domains and source networks.
 type Server struct {
 	baseURL       string
 	repo          *store.Repository
@@ -38,9 +38,9 @@ type Server struct {
 	pki           *pki.Engine
 	audit         *audit.Logger
 	publicProxyFn func(ctx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error)
-	// fetchHTTP01 liefert den Inhalt von http://<domain>/.well-known/acme-challenge/<token>; in Tests ersetzbar.
+	// fetchHTTP01 returns the content of http://<domain>/.well-known/acme-challenge/<token>; replaceable in tests.
 	fetchHTTP01 func(ctx context.Context, domain, token string) (string, error)
-	// lookupTXT liefert die TXT-Einträge eines Namens für dns-01; in Tests ersetzbar.
+	// lookupTXT returns the TXT records of a name for dns-01; replaceable in tests.
 	lookupTXT func(ctx context.Context, name string) ([]string, error)
 	now       func() time.Time
 
@@ -51,13 +51,13 @@ type Server struct {
 	authzs   map[string]*acmeAuthz
 }
 
-// acmeAccountSession ist ein Konto mit geparstem Schlüssel; dauerhaft gespeichert als store.ACMEServerAccount,
-// s.accounts ist nur der Cache.
+// acmeAccountSession is an account with a parsed key; persisted as store.ACMEServerAccount,
+// s.accounts is only the cache.
 type acmeAccountSession struct {
 	ID         string
 	TenantID   string
 	CASlug     string
-	EABKID     string // leer = Konto ohne EAB (Richtlinie der Quelle)
+	EABKID     string // empty = account without EAB (policy of the source)
 	Key        crypto.PublicKey
 	Thumbprint string
 }
@@ -80,8 +80,8 @@ type acmeAuthz struct {
 	Token      string // http-01
 	DNSToken   string // dns-01 (eigenes Token je Challenge, RFC 8555 §8)
 	Status     string // pending, valid, invalid
-	Tried      string // Challenge-Typ, der geprüft wurde
-	Error      string // Grund bei invalid (RFC 8555 §8: error im Challenge-Objekt)
+	Tried      string // challenge type that was validated
+	Error      string // reason when invalid (RFC 8555 §8: error in the challenge object)
 }
 
 const (
@@ -94,7 +94,7 @@ type acmeIdentifier struct {
 	Value string `json:"value"`
 }
 
-// acmeSource ist das Ziel einer ACME-URL: eine aktive Sub-CA oder ein DNS-Provider des Public-Proxys.
+// acmeSource is the target of an ACME URL: an active sub-CA or a DNS provider of the public proxy.
 type acmeSource struct {
 	slug     string
 	tenantID string
@@ -103,7 +103,7 @@ type acmeSource struct {
 	open     *store.ACMEOpenAccess
 }
 
-// accountPolicy ist, was ein Konto gerade darf – immer frisch aus Token bzw. Quelle, damit Widerruf sofort greift.
+// accountPolicy is what an account may do right now – always fresh from the token or source so revocation applies immediately.
 type accountPolicy struct {
 	domains []string
 	cidrs   []string
@@ -127,15 +127,15 @@ func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVa
 	}
 }
 
-// SetPublicProxyFunc registriert den DNS-01 Callback für /acme/public/{dnsProviderID}/directory.
+// SetPublicProxyFunc registers the DNS-01 callback for /acme/public/{dnsProviderID}/directory.
 func (s *Server) SetPublicProxyFunc(fn func(ctx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.publicProxyFn = fn
 }
 
-// CreateEABProvisionerToken erzeugt ein EAB-Token (KID + Base64URL-HMAC) für genau eine Quelle: eine Sub-CA
-// (subCAID) oder den Public-Proxy eines DNS-Providers (dnsProviderID), gebunden an Domains und Quell-Netze.
+// CreateEABProvisionerToken creates an EAB token (KID + base64url HMAC) for exactly one source: a sub-CA
+// (subCAID) or the public proxy of a DNS provider (dnsProviderID), bound to domains and source networks.
 func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, subCAID, dnsProviderID, description string, allowedDomains, allowedCIDRs []string, allowPreauth bool) (*store.EABToken, string, error) {
 	tenant, err := s.repo.GetTenant(scope, tenantID)
 	if err != nil {
@@ -183,7 +183,7 @@ func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, su
 	return tok, hmacB64, nil
 }
 
-// ServeHTTP bedient alle RFC-8555 ACME-Routen unter /acme/{caSlug}/... und /acme/public/{dnsProviderID}/...
+// ServeHTTP serves all RFC 8555 ACME routes under /acme/{caSlug}/... and /acme/public/{dnsProviderID}/...
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Replay-Nonce", s.issueNonce())
 	w.Header().Set("Cache-Control", "no-store")
@@ -236,7 +236,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// source löst eine ACME-URL in ihre Quelle auf; nur aktive Sub-CAs bzw. existierende DNS-Provider bei aktivem Modul.
+// source resolves an ACME URL to its source; only active sub-CAs or existing DNS providers with the module enabled.
 func (s *Server) source(caSlug string) (*acmeSource, *acmeErr) {
 	if dpID, ok := strings.CutPrefix(caSlug, "public:"); ok {
 		if !s.repo.IsPublicACMEEnabled() {
@@ -292,7 +292,7 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 		return
 	}
 
-	// RFC 8555 §7.3.1: gleicher Schlüssel unter gleicher Quelle → bestehendes Konto.
+	// RFC 8555 §7.3.1: same key under the same source → existing account.
 	var existing *acmeAccountSession
 	if stored, ok := s.repo.FindACMEServerAccountByKey(src.slug, req.thumbprint); ok {
 		existing = s.loadAccount(stored.ID)
@@ -341,8 +341,8 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 	writeJSON(w, http.StatusCreated, s.accountJSON(acc))
 }
 
-// verifyEAB prüft das EAB nach RFC 8555 §7.3.4: Token gehört zur Quelle, ist gültig, HMAC stimmt
-// und der eingebettete Schlüssel ist der Kontoschlüssel.
+// verifyEAB checks the EAB per RFC 8555 §7.3.4: the token belongs to the source, is valid, the HMAC matches
+// and the embedded key is the account key.
 func (s *Server) verifyEAB(r *http.Request, src *acmeSource, req *jwsRequest, eab *eabJWS) (*store.EABToken, *acmeErr) {
 	unauth := func(msg string) *acmeErr { return newErr(http.StatusUnauthorized, "unauthorized", msg) }
 	protRaw, err := base64.RawURLEncoding.DecodeString(eab.Protected)
@@ -392,7 +392,7 @@ func tokenTargets(tok *store.EABToken, src *acmeSource) bool {
 	return tok.DNSProviderID == "" && tok.IssuingCAID == src.id
 }
 
-// policy liefert die aktuellen Rechte eines Kontos und prüft die Quell-IP der Anfrage.
+// policy returns the current permissions of an account and checks the source IP of the request.
 func (s *Server) policy(acc *acmeAccountSession, src *acmeSource, r *http.Request) (*accountPolicy, *acmeErr) {
 	var p accountPolicy
 	if acc.EABKID != "" {
@@ -407,7 +407,7 @@ func (s *Server) policy(acc *acmeAccountSession, src *acmeSource, r *http.Reques
 		}
 		p = accountPolicy{domains: src.open.AllowedDomains, cidrs: src.open.AllowedCIDRs}
 	}
-	// Beim Proxy validiert die öffentliche CA per DNS-01 – intern gibt es keine Vorab-Freigabe ohne EAB-Erlaubnis.
+	// With the proxy the public CA validates via DNS-01 – internally there is no pre-authorization without EAB permission.
 	p.preauth = p.preauth || src.proxy
 	if len(p.domains) == 0 {
 		return nil, newErr(http.StatusForbidden, "unauthorized", "keine erlaubten Domains konfiguriert")
@@ -477,7 +477,7 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 	writeJSON(w, http.StatusCreated, out)
 }
 
-// handleResource bedient alle POST-as-GET- und Aktions-Ressourcen; jede gehört genau einem Konto.
+// handleResource serves all POST-as-GET and action resources; each belongs to exactly one account.
 func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acmeSource, action, id string) {
 	req, e := s.readJWS(r, src.slug, false)
 	if e != nil {
@@ -495,7 +495,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		return
 	}
 
-	// Challenge-URLs heissen chall/<authz-id>.<typ>; ohne Typ http-01 (ältere URLs).
+	// Challenge URLs are chall/<authz-id>.<type>; without a type http-01 (older URLs).
 	challType := challHTTP01
 	if action == "chall" {
 		if aid, t, ok := strings.Cut(id, "."); ok {
@@ -560,7 +560,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 	}
 }
 
-// validateChallenge prüft http-01 (RFC 8555 §8.3) bzw. dns-01 (§8.4) synchron; der Client fragt danach die Authz ab.
+// validateChallenge checks http-01 (RFC 8555 §8.3) or dns-01 (§8.4) synchronously; the client then polls the authz.
 func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *acmeOrderSession, az *acmeAuthz, challType string) {
 	s.mu.Lock()
 	pending := az.Status == "pending"
@@ -605,7 +605,7 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 	order.Status = "ready"
 }
 
-// http01Client folgt Weiterleitungen nur auf http/https an Port 80/443, höchstens 10 (RFC 8555 §8.3).
+// http01Client follows redirects only to http/https on port 80/443, at most 10 (RFC 8555 §8.3).
 var http01Client = &http.Client{
 	CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
@@ -710,7 +710,7 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	writeJSON(w, http.StatusOK, out)
 }
 
-// csrMatchesOrder verlangt, dass das CSR genau die Namen der Order enthält (RFC 8555 §7.4) und sonst nichts.
+// csrMatchesOrder requires the CSR to contain exactly the names of the order (RFC 8555 §7.4) and nothing else.
 func csrMatchesOrder(csr *x509.CertificateRequest, idents []acmeIdentifier) string {
 	if len(csr.IPAddresses)+len(csr.EmailAddresses)+len(csr.URIs) > 0 {
 		return "CSR darf nur DNS-Namen enthalten"
@@ -770,7 +770,7 @@ func (s *Server) authzJSONLocked(a *acmeAuthz) map[string]any {
 	}
 }
 
-// offers: Wildcards nur per dns-01 (RFC 8555 §7.1.3), sonst http-01 und dns-01.
+// offers: wildcards only via dns-01 (RFC 8555 §7.1.3), otherwise http-01 and dns-01.
 func offers(a *acmeAuthz, challType string) bool {
 	return challType == challDNS01 || !strings.HasPrefix(a.Identifier.Value, "*.")
 }
@@ -791,7 +791,7 @@ func (s *Server) challengeJSONLocked(a *acmeAuthz, challType string) map[string]
 		token = a.DNSToken
 	}
 	if a.Tried != "" && a.Tried != challType {
-		status = "pending" // der andere Typ wurde geprüft
+		status = "pending" // the other type was validated
 	}
 	out := map[string]any{
 		"type":   challType,
@@ -805,7 +805,7 @@ func (s *Server) challengeJSONLocked(a *acmeAuthz, challType string) map[string]
 	return out
 }
 
-// pruneLocked entfernt abgelaufene Orders samt Authz, damit die Maps nicht unbegrenzt wachsen.
+// pruneLocked removes expired orders including their authz so the maps do not grow without limit.
 func (s *Server) pruneLocked(now time.Time) {
 	for id, o := range s.orders {
 		if now.After(o.Expires) {
@@ -817,13 +817,13 @@ func (s *Server) pruneLocked(now time.Time) {
 	}
 }
 
-// MatchesDomainPolicy prüft einen Namen gegen die Domain-Muster eines EAB-Tokens bzw. Zugangs ohne EAB:
-//   - exakt: www.example.com
-//   - *.example.com: alle Subdomains beliebiger Tiefe, nicht example.com selbst
-//   - nas*.example.com: Platzhalter nur im ersten Label, der Rest muss exakt passen
-//   - *: alles
+// MatchesDomainPolicy checks a name against the domain patterns of an EAB token or of access without EAB:
+//   - exact: www.example.com
+//   - *.example.com: all subdomains of any depth, not example.com itself
+//   - nas*.example.com: wildcard only in the first label, the rest must match exactly
+//   - *: everything
 //
-// Früher war "nas*" ein reiner Präfixvergleich und passte auch auf nas.evil.com.
+// "nas*" used to be a plain prefix comparison and also matched nas.evil.com.
 func MatchesDomainPolicy(fqdn string, patterns []string) bool {
 	fqdn = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
 	for _, p := range patterns {
@@ -846,7 +846,7 @@ func MatchesDomainPolicy(fqdn string, patterns []string) bool {
 	return false
 }
 
-// ValidDomainPattern lässt nur die Muster von MatchesDomainPolicy zu: Hostname-Zeichen, "*" nur im ersten Label.
+// ValidDomainPattern only allows the patterns of MatchesDomainPolicy: host name characters, "*" only in the first label.
 func ValidDomainPattern(p string) bool {
 	p = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(p)), ".")
 	if p == "*" {
@@ -919,7 +919,7 @@ func writeACMEError(w http.ResponseWriter, code int, errType, detail string) {
 	})
 }
 
-// loadAccount liefert ein Konto aus dem Cache oder aus dem Repository (nach einem Neustart); nil, wenn unbekannt.
+// loadAccount returns an account from the cache or from the repository (after a restart); nil if unknown.
 func (s *Server) loadAccount(id string) *acmeAccountSession {
 	s.mu.Lock()
 	acc, ok := s.accounts[id]
@@ -948,8 +948,8 @@ func newToken() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// lookupTXTVia fragt TXT-Einträge über den in den Systemeinstellungen gewählten DNS-Server (je Zone oder global) ab
-// (leer = System-Resolver), damit dns-01 auch interne Zonen sieht.
+// lookupTXTVia queries TXT records via the DNS server chosen in the system settings (per zone or global)
+// (empty = system resolver) so dns-01 also sees internal zones.
 func lookupTXTVia(repo *store.Repository) func(ctx context.Context, name string) ([]string, error) {
 	return func(ctx context.Context, name string) ([]string, error) {
 		res := net.DefaultResolver

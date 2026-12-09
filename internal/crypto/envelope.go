@@ -22,33 +22,33 @@ const (
 	NonceSize = 12 // GCM Standard Nonce
 	SaltSize  = 16
 
-	BlobVersionPlaintext = 0 // Klartext in der Datenbank (wenn DB-Feldverschlüsselung deaktiviert ist)
-	BlobVersionAES256GCM = 1 // AES-256-GCM Envelope Encryption mit Tenant-DEK & AAD
+	BlobVersionPlaintext = 0 // plain text in the database (when DB field encryption is disabled)
+	BlobVersionAES256GCM = 1 // AES-256-GCM envelope encryption with tenant DEK & AAD
 )
 
-// EnvelopeVault implementiert zweistufige AES-256-GCM Envelope Encryption (v=1)
-// sowie einen optional schaltbaren Klartext-Modus (v=0) für die Datenbank inkl. verlustfreier Live-Migration.
+// EnvelopeVault implements two-tier AES-256-GCM envelope encryption (v=1)
+// and an optionally switchable plain-text mode (v=0) for the database including lossless live migration.
 type EnvelopeVault struct {
 	mu                sync.RWMutex
 	masterKEK         []byte
 	encryptionEnabled bool
 }
 
-// SealedBlob repräsentiert ein gespeichertes Geheimnis (Version 1 = AES-256-GCM, Version 0 = Klartext).
+// SealedBlob represents a stored secret (version 1 = AES-256-GCM, version 0 = plain text).
 type SealedBlob struct {
 	Version    int    `json:"v"`
 	Nonce      string `json:"nonce,omitempty"`
 	Ciphertext string `json:"ct"`
-	Encoding   string `json:"enc,omitempty"`  // bei v=0: "utf8" oder "hex"
-	Salt       string `json:"salt,omitempty"` // Nur bei Passphrase-geschützten Root-CA-Keys
+	Encoding   string `json:"enc,omitempty"`  // for v=0: "utf8" or "hex"
+	Salt       string `json:"salt,omitempty"` // only for passphrase-protected root CA keys
 }
 
-// NewEnvelopeVault initialisiert den Vault mit einem 32-Byte Master-KEK (Verschlüsselung standardmässig aktiv).
+// NewEnvelopeVault initializes the vault with a 32-byte master KEK (encryption enabled by default).
 func NewEnvelopeVault(masterKEK []byte) (*EnvelopeVault, error) {
 	return NewConfigurableEnvelopeVault(masterKEK, true)
 }
 
-// NewConfigurableEnvelopeVault initialisiert den Vault mit wählbarem Startzustand für die DB-Feldverschlüsselung.
+// NewConfigurableEnvelopeVault initializes the vault with a selectable initial state for DB field encryption.
 func NewConfigurableEnvelopeVault(masterKEK []byte, encryptionEnabled bool) (*EnvelopeVault, error) {
 	if len(masterKEK) != KeySize {
 		return nil, fmt.Errorf("ungültige Master-KEK-Länge: erwartet %d Bytes, erhalten %d", KeySize, len(masterKEK))
@@ -61,21 +61,21 @@ func NewConfigurableEnvelopeVault(masterKEK []byte, encryptionEnabled bool) (*En
 	}, nil
 }
 
-// IsEncryptionEnabled meldet, ob neue/migrierte DB-Felder AES-256-GCM-verschlüsselt abgelegt werden.
+// IsEncryptionEnabled reports whether new/migrated DB fields are stored AES-256-GCM encrypted.
 func (v *EnvelopeVault) IsEncryptionEnabled() bool {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
 	return v.encryptionEnabled
 }
 
-// SetEncryptionEnabled schaltet den Schreibmodus für die DB-Feldverschlüsselung um.
+// SetEncryptionEnabled switches the write mode for DB field encryption.
 func (v *EnvelopeVault) SetEncryptionEnabled(enabled bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.encryptionEnabled = enabled
 }
 
-// GenerateTenantDEK erzeugt einen neuen zufälligen 256-Bit Data Encryption Key für einen Mandanten.
+// GenerateTenantDEK creates a new random 256-bit data encryption key for a tenant.
 func (v *EnvelopeVault) GenerateTenantDEK(tenantID string) (*SealedBlob, error) {
 	if tenantID == "" {
 		return nil, errors.New("tenantID darf für DEK-Erzeugung nicht leer sein")
@@ -89,7 +89,7 @@ func (v *EnvelopeVault) GenerateTenantDEK(tenantID string) (*SealedBlob, error) 
 	return v.WrapTenantDEK(tenantID, dek)
 }
 
-// WrapTenantDEK speichert einen vorhandenen Mandanten-DEK gemäss aktuellem Verschlüsselungsmodus (v=1 oder v=0).
+// WrapTenantDEK stores an existing tenant DEK according to the current encryption mode (v=1 or v=0).
 func (v *EnvelopeVault) WrapTenantDEK(tenantID string, dek []byte) (*SealedBlob, error) {
 	if !v.IsEncryptionEnabled() {
 		return &SealedBlob{
@@ -102,7 +102,7 @@ func (v *EnvelopeVault) WrapTenantDEK(tenantID string, dek []byte) (*SealedBlob,
 	return sealGCM(v.masterKEK, dek, aad)
 }
 
-// UnwrapTenantDEK liest den DEK eines Mandanten unabhängig davon, ob er als v=0 (Klartext-Hex) oder v=1 (KEK-GCM) vorliegt.
+// UnwrapTenantDEK reads a tenant's DEK regardless of whether it is stored as v=0 (plain-text hex) or v=1 (KEK GCM).
 func (v *EnvelopeVault) UnwrapTenantDEK(tenantID string, wrappedDEK *SealedBlob) ([]byte, error) {
 	if wrappedDEK == nil {
 		return nil, errors.New("wrappedDEK ist nil")
@@ -118,7 +118,7 @@ func (v *EnvelopeVault) UnwrapTenantDEK(tenantID string, wrappedDEK *SealedBlob)
 	return openGCM(v.masterKEK, wrappedDEK, aad)
 }
 
-// SealTenantSecret speichert ein Geheimnis je nach Modus AES-256-GCM-verschlüsselt (v=1) oder im Klartext (v=0).
+// SealTenantSecret stores a secret, depending on the mode, AES-256-GCM encrypted (v=1) or in plain text (v=0).
 func (v *EnvelopeVault) SealTenantSecret(tenantID string, wrappedDEK *SealedBlob, objectType, objectID string, plaintext []byte) (*SealedBlob, error) {
 	if !v.IsEncryptionEnabled() {
 		return &SealedBlob{
@@ -137,7 +137,7 @@ func (v *EnvelopeVault) SealTenantSecret(tenantID string, wrappedDEK *SealedBlob
 	return sealGCM(dek, plaintext, aad)
 }
 
-// OpenTenantSecret liest ein Geheimnis transparent sowohl aus v=0 (Klartext) als auch aus v=1 (AES-256-GCM).
+// OpenTenantSecret transparently reads a secret from both v=0 (plain text) and v=1 (AES-256-GCM).
 func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob, objectType, objectID string, blob *SealedBlob) ([]byte, error) {
 	if blob == nil {
 		return nil, errors.New("secret blob ist nil")
@@ -161,12 +161,12 @@ func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob
 	return openGCM(dek, blob, aad)
 }
 
-// RewrapTenantSecret konvertiert ein einzelnes Geheimnis verlustfrei in den aktuell aktiven Modus (v=0 <-> v=1).
+// RewrapTenantSecret losslessly converts a single secret into the currently active mode (v=0 <-> v=1).
 func (v *EnvelopeVault) RewrapTenantSecret(tenantID string, currentDEK, newDEK *SealedBlob, objectType, objectID string, blob *SealedBlob) (*SealedBlob, error) {
 	if blob == nil {
 		return nil, nil
 	}
-	// Bewahre ggf. das Argon2id-Salt einer Root-CA über die äußere Migration hinweg!
+	// Preserve the Argon2id salt of a root CA across the outer migration, if present!
 	origSalt := blob.Salt
 	plain, err := v.OpenTenantSecret(tenantID, currentDEK, objectType, objectID, blob)
 	if err != nil {
@@ -182,8 +182,8 @@ func (v *EnvelopeVault) RewrapTenantSecret(tenantID string, currentDEK, newDEK *
 	return rewrapped, nil
 }
 
-// SealRootCAKey verschlüsselt den Private Key einer eigenen Root-CA mit der Admin-Passphrase (Argon2id)
-// und legt ihn zusätzlich im jeweiligen Mandanten-Speichermodus ab.
+// SealRootCAKey encrypts the private key of an own root CA with the admin passphrase (Argon2id)
+// and additionally stores it in the respective tenant storage mode.
 func (v *EnvelopeVault) SealRootCAKey(tenantID string, wrappedDEK *SealedBlob, caID string, rootKeyPEM []byte, passphrase string) (*SealedBlob, error) {
 	if len(passphrase) < 12 {
 		return nil, errors.New("root-CA-Passphrase muss mindestens 12 Zeichen lang sein")
@@ -210,7 +210,7 @@ func (v *EnvelopeVault) SealRootCAKey(tenantID string, wrappedDEK *SealedBlob, c
 	return outerBlob, nil
 }
 
-// OpenRootCAKey entsperrt den Private Key einer eigenen Root-CA kurzzeitig im RAM für eine Signierung.
+// OpenRootCAKey briefly unlocks the private key of an own root CA in RAM for a signing operation.
 func (v *EnvelopeVault) OpenRootCAKey(tenantID string, wrappedDEK *SealedBlob, caID string, blob *SealedBlob, passphrase string) ([]byte, error) {
 	if blob == nil || blob.Salt == "" {
 		return nil, errors.New("ungültiger Root-CA-Keyblob (kein Salt vorhanden)")
@@ -253,7 +253,7 @@ func (v *EnvelopeVault) OpenRootCAKey(tenantID string, wrappedDEK *SealedBlob, c
 	return plain, nil
 }
 
-// HashPassword erstellt einen Argon2id-Passwort-Hash im PHC-Format.
+// HashPassword creates an Argon2id password hash in PHC format.
 func HashPassword(password string) (string, error) {
 	if len(password) < 10 {
 		return "", errors.New("passwort muss mindestens 10 Zeichen lang sein")
@@ -269,7 +269,7 @@ func HashPassword(password string) (string, error) {
 	), nil
 }
 
-// VerifyPassword prüft ein Klartextpasswort zeitkonstant gegen einen Argon2id-Hash.
+// VerifyPassword checks a plain-text password in constant time against an Argon2id hash.
 func VerifyPassword(password, encodedHash string) bool {
 	var version int
 	var memory, timeCost uint32
@@ -296,7 +296,7 @@ func VerifyPassword(password, encodedHash string) bool {
 	return subtle.ConstantTimeCompare(computed, expected) == 1
 }
 
-// SignReleaseArtifact signiert ein Agent-Release-Binary mit Ed25519 über dessen SHA-256-Digest.
+// SignReleaseArtifact signs an agent release binary with Ed25519 over its SHA-256 digest.
 func SignReleaseArtifact(priv ed25519.PrivateKey, version, osArch string, binaryData []byte) string {
 	digest := sha256.Sum256(binaryData)
 	msg := fmt.Sprintf("autocert-agent:%s:%s:%x", version, osArch, digest)
@@ -304,7 +304,7 @@ func SignReleaseArtifact(priv ed25519.PrivateKey, version, osArch string, binary
 	return base64.StdEncoding.EncodeToString(sig)
 }
 
-// VerifyReleaseArtifact prüft SHA-256 und Ed25519-Signatur eines Agent-Updates vor der Ausführung.
+// VerifyReleaseArtifact checks the SHA-256 and Ed25519 signature of an agent update before execution.
 func VerifyReleaseArtifact(pub ed25519.PublicKey, version, osArch string, binaryData []byte, signatureB64 string) bool {
 	if len(pub) != ed25519.PublicKeySize {
 		return false
@@ -318,14 +318,14 @@ func VerifyReleaseArtifact(pub ed25519.PublicKey, version, osArch string, binary
 	return ed25519.Verify(pub, []byte(msg), sig)
 }
 
-// ComputeHMACSHA256 berechnet einen HMAC-SHA256 (z. B. für ACME EAB oder signierte Webhooks).
+// ComputeHMACSHA256 computes an HMAC-SHA256 (e.g. for ACME EAB or signed webhooks).
 func ComputeHMACSHA256(secret, payload []byte) []byte {
 	mac := hmac.New(sha256.New, secret)
 	mac.Write(payload)
 	return mac.Sum(nil)
 }
 
-// ZeroBytes überschreibt sensible Schlüsseldaten im RAM mit Nullen.
+// ZeroBytes overwrites sensitive key data in RAM with zeros.
 func ZeroBytes(b []byte) {
 	for i := range b {
 		b[i] = 0

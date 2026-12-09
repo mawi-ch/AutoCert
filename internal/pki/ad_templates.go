@@ -28,8 +28,8 @@ var (
 	oidSmartCardLogon = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 20, 2, 2}
 )
 
-// BuildNTSecurityExtension erzeugt die X.509-Erweiterung 1.3.6.1.4.1.311.25.2 (szOID_NTDS_CA_SECURITY_EXT)
-// gemäss Microsoft KB5014754 für Strong Certificate Mapping in Active Directory.
+// BuildNTSecurityExtension creates the X.509 extension 1.3.6.1.4.1.311.25.2 (szOID_NTDS_CA_SECURITY_EXT)
+// per Microsoft KB5014754 for strong certificate mapping in Active Directory.
 func BuildNTSecurityExtension(sidString string) (pkix.Extension, error) {
 	sid := strings.TrimSpace(sidString)
 	if !strings.HasPrefix(sid, "S-1-") {
@@ -66,8 +66,8 @@ func BuildNTSecurityExtension(sidString string) (pkix.Extension, error) {
 	}, nil
 }
 
-// SignADTemplateCSR signiert ein eingehendes PKCS#10 CSR (z. B. von Windows CEP/CES oder GPO-Task)
-// mit einer Active-Directory-kompatiblen Vorlage (ad_computer, ad_user, ad_domain_controller).
+// SignADTemplateCSR signs an incoming PKCS#10 CSR (e.g. from Windows CEP/CES or a GPO task)
+// with an Active Directory compatible template (ad_computer, ad_user, ad_domain_controller).
 func (e *Engine) SignADTemplateCSR(
 	scope store.AccessScope,
 	issuingCAID, templateName, csrDEROrPEM, objectSID, upn string,

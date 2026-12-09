@@ -22,26 +22,26 @@ func TestLastSuperAdminLockoutProtection(t *testing.T) {
 		t.Fatalf("SaveUser admin1: %v", err)
 	}
 
-	// Letzten aktiven SuperAdmin löschen -> muss fehlschlagen
+	// Delete the last active SuperAdmin -> must fail
 	if err := repo.DeleteUser(super, admin1.ID); !errors.Is(err, ErrLastSuperAdmin) {
 		t.Fatalf("erwartete ErrLastSuperAdmin beim Löschen, bekam: %v", err)
 	}
 
-	// Letzten aktiven SuperAdmin deaktivieren -> muss fehlschlagen
+	// Deactivate the last active SuperAdmin -> must fail
 	admin1.Disabled = true
 	if err := repo.SaveUser(super, admin1); !errors.Is(err, ErrLastSuperAdmin) {
 		t.Fatalf("erwartete ErrLastSuperAdmin beim Deaktivieren, bekam: %v", err)
 	}
 	admin1.Disabled = false
 
-	// Letzten aktiven SuperAdmin herabstufen -> muss fehlschlagen
+	// Demote the last active SuperAdmin -> must fail
 	admin1.GlobalRole = "GlobalAuditor"
 	if err := repo.SaveUser(super, admin1); !errors.Is(err, ErrLastSuperAdmin) {
 		t.Fatalf("erwartete ErrLastSuperAdmin beim Herabstufen, bekam: %v", err)
 	}
 	admin1.GlobalRole = "GlobalSuperAdmin"
 
-	// Zweiten aktiven SuperAdmin anlegen -> jetzt darf admin1 herabgestuft werden
+	// Create a second active SuperAdmin -> now admin1 may be demoted
 	admin2 := &User{
 		Username:     "admin2",
 		PasswordHash: "hash",

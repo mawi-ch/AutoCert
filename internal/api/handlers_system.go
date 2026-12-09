@@ -16,13 +16,13 @@ import (
 
 func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
 	stored := p.Repo.GetSystemSettings(p.defaultSystemSettings())
-	// Gespeicherte Listener-Ports werden erst beim nächsten Start gebunden.
+	// Saved listener ports are only bound at the next start.
 	restartRequired := stored.AdminListenAddr != p.Cfg.AdminListenAddr ||
 		stored.EnrollListenAddr != p.Cfg.EnrollListenAddr ||
 		stored.CRLListenAddr != p.Cfg.CRLListenAddr ||
 		stored.WinCAListenAddr != p.Cfg.WinCAListenAddr ||
 		stored.AgentListenAddr != p.defaultSystemSettings().AgentListenAddr ||
-		stored.BaseDomain != p.Cfg.BaseDomain // ACME-URLs und TLS-Zertifikat werden beim Start gebildet
+		stored.BaseDomain != p.Cfg.BaseDomain // ACME URLs and the TLS certificate are built at startup
 	writeJSON(w, http.StatusOK, map[string]any{
 		"restart_required":      restartRequired,
 		"base_domain":           p.Cfg.BaseDomain,
@@ -76,7 +76,7 @@ func (p *Platform) defaultSystemSettings() store.SystemRuntimeSettings {
 }
 
 func (p *Platform) handleGetSystemSettings(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
-	// Globale Netzwerk-/Sicherheitseinstellungen (Listener, IP-ACLs, Limits) sind nichts für Mandanten-Rollen.
+	// Global network/security settings (listeners, IP ACLs, limits) are not for tenant roles.
 	if !claims.IsGlobal() {
 		p.fail(w, r, http.StatusForbidden, "msg.api.settings_global_only")
 		return
@@ -154,7 +154,7 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	}
 
 	prev := p.Repo.GetSystemSettings(p.defaultSystemSettings())
-	// Ein Modul lässt sich nur ausschalten, solange es keine gültigen Zertifikate ausgestellt hat (sonst fehlen Erneuerung und Sperrung).
+	// A module can only be switched off as long as it has not issued valid certificates (otherwise renewal and revocation would be missing).
 	for _, m := range []struct {
 		off    bool
 		key    string
@@ -193,7 +193,7 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	p.Cfg.BruteforceLockoutMinutes = req.BruteforceLockoutMinutes
 	p.Cfg.BackupScheduleHours = req.BackupScheduleHours
 	p.Cfg.BackupRetentionDays = req.BackupRetentionDays
-	// Rate-Limit und Bruteforce-Schutz wirken sofort (nicht erst nach einem Neustart).
+	// Rate limit and brute-force protection apply immediately (not only after a restart).
 	p.rateLimiter().SetRate(req.RateLimitRPS)
 	if p.Bruteforce != nil {
 		p.Bruteforce.SetLimits(req.BruteforceMaxAttempts, req.BruteforceLockoutMinutes)
@@ -213,7 +213,7 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 	})
 }
 
-// validCertCount zählt mandantenübergreifend nicht gesperrte, nicht abgelaufene Zertifikate der passenden Quellen.
+// validCertCount counts non-revoked, non-expired certificates of the matching sources across all tenants.
 func (p *Platform) validCertCount(source func(string) bool) int {
 	now, n := time.Now(), 0
 	for _, c := range p.Repo.ListCertificates(store.AccessScope{IsSuperAdmin: true}) {

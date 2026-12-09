@@ -72,7 +72,7 @@ func TestVerifyAgentChain(t *testing.T) {
 		t.Fatal("Zertifikat ohne clientAuth-EKU muss abgelehnt werden")
 	}
 
-	// Fremde CA (nicht im Mandanten) darf nicht vertrauenswürdig sein – auch nicht, wenn der Client sie mitsendet.
+	// A foreign CA (not in the tenant) must not be trusted – not even if the client sends it along.
 	otherRoot, otherKey, _ := testCA(t, "Evil Root", nil, nil)
 	evil := testLeaf(t, otherRoot, otherKey, x509.ExtKeyUsageClientAuth)
 	if err := verifyAgentChain(evil, []*x509.Certificate{otherRoot}, cas, time.Now()); err == nil {

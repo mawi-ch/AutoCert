@@ -2,11 +2,11 @@ import { useI18n } from "../../../i18n";
 import { Award } from "lucide-react";
 import { useApp } from "../../../app/AppContext";
 
-/** Grafik der 2-Tier-Hierarchie: Root (offline) → Issuing Sub-CA → Endpunkte. */
+/** Graphic of the 2-tier hierarchy: root (offline) → issuing sub-CA → endpoints. */
 export function PkiHierarchy() {
   const { t } = useI18n();
   const { cas } = useApp();
-  // Erklärgrafik nur offen, solange noch keine CA existiert.
+  // Explanatory graphic only open as long as no CA exists yet.
   return (
     <details open={cas.length === 0} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
       <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">

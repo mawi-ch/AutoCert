@@ -14,8 +14,8 @@ const (
 	recoveryCodeBytes = 7 // 56 Bit Entropie -> 12 Base32-Zeichen
 )
 
-// GenerateRecoveryCodes erzeugt Einmal-Wiederherstellungscodes (Format xxxx-xxxx-xxxx) für den Verlust des
-// Authenticators. Zurückgegeben werden die Klartextcodes (einmalig anzuzeigen) und ihre SHA-256-Hashes (zum Speichern).
+// GenerateRecoveryCodes creates one-time recovery codes (format xxxx-xxxx-xxxx) for a lost
+// authenticator. Returned are the plain-text codes (to be shown once) and their SHA-256 hashes (to be stored).
 func GenerateRecoveryCodes() (plain []string, hashes []string, err error) {
 	enc := base32.StdEncoding.WithPadding(base32.NoPadding)
 	for i := 0; i < recoveryCodeCount; i++ {
@@ -30,7 +30,7 @@ func GenerateRecoveryCodes() (plain []string, hashes []string, err error) {
 	return plain, hashes, nil
 }
 
-// NormalizeRecoveryCode entfernt Trenner und vereinheitlicht die Schreibweise.
+// NormalizeRecoveryCode removes separators and normalizes the spelling.
 func NormalizeRecoveryCode(code string) string {
 	code = strings.ToLower(strings.TrimSpace(code))
 	code = strings.NewReplacer("-", "", " ", "").Replace(code)
@@ -45,7 +45,7 @@ func hashRecoveryCode(normalized string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// ConsumeRecoveryCode prüft den Code zeitkonstant gegen alle Hashes und liefert die Restliste ohne den verbrauchten Code.
+// ConsumeRecoveryCode checks the code in constant time against all hashes and returns the remaining list without the consumed code.
 func ConsumeRecoveryCode(code string, hashes []string) (remaining []string, ok bool) {
 	want := hashRecoveryCode(NormalizeRecoveryCode(code))
 	found := -1

@@ -21,15 +21,15 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
-// DNSChallengeSolver definiert die modulare Schnittstelle für alle DNS-01 Provider.
+// DNSChallengeSolver defines the modular interface for all DNS-01 providers.
 type DNSChallengeSolver interface {
 	PresentTXT(ctx context.Context, fqdn, txtValue string) error
 	CleanUpTXT(ctx context.Context, fqdn, txtValue string) error
 }
 
-// ResolveChallengeRecordName berechnet den effektiven DNS-TXT-Namen für DNS-01.
-// Ist challengeAliasDomain gesetzt (CNAME-Delegation), schreibt AutoCert ausschliesslich in die
-// isolierte Challenge-Zone und benötigt KEINE Schreibrechte auf der produktiven Hauptzone!
+// ResolveChallengeRecordName computes the effective DNS TXT name for DNS-01.
+// If challengeAliasDomain is set (CNAME delegation), AutoCert writes only to the
+// isolated challenge zone and needs NO write access to the production main zone.
 func ResolveChallengeRecordName(domain, challengeAliasDomain string) string {
 	base := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), "*.")
 	base = strings.TrimSuffix(base, ".")
@@ -37,12 +37,12 @@ func ResolveChallengeRecordName(domain, challengeAliasDomain string) string {
 	if alias == "" {
 		return "_acme-challenge." + base
 	}
-	// Beispiel: domain="*.example.org", alias="acme-auth.example.com"
-	// Kunde setzt einmalig CNAME: _acme-challenge.example.org -> _acme-challenge.example.org.acme-auth.example.com
+	// Example: domain="*.example.org", alias="acme-auth.example.com"
+	// The customer sets a CNAME once: _acme-challenge.example.org -> _acme-challenge.example.org.acme-auth.example.com
 	return fmt.Sprintf("_acme-challenge.%s.%s", base, alias)
 }
 
-// NewSolver erstellt anhand des Provider-Codes und der entschlüsselten Credentials den passenden DNS-01-Treiber.
+// NewSolver creates the matching DNS-01 driver from the provider code and the decrypted credentials.
 func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver, error) {
 	switch strings.ToLower(strings.TrimSpace(providerCode)) {
 	case "infomaniak":
@@ -113,8 +113,8 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 	}
 }
 
-// recordIDs merkt sich die Record-ID je TXT (Name + Wert): Eine Order mit mehreren Namen legt mehrere Records an,
-// und jeder muss beim Aufräumen wieder gelöscht werden.
+// recordIDs remembers the record ID per TXT (name + value): an order with several names creates several records,
+// and each one has to be deleted again during cleanup.
 type recordIDs struct {
 	mu  sync.Mutex
 	ids map[string]string
@@ -360,7 +360,7 @@ func (p *powerDNSSolver) patchRRSet(ctx context.Context, fqdn, changeType string
 	return nil
 }
 
-// --- 5. RFC 2136 Dynamic DNS Update Solver (mit TSIG HMAC-SHA256) ---
+// --- 5. RFC 2136 dynamic DNS update solver (with TSIG HMAC-SHA256) ---
 type rfc2136Solver struct {
 	Nameserver    string `json:"nameserver"` // z. B. ns1.intern.firma.ch:53
 	Zone          string `json:"zone"`
@@ -439,8 +439,8 @@ func buildRFC2136Packet(zone, fqdn, txt string, remove bool, tsigName, tsigHex s
 	return buf.Bytes()
 }
 
-// appendTSIG signiert die Nachricht nach RFC 8945 (hmac-sha256): MAC über die Nachricht ohne TSIG (ARCOUNT 0)
-// plus TSIG-Variablen, danach wird der TSIG-RR angehängt und ARCOUNT auf 1 gesetzt.
+// appendTSIG signs the message per RFC 8945 (hmac-sha256): MAC over the message without TSIG (ARCOUNT 0)
+// plus the TSIG variables, then the TSIG RR is appended and ARCOUNT set to 1.
 func appendTSIG(msg []byte, keyName, secretHex string, now time.Time) []byte {
 	secret, _ := hex.DecodeString(secretHex)
 	name := encodeDNSName(strings.ToLower(keyName))
@@ -596,7 +596,7 @@ func (ik *infomaniakSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue strin
 }
 
 // =============================================================================
-// 8. Schweizer Cloud: Exoscale DNS v2 (ch-dk-2 Zürich / ch-gva-2 Genf)
+// 8. Swiss cloud: Exoscale DNS v2 (ch-dk-2 Zurich / ch-gva-2 Geneva)
 // =============================================================================
 
 type exoscaleSolver struct {
@@ -611,7 +611,7 @@ func (ex *exoscaleSolver) endpoint() string {
 	if strings.TrimSpace(ex.ZoneEndpoint) != "" {
 		return strings.TrimRight(ex.ZoneEndpoint, "/")
 	}
-	return "https://api-ch-dk-2.exoscale.com" // Standard: Schweizer Rechenzentrum Zürich
+	return "https://api-ch-dk-2.exoscale.com" // Default: Swiss data center in Zurich
 }
 
 func (ex *exoscaleSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
@@ -781,7 +781,7 @@ func (nc *netcupSolver) modifyTXT(ctx context.Context, fqdn, txtValue string, de
 }
 
 // =============================================================================
-// Live CNAME-Delegations- & DNS-Prüfer für das WebGUI
+// Live CNAME delegation & DNS checker for the web UI
 // =============================================================================
 
 type CNAMEDiagnostic struct {
@@ -794,7 +794,7 @@ type CNAMEDiagnostic struct {
 	Message            string   `json:"message"`
 }
 
-// CheckCNAMEDelegation prüft die CNAME-Delegation; Message ist in der Sprache lang.
+// CheckCNAMEDelegation checks the CNAME delegation; Message is in the language lang.
 func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain string, lang i18n.Lang) CNAMEDiagnostic {
 	cleanDom := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), "*.")
 	cleanDom = strings.TrimSuffix(cleanDom, ".")

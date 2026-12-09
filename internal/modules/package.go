@@ -24,7 +24,7 @@ import (
 
 const (
 	MaxPackage      = 1 << 20 // gepackt
-	maxUnpacked     = 2 << 20 // entpackt, Schutz vor Zip-Bomben
+	maxUnpacked     = 2 << 20 // unpacked, protection against zip bombs
 	maxEntries      = 5
 	AssetName       = "autocert-module.zip"
 	signaturePrefix = "autocert-module:"
@@ -32,14 +32,14 @@ const (
 
 var allowedEntries = []string{"module.json", "module.json.sig", "README.md"}
 
-// Package ist der geprüfte Inhalt eines Modul-ZIPs.
+// Package is the verified content of a module ZIP.
 type Package struct {
 	Manifest  []byte
 	Signature string
 	Readme    string
 }
 
-// ReadZip entpackt ein Modul-ZIP: nur module.json, module.json.sig und README.md, flach, mit Größengrenzen.
+// ReadZip unpacks a module ZIP: only module.json, module.json.sig and README.md, flat, with size limits.
 func ReadZip(data []byte) (*Package, error) {
 	if len(data) > MaxPackage {
 		return nil, invalid("msg.module.zip_too_large")
@@ -63,7 +63,7 @@ func ReadZip(data []byte) (*Package, error) {
 		if err != nil {
 			return nil, invalid("msg.module.detail", f.Name, err)
 		}
-		// Die Angabe im ZIP-Verzeichnis kann lügen: tatsächlich gelesene Bytes zählen.
+		// The size in the ZIP directory can lie: the bytes actually read count.
 		b, err := io.ReadAll(io.LimitReader(rc, maxUnpacked-total+1))
 		rc.Close()
 		if err != nil {
@@ -88,7 +88,7 @@ func ReadZip(data []byte) (*Package, error) {
 	return p, nil
 }
 
-// SHA256 liefert den Hash von module.json (hex) – Grundlage für Signatur und Anzeige.
+// SHA256 returns the hash of module.json (hex) – basis for signature and display.
 func SHA256(manifest []byte) string {
 	s := sha256.Sum256(manifest)
 	return hex.EncodeToString(s[:])
@@ -96,12 +96,12 @@ func SHA256(manifest []byte) string {
 
 func signMessage(manifest []byte) []byte { return []byte(signaturePrefix + SHA256(manifest)) }
 
-// Sign signiert module.json (Ed25519, Base64) – für Herausgeber, über autocert-cli module sign.
+// Sign signs module.json (Ed25519, Base64) – for publishers, via autocert-cli module sign.
 func Sign(priv ed25519.PrivateKey, manifest []byte) string {
 	return base64.StdEncoding.EncodeToString(ed25519.Sign(priv, signMessage(manifest)))
 }
 
-// Verify prüft eine Signatur gegen einen öffentlichen Schlüssel (hex).
+// Verify checks a signature against a public key (hex).
 func Verify(pubHex string, manifest []byte, sigB64 string) bool {
 	pub, err := hex.DecodeString(strings.TrimSpace(pubHex))
 	if err != nil || len(pub) != ed25519.PublicKeySize {
@@ -114,7 +114,7 @@ func Verify(pubHex string, manifest []byte, sigB64 string) bool {
 	return ed25519.Verify(ed25519.PublicKey(pub), signMessage(manifest), sig)
 }
 
-// ValidPublicKey prüft einen Ed25519-Schlüssel in Hex.
+// ValidPublicKey checks an Ed25519 key in hex.
 func ValidPublicKey(pubHex string) bool {
 	b, err := hex.DecodeString(strings.TrimSpace(pubHex))
 	return err == nil && len(b) == ed25519.PublicKeySize
@@ -126,10 +126,10 @@ var (
 	githubHosts = []string{"api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
 )
 
-// GitHubAPI ist die Basis-URL der GitHub-API (in Tests ersetzbar).
+// GitHubAPI is the base URL of the GitHub API (replaceable in tests).
 var GitHubAPI = "https://api.github.com"
 
-// FetchRelease lädt das Asset autocert-module.zip eines GitHub-Releases (nur HTTPS, nur GitHub-Hosts).
+// FetchRelease downloads the asset autocert-module.zip of a GitHub release (HTTPS only, GitHub hosts only).
 func FetchRelease(ctx context.Context, client *http.Client, repo, tag string) ([]byte, error) {
 	if !repoRe.MatchString(repo) || !tagRe.MatchString(tag) || strings.Contains(repo, "..") {
 		return nil, invalid("msg.module.github_ref", repo, tag)
@@ -197,7 +197,7 @@ func allowedHost(u *url.URL) bool {
 	if u.Scheme != "https" || u.User != nil {
 		return false
 	}
-	if GitHubAPI != "https://api.github.com" { // Test-Server
+	if GitHubAPI != "https://api.github.com" { // test server
 		if t, err := url.Parse(GitHubAPI); err == nil && u.Host == t.Host {
 			return true
 		}
@@ -205,13 +205,13 @@ func allowedHost(u *url.URL) bool {
 	return slices.Contains(githubHosts, u.Hostname()) && (u.Port() == "" || u.Port() == "443")
 }
 
-// Registry hält die aktivierten Module; Solver und Connector schlagen hier nach.
+// Registry holds the activated modules; solver and connector look them up here.
 var registry = struct {
 	sync.RWMutex
 	m map[string]*Manifest
 }{m: map[string]*Manifest{}}
 
-// SetActive ersetzt die aktiven Module (beim Start und nach jeder Aktivierung/Deaktivierung).
+// SetActive replaces the active modules (at startup and after every activation/deactivation).
 func SetActive(list []*Manifest) {
 	m := map[string]*Manifest{}
 	for _, x := range list {
@@ -222,7 +222,7 @@ func SetActive(list []*Manifest) {
 	registry.Unlock()
 }
 
-// Lookup liefert ein aktives Modul.
+// Lookup returns an active module.
 func Lookup(kind, id string) (*Manifest, bool) {
 	registry.RLock()
 	defer registry.RUnlock()
@@ -230,7 +230,7 @@ func Lookup(kind, id string) (*Manifest, bool) {
 	return m, ok
 }
 
-// Active listet die aktiven Module einer Art, sortiert nach Name.
+// Active lists the active modules of a kind, sorted by name.
 func Active(kind string) []*Manifest {
 	registry.RLock()
 	defer registry.RUnlock()
@@ -244,8 +244,8 @@ func Active(kind string) []*Manifest {
 	return out
 }
 
-// Code ist der Connector- bzw. Provider-Code eines Moduls.
+// Code is the connector or provider code of a module.
 func Code(id string) string { return "module:" + id }
 
-// IDFromCode liefert die Modul-ID aus "module:<id>".
+// IDFromCode returns the module ID from "module:<id>".
 func IDFromCode(code string) (string, bool) { return strings.CutPrefix(code, "module:") }

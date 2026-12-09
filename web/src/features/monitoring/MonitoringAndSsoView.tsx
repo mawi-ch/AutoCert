@@ -45,7 +45,7 @@ export function MonitoringAndSsoView(props: Props) {
                 id: "probe",
                 label: t("targets.liveTlsScanner"),
                 icon: <Search className="w-3.5 h-3.5" />,
-                // Die Einmalprüfung lässt den Server beliebige Hosts anwählen und erfordert die Berechtigung "probe".
+                // The one-off check lets the server connect to arbitrary hosts and requires the "probe" permission.
                 hidden: !can("probe"),
               },
             ]}
@@ -55,7 +55,7 @@ export function MonitoringAndSsoView(props: Props) {
         {/* ==================== 1. DAUERHAFTE ENDPUNKTE & INCIDENTS ==================== */}
         {subTab === "endpoints" && <EndpointsTab />}
 
-        {/* ==================== 2. ALARMKANÄLE ==================== */}
+        {/* ==================== 2. ALERT CHANNELS ==================== */}
         {subTab === "alerts" && <AlertsTab />}
 
         {subTab === "probe" && can("probe") && <ProbeTab />}

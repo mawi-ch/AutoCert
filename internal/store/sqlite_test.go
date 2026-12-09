@@ -43,7 +43,7 @@ func TestSQLiteBackendPersistenceAndAudit(t *testing.T) {
 	auditLog.Record("", "test", "127.0.0.1", "tenant.created", "tenant", "native-test", nil)
 	repo.SyncAudit()
 
-	// Neu laden aus derselben SQLite-Datei
+	// reload from the same SQLite file
 	sq2, err := NewSQLiteBackend(ctx, dbPath)
 	if err != nil {
 		t.Fatalf("NewSQLiteBackend reload: %v", err)

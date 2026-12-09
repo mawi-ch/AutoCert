@@ -11,13 +11,13 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// revocationSuperseded ist der RFC-5280-Sperrgrund für ersetzte Zertifikate.
+// revocationSuperseded is the RFC 5280 revocation reason for replaced certificates.
 const revocationSuperseded = 4
 
-// SetPublicACME verbindet den Client für öffentliche CAs, damit öffentliche Zertifikate automatisch erneuert werden.
+// SetPublicACME connects the client for public CAs so public certificates are renewed automatically.
 func (s *Service) SetPublicACME(m *acmeclient.Manager) { s.acme = m }
 
-// liveStatus: Zertifikate, die noch im Einsatz sind (nicht ersetzt, gesperrt oder fehlerhaft).
+// liveStatus: certificates that are still in use (not replaced, revoked or failed).
 func liveStatus(c *store.Certificate) bool {
 	switch c.Status {
 	case "issued", "active", "expiring_soon":
@@ -26,8 +26,8 @@ func liveStatus(c *store.Certificate) bool {
 	return false
 }
 
-// Renewable: AutoCert besitzt den Schlüssel und kennt alle Werte für eine Neuausstellung.
-// ACME-Clients (certbot, win-acme …) und importierte Zertifikate erneuern sich selbst bzw. gar nicht.
+// Renewable: AutoCert owns the key and knows all values for a reissue.
+// ACME clients (certbot, win-acme …) and imported certificates renew themselves or not at all.
 func Renewable(c *store.Certificate) bool {
 	if c.PrivateKeySealed == nil {
 		return false
@@ -41,8 +41,8 @@ func Renewable(c *store.Certificate) bool {
 	return false
 }
 
-// renewThreshold: RenewBeforeDays des Zertifikats (Standard 14), höchstens ein Drittel der Laufzeit,
-// damit kurzlebige Zertifikate nicht in jedem Zyklus neu ausgestellt werden.
+// renewThreshold: RenewBeforeDays of the certificate (default 14), at most a third of the lifetime,
+// so short-lived certificates are not reissued in every cycle.
 func renewThreshold(c *store.Certificate) time.Duration {
 	days := c.RenewBeforeDays
 	if days <= 0 {
@@ -55,8 +55,8 @@ func renewThreshold(c *store.Certificate) time.Duration {
 	return th
 }
 
-// RenewCertificate stellt ein Zertifikat mit denselben Werten neu aus, hängt die Ziele um und verteilt neu.
-// revokeAfterDays: nil = altes Zertifikat nicht sperren, 0 = sofort, n = nach n Tagen (Grund superseded).
+// RenewCertificate reissues a certificate with the same values, moves the targets over and redeploys.
+// revokeAfterDays: nil = do not revoke the old certificate, 0 = immediately, n = after n days (reason superseded).
 func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope, certID string, revokeAfterDays *int) (*store.Certificate, error) {
 	old, err := s.repo.GetCertificate(scope, certID)
 	if err != nil {
@@ -99,7 +99,7 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 	if err != nil {
 		return nil, err
 	}
-	// Metadaten übernehmen, die die Ausstellung nicht kennt.
+	// Carry over metadata that the issuance does not know.
 	next.Owner, next.Notes = old.Owner, old.Notes
 	if old.RenewBeforeDays > 0 {
 		next.RenewBeforeDays = old.RenewBeforeDays
@@ -110,7 +110,7 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 
 	old.Status = "renewed"
 	old.RenewedByID = next.ID
-	// Öffentliche Zertifikate sperrt nur die ausstellende CA; lokal markieren wäre irreführend.
+	// Only the issuing CA revokes public certificates; marking them locally would be misleading.
 	if revokeAfterDays != nil && old.SourceType != "public_acme" {
 		at := time.Now().UTC().Add(time.Duration(*revokeAfterDays) * 24 * time.Hour)
 		old.RevokeAt = &at
@@ -138,7 +138,7 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 	return next, nil
 }
 
-// DeployAndReport verteilt auf ein Ziel und meldet Fehlschlag bzw. Erfolg an die Alarmierung.
+// DeployAndReport deploys to a target and reports failure or success to alerting.
 func (s *Service) DeployAndReport(ctx context.Context, scope store.AccessScope, targetID string) error {
 	if s.deploy == nil {
 		return nil
@@ -148,7 +148,7 @@ func (s *Service) DeployAndReport(ctx context.Context, scope store.AccessScope, 
 	return err
 }
 
-// ReportDeploy meldet das Ergebnis einer Verteilung an die Alarmierung (Fehler öffnet, Erfolg schliesst den Vorfall).
+// ReportDeploy reports the result of a deployment to alerting (an error opens, a success closes the incident).
 func (s *Service) ReportDeploy(ctx context.Context, scope store.AccessScope, targetID string, err error) {
 	if s.alerts == nil {
 		return
@@ -166,7 +166,7 @@ func (s *Service) ReportDeploy(ctx context.Context, scope store.AccessScope, tar
 	s.alerts.ReportRecovery(ctx, scope, tg.TenantID, dedup)
 }
 
-// runCertLifecycle erneuert fällige Zertifikate, alarmiert bei Ablauf und Fehlschlägen und sperrt ersetzte Zertifikate.
+// runCertLifecycle renews due certificates, alerts on expiry and failures and revokes replaced certificates.
 func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope) (int, error) {
 	now := time.Now().UTC()
 	var revokeAfter *int
@@ -177,7 +177,7 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 	for _, c := range s.repo.ListCertificates(super) {
 		expiryKey, renewKey := "cert-expiry-"+c.ID, "cert-renew-"+c.ID
 		if !liveStatus(c) {
-			// Ersetzt oder gesperrt: offene Alarme dieses Zertifikats sind erledigt.
+			// Replaced or revoked: open alerts of this certificate are done.
 			if c.Status == "renewed" || c.Status == "revoked" {
 				s.resolve(ctx, super, c.TenantID, expiryKey, renewKey)
 			}
@@ -198,7 +198,7 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 			continue
 		}
 		if remaining <= 0 {
-			continue // abgelaufen: ein offener Alarm bleibt bestehen, ein neuer wird nicht mehr erzeugt
+			continue // expired: an open alert remains, a new one is no longer created
 		}
 		severity := "warning"
 		if remaining <= 3*24*time.Hour {
@@ -233,7 +233,7 @@ func (s *Service) resolve(ctx context.Context, scope store.AccessScope, tenantID
 	}
 }
 
-// revokeDue sperrt ersetzte Zertifikate, deren RevokeAt erreicht ist, und veröffentlicht die neuen CRLs.
+// revokeDue revokes replaced certificates whose RevokeAt has been reached and publishes the new CRLs.
 func (s *Service) revokeDue(ctx context.Context, scope store.AccessScope) {
 	if s.pki == nil {
 		return

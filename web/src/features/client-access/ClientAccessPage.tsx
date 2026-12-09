@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { AdEnrollmentView } from "../ad-enrollment/AdEnrollmentView";
 import { ClientAccessView } from "./ClientAccessView";
 
-/** Wie Clients selbst Zertifikate anfordern: ACME (mit EAB) oder Windows-Auto-Enrollment per GPO. */
+/** How clients request certificates themselves: ACME (with EAB) or Windows auto-enrollment via GPO. */
 export function ClientAccessPage() {
   const { t } = useI18n();
   const { me, selectedTenantId, cas, notifyFirewallChange, pushToast, sysSettings } = useApp();

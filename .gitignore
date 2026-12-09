@@ -1,4 +1,4 @@
-# Binaries (nur Root-Build-Artefakte ignorieren, nicht cmd/*!)
+# Binaries (only ignore root build artifacts, not cmd/*!)
 /bin/
 /dist/
 /autocert-server
@@ -11,7 +11,7 @@
 *.out
 *.test
 
-# Secrets & Keys (NIEMALS committen!)
+# Secrets & keys (NEVER commit!)
 *.key
 *.pem
 *.pfx
@@ -39,7 +39,7 @@ coverage.txt
 .DS_Store
 Thumbs.db
 
-# Gebautes Web-UI-Bundle (wird per `npm run build` / Docker-Build erzeugt)
+# Built web UI bundle (created by `npm run build` / the Docker build)
 /internal/ui/dist/*
 !/internal/ui/dist/.gitkeep
 *.tsbuildinfo

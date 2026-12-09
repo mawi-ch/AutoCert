@@ -49,7 +49,7 @@ func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault
 	}
 }
 
-// createBackup schreibt einen immer AES-256-GCM-verschlüsselten Snapshot atomar und prüft ihn danach per Entschlüsselung.
+// createBackup atomically writes a snapshot that is always AES-256-GCM encrypted and verifies it afterwards by decrypting it.
 func createBackup(dir string, vault *acrypto.EnvelopeVault, repo *store.Repository) (string, error) {
 	raw, err := repo.ExportSnapshot()
 	if err != nil {
@@ -79,7 +79,7 @@ func createBackup(dir string, vault *acrypto.EnvelopeVault, repo *store.Reposito
 	return fname, nil
 }
 
-// pruneBackups löscht Backups, die älter als die Aufbewahrungsfrist sind (0 = unbegrenzt aufbewahren).
+// pruneBackups deletes backups older than the retention period (0 = keep forever).
 func pruneBackups(dir string, retentionDays int, now time.Time) int {
 	if retentionDays <= 0 {
 		return 0
@@ -106,7 +106,7 @@ func pruneBackups(dir string, retentionDays int, now time.Time) int {
 	return removed
 }
 
-// deriveAuditMACKey leitet den Schlüssel für die Audit-HMACs aus dem Master-Key ab (eigene Domäne, kein Schlüssel-Reuse).
+// deriveAuditMACKey derives the key for the audit HMACs from the master key (own domain, no key reuse).
 func deriveAuditMACKey(masterKEK []byte) []byte {
 	m := hmac.New(sha256.New, masterKEK)
 	m.Write([]byte("autocert-audit-chain-mac:v1"))

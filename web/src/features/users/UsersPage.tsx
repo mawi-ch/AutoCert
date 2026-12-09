@@ -7,7 +7,7 @@ import { useCan } from "../../lib/permissions";
 import { SsoView } from "../monitoring/SsoView";
 import { UsersAndRbacView } from "./UsersAndRbacView";
 
-/** Benutzer und deren Anmeldung (lokal, AD, Entra ID) auf einer Seite. */
+/** Users and their sign-in (local, AD, Entra ID) on one page. */
 export function UsersPage() {
   const { t } = useI18n();
   const can = useCan();

@@ -31,7 +31,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
-// maxRequestBody begrenzt Anfragekörper aller Listener (Schutz vor Speichererschöpfung); Zertifikats-/PFX-Importe sind deutlich kleiner.
+// maxRequestBody limits request bodies on all listeners (protection against memory exhaustion); certificate/PFX imports are much smaller.
 const maxRequestBody = 8 << 20
 
 func main() {
@@ -77,7 +77,7 @@ func runServer(ctx context.Context) {
 	auditLog := audit.NewLogger(cfg.SyslogAddr, cfg.SyslogFormat)
 	auditLog.SetMACKey(deriveAuditMACKey(masterKEK))
 
-	// Eingebettetes Pure-Go SQLite (WAL) für Docker und nativen Betrieb auf Windows & Linux.
+	// Embedded pure-Go SQLite (WAL) for Docker and native operation on Windows & Linux.
 	sqlitePath := os.Getenv("AUTOCERT_SQLITE_PATH")
 	if sqlitePath == "" {
 		sqlitePath = filepath.Join(cfg.DataDir, "autocert.db")
@@ -131,7 +131,7 @@ func runServer(ctx context.Context) {
 	}
 	cfg.BaseDomain = persistedSys.BaseDomain
 	cfg.PublicCRLBaseURL = persistedSys.PublicCRLBaseURL
-	// Nach den gespeicherten Einstellungen: die in der GUI gesetzte Server-Adresse muss im TLS-Zertifikat stehen.
+	// After the stored settings: the server address set in the GUI must be in the TLS certificate.
 	if err := ensureServerTLSCert(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.BaseDomain); err != nil {
 		log.Fatalf("TLS-Bootstrap Fehler: %v", err)
 	}
@@ -165,7 +165,7 @@ func runServer(ctx context.Context) {
 	intACME.SetPublicProxyFunc(func(pCtx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error) {
 		super := store.AccessScope{IsSuperAdmin: true, TenantID: tenantID, Actor: "public-acme-proxy"}
 		dp, err := repo.GetDNSProvider(super, dnsProviderID)
-		if err != nil || dp.TenantID != tenantID { // Superadmin-Scope prüft den Mandanten nicht selbst
+		if err != nil || dp.TenantID != tenantID { // The super admin scope does not check the tenant itself
 			return "", fmt.Errorf("DNS-01 Provider %q im Mandanten nicht gefunden", dnsProviderID)
 		}
 		var acc *store.ACMEAccount
@@ -247,7 +247,7 @@ func runServer(ctx context.Context) {
 		Handler:           http.MaxBytesHandler(platform.BuildAdminHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
@@ -256,7 +256,7 @@ func runServer(ctx context.Context) {
 		Handler:           http.MaxBytesHandler(platform.BuildEnrollmentHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
@@ -264,7 +264,7 @@ func runServer(ctx context.Context) {
 		Addr:              cfg.CRLListenAddr,
 		Handler:           http.MaxBytesHandler(platform.BuildPublicPKIHandler(), 64<<10),
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
@@ -273,12 +273,12 @@ func runServer(ctx context.Context) {
 		Handler:           http.MaxBytesHandler(platform.BuildWinCAHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris-Schutz; kein WriteTimeout, da Ausstellung/Export länger dauern können
+		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
-	// Agent-Listener: erzwingt ein Client-Zertifikat im TLS-Handshake. Kette, Widerruf und die Bindung an die
-	// agentID prüft die Middleware withAgentMTLS (die Mandanten-CAs sind zur Laufzeit veränderlich).
+	// Agent listener: enforces a client certificate in the TLS handshake. Chain, revocation and the binding to the
+	// agentID are checked by the withAgentMTLS middleware (the tenant CAs can change at runtime).
 	agentTLS := hardenedTLS.Clone()
 	agentTLS.MinVersion = tls.VersionTLS12
 	agentTLS.ClientAuth = tls.RequireAnyClientCert

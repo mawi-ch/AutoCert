@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// RateLimiter begrenzt Anfragen pro Quelladresse (Token-Bucket). Die Rate ist zur Laufzeit änderbar,
-// damit die Systemeinstellung "Rate-Limit (RPS)" ohne Neustart wirkt.
+// RateLimiter limits requests per source address (token bucket). The rate can be changed at runtime
+// so the system setting "Rate limit (RPS)" applies without a restart.
 type RateLimiter struct {
 	mu        sync.Mutex
 	rps       float64
@@ -33,7 +33,7 @@ func NewRateLimiter(rps int) *RateLimiter {
 	return l
 }
 
-// SetRate setzt die erlaubte Dauerlast in Anfragen pro Sekunde und Quelladresse (<= 0 = Standardwert).
+// SetRate sets the allowed sustained load in requests per second and source address (<= 0 = default).
 func (l *RateLimiter) SetRate(rps int) {
 	if rps <= 0 {
 		rps = defaultRateLimitRPS
@@ -43,7 +43,7 @@ func (l *RateLimiter) SetRate(rps int) {
 	l.mu.Unlock()
 }
 
-// burstFor erlaubt kurze Spitzen (z. B. die parallelen API-Aufrufe beim Laden der Web-UI).
+// burstFor allows short peaks (e.g. the parallel API calls while loading the web UI).
 func burstFor(rps float64) float64 {
 	if b := rps * 3; b > 20 {
 		return b
@@ -51,7 +51,7 @@ func burstFor(rps float64) float64 {
 	return 20
 }
 
-// Allow verbraucht ein Token für key. mult skaliert Rate und Burst (z. B. für Dienste hinter NAT/Proxy).
+// Allow consumes a token for key. mult scales rate and burst (e.g. for services behind NAT/proxy).
 func (l *RateLimiter) Allow(key string, mult float64) bool {
 	if mult <= 0 {
 		mult = 1
@@ -80,7 +80,7 @@ func (l *RateLimiter) Allow(key string, mult float64) bool {
 	return true
 }
 
-// sweepLocked entfernt ruhende Einträge, damit die Tabelle nicht unbegrenzt wächst.
+// sweepLocked removes idle entries so the table does not grow without limit.
 func (l *RateLimiter) sweepLocked(now time.Time) {
 	if now.Sub(l.lastSweep) < time.Minute {
 		return
@@ -96,7 +96,7 @@ func (l *RateLimiter) sweepLocked(now time.Time) {
 	}
 }
 
-// clientKey fasst IPv6-Adressen auf ihr /64-Präfix zusammen (sonst umgeht ein Angreifer das Limit trivial).
+// clientKey groups IPv6 addresses by their /64 prefix (otherwise an attacker trivially bypasses the limit).
 func clientKey(r *http.Request) string {
 	ip := ExtractRemoteIP(r)
 	if ip == nil {
@@ -108,14 +108,14 @@ func clientKey(r *http.Request) string {
 	return ip.Mask(net.CIDRMask(64, 128)).String()
 }
 
-// RateLimitMiddleware beantwortet Überschreitungen mit HTTP 429. Die Quelladresse stammt ausschliesslich aus der
-// TCP-Verbindung (kein X-Forwarded-For), kann also nicht vom Client gefälscht werden.
+// RateLimitMiddleware answers violations with HTTP 429. The source address comes exclusively from the
+// TCP connection (no X-Forwarded-For), so it cannot be forged by the client.
 func RateLimitMiddleware(l *RateLimiter, listener string, mult float64, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !l.Allow(listener+"|"+clientKey(r), mult) {
 			w.Header().Set("Retry-After", "1")
 			if strings.HasPrefix(r.URL.Path, "/acme/") {
-				// ACME-Clients erwarten ein Problem-Dokument und warten dann gemäss Retry-After (RFC 8555 §6.6/§6.7).
+				// ACME clients expect a problem document and then wait according to Retry-After (RFC 8555 §6.6/§6.7).
 				w.Header().Set("Content-Type", "application/problem+json")
 				w.WriteHeader(http.StatusTooManyRequests)
 				_, _ = w.Write([]byte(`{"type":"urn:ietf:params:acme:error:rateLimited","detail":"too many requests","status":429}`))

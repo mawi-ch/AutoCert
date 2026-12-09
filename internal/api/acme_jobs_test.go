@@ -16,8 +16,8 @@ func TestRedundantWildcardAndAlias(t *testing.T) {
 		want  string
 	}{
 		{[]string{"*.scadox.ch", "nas01.scadox.ch"}, "nas01.scadox.ch"},
-		{[]string{"*.scadox.ch", "scadox.ch"}, ""},       // Apex ist nicht abgedeckt
-		{[]string{"*.scadox.ch", "a.b.scadox.ch"}, ""},   // zwei Ebenen tiefer auch nicht
+		{[]string{"*.scadox.ch", "scadox.ch"}, ""},       // the apex is not covered
+		{[]string{"*.scadox.ch", "a.b.scadox.ch"}, ""},   // nor two levels deeper
 		{[]string{"www.scadox.ch", "nas.scadox.ch"}, ""}, // kein Wildcard
 		{[]string{"*.a.scadox.ch", "x.a.scadox.ch"}, "x.a.scadox.ch"},
 	}
@@ -40,7 +40,7 @@ func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 	})
 	var code int
 	var body string
-	for range 100 { // der Job läuft im Hintergrund
+	for range 100 { // the job runs in the background
 		if code, body = e.do("tauditor", "GET", "/api/v1/acme-jobs/"+j.ID, nil); !strings.Contains(body, `"status":"running"`) {
 			break
 		}

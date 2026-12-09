@@ -1,6 +1,6 @@
-# End-to-End-Suite (`make e2e`, siehe CONTRIBUTING.md): AutoCert gegen lego (interner ACME, Public-Proxy) und
-# Pebble (Test-CA von Let's Encrypt) mit echtem DNS-01 über BIND (RFC 2136 + TSIG).
-# Eigenes Compose-Projekt, eigenes Netz und Volumes, keine Host-Ports; Schlüssel entstehen zur Laufzeit (init.sh).
+# End-to-end suite (`make e2e`, see CONTRIBUTING.md): AutoCert against lego (internal ACME, public proxy) and
+# Pebble (test CA from Let's Encrypt) with real DNS-01 via BIND (RFC 2136 + TSIG).
+# Own compose project, own network and volumes, no host ports; keys are created at runtime (init.sh).
 name: autocert-e2e
 
 networks:
@@ -52,13 +52,13 @@ services:
       AUTOCERT_TLS_CERT_FILE: /data/tls/server.crt
       AUTOCERT_TLS_KEY_FILE: /data/tls/server.key
       AUTOCERT_PUBLIC_CRL_BASE_URL: http://autocert:8080
-      SSL_CERT_FILE: /certs/ca.pem # vertraut nur der Test-CA (Pebble)
+      SSL_CERT_FILE: /certs/ca.pem # trusts only the test CA (Pebble)
     dns: [10.77.0.53]
     volumes: [data:/data, certs:/certs:ro]
     depends_on: { init: { condition: service_completed_successfully } }
     networks: { e2e: { ipv4_address: 10.77.0.10 } }
 
-  # Test-API für Erweiterungsmodule: DNS-Records per nsupdate, Zertifikats-Upload (HTTPS, selbstsigniert)
+  # Test API for extension modules: DNS records via nsupdate, certificate upload (HTTPS, self-signed)
   modapi:
     image: autocert-e2e-modapi
     build:
@@ -78,4 +78,4 @@ services:
     dns: [10.77.0.53]
     volumes: [data:/data:ro, certs:/certs:ro, ./test.sh:/e2e/test.sh:ro, ../../docs/examples:/examples:ro]
     command: ["sh", "/e2e/test.sh"]
-    networks: { e2e: { ipv4_address: 10.77.0.20 } } # Ziel der http-01-Prüfung (client/open/foreign.e2e.test)
+    networks: { e2e: { ipv4_address: 10.77.0.20 } } # target of the http-01 check (client/open/foreign.e2e.test)

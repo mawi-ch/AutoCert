@@ -1,5 +1,5 @@
-// Package dnscheck prüft DNS-Voraussetzungen für Zertifikate: CAA (RFC 8659/8657), DNSSEC-Status des Resolvers
-// und konsistente autoritative Nameserver. Ergebnisse tragen einen Code für die übersetzten Texte der Oberfläche.
+// Package dnscheck checks DNS prerequisites for certificates: CAA (RFC 8659/8657), DNSSEC status of the resolver
+// and consistent authoritative name servers. Results carry a code for the translated texts of the UI.
 package dnscheck
 
 import (
@@ -20,7 +20,7 @@ const (
 	Fail Status = "fail"
 )
 
-// Result: Check ist caa, dnssec oder ns; Code wählt den Text in der Oberfläche, Args füllt dessen Platzhalter.
+// Result: Check is caa, dnssec or ns; Code selects the text in the UI, Args fills its placeholders.
 type Result struct {
 	Check  string            `json:"check"`
 	Status Status            `json:"status"`
@@ -40,7 +40,7 @@ var caaIssuers = []struct{ host, issuer string }{
 	{"swisssign.com", "swisssign.com"},
 }
 
-// IssuerForDirectory liefert die CAA-Kennung der CA hinter einer ACME-Verzeichnis-URL ("" = unbekannt).
+// IssuerForDirectory returns the CAA identifier of the CA behind an ACME directory URL ("" = unknown).
 func IssuerForDirectory(directoryURL string) string {
 	u, err := url.Parse(directoryURL)
 	if err != nil {
@@ -69,8 +69,8 @@ func parseCAA(data []byte) (caaRecord, bool) {
 	return caaRecord{Critical: data[0]&0x80 != 0, Tag: strings.ToLower(string(data[2 : 2+tl])), Value: string(data[2+tl:])}, true
 }
 
-// relevantCAA sucht das massgebliche CAA-RRset: erst der Name selbst, dann jeweils die Elternebene (RFC 8659 §3).
-// Der rekursive Resolver folgt CNAMEs, deshalb zählen CAA-Einträge in der Antwort unabhängig vom Besitzernamen.
+// relevantCAA looks for the relevant CAA RRset: first the name itself, then each parent level (RFC 8659 §3).
+// The recursive resolver follows CNAMEs, so CAA records in the answer count regardless of the owner name.
 func relevantCAA(ctx context.Context, server, name string) ([]caaRecord, string, error) {
 	labels := strings.Split(strings.TrimSuffix(name, "."), ".")
 	for i := range labels {
@@ -79,7 +79,7 @@ func relevantCAA(ctx context.Context, server, name string) ([]caaRecord, string,
 		if err != nil {
 			return nil, "", err
 		}
-		if resp.RCode == 2 { // SERVFAIL: z. B. kaputtes DNSSEC – CAs verweigern dann die Ausstellung
+		if resp.RCode == 2 { // SERVFAIL: e.g. broken DNSSEC – CAs then refuse to issue
 			return nil, n, fmt.Errorf("SERVFAIL für %s", n)
 		}
 		var recs []caaRecord
@@ -97,7 +97,7 @@ func relevantCAA(ctx context.Context, server, name string) ([]caaRecord, string,
 	return nil, "", nil
 }
 
-// splitIssue zerlegt "ca.example; key=value; ..." (RFC 8659 §4.2) in Issuer-Domain und Parameter.
+// splitIssue splits "ca.example; key=value; ..." (RFC 8659 §4.2) into issuer domain and parameters.
 func splitIssue(v string) (string, map[string]string) {
 	parts := strings.Split(v, ";")
 	params := map[string]string{}
@@ -109,7 +109,7 @@ func splitIssue(v string) (string, map[string]string) {
 	return strings.ToLower(strings.TrimSpace(parts[0])), params
 }
 
-// CheckCAA bewertet, ob issuer für name ausstellen darf. Wildcards ("*.x") prüfen issuewild, sonst issue.
+// CheckCAA evaluates whether issuer may issue for name. Wildcards ("*.x") check issuewild, otherwise issue.
 func CheckCAA(ctx context.Context, server, name, issuer string) Result {
 	wildcard := strings.HasPrefix(name, "*.")
 	host := strings.TrimPrefix(strings.ToLower(name), "*.")
@@ -136,7 +136,7 @@ func CheckCAA(ctx context.Context, server, name, issuer string) Result {
 			values = append(values, r.Value)
 		}
 	}
-	if len(values) == 0 { // nur iodef o. ä.: keine Einschränkung
+	if len(values) == 0 { // only iodef or similar: no restriction
 		return Result{Check: "caa", Status: Warn, Code: "caa_none", Args: suggest}
 	}
 	if issuer == "" {
@@ -162,8 +162,8 @@ func orDefault(s, d string) string {
 	return s
 }
 
-// CheckDNSSEC meldet, ob der Resolver die Antwort per DNSSEC validiert hat (AD-Bit). Aussagekräftig nur mit
-// einem validierenden Resolver, deshalb höchstens eine Warnung.
+// CheckDNSSEC reports whether the resolver validated the answer via DNSSEC (AD bit). Only meaningful with
+// a validating resolver, therefore at most a warning.
 func CheckDNSSEC(ctx context.Context, server, name string) Result {
 	host := strings.TrimPrefix(strings.ToLower(name), "*.")
 	resp, err := query(ctx, server, host, typeSOA, true)
@@ -176,8 +176,8 @@ func CheckDNSSEC(ctx context.Context, server, name string) Result {
 	return Result{Check: "dnssec", Status: Warn, Code: "dnssec_none", Args: map[string]string{"name": host}}
 }
 
-// zoneOf ermittelt die Zone (Besitzer des SOA) über die Antwort- oder Autoritätssektion. Manche Resolver (z. B.
-// Dockers 127.0.0.11) liefern bei NXDOMAIN keine Autoritätssektion; dann Label für Label nach oben fragen.
+// zoneOf determines the zone (owner of the SOA) via the answer or authority section. Some resolvers (e.g.
+// Docker's 127.0.0.11) return no authority section for NXDOMAIN; then ask upwards label by label.
 func zoneOf(ctx context.Context, server, host string) (string, error) {
 	var lastErr error
 	for name := host; name != ""; {
@@ -193,7 +193,7 @@ func zoneOf(ctx context.Context, server, host string) (string, error) {
 		}
 		_, parent, ok := strings.Cut(name, ".")
 		if !ok || !strings.Contains(parent, ".") {
-			break // nicht bis zur TLD hochfragen
+			break // do not ask up to the TLD
 		}
 		name = parent
 	}
@@ -217,7 +217,7 @@ func soaSerial(r rr) (uint32, bool) {
 
 type nameserver struct{ name, addr string }
 
-// authoritative liefert Zone und autoritative Nameserver (mit Adresse) von host; failed sind nicht auflösbare Server.
+// authoritative returns the zone and authoritative name servers (with address) of host; failed are servers that cannot be resolved.
 func authoritative(ctx context.Context, server, host string) (string, []nameserver, []string, error) {
 	zone, err := zoneOf(ctx, server, host)
 	if err != nil {
@@ -247,8 +247,8 @@ func authoritative(ctx context.Context, server, host string) (string, []nameserv
 	return zone, out, failed, nil
 }
 
-// CheckNameservers fragt jeden autoritativen Nameserver der Zone direkt nach der SOA-Seriennummer: Abweichungen
-// heissen, dass eine Änderung (z. B. der _acme-challenge-TXT) noch nicht überall angekommen ist.
+// CheckNameservers asks every authoritative name server of the zone directly for the SOA serial: differences
+// mean that a change (e.g. the _acme-challenge TXT) has not arrived everywhere yet.
 func CheckNameservers(ctx context.Context, server, name string) Result {
 	host := strings.TrimPrefix(strings.ToLower(name), "*.")
 	zone, nss, failed, err := authoritative(ctx, server, host)
@@ -285,7 +285,7 @@ func CheckNameservers(ctx context.Context, server, name string) Result {
 	return Result{Check: "ns", Status: OK, Code: "ns_ok", Args: args}
 }
 
-// txtStrings fügt die Zeichenketten einer TXT-RDATA zusammen (RFC 1035 §3.3.14).
+// txtStrings joins the character strings of a TXT RDATA (RFC 1035 §3.3.14).
 func txtStrings(data []byte) string {
 	var b strings.Builder
 	for i := 0; i < len(data); {
@@ -299,8 +299,8 @@ func txtStrings(data []byte) string {
 	return b.String()
 }
 
-// TXTVisible fragt jeden autoritativen Nameserver der Zone von record direkt nach value – so sieht es auch die CA.
-// Lassen sich die Nameserver nicht ermitteln, entscheidet der rekursive server. Liefert gefragte und fehlende Server.
+// TXTVisible asks every authoritative name server of the zone of record directly for value – the way the CA sees it.
+// If the name servers cannot be determined, the recursive server decides. Returns the queried and the missing servers.
 func TXTVisible(ctx context.Context, server, record, value string) (servers, missing []string) {
 	record = strings.TrimSuffix(strings.ToLower(record), ".")
 	_, nss, failed, err := authoritative(ctx, server, record)
@@ -328,12 +328,12 @@ func TXTVisible(ctx context.Context, server, record, value string) (servers, mis
 	return servers, missing
 }
 
-// Run führt alle Prüfungen für einen Namen aus.
+// Run performs all checks for a name.
 func Run(ctx context.Context, server, name, issuer string) []Result {
 	return []Result{CheckCAA(ctx, server, name, issuer), CheckDNSSEC(ctx, server, name), CheckNameservers(ctx, server, name)}
 }
 
-// Server liefert den DNS-Server für Prüfungen: den konfigurierten (host[:port]) oder den des Systems.
+// Server returns the DNS server for checks: the configured one (host[:port]) or the system's.
 func Server(configured string) (string, error) {
 	configured = strings.TrimSpace(configured)
 	if configured == "" {
@@ -345,8 +345,8 @@ func Server(configured string) (string, error) {
 	return configured, nil
 }
 
-// Forbidden liefert das erste CAA-Ergebnis, das dem Aussteller die Ausstellung für einen der Namen verbietet.
-// Nicht auflösbare Namen blockieren nicht – das entscheidet dann die CA selbst.
+// Forbidden returns the first CAA result that forbids the issuer from issuing for one of the names.
+// Names that cannot be resolved do not block – the CA itself decides then.
 func Forbidden(ctx context.Context, server, issuer string, names []string) *Result {
 	if issuer == "" {
 		return nil

@@ -32,7 +32,7 @@ export function TargetsTab() {
     setCredValues,
     applyTemplateDefaults,
   } = useTargetsCtx();
-  // Zielsystem-Formular
+  // target system form
   const [selectedCategory, setSelectedCategory] =
     useState<TargetTemplate["category"]>("appliance");
   const [targetName, setTargetName] = useState("");
@@ -49,9 +49,9 @@ export function TargetsTab() {
     const first = templates.find((t) => t.category === cat);
     if (first) applyTemplateDefaults(first);
   }
-  // Formular nur auf Abruf; ohne Zielsysteme ist es der leere Zustand.
+  // Form only on demand; without target systems it is the empty state.
   const [showForm, setShowForm] = useState(false);
-  // #/targets/targets/new/<zertifikat> (aus der Zertifikatsansicht) öffnet das Formular mit diesem Zertifikat.
+  // #/targets/targets/new/<certificate> (from the certificate view) opens the form with this certificate.
   const prefillCertId = subTab.startsWith("targets/new/")
     ? subTab.slice("targets/new/".length)
     : "";
@@ -60,7 +60,7 @@ export function TargetsTab() {
     setAssignedCertId(prefillCertId);
     setShowForm(true);
   }, [prefillCertId]);
-  // Nur Agenten anbieten, die den Auftrag ausführen können: Site-Relay bzw. passendes Betriebssystem.
+  // Only offer agents that can run the job: site relay or a matching operating system.
   const fittingAgents = agents.filter((a) =>
     execMode === "site_relay"
       ? a.is_site_relay
@@ -160,7 +160,7 @@ export function TargetsTab() {
               {t("targets.connectNewTargetSystem")}
             </h3>
 
-            {/* Kategorie-Wahl */}
+            {/* Category choice */}
             <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
               {(
                 [
@@ -228,7 +228,7 @@ export function TargetsTab() {
                 />
               </div>
 
-              {/* Dynamische Config-Felder */}
+              {/* Dynamic config fields */}
               {currentTpl?.config_fields.map((f) => (
                 <div key={f.key}>
                   {f.input_type === "checkbox" ? (
@@ -302,7 +302,7 @@ export function TargetsTab() {
                 </div>
               ))}
 
-              {/* Dynamische Credential-Felder */}
+              {/* Dynamic credential fields */}
               {currentTpl?.credential_fields.map((f) => (
                 <div key={f.key}>
                   <label className="block text-xs font-medium mb-1">
@@ -348,7 +348,7 @@ export function TargetsTab() {
                 </div>
               ))}
 
-              {/* Ausführungsmodus (Direkt vs. Site-Relay vs. Agent-Local) */}
+              {/* Execution mode (direct vs. site relay vs. agent local) */}
               {currentTpl?.supports_site_relay && (
                 <div>
                   <label className="block text-xs font-medium mb-1">

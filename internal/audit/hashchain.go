@@ -17,7 +17,7 @@ import (
 
 const GenesisHash = "0000000000000000000000000000000000000000000000000000000000000000"
 
-// Entry repräsentiert einen unveränderlichen, SHA-256-verketteten Audit-Eintrag.
+// Entry represents an immutable, SHA-256 chained audit entry.
 type Entry struct {
 	Seq          int64           `json:"seq"`
 	TenantID     string          `json:"tenant_id,omitempty"`
@@ -30,10 +30,10 @@ type Entry struct {
 	Payload      json.RawMessage `json:"payload"`
 	PrevHash     string          `json:"prev_hash"`
 	EntryHash    string          `json:"entry_hash"`
-	MAC          string          `json:"mac,omitempty"` // HMAC-SHA256 über entry_hash mit geheimem Schlüssel: verhindert Neuberechnung der Kette durch Angreifer mit reinem DB-Zugriff
+	MAC          string          `json:"mac,omitempty"` // HMAC-SHA256 over entry_hash with a secret key: prevents attackers with plain DB access from recomputing the chain
 }
 
-// Logger verwaltet die manipulationssichere Audit-Hashkette und optionales CEF/Syslog-Forwarding.
+// Logger manages the tamper-evident audit hash chain and optional CEF/syslog forwarding.
 type Logger struct {
 	mu           sync.Mutex
 	entries      []Entry
@@ -43,7 +43,7 @@ type Logger struct {
 	macKey       []byte
 }
 
-// NewLogger initialisiert die Audit-Engine.
+// NewLogger initializes the audit engine.
 func NewLogger(syslogAddr, syslogFormat string) *Logger {
 	return &Logger{
 		lastHash:     GenesisHash,
@@ -52,7 +52,7 @@ func NewLogger(syslogAddr, syslogFormat string) *Logger {
 	}
 }
 
-// ComputeEntryHash berechnet deterministisch den SHA-256-Hash eines Audit-Eintrags über den Vorgänger-Hash.
+// ComputeEntryHash deterministically computes the SHA-256 hash of an audit entry over the previous hash.
 func ComputeEntryHash(e Entry) string {
 	canonical := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%s|%s",
 		e.PrevHash,
@@ -69,7 +69,7 @@ func ComputeEntryHash(e Entry) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Record hängt ein neues Ereignis revisionssicher an die Hashkette an.
+// Record appends a new event to the hash chain in an audit-proof way.
 func (l *Logger) Record(tenantID, actor, sourceIP, action, resourceType, resourceID string, details any) Entry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -104,7 +104,7 @@ func (l *Logger) Record(tenantID, actor, sourceIP, action, resourceType, resourc
 	return entry
 }
 
-// VerifyChain überprüft die gesamte Audit-Historie auf nachträgliche Löschung, Einfügung oder Änderung.
+// VerifyChain checks the entire audit history for later deletion, insertion or modification.
 func VerifyChain(entries []Entry) (bool, int64, error) {
 	expectedPrev := GenesisHash
 	for i, e := range entries {
@@ -123,7 +123,7 @@ func VerifyChain(entries []Entry) (bool, int64, error) {
 	return true, int64(len(entries)), nil
 }
 
-// List gibt Audit-Einträge mandantengefiltert (oder komplett für GlobalSuperAdmin) zurück.
+// List returns audit entries filtered by tenant (or all for GlobalSuperAdmin).
 func (l *Logger) List(tenantID string, isSuperAdmin bool, limit int) []Entry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -141,7 +141,7 @@ func (l *Logger) List(tenantID string, isSuperAdmin bool, limit int) []Entry {
 	return out
 }
 
-// All gibt eine Kopie der vollständigen Kette zur Integritätsprüfung zurück.
+// All returns a copy of the complete chain for integrity checks.
 func (l *Logger) All() []Entry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -150,7 +150,7 @@ func (l *Logger) All() []Entry {
 	return cp
 }
 
-// Restore lädt persistierte Einträge beim Start und verifiziert sofort deren Hashkette.
+// Restore loads persisted entries at startup and verifies their hash chain immediately.
 func (l *Logger) Restore(entries []Entry) error {
 	ok, seq, err := VerifyChain(entries)
 	if !ok {
@@ -168,7 +168,7 @@ func (l *Logger) Restore(entries []Entry) error {
 	return nil
 }
 
-// FormatCEF erzeugt eine SIEM-/FortiAnalyzer-kompatible Common Event Format (CEF) Zeile.
+// FormatCEF creates a SIEM/FortiAnalyzer compatible Common Event Format (CEF) line.
 func FormatCEF(e Entry) string {
 	clean := func(s string) string {
 		s = strings.ReplaceAll(s, "|", "\\|")
@@ -205,14 +205,14 @@ func (l *Logger) forwardSyslog(e Entry) {
 	_, _ = conn.Write([]byte(msg))
 }
 
-// SetMACKey aktiviert die Authentifizierung neuer Einträge per HMAC (Schlüssel z. B. aus dem Master-Key abgeleitet).
+// SetMACKey enables HMAC authentication of new entries (key e.g. derived from the master key).
 func (l *Logger) SetMACKey(key []byte) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.macKey = append([]byte(nil), key...)
 }
 
-// MACKey liefert eine Kopie des Schlüssels für VerifyChainKeyed (nil, falls nicht gesetzt).
+// MACKey returns a copy of the key for VerifyChainKeyed (nil if not set).
 func (l *Logger) MACKey() []byte {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -232,8 +232,8 @@ func computeMAC(key []byte, entryHash string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// VerifyChainKeyed prüft zusätzlich die MACs. Einträge aus der Zeit vor Einführung der MACs (nur am Anfang der Kette)
-// bleiben gültig; sobald ein Eintrag einen MAC trägt, müssen alle folgenden einen gültigen tragen.
+// VerifyChainKeyed also checks the MACs. Entries from before MACs were introduced (only at the start of the chain)
+// stay valid; as soon as one entry carries a MAC, all following ones must carry a valid one.
 func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
 	if ok, seq, err := VerifyChain(entries); !ok {
 		return ok, seq, err

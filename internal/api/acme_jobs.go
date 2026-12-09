@@ -13,8 +13,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Öffentliche ACME-Bestellungen und DNS-01-Tests laufen im Hintergrund; die Oberfläche liest den Schrittverlauf.
-// shortcut: nur im Speicher (letzte 20 je Mandant, 24 h) – nach einem Neustart weg; Endergebnis steht im Audit-Log.
+// Public ACME orders and DNS-01 tests run in the background; the UI reads the step history.
+// shortcut: in memory only (last 20 per tenant, 24 h) – gone after a restart; the final result is in the audit log.
 
 const (
 	jobsPerTenant = 20
@@ -46,8 +46,8 @@ type acmeJobs struct {
 	jobs map[string]*acmeJob
 }
 
-// start legt einen Job an und führt run im Hintergrund aus – unabhängig von der HTTP-Anfrage, damit ein Neuladen
-// der Seite die Bestellung nicht abbricht.
+// start creates a job and runs run in the background – independent of the HTTP request, so reloading
+// the page does not abort the order.
 func (s *acmeJobs) start(tenantID, kind, subject string, run func(ctx context.Context) (string, error)) *acmeJob {
 	j := &acmeJob{ID: store.NewUUID(), TenantID: tenantID, Kind: kind, Subject: subject, Status: "running", Steps: []jobStep{}, Started: time.Now().UTC()}
 	s.mu.Lock()
@@ -78,7 +78,7 @@ func (s *acmeJobs) start(tenantID, kind, subject string, run func(ctx context.Co
 	return j
 }
 
-// pruneLocked entfernt Jobs älter als 24 h und hält je Mandant die neuesten 20.
+// pruneLocked removes jobs older than 24 h and keeps the newest 20 per tenant.
 func (s *acmeJobs) pruneLocked(tenantID string) {
 	var mine []*acmeJob
 	for id, j := range s.jobs {
@@ -96,7 +96,7 @@ func (s *acmeJobs) pruneLocked(tenantID string) {
 	}
 }
 
-// view kopiert einen Job für die Ausgabe und übersetzt den Fehler in die Sprache der Anfrage.
+// view copies a job for output and translates the error into the language of the request.
 func (s *acmeJobs) view(j *acmeJob, lang i18n.Lang) map[string]any {
 	s.mu.Lock()
 	defer s.mu.Unlock()

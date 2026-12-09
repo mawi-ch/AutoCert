@@ -7,7 +7,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Die Liste braucht "renewable", obwohl der Schlüssel entfernt wird – die Berechnung muss vor dem Scrubben laufen.
+// The list needs "renewable" although the key is removed – the computation must run before scrubbing.
 func TestScrubCertKeepsRenewable(t *testing.T) {
 	in := &store.Certificate{SourceType: "internal_ca", IssuingCAID: "ca1", PrivateKeySealed: &acrypto.SealedBlob{}}
 	out := scrubCert(in)

@@ -34,7 +34,7 @@ func TestCertLifecycle(t *testing.T) {
 	}
 	svc := NewService(repo, engine, nil, nil, nil, monitor.NewAlertDispatcher(repo), audit.NewLogger("", ""), time.Minute)
 
-	// Fälliges internes Zertifikat (Status "issued", wie ausgestellt) mit Notiz.
+	// Due internal certificate (status "issued", as issued) with a note.
 	cert, err := engine.IssueCertificateWithOptions(super, tenant.ID, sub.ID, pki.IssueCertOptions{
 		Name: "web", Profile: "tls_server", CommonName: "web.t.test", SANDNS: []string{"web.t.test"}, SANEmails: []string{"a@t.test"},
 		Owner: "ops", Notes: "n", KeyAlgorithm: "ECDSA-P256", ValidityDays: 90,
@@ -45,12 +45,12 @@ func TestCertLifecycle(t *testing.T) {
 	cert.NotBefore, cert.NotAfter = time.Now().Add(-85*24*time.Hour), time.Now().Add(5*24*time.Hour)
 	_ = repo.SaveCertificate(super, cert)
 
-	// Importiertes Zertifikat kurz vor Ablauf: kann nicht erneuert werden → Ablaufalarm.
+	// Imported certificate shortly before expiry: cannot be renewed → expiry alert.
 	imported := &store.Certificate{TenantID: tenant.ID, Name: "imp", SourceType: "imported", CommonName: "imp.t.test", Status: "issued",
 		NotBefore: time.Now().Add(-300 * 24 * time.Hour), NotAfter: time.Now().Add(2 * 24 * time.Hour)}
 	_ = repo.SaveCertificate(super, imported)
 
-	// Ersetzt mit fälliger Sperrung.
+	// Replaced with a due revocation.
 	days := 0
 	replaced, err := engine.IssueCertificate(super, tenant.ID, sub.ID, "old", "tls_server", "old.t.test", nil, nil, "ECDSA-P256", 30)
 	if err != nil {
@@ -88,7 +88,7 @@ func TestCertLifecycle(t *testing.T) {
 		t.Fatalf("erwartete genau den Ablaufalarm des importierten Zertifikats: %v", open)
 	}
 
-	// Ein zweiter Zyklus erneuert nichts mehr und erzeugt keine neuen Alarme.
+	// A second cycle renews nothing more and creates no new alerts.
 	if n, _ := svc.runCertLifecycle(context.Background(), super); n != 0 {
 		t.Fatalf("zweiter Zyklus erneuerte %d", n)
 	}

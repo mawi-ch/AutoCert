@@ -2,7 +2,7 @@ import { CopyButton } from "../../components/CopyButton";
 import { useI18n } from "../../i18n";
 import { usePkiCtx } from "./PkiContext";
 
-/** Notfall-Sicherungskarte direkt nach dem Anlegen einer Root-CA (Passphrase wird nur hier angezeigt). */
+/** Emergency backup card right after creating a root CA (the passphrase is only shown here). */
 export function RootBackupModal() {
   const { t } = useI18n();
   const { rootBackupCard, setRootBackupCard, showRootPass, setShowRootPass } = usePkiCtx();

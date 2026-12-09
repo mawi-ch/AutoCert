@@ -6,8 +6,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/crypto"
 )
 
-// SetDatabaseEncryptionMode schaltet die Datenbank-Feldverschlüsselung live ein (AES-256-GCM, v=1)
-// oder aus (Klartext, v=0) und migriert sämtliche vorhandenen Geheimnisse verlustfrei!
+// SetDatabaseEncryptionMode switches database field encryption on (AES-256-GCM, v=1)
+// or off (plain text, v=0) live and migrates all existing secrets losslessly!
 func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncryption bool) (int, error) {
 	if !scope.IsSuperAdmin {
 		return 0, ErrTenantAccessDenied
@@ -19,7 +19,7 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		return 0, r.persistLocked()
 	}
 
-	// 1. Aktuelle Klartext-DEKs aller Mandanten vor dem Umschalten auslesen
+	// 1. Read the current plain-text DEKs of all tenants before switching
 	oldDEKs := make(map[string]*crypto.SealedBlob, len(r.state.Tenants))
 	rawDEKs := make(map[string][]byte, len(r.state.Tenants))
 	for id, t := range r.state.Tenants {
@@ -36,7 +36,7 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		}
 	}()
 
-	// 2. Zielmodus im Vault aktivieren und alle Mandanten-DEKs neu einpacken (v=1 oder v=0)
+	// 2. Activate the target mode in the vault and rewrap all tenant DEKs (v=1 or v=0)
 	r.vault.SetEncryptionEnabled(enableEncryption)
 	newDEKs := make(map[string]*crypto.SealedBlob, len(r.state.Tenants))
 	migrated := 0
@@ -51,7 +51,7 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		migrated++
 	}
 
-	// 3. Alle mandantenbezogenen Geheimnisse verlustfrei umhüllen
+	// 3. Rewrap all tenant secrets losslessly
 	for _, ca := range r.state.CAs {
 		if ca.PrivateKeySealed != nil {
 			objType := "subca_key"

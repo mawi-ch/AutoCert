@@ -127,7 +127,7 @@ func (p *Platform) handleUpdateCACRLURLs(w http.ResponseWriter, r *http.Request,
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
-	// Die URLs landen in jedem neuen Zertifikat – nur absolute URLs, begrenzt. CDP darf auch ldap sein (AD: ldap:///CN=… ohne Host).
+	// The URLs end up in every new certificate – absolute URLs only, limited. The CDP may also be ldap (AD: ldap:///CN=… without host).
 	crl, ok1 := validRevocationURLs(req.CustomCRLURLs, true)
 	ocsp, ok2 := validRevocationURLs(req.CustomOCSPURLs, false)
 	aia, ok3 := validRevocationURLs(req.CustomAIAURLs, true)
@@ -245,7 +245,7 @@ func (p *Platform) handleRevokeCert(w http.ResponseWriter, r *http.Request, clai
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
-	// Sofort neue CRL generieren und an alle konfigurierten Drittsysteme (SFTP/S3/SMB/AD-CDP/Webhook) pushen!
+	// Generate a new CRL immediately and push it to all configured third-party systems (SFTP/S3/SMB/AD CDP/webhook)!
 	if cert.IssuingCAID != "" {
 		if bundle, gErr := p.Revocation.RefreshCRL(cert.IssuingCAID); gErr == nil {
 			_ = p.Publishers.PublishAll(r.Context(), scope, cert.IssuingCAID, bundle)

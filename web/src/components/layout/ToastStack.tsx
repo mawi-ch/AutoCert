@@ -1,7 +1,7 @@
 import { CheckCircle2, XCircle } from "lucide-react";
 import type { ToastMsg } from "../../app/types";
 
-/** Meldungen unten rechts; verdecken weder Kopfleiste noch Navigation. Screenreader erhalten sie als Live-Region. */
+/** Messages at the bottom right; they cover neither the top bar nor the navigation. Screen readers get them as a live region. */
 export function ToastStack({ toasts }: { toasts: ToastMsg[] }) {
   return (
     <div

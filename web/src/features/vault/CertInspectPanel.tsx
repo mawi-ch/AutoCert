@@ -42,7 +42,7 @@ interface Inspection {
   checks: Check[];
 }
 
-// Text je Prüfung und Ergebnis; fehlt eine Kombination, gilt der ok-Text der Prüfung.
+// Text per check and result; if a combination is missing, the check's ok text applies.
 const TEXT: Record<string, MessageKey> = {
   "chain:ok": "vault.chkChainOk",
   "chain:fail": "vault.chkChainFail",
@@ -82,7 +82,7 @@ const STATUS_TEXT: Record<string, MessageKey> = {
 
 const day = (s: string) => s.slice(0, 10);
 
-/** Prüfungen (Ampel), Details und Kette eines Zertifikats; ruft /inspect beim Öffnen auf. */
+/** Checks (traffic light), details and chain of a certificate; calls /inspect when opened. */
 export function CertInspectPanel({ certId }: { certId: string }) {
   const { t } = useI18n();
   const can = useCan();

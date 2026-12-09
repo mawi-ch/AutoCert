@@ -46,7 +46,7 @@ func TestAPIErrorsFollowAcceptLanguage(t *testing.T) {
 		t.Errorf("Export-Verweigerung muss je Sprache unterschiedlich sein: %q / %q", de["error"], en["error"])
 	}
 
-	// 3) Fehler aus der Datenhaltung (lokalisierbarer Fehler aus dem Store)
+	// 3) Errors from the data layer (localizable error from the store)
 	_, de = apiError(t, e, "super", "PUT", "/api/v1/users/does-not-exist", "de")
 	_, en = apiError(t, e, "super", "PUT", "/api/v1/users/does-not-exist", "en")
 	if de["error"] != "Benutzer nicht gefunden" || en["error"] != "User not found" {

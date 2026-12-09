@@ -13,7 +13,7 @@ ExecStart=/opt/autocert/autocert-server
 Restart=on-failure
 RestartSec=5s
 
-# Härtung
+# Hardening
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

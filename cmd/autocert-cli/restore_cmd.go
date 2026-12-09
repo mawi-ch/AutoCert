@@ -17,7 +17,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// backupPassword liest das Passwort aus AUTOCERT_BACKUP_PASSWORD_FILE oder als erste Zeile von stdin.
+// backupPassword reads the password from AUTOCERT_BACKUP_PASSWORD_FILE or as the first line of stdin.
 func backupPassword() (string, error) {
 	if f := os.Getenv("AUTOCERT_BACKUP_PASSWORD_FILE"); f != "" {
 		raw, err := os.ReadFile(f)
@@ -31,8 +31,8 @@ func backupPassword() (string, error) {
 	return strings.TrimRight(line, "\r\n"), nil
 }
 
-// backupRestore stellt einen Backup-Download (.acbk) in ein leeres Datenverzeichnis wieder her: SQLite-Zustand,
-// Audit-Kette und Master-Key-Datei. Vorhandene Daten werden nie überschrieben – der Server muss dafür gestoppt sein.
+// backupRestore restores a backup download (.acbk) into an empty data directory: SQLite state,
+// audit chain and master key file. Existing data is never overwritten – the server must be stopped for this.
 func backupRestore(path, dataDir, password string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -80,7 +80,7 @@ func backupRestore(path, dataDir, password string) error {
 	if err := repo.RestoreSnapshot(b.State); err != nil {
 		return err
 	}
-	// Master-Key zuletzt: ohne ihn startet der Server nicht mit halb wiederhergestellten Daten.
+	// Master key last: without it the server does not start with half-restored data.
 	if err := os.MkdirAll(filepath.Dir(keyFile), 0o700); err != nil {
 		return err
 	}

@@ -38,13 +38,13 @@ func TestEnvelopeVaultTenantIsolationAndRootPassphrase(t *testing.T) {
 		t.Fatalf("erwartet Version 1 (AES-256-GCM), erhalten: %d", sealed.Version)
 	}
 
-	// Reguläre Entschlüsselung für Mandant A muss funktionieren
+	// Regular decryption for tenant A must work
 	opened, err := vault.OpenTenantSecret(tenantA, dekA, "target_cred", "fg-01", sealed)
 	if err != nil || !bytes.Equal(opened, secret) {
 		t.Fatalf("erwartet exaktes Klartextgeheimnis, Fehler=%v", err)
 	}
 
-	// Cross-Tenant-Angriff (gleiches Blob unter Mandant B oder anderer Objekt-ID) MUSS fehlschlagen!
+	// Cross-tenant attack (same blob under tenant B or another object ID) MUST fail!
 	if _, err := vault.OpenTenantSecret(tenantB, dekB, "target_cred", "fg-01", sealed); err == nil {
 		t.Fatal("Sicherheitslücke: Cross-Tenant-Entschlüsselung hätte fehlschlagen müssen")
 	}
@@ -52,7 +52,7 @@ func TestEnvelopeVaultTenantIsolationAndRootPassphrase(t *testing.T) {
 		t.Fatal("Sicherheitslücke: AAD-Objekt-ID-Manipulation hätte fehlschlagen müssen")
 	}
 
-	// Root-CA Passphrase-Schutz prüfen
+	// Check root CA passphrase protection
 	rootPEM := []byte("-----BEGIN EC PRIVATE KEY-----\nROOT-SECRET\n-----END EC PRIVATE KEY-----")
 	rootSealed, err := vault.SealRootCAKey(tenantA, dekA, "root-ca-1", rootPEM, "CorrectHorseBatteryStaple!")
 	if err != nil {
@@ -86,7 +86,7 @@ func TestToggleableDBEncryptionAndLosslessRewrap(t *testing.T) {
 		t.Fatalf("v1 seal fehlgeschlagen: %v", err)
 	}
 
-	// Live-Umschaltung auf Unverschlüsselt (v=0) testen
+	// Test live switching to unencrypted (v=0)
 	vault.SetEncryptionEnabled(false)
 	rawDEK, err := vault.UnwrapTenantDEK(tenantID, dekEnc)
 	if err != nil {
@@ -102,7 +102,7 @@ func TestToggleableDBEncryptionAndLosslessRewrap(t *testing.T) {
 		t.Fatalf("erwartet Klartext in v=0, erhalten %+v err=%v", blobV0, err)
 	}
 
-	// Und wieder zurück auf AES-256-GCM (v=1) migrieren!
+	// And migrate back to AES-256-GCM (v=1)!
 	vault.SetEncryptionEnabled(true)
 	dekReEnc, err := vault.WrapTenantDEK(tenantID, rawDEK)
 	if err != nil || dekReEnc.Version != BlobVersionAES256GCM {

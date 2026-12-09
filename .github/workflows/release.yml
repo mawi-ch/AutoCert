@@ -1,7 +1,7 @@
 name: release
 
-# Bei Versions-Tags (z. B. v0.9.5-alpha, identisch mit der Version im Code) werden die Binaries für Linux und Windows gebaut und dem GitHub-Release angehängt.
-# Die Dateien sind nicht signiert (Windows SmartScreen warnt) – Integrität über SHA256SUMS.txt prüfen.
+# On version tags (e.g. v0.9.5-alpha, identical to the version in the code) the binaries for Linux and Windows are built and attached to the GitHub release.
+# The files are not signed (Windows SmartScreen warns) – verify integrity via SHA256SUMS.txt.
 on:
   push:
     tags: ["v*"]
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false # npm-Install-Skripte dürfen den Schreib-Token nicht lesen können
+          persist-credentials: false # npm install scripts must not be able to read the write token
       - name: Tag muss zur Versionsnummer im Code passen
         run: |
           for f in internal/version/version.go web/package.json; do
@@ -40,7 +40,7 @@ jobs:
       - name: Binaries bauen
         env:
           CGO_ENABLED: "0"
-          # Optional: ohne diese Secrets bleiben die Windows-Binaries unsigniert.
+          # Optional: without these secrets the Windows binaries stay unsigned.
           WINDOWS_SIGN_PFX_B64: ${{ secrets.WINDOWS_SIGN_PFX_B64 }}
           WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
           SIGN_TIMESTAMP_URL: ${{ vars.SIGN_TIMESTAMP_URL }}

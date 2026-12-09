@@ -28,7 +28,7 @@ type rbacEnv struct {
 	tokens  map[string]string // Rolle -> Bearer-Token
 	tenant  *store.Tenant
 	certID  string
-	certKey string // Ciphertext des versiegelten Private Keys
+	certKey string // ciphertext of the sealed private key
 	caKey   string
 	dek     string
 	subID   string
@@ -112,7 +112,7 @@ func (e *rbacEnv) do(role, method, path string, body any) (int, string) {
 		rdr = bytes.NewReader(nil)
 	}
 	req := httptest.NewRequest(method, path, rdr)
-	req.RemoteAddr = "10.0.0.7:4444" // innerhalb der Standard-ACL (RFC1918)
+	req.RemoteAddr = "10.0.0.7:4444" // inside the default ACL (RFC1918)
 	req.Header.Set("Authorization", "Bearer "+e.tokens[role])
 	req.Header.Set("X-Tenant-ID", e.tenant.ID)
 	req.Header.Set("Content-Type", "application/json")
@@ -131,13 +131,13 @@ func TestRBACPrivateKeyExportIsSeparatePermission(t *testing.T) {
 	}{
 		{"tauditor", "pfx", 403},
 		{"tauditor", "pem_bundle", 403},
-		{"deploy", "pfx", 403}, // darf ausrollen, aber den Schlüssel nicht herunterladen
+		{"deploy", "pfx", 403}, // may deploy, but not download the key
 		{"deploy", "pem_bundle", 403},
 		{"pki", "pfx", 200},
 		{"tadmin", "pem_bundle", 200},
 		{"super", "pfx", 200},
 		{"gauditor", "pfx", 403},
-		{"tauditor", "pem_cert", 200}, // öffentliches Zertifikat bleibt für Leser abrufbar
+		{"tauditor", "pem_cert", 200}, // the public certificate stays available to readers
 		{"deploy", "pem_fullchain", 200},
 	}
 	for _, c := range cases {
@@ -164,7 +164,7 @@ func TestRBACResponsesNeverContainSealedSecrets(t *testing.T) {
 			}
 		}
 	}
-	// Die GUI braucht weiterhin die Information "Mandant verschlüsselt" (wrapped_dek.v)
+	// The GUI still needs the information "tenant encrypted" (wrapped_dek.v)
 	_, body := e.do("tadmin", "GET", "/api/v1/tenants", nil)
 	if !strings.Contains(body, `"wrapped_dek":{"v":1`) {
 		t.Errorf("wrapped_dek.v muss erhalten bleiben: %s", body)
@@ -247,7 +247,7 @@ func TestRBACACMEOpenAccess(t *testing.T) {
 			t.Errorf("acme-access als %s: erwartet %d, erhalten %d (%s)", role, want, code, body)
 		}
 	}
-	// Ohne Quell-Netz wäre jeder im Listener-ACL zugelassen – muss abgelehnt werden.
+	// Without a source network anyone in the listener ACL would be allowed – must be rejected.
 	noCIDR := map[string]any{"open_access": map[string]any{"allowed_domains": []string{"*.test.intern"}}}
 	if code, _ := e.do("pki", "PUT", path, noCIDR); code != 400 {
 		t.Errorf("open_access ohne CIDR: erwartet 400, erhalten %d", code)
@@ -273,7 +273,7 @@ func TestCRLURLValidation(t *testing.T) {
 		t.Errorf("OCSP als ldap: erwartet 400, erhalten %d", code)
 	}
 
-	// Eigene CRL- und AIA-URLs ersetzen den Standard, OCSP bleibt beim Standard der Basis-URL.
+	// Custom CRL and AIA URLs replace the default, OCSP stays at the default of the base URL.
 	urls := map[string]any{"custom_crl_urls": []string{"http://cdp.intern/s.crl"}, "custom_aia_urls": []string{"http://aia.intern/s.crt"}}
 	if code, body := e.do("pki", "PUT", path, urls); code != 200 {
 		t.Fatalf("URLs speichern: %d %s", code, body)
@@ -297,7 +297,7 @@ func TestCRLURLValidation(t *testing.T) {
 		t.Errorf("URLs im Zertifikat: CDP=%v OCSP=%v AIA=%v", c.CRLDistributionPoints, c.OCSPServer, c.IssuingCertificateURL)
 	}
 
-	// AIA-Standardroute liefert das CA-Zertifikat als DER.
+	// The default AIA route returns the CA certificate as DER.
 	req := httptest.NewRequest("GET", "/ca/s.crt", nil)
 	req.RemoteAddr = "10.0.0.7:4444"
 	rec := httptest.NewRecorder()

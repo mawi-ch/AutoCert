@@ -119,7 +119,7 @@ func TestInspectCertificate(t *testing.T) {
 	})
 }
 
-// Über die API: intern ausgestelltes Zertifikat ist grün, fremde IDs liefern 404, keine Schlüssel in der Antwort.
+// Via the API: an internally issued certificate is green, foreign IDs return 404, no keys in the response.
 func TestInspectCertificateAPI(t *testing.T) {
 	e := newRBACEnv(t)
 	code, body := e.do("tauditor", "GET", "/api/v1/certificates/"+e.certID+"/inspect", nil)

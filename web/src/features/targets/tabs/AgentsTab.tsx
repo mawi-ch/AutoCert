@@ -47,7 +47,7 @@ export function AgentsTab() {
   const issuingCAs = cas.filter(
     (c) => c.ca_type !== "root" && c.status === "active",
   );
-  // Gibt es nur eine passende CA, muss niemand wählen.
+  // If there is only one matching CA, nobody has to choose.
   const caId = agentCAId || (issuingCAs.length === 1 ? issuingCAs[0].id : "");
   const downloadBinary = (file: string) =>
     downloadAuthorizedFile(`/api/v1/agents/releases/${file}`, file).catch(
@@ -120,7 +120,7 @@ export function AgentsTab() {
   return (
     <>
       <div className="space-y-6">
-        {/* Grafische Agenten-Erklärung (Lokal vs. Site-Relay) */}
+        {/* Graphic agent explanation (local vs. site relay) */}
         <details
           open={agents.length === 0}
           className="group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4"
@@ -366,7 +366,7 @@ export function AgentsTab() {
           </div>
         </details>
 
-        {/* Binary Download Leiste */}
+        {/* Binary download bar */}
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2">
@@ -556,7 +556,7 @@ export function AgentsTab() {
                     <p className="text-amber-700 dark:text-amber-300">
                       {t("targets.installKeyWarning")}
                     </p>
-                    {/* Linux-Agent alternativ als Container: Site-Relay oder Dateiablage in eingebundene Ordner. */}
+                    {/* Linux agent alternatively as a container: site relay or file drop into mounted folders. */}
                     {!isWin && onboardingResult.docker_compose && (
                       <details>
                         <summary className="cursor-pointer font-semibold">

@@ -15,7 +15,7 @@ export interface AcmeJob {
   finished?: string;
 }
 
-// Schritt-Codes aus internal/acmeclient -> Texte (Literale, damit die i18n-Prüfung sie als benutzt erkennt).
+// Step codes from internal/acmeclient -> texts (literals so the i18n check recognizes them as used).
 const stepTexts: Record<string, MessageKey> = {
   directory: "publicAcme.stepDirectory",
   caa_ok: "publicAcme.stepCaaOk",
@@ -35,7 +35,7 @@ const stepTexts: Record<string, MessageKey> = {
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString(currentLang());
 
-/** Schrittverlauf eines Bestell- oder DNS-Test-Jobs; der Fehler (mit Begründung der CA) steht hervorgehoben am Ende. */
+/** Step history of an order or DNS test job; the error (with the CA's reason) is highlighted at the end. */
 export function AcmeJobSteps({ job }: { job: AcmeJob }) {
   const { t } = useI18n();
   return (
@@ -68,7 +68,7 @@ export function AcmeJobSteps({ job }: { job: AcmeJob }) {
   );
 }
 
-/** Fragt einen laufenden Job alle 2 s ab und meldet das Ende einmal an onFinish. */
+/** Polls a running job every 2 s and reports the end once to onFinish. */
 export function useAcmeJob(jobId: string | null, onFinish?: (job: AcmeJob) => void) {
   const [job, setJob] = useState<AcmeJob | null>(null);
   const finish = useRef(onFinish);
@@ -89,7 +89,7 @@ export function useAcmeJob(jobId: string | null, onFinish?: (job: AcmeJob) => vo
           return;
         }
       } catch {
-        if (stopped) return; // vorübergehender Fehler: beim nächsten Takt erneut versuchen
+        if (stopped) return; // temporary error: try again at the next tick
       }
       timer = window.setTimeout(poll, 2000);
     };
@@ -102,7 +102,7 @@ export function useAcmeJob(jobId: string | null, onFinish?: (job: AcmeJob) => vo
   return jobId ? job : null;
 }
 
-/** Letzte Bestellungen bzw. DNS-Tests des Mandanten (seit dem letzten Neustart), aufklappbar mit Verlauf. */
+/** Recent orders or DNS tests of the tenant (since the last restart), expandable with history. */
 export function AcmeJobHistory({ kind, refreshKey }: { kind: AcmeJob["kind"]; refreshKey: number }) {
   const { t } = useI18n();
   const [jobs, setJobs] = useState<AcmeJob[]>([]);

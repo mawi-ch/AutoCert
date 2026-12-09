@@ -10,7 +10,7 @@ interface DnsResult {
   args?: Record<string, string>;
 }
 
-// Codes aus internal/dnscheck -> Texte (Literale, damit die i18n-Prüfung sie als benutzt erkennt).
+// Codes from internal/dnscheck -> texts (literals so the i18n check recognizes them as used).
 const texts: Record<string, MessageKey> = {
   caa_allowed: "publicAcme.dnsCaaAllowed",
   caa_forbidden: "publicAcme.dnsCaaForbidden",
@@ -27,7 +27,7 @@ const texts: Record<string, MessageKey> = {
   dns_error: "publicAcme.dnsLookupFailed",
 };
 
-/** Prüft CAA, DNSSEC und Nameserver der eingegebenen Domains gegen die CA des gewählten Kontos und gibt Tipps. */
+/** Checks CAA, DNSSEC and name servers of the entered domains against the CA of the selected account and gives tips. */
 export function DnsCheckPanel({ domains, accountId }: { domains: string[]; accountId: string }) {
   const { t } = useI18n();
   const [results, setResults] = useState<{ domain: string; items: DnsResult[] }[]>([]);

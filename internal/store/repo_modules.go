@@ -9,9 +9,9 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// Module ist ein installiertes deklaratives Modul (Zielsystem oder DNS-Provider), global für alle Mandanten.
-// Manifest ist die zuletzt installierte Fassung; ActiveManifest die vom Superadmin freigegebene, die tatsächlich
-// läuft (nil = inaktiv). Eine neue Version wirkt erst nach erneuter Freigabe.
+// Module is an installed declarative module (target system or DNS provider), global for all tenants.
+// Manifest is the most recently installed version; ActiveManifest the one approved by the superadmin that actually
+// runs (nil = inactive). A new version only takes effect after a new approval.
 type Module struct {
 	ID             string          `json:"id"`
 	Kind           string          `json:"kind"`
@@ -30,7 +30,7 @@ type Module struct {
 	ActivatedAt    *time.Time      `json:"activated_at,omitempty"`
 }
 
-// TrustedModuleKey ist ein Ed25519-Schlüssel eines Modul-Herausgebers, dem der Superadmin vertraut.
+// TrustedModuleKey is an Ed25519 key of a module publisher that the superadmin trusts.
 type TrustedModuleKey struct {
 	ID           string    `json:"id"`
 	Name         string    `json:"name"`
@@ -44,7 +44,7 @@ func cloneModule(m *Module) *Module {
 	return &cp
 }
 
-// ListModules liefert alle installierten Module (nur Superadmin).
+// ListModules returns all installed modules (superadmin only).
 func (r *Repository) ListModules(scope AccessScope) ([]*Module, error) {
 	if !scope.IsSuperAdmin {
 		return nil, ErrTenantAccessDenied
@@ -52,7 +52,7 @@ func (r *Repository) ListModules(scope AccessScope) ([]*Module, error) {
 	return r.ActiveAndInstalledModules(), nil
 }
 
-// ActiveAndInstalledModules liefert alle Module ohne Berechtigungsprüfung – nur für den Start (Registry füllen).
+// ActiveAndInstalledModules returns all modules without a permission check – only for startup (filling the registry).
 func (r *Repository) ActiveAndInstalledModules() []*Module {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -97,7 +97,7 @@ func (r *Repository) DeleteModule(scope AccessScope, id string) error {
 	return r.persistLocked()
 }
 
-// ModuleUsage zählt Ziele und DNS-Provider aller Mandanten, die den Code (module:<id>) verwenden.
+// ModuleUsage counts targets and DNS providers of all tenants that use the code (module:<id>).
 func (r *Repository) ModuleUsage(code string) int {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

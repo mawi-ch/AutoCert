@@ -1,6 +1,6 @@
 //go:build windows
 
-// Package winsvc kapselt den Windows-Dienstbetrieb, den Server und Agent gemeinsam nutzen.
+// Package winsvc wraps the Windows service operation shared by server and agent.
 package winsvc
 
 import (
@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 )
 
-// IsService meldet, ob der Prozess vom Windows Service Control Manager gestartet wurde.
+// IsService reports whether the process was started by the Windows Service Control Manager.
 func IsService() bool {
 	ok, err := svc.IsWindowsService()
 	return err == nil && ok
@@ -49,20 +49,20 @@ func (h *handler) Execute(_ []string, r <-chan svc.ChangeRequest, changes chan<-
 				return false, 0
 			}
 		case <-done:
-			// run ist von selbst beendet (z. B. Konfigurationsfehler): Exit-Code ≠ 0, damit die Wiederherstellung greift.
+			// run ended on its own (e.g. configuration error): exit code ≠ 0 so the recovery kicks in.
 			cancel()
 			return false, 1
 		}
 	}
 }
 
-// Run blockiert, bis der Dienst gestoppt wird; run erhält einen Kontext, der beim Stopp abgebrochen wird.
+// Run blocks until the service is stopped; run receives a context that is cancelled on stop.
 func Run(name string, run func(ctx context.Context)) error {
 	return svc.Run(name, &handler{run: run})
 }
 
-// Install legt den Dienst mit Autostart an; args werden beim Start an die exe übergeben.
-// Bei einem Absturz startet Windows den Dienst nach 30 Sekunden neu.
+// Install creates the service with autostart; args are passed to the exe on start.
+// After a crash Windows restarts the service after 30 seconds.
 func Install(name, displayName, description string, start bool, args ...string) error {
 	exePath, err := os.Executable()
 	if err != nil {
@@ -101,7 +101,7 @@ func Install(name, displayName, description string, start bool, args ...string) 
 	return nil
 }
 
-// Uninstall stoppt und entfernt den Dienst.
+// Uninstall stops and removes the service.
 func Uninstall(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
@@ -121,7 +121,7 @@ func Uninstall(name string) error {
 	return nil
 }
 
-// Status gibt den aktuellen Dienstzustand aus.
+// Status prints the current service state.
 func Status(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {

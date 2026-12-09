@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **License and disclaimer:** AutoCert is licensed under the Apache License 2.0 (`LICENSE`, `NOTICE`). The README, manual (chapter 1) and sign-in page state that many functions have not been tested and that all liability is excluded to the extent permitted by law.
 - **Ready for more languages:** the language toggle, server catalogs, template translations and manual are no longer hard-wired to German/English; dates follow the selected language. CONTRIBUTING.md describes how to add a language.
 - **Server messages translated:** the firewall matrix, DNS delegation check, deployment success messages, alerts (title and details) and module import errors now appear in the UI language. Alerts sent to Teams, PSA and email still use the default language (German).
+- **Code comments in English:** all comments in Go, TypeScript, scripts and configuration files are now in English; this is the project standard (AGENTS.md, CONTRIBUTING.md). Log and audit messages stay German.
 
 ---
 

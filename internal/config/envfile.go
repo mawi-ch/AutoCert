@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// LoadDotEnv lädt eine vorhandene .env-Datei aus dem Arbeitsverzeichnis oder neben der Binary,
-// ohne bereits gesetzte OS-Umgebungsvariablen zu überschreiben.
+// LoadDotEnv loads an existing .env file from the working directory or next to the binary
+// without overwriting OS environment variables that are already set.
 func LoadDotEnv() {
 	candidates := []string{".env"}
 	if exe, err := os.Executable(); err == nil {

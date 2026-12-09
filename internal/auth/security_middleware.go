@@ -11,7 +11,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// BruteforceGuard schützt Login- und Token-Endpunkte vor Credential-Stuffing und Bruteforce-Angriffen.
+// BruteforceGuard protects login and token endpoints against credential stuffing and brute-force attacks.
 type BruteforceGuard struct {
 	mu          sync.Mutex
 	maxAttempts int
@@ -20,7 +20,7 @@ type BruteforceGuard struct {
 	lastSweep   time.Time
 }
 
-// SetLimits übernimmt geänderte Systemeinstellungen ohne Neustart.
+// SetLimits applies changed system settings without a restart.
 func (g *BruteforceGuard) SetLimits(maxAttempts, lockoutMinutes int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -32,14 +32,14 @@ func (g *BruteforceGuard) SetLimits(maxAttempts, lockoutMinutes int) {
 	}
 }
 
-// PasswordConfirmKeys liefert die Zähler-Schlüssel für Endpunkte, die in einer bestehenden Sitzung das Passwort
-// erneut abfragen (Passwort ändern, MFA deaktivieren). Sie sind bewusst von den Login-Zählern getrennt:
-// Ein Angreifer mit gestohlenem Token kann so zwar diese Aktionen sperren, aber nicht das Login des Kontos.
+// PasswordConfirmKeys returns the counter keys for endpoints that ask for the password again within an existing
+// session (change password, disable MFA). They are deliberately separate from the login counters:
+// an attacker with a stolen token can block these actions this way, but not the account's login.
 func PasswordConfirmKeys(sourceIP, userID string) []string {
 	return []string{"pwd-ip:" + sourceIP, "pwd-usr:" + userID}
 }
 
-// IsBlockedKeys prüft beliebige Zähler-Schlüssel.
+// IsBlockedKeys checks arbitrary counter keys.
 func (g *BruteforceGuard) IsBlockedKeys(keys ...string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -52,7 +52,7 @@ func (g *BruteforceGuard) IsBlockedKeys(keys ...string) bool {
 	return false
 }
 
-// RecordFailureKeys zählt einen Fehlversuch auf allen Schlüsseln und meldet, ob dadurch gesperrt wurde.
+// RecordFailureKeys counts a failed attempt on all keys and reports whether this caused a block.
 func (g *BruteforceGuard) RecordFailureKeys(keys ...string) (locked bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -66,7 +66,7 @@ func (g *BruteforceGuard) RecordFailureKeys(keys ...string) (locked bool) {
 	return locked
 }
 
-// ResetKeys setzt die Zähler nach erfolgreicher Prüfung zurück.
+// ResetKeys resets the counters after a successful check.
 func (g *BruteforceGuard) ResetKeys(keys ...string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -75,7 +75,7 @@ func (g *BruteforceGuard) ResetKeys(keys ...string) {
 	}
 }
 
-// sweepLocked entfernt abgelaufene Einträge (sonst wächst die Tabelle mit jedem fremden Benutzernamen).
+// sweepLocked removes expired entries (otherwise the table grows with every foreign user name).
 func (g *BruteforceGuard) sweepLocked(now time.Time) {
 	if len(g.buckets) < 1000 || now.Sub(g.lastSweep) < time.Minute {
 		return
@@ -108,9 +108,8 @@ func NewBruteforceGuard(maxAttempts int, lockoutMinutes int) *BruteforceGuard {
 	}
 }
 
-// IsBlocked prüft, ob Quell-IP oder Benutzername aktuell wegen Fehlversuchen gesperrt ist.
-// IsBlocked prüft, ob die Kombination aus Benutzer und Quell-IP, die Quell-IP insgesamt oder der Benutzer über viele
-// Quellen hinweg wegen Fehlversuchen gesperrt ist.
+// IsBlocked checks whether the combination of user and source IP, the source IP as a whole or the user across many
+// sources is blocked because of failed attempts.
 func (g *BruteforceGuard) IsBlocked(sourceIP, username string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -128,16 +127,16 @@ func (g *BruteforceGuard) IsBlocked(sourceIP, username string) bool {
 	return false
 }
 
-// RecordFailure registriert einen fehlgeschlagenen Anmeldeversuch und aktiviert bei Überschreitung die Sperre.
+// RecordFailure registers a failed sign-in attempt and activates the block when the limit is exceeded.
 func (g *BruteforceGuard) RecordFailure(sourceIP, username string) (locked bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := time.Now()
 	g.sweepLocked(now)
 
-	// Gestaffelte Schwellen: Wer nur falsch rät, sperrt sich selbst (Benutzer+IP). Ein Fremder aus dem Netz kann das
-	// Konto des echten Benutzers nicht mit wenigen Versuchen sperren – dafür braucht er viele Fehlversuche über
-	// verteilte Quellen (hohe Konto-Schwelle) bzw. eine Quelle sperrt sich bei breitem Raten (IP-Schwelle).
+	// Staggered thresholds: whoever merely guesses wrong blocks themselves (user+IP). A stranger from the network cannot
+	// block the real user's account with a few attempts – that takes many failed attempts from
+	// distributed sources (high account threshold), and a single source blocks itself when guessing broadly (IP threshold).
 	locked = g.bumpLocked("ip:"+sourceIP, now, g.maxAttempts*3)
 	if username != "" {
 		u := strings.ToLower(username)
@@ -151,7 +150,7 @@ func (g *BruteforceGuard) RecordFailure(sourceIP, username string) (locked bool)
 	return locked
 }
 
-// RecordSuccess setzt den Fehlerzähler nach erfolgreicher MFA-Anmeldung zurück.
+// RecordSuccess resets the failure counter after a successful MFA sign-in.
 func (g *BruteforceGuard) RecordSuccess(sourceIP, username string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -178,7 +177,7 @@ func (g *BruteforceGuard) bumpLocked(key string, now time.Time, limit int) bool 
 	return false
 }
 
-// IPAllowlistMiddleware blockiert Zugriffe auf den Admin-Listener (:8443) von nicht freigeschalteten Quell-IPs.
+// IPAllowlistMiddleware blocks access to the admin listener (:8443) from source IPs that are not allowed.
 func IPAllowlistMiddleware(allowed []*net.IPNet, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		clientIP := ExtractRemoteIP(r)
@@ -190,7 +189,7 @@ func IPAllowlistMiddleware(allowed []*net.IPNet, next http.Handler) http.Handler
 	})
 }
 
-// SecurityHeadersMiddleware setzt strikte Browser-Sicherheitsheader (HSTS, CSP, Frame-Schutz).
+// SecurityHeadersMiddleware sets strict browser security headers (HSTS, CSP, frame protection).
 func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -226,7 +225,7 @@ func IsIPAllowed(ip net.IP, allowed []*net.IPNet) bool {
 	return false
 }
 
-// writeLocalizedError beantwortet Middleware-Abweisungen als JSON in der Sprache des Aufrufers (Accept-Language).
+// writeLocalizedError answers middleware rejections as JSON in the caller's language (Accept-Language).
 func writeLocalizedError(w http.ResponseWriter, r *http.Request, status int, key string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

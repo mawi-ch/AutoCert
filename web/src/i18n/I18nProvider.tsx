@@ -10,7 +10,7 @@ interface I18nValue {
   t: TFunction;
 }
 
-// Sprache auch ausserhalb von React verfügbar machen (z. B. Accept-Language-Header in api.ts).
+// Make the language available outside React as well (e.g. Accept-Language header in api.ts).
 let activeLang: Lang = detectLang();
 export function currentLang(): Lang {
   return activeLang;
@@ -42,7 +42,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
-/** `const { t, lang, setLang } = useI18n();` – `t("pki.createRootCa")` bzw. `t("key", { name })`. */
+/** `const { t, lang, setLang } = useI18n();` – `t("pki.createRootCa")` or `t("key", { name })`. */
 export function useI18n(): I18nValue {
   return useContext(I18nContext);
 }

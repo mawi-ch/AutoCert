@@ -22,7 +22,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/pki"
 )
 
-// Prüfergebnis einer Zertifikatsprüfung. Die Oberfläche übersetzt ID + Status über vault.check_<id>_<status>.
+// Result of a certificate check. The UI translates ID + status via vault.check_<id>_<status>.
 type certCheck struct {
 	ID     string            `json:"id"`
 	Status string            `json:"status"` // ok, warn, fail, info
@@ -61,10 +61,10 @@ type certInspection struct {
 
 type inspectInput struct {
 	CertPEM, ChainPEM string
-	TenantCAPEMs      []string // Zertifikate der CAs des Mandanten (ergänzen die Kette)
-	UseSystemRoots    bool     // öffentliche/importierte Zertifikate: auch gegen den System-Pool prüfen
-	KeyPEM            []byte   // nil = Schlüssel nicht im Tresor
-	Internal          bool     // von der internen CA ausgestellt: CDP erwartet
+	TenantCAPEMs      []string // certificates of the tenant's CAs (complete the chain)
+	UseSystemRoots    bool     // public/imported certificates: also check against the system pool
+	KeyPEM            []byte   // nil = key not in the vault
+	Internal          bool     // issued by the internal CA: CDP expected
 	Revoked           bool
 	Now               time.Time
 }
@@ -139,7 +139,7 @@ func isLoopbackURL(u string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// inspectCertificate liest Details und Kette und führt die Offline-Prüfungen aus.
+// inspectCertificate reads details and chain and runs the offline checks.
 func inspectCertificate(in inspectInput) (*certInspection, error) {
 	certs := parsePEMCerts(in.CertPEM)
 	if len(certs) == 0 {
@@ -168,7 +168,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		res.Checks = append(res.Checks, certCheck{ID: id, Status: status, Args: args})
 	}
 
-	// 1. Kette: Zwischen-CAs aus chain_pem und den Mandanten-CAs, Wurzeln = selbstsignierte davon (+ System-Pool).
+	// 1. Chain: intermediate CAs from chain_pem and the tenant CAs, roots = the self-signed ones among them (+ system pool).
 	inter, roots := x509.NewCertPool(), x509.NewCertPool()
 	pool := append(parsePEMCerts(in.ChainPEM), certs[1:]...)
 	for _, p := range in.TenantCAPEMs {
@@ -183,7 +183,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 			inter.AddCert(c)
 		}
 	}
-	// Ablauf prüft Punkt 2; die Kette wird zu einem Zeitpunkt geprüft, an dem das Blatt gültig ist.
+	// Expiry is checked in step 2; the chain is verified at a point in time when the leaf is valid.
 	at := in.Now
 	if at.After(leaf.NotAfter) {
 		at = leaf.NotAfter.Add(-time.Minute)
@@ -222,7 +222,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		add("chain", "fail", map[string]string{"error": msg})
 	}
 
-	// 2. Gültigkeit.
+	// 2. Validity.
 	days := int(leaf.NotAfter.Sub(in.Now).Hours() / 24)
 	switch {
 	case in.Now.Before(leaf.NotBefore):
@@ -235,7 +235,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		add("validity", "ok", map[string]string{"days": strconv.Itoa(days)})
 	}
 
-	// 3. Schlüssel passt zum Zertifikat.
+	// 3. Key matches the certificate.
 	if in.KeyPEM == nil {
 		add("key_match", "info", nil)
 	} else if signer, err := pki.ParsePrivateKeyPEM(in.KeyPEM); err != nil {
@@ -246,7 +246,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		add("key_match", "fail", nil)
 	}
 
-	// 4. Schlüsselstärke und Signaturalgorithmus.
+	// 4. Key strength and signature algorithm.
 	key, bits := keyDescription(leaf.PublicKey)
 	switch {
 	case leaf.SignatureAlgorithm == x509.SHA1WithRSA || leaf.SignatureAlgorithm == x509.ECDSAWithSHA1 || leaf.SignatureAlgorithm == x509.MD5WithRSA:
@@ -257,7 +257,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		add("strength", "ok", map[string]string{"key": key, "sig": leaf.SignatureAlgorithm.String()})
 	}
 
-	// 5. Sperr-URLs: localhost ist für Clients unerreichbar; interne Zertifikate brauchen eine CDP.
+	// 5. Revocation URLs: localhost is unreachable for clients; internal certificates need a CDP.
 	var loop []string
 	for _, u := range append(append(append([]string{}, leaf.CRLDistributionPoints...), leaf.OCSPServer...), leaf.IssuingCertificateURL...) {
 		if isLoopbackURL(u) {
@@ -275,7 +275,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		add("revocation_urls", "ok", nil)
 	}
 
-	// 6. Lokaler Sperrstatus.
+	// 6. Local revocation status.
 	if in.Revoked {
 		add("revoked", "fail", nil)
 	} else {
@@ -284,7 +284,7 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 	return res, nil
 }
 
-// checkCRLOnline lädt die erste HTTP(S)-CDP und sucht die Seriennummer. Nur mit monitoring:probe (Netzwerkzugriff aus Serversicht).
+// checkCRLOnline fetches the first HTTP(S) CDP and looks for the serial number. Only with monitoring:probe (network access from the server's point of view).
 func checkCRLOnline(ctx context.Context, client *http.Client, res *certInspection) certCheck {
 	var src string
 	for _, u := range res.leaf.CRLDistributionPoints {

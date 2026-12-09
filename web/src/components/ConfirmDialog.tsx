@@ -16,11 +16,11 @@ export interface ConfirmOptions {
   title: string;
   message: ReactNode;
   confirmLabel?: string;
-  /** Rote Darstellung für unumkehrbare Aktionen (Standard: true). */
+  /** Red styling for irreversible actions (default: true). */
   danger?: boolean;
-  /** Der Benutzer muss diesen Text exakt eintippen (z. B. den CN), bevor bestätigt werden kann. */
+  /** The user must type this text exactly (e.g. the CN) before confirming is possible. */
   requireText?: string;
-  /** Optionale Auswahl (z. B. Widerrufsgrund); der gewählte Wert wird zurückgegeben. */
+  /** Optional choice (e.g. revocation reason); the selected value is returned. */
   select?: { label: string; options: { value: string; label: string }[]; defaultValue: string };
 }
 
@@ -50,7 +50,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     (opts) =>
       new Promise<ConfirmResult>((resolve) => {
         setPending((prev) => {
-          prev?.resolve({ ok: false }); // ein zweiter Dialog schliesst den ersten als "abgebrochen"
+          prev?.resolve({ ok: false }); // a second dialog closes the first one as "cancelled"
           return { opts, resolve };
         });
       }),
@@ -81,7 +81,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
   const danger = opts.danger !== false;
   const textOk = !opts.requireText || typed.trim() === opts.requireText;
 
-  // Fokus in den Dialog setzen, danach an das auslösende Element zurückgeben.
+  // Move focus into the dialog, then return it to the triggering element.
   useEffect(() => {
     const previously = document.activeElement as HTMLElement | null;
     firstFocus.current?.focus();
@@ -95,7 +95,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
       return;
     }
     if (e.key !== "Tab" || !dialogRef.current) return;
-    // Einfache Fokusfalle: Tab bleibt im Dialog.
+    // Simple focus trap: Tab stays in the dialog.
     const items = Array.from(
       dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled]), input, select, [href]")
     );
@@ -178,7 +178,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
         <div className="flex justify-end gap-2 pt-1">
           <button
             ref={(el) => {
-              // Sichere Voreinstellung: Fokus auf "Abbrechen", ausser ein Text muss eingetippt werden.
+              // Safe default: focus on "Cancel", unless a text has to be typed.
               if (!opts.requireText) firstFocus.current = el;
             }}
             onClick={() => onClose({ ok: false })}

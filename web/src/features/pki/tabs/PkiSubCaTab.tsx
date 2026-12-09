@@ -13,7 +13,7 @@ const splitCSV = (raw: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-/** Issuing Sub-CA: von der eigenen Root-CA signiert oder als CSR für eine bestehende Root (AD CS, XCA, OpenSSL). */
+/** Issuing sub-CA: signed by the own root CA or as a CSR for an existing root (AD CS, XCA, OpenSSL). */
 export function PkiSubCaTab() {
   const { t } = useI18n();
   const { token, busy, setBusy, selectedTenantId, cas, pushToast, loadTenantScopedData, navigate } = useApp();

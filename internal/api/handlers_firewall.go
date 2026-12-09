@@ -54,8 +54,8 @@ func (p *Platform) handleGetFirewallRules(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, matrix)
 }
 
-// BuildFirewallMatrix berechnet dynamisch alle erforderlichen Firewall-Freischaltungen
-// aus der Server-Konfiguration und den aktiven Mandanten-Systemen; Texte in der Sprache lang.
+// BuildFirewallMatrix dynamically computes all required firewall rules
+// from the server configuration and the active tenant systems; texts in the language lang.
 func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope store.AccessScope, winCAEnabled bool, lang i18n.Lang) FirewallMatrix {
 	tx := func(key string, args ...any) string { return i18n.T(lang, key, args...) }
 	publicACMEEnabled := true
@@ -106,7 +106,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 	if cfg != nil && cfg.WinCAListenAddr != "" {
 		winCAPort = cfg.WinCAListenAddr
 	}
-	// Gespeicherte Ports gelten erst nach einem Neustart: die Matrix zeigt den künftigen Port als "restart_pending".
+	// Saved ports only apply after a restart: the matrix shows the future port as "restart_pending".
 	pending := func(running *string, storedAddr string) bool {
 		if storedAddr == "" || storedAddr == *running {
 			return false
@@ -132,7 +132,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		rules = append(rules, r)
 	}
 
-	// 1. Eingehende AutoCert-Ports (Zero-Inbound vom Internet!)
+	// 1. Inbound AutoCert ports (zero inbound from the internet!)
 	add(FirewallRule{
 		Direction:   "inbound",
 		Source:      adminSrc,
@@ -198,7 +198,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 	})
 
 	if repo != nil {
-		// 2. Öffentliche ACME CAs (Ausgehend)
+		// 2. Public ACME CAs (outbound)
 		acmeSeen := map[string]bool{}
 		for _, acc := range repo.ListACMEAccounts(scope) {
 			u, err := url.Parse(acc.DirectoryURL)
@@ -248,7 +248,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			})
 		}
 
-		// 4. Konfigurierte Zielsysteme (Direct Outbound vs. Site-Relay)
+		// 4. Configured target systems (direct outbound vs. site relay)
 		for _, tg := range repo.ListTargets(scope) {
 			dest, port := extractTargetHostPort(tg.ConnectorType, tg.ConfigJSON)
 			if dest == "" {
@@ -277,7 +277,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			}
 		}
 
-		// 4b. Registrierte externe Agenten / Site-Relays (rein ausgehend zum Agent-Port, Standard :8446)
+		// 4b. Registered external agents / site relays (purely outbound to the agent port, default :8446)
 		agents := repo.ListAgents(scope)
 		for _, ag := range agents {
 			src := ag.Name
@@ -301,7 +301,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			})
 		}
 
-		// 5. Überwachte TLS-Endpunkte (Ausgehend)
+		// 5. Monitored TLS endpoints (outbound)
 		for _, ep := range repo.ListEndpoints(scope) {
 			add(FirewallRule{
 				Direction:   "outbound",
@@ -314,7 +314,7 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 			})
 		}
 
-		// 6. Alarmkanäle & SSO (Ausgehend)
+		// 6. Alert channels & SSO (outbound)
 		if scope.TenantID != "" {
 			if ac := repo.GetAlertConfig(scope, scope.TenantID); ac != nil {
 				if ac.TeamsWebhookURL != "" {

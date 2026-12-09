@@ -30,7 +30,7 @@ type Status struct {
 	LastError        string    `json:"last_error,omitempty"`
 }
 
-// Service orchestriert periodische TLS-Endpunkt-Probes, Erneuerungen samt Alarmen (inkl. Target-Redeploy) und CRL-Refreshes.
+// Service orchestrates periodic TLS endpoint probes, renewals including alerts (with target redeploy) and CRL refreshes.
 type Service struct {
 	repo     *store.Repository
 	pki      *pki.Engine
@@ -41,7 +41,7 @@ type Service struct {
 	acme     *acmeclient.Manager
 	audit    *audit.Logger
 	interval time.Duration
-	// lastCAACheck: nur im laufenden Zyklus benutzt (RunOnce läuft nie parallel).
+	// lastCAACheck: only used within the running cycle (RunOnce never runs in parallel).
 	lastCAACheck time.Time
 
 	mu     sync.RWMutex
@@ -111,7 +111,7 @@ func (s *Service) Start(ctx context.Context) {
 	}()
 }
 
-// RunOnce führt einen vollständigen Scheduler-Zyklus (TLS-Probes, Auto-Renewal, CRL-Refresh) sofort aus.
+// RunOnce runs a complete scheduler cycle (TLS probes, auto renewal, CRL refresh) immediately.
 func (s *Service) RunOnce(ctx context.Context) Status {
 	s.mu.Lock()
 	if s.status.Running {

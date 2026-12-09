@@ -40,11 +40,11 @@ func newSSORepo(t *testing.T, cfg *store.SSOProviderConfig, users ...*store.User
 	return NewManager(make([]byte, 32), repo, nil)
 }
 
-// fakeLDAPS beantwortet Simple-Binds: Erfolg nur, wenn das Passwort "Richtig-1" im Request steht.
+// fakeLDAPS answers simple binds: success only if the password "Richtig-1" is in the request.
 func fakeLDAPS(t *testing.T) string {
 	t.Helper()
 	srv := httptest.NewUnstartedServer(nil)
-	srv.StartTLS() // nur für ein Testzertifikat
+	srv.StartTLS() // only for a test certificate
 	cert := srv.TLS.Certificates
 	srv.Close()
 	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: cert})
@@ -93,7 +93,7 @@ func TestADLogin(t *testing.T) {
 	if _, _, err := m.AuthenticatePassword(ctx, "fremd@firma.local", "Richtig-1", ""); err == nil {
 		t.Fatal("nicht angelegtes AD-Konto akzeptiert")
 	}
-	// Lokales Konto wird nie gegen AD geprüft.
+	// A local account is never checked against AD.
 	if _, _, err := m.AuthenticatePassword(ctx, "lokal", "Richtig-1", ""); err == nil {
 		t.Fatal("lokales Konto per AD-Passwort angemeldet")
 	}
@@ -103,7 +103,7 @@ type fakeIdP struct {
 	srv           *httptest.Server
 	key           *rsa.PrivateKey
 	tenant, appID string
-	claims        func(nonce string) map[string]any // pro Test anpassbar
+	claims        func(nonce string) map[string]any // adjustable per test
 	signWith      *rsa.PrivateKey
 	setNonce      func(string)
 }
@@ -160,7 +160,7 @@ func TestEntraLogin(t *testing.T) {
 	m.entra().client = idp.srv.Client()
 	ctx := context.Background()
 
-	// login startet einen Flow und liefert State + Nonce in der Authorize-URL.
+	// login starts a flow and returns state + nonce in the authorize URL.
 	start := func() string {
 		raw, err := m.EntraLoginURL(cfg)
 		if err != nil {

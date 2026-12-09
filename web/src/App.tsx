@@ -14,7 +14,7 @@ import { HelpAndChangelogModal } from "./features/help/HelpAndChangelogModal";
 import { CommandPalette } from "./components/CommandPalette";
 import type { TabKey } from "./app/types";
 
-// Handbuchkapitel (Dateiname in docs/) zur aktiven Seite: das „?“ öffnet direkt die passende Hilfe.
+// Manual chapter (file name in docs/) for the active page: the "?" opens the matching help directly.
 const HELP_CHAPTER: Partial<Record<TabKey, string>> = {
   dashboard: "01-introduction-and-network.md",
   vault: "03-public-certificates-and-dns.md",
@@ -28,13 +28,13 @@ const HELP_CHAPTER: Partial<Record<TabKey, string>> = {
   wizard: "02-installation-and-hardening.md",
 };
 
-/** Angemeldete Oberfläche: Seitenleiste, Kopfleiste, Inhalt und Dialoge. */
+/** Signed-in interface: sidebar, top bar, content and dialogs. */
 function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   const { t } = useI18n();
   const { sys, activeTab, navigate, setToken, setMe } = useApp();
   const navGroups = useNavGroups();
   const [menuOpen, setMenuOpen] = useState(false);
-  // Offenes Kapitel; "changelog" über die Versionsnummer in der Seitenleiste, "" = zuletzt gezeigtes.
+  // Open chapter; "changelog" via the version number in the sidebar, "" = last shown.
   const [helpOpen, setHelpOpen] = useState<false | string>(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -53,7 +53,7 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
     (tab: TabKey) => {
       navigate(tab);
       setMenuOpen(false);
-      // Tastatur-/Screenreader-Nutzer landen nach dem Wechsel am Anfang des Inhalts.
+      // Keyboard/screen reader users land at the start of the content after switching.
       window.scrollTo({ top: 0 });
       document.getElementById("main")?.focus({ preventScroll: true });
     },
@@ -68,7 +68,7 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
   }, [menuOpen]);
 
   function handleLogout() {
-    // Token serverseitig sperren (Fire-and-forget), danach lokal aufräumen.
+    // Revoke the token on the server (fire and forget), then clean up locally.
     const tok = sessionStorage.getItem("autocert_token");
     if (tok) {
       void fetch("/api/v1/auth/logout", {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { useI18n } from "../i18n";
 
-/** Kopiert text in die Zwischenablage und zeigt kurz ein Häkchen; ohne label nur als Symbol. */
+/** Copies text to the clipboard and briefly shows a check mark; without label only as an icon. */
 export function CopyButton({
   text,
   label,

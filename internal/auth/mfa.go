@@ -16,8 +16,8 @@ type pendingTOTP struct {
 	expires time.Time
 }
 
-// BeginTOTPSetup erzeugt ein neues TOTP-Geheimnis und merkt es serverseitig vor. Das Geheimnis wird erst nach
-// Bestätigung mit einem gültigen Code übernommen – der Client kann also kein eigenes (schwaches) Geheimnis vorgeben.
+// BeginTOTPSetup creates a new TOTP secret and keeps it pending on the server. The secret is only adopted after
+// confirmation with a valid code – so the client cannot supply its own (weak) secret.
 func (m *Manager) BeginTOTPSetup(userID, username string) (secret, otpauthURI string, err error) {
 	secret, uri, err := GenerateTOTPSecret("AutoCert", username)
 	if err != nil {
@@ -26,7 +26,7 @@ func (m *Manager) BeginTOTPSetup(userID, username string) (secret, otpauthURI st
 	m.pendingMu.Lock()
 	defer m.pendingMu.Unlock()
 	now := time.Now()
-	for id, p := range m.pending { // abgelaufene Einträge aufräumen
+	for id, p := range m.pending { // clean up expired entries
 		if now.After(p.expires) {
 			delete(m.pending, id)
 		}
@@ -35,7 +35,7 @@ func (m *Manager) BeginTOTPSetup(userID, username string) (secret, otpauthURI st
 	return secret, uri, nil
 }
 
-// CompleteTOTPSetup bestätigt die Einrichtung, aktiviert MFA und erzeugt neue Wiederherstellungscodes (Klartext, einmalig).
+// CompleteTOTPSetup confirms the setup, enables MFA and creates new recovery codes (plain text, once).
 func (m *Manager) CompleteTOTPSetup(u *store.User, code string) ([]string, error) {
 	m.pendingMu.Lock()
 	p, ok := m.pending[u.ID]
@@ -68,7 +68,7 @@ func (m *Manager) CompleteTOTPSetup(u *store.User, code string) ([]string, error
 	return plain, nil
 }
 
-// RegenerateRecoveryCodes ersetzt die vorhandenen Wiederherstellungscodes (alte werden ungültig).
+// RegenerateRecoveryCodes replaces the existing recovery codes (old ones become invalid).
 func (m *Manager) RegenerateRecoveryCodes(u *store.User) ([]string, error) {
 	if !u.TOTPEnabled {
 		return nil, errors.New("mfa nicht aktiv")
@@ -84,7 +84,7 @@ func (m *Manager) RegenerateRecoveryCodes(u *store.User) ([]string, error) {
 	return plain, nil
 }
 
-// DisableTOTP schaltet MFA ab und löscht Geheimnis sowie Wiederherstellungscodes.
+// DisableTOTP turns MFA off and deletes the secret and the recovery codes.
 func (m *Manager) DisableTOTP(u *store.User) error {
 	u.TOTPEnabled = false
 	u.TOTPSecretSealed = nil
@@ -93,8 +93,8 @@ func (m *Manager) DisableTOTP(u *store.User) error {
 	return m.repo.SaveUser(store.AccessScope{IsSuperAdmin: true, Actor: u.Username}, u)
 }
 
-// RestrictedPathAllowed nennt die einzigen Endpunkte, die ein eingeschränktes Konto (Passwortwechsel bzw.
-// MFA-Einrichtung erzwungen) aufrufen darf.
+// RestrictedPathAllowed lists the only endpoints a restricted account (enforced password change or
+// MFA setup) may call.
 func RestrictedPathAllowed(method, path string) bool {
 	path = strings.TrimSuffix(path, "/")
 	switch path {

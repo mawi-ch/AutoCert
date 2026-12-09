@@ -16,7 +16,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
-// ProbeResult enthält das detaillierte Live-Validierungsergebnis eines TLS-/STARTTLS-Endpunkts.
+// ProbeResult contains the detailed live validation result of a TLS/STARTTLS endpoint.
 type ProbeResult struct {
 	SubjectCN          string    `json:"subject_cn"`
 	IssuerCN           string    `json:"issuer_cn"`
@@ -29,8 +29,8 @@ type ProbeResult struct {
 	HealthState        string    `json:"health_state"` // healthy, warning, critical, unreachable
 }
 
-// ProbeEndpoint prüft aktiv das live ausgelieferte X.509-Zertifikat auf HTTPS, LDAPS (636),
-// SMTPS (465), SMTP+STARTTLS (25/587), IMAPS (993), IMAP+STARTTLS (143) und RDP-TLS (3389).
+// ProbeEndpoint actively checks the X.509 certificate served live on HTTPS, LDAPS (636),
+// SMTPS (465), SMTP+STARTTLS (25/587), IMAPS (993), IMAP+STARTTLS (143) and RDP TLS (3389).
 func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, expectedThumbprintSHA256 string) (*ProbeResult, error) {
 	if sni == "" {
 		sni = host
@@ -47,7 +47,7 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 	tlsCfg := &tls.Config{
 		MinVersion:         tls.VersionTLS12,
 		ServerName:         sni,
-		InsecureSkipVerify: true, // Wir werten das reale Serverzertifikat & dessen Restlaufzeit selbst aus
+		InsecureSkipVerify: true, // We evaluate the real server certificate & its remaining lifetime ourselves
 	}
 
 	var tlsConn *tls.Conn

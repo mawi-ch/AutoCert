@@ -11,8 +11,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// handleDNSCheck prüft CAA, DNSSEC und Nameserver für einen Namen; mit acme_account_id wird CAA gegen genau diese CA
-// bewertet. Die Texte liefert die Oberfläche anhand von code/args.
+// handleDNSCheck checks CAA, DNSSEC and name servers for a name; with acme_account_id CAA is evaluated against exactly that CA.
+// The UI provides the texts based on code/args.
 func (p *Platform) handleDNSCheck(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
 		Domain        string `json:"domain"`

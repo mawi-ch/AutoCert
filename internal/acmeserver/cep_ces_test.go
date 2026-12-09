@@ -58,7 +58,7 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 
 	h := NewCEPCESHandler("https://pki.corp.intern:8445", repo, pkiEng, authMgr, auditLog).Handler()
 
-	// 1. Bei deaktiviertem Modul (Default) muss Port 8445 mit 503 Service Unavailable ablehnen
+	// 1. With the module disabled (default), port 8445 must reject with 503 Service Unavailable
 	reqOff := httptest.NewRequest(http.MethodPost, "/ADPolicyProvider_CEP_UsernamePassword/service.svc/CEP", strings.NewReader("<Envelope/>"))
 	recOff := httptest.NewRecorder()
 	h.ServeHTTP(recOff, reqOff)
@@ -66,7 +66,7 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 		t.Fatalf("erwartet HTTP 503 bei deaktiviertem WinCA-Modul, erhalten: %d", recOff.Code)
 	}
 
-	// 2. Modul global einschalten -> CEP GetPolicies liefert AD-Templates
+	// 2. Enable the module globally -> CEP GetPolicies returns AD templates
 	_ = repo.SetWinCAEnabled(super, true)
 	cepSOAP := `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Header><wsse:Security xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd"><wsse:UsernameToken><wsse:Username>autocert-gpo</wsse:Username><wsse:Password>GpoSecret#2026</wsse:Password></wsse:UsernameToken></wsse:Security></s:Header><s:Body/></s:Envelope>`
 	reqCEP := httptest.NewRequest(http.MethodPost, "/ADPolicyProvider_CEP_UsernamePassword/service.svc/CEP", strings.NewReader(cepSOAP))
@@ -92,7 +92,7 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 		t.Fatalf("CES WSTEP fehlgeschlagen (%d): %s", recCES.Code, recCES.Body.String())
 	}
 
-	// Prüfen, dass SID Extension 1.3.6.1.4.1.311.25.2 im Zertifikat steckt
+	// Check that the SID extension 1.3.6.1.4.1.311.25.2 is in the certificate
 	certs := repo.ListCertificates(tScope)
 	if len(certs) != 1 || !strings.Contains(certs[0].CommonName, "ws01.corp.intern") {
 		t.Fatalf("erwartet 1 ausgestelltes AD-Zertifikat, gefunden: %d", len(certs))

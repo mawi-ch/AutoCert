@@ -19,7 +19,7 @@ import (
 // =============================================================================
 
 type ProxmoxConnector struct {
-	Kind string // "proxmox_ve" oder "proxmox_pbs"
+	Kind string // "proxmox_ve" or "proxmox_pbs"
 }
 
 type proxmoxConfig struct {
@@ -84,7 +84,7 @@ func (p *ProxmoxConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	client := &http.Client{
 		Timeout: 25 * time.Second,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: cfg.InsecureSkipTLS}, // #nosec G402 -- explizit pro Target für Bootstrap-Certs konfigurierbar
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: cfg.InsecureSkipTLS}, // #nosec G402 -- explicitly configurable per target for bootstrap certificates
 		},
 	}
 	resp, err := client.Do(req)
@@ -108,7 +108,7 @@ func (p *ProxmoxConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 // =============================================================================
 
 type VMwareConnector struct {
-	Kind string // "vmware_vcenter" oder "vmware_esxi"
+	Kind string // "vmware_vcenter" or "vmware_esxi"
 }
 
 type vmwareConfig struct {
@@ -145,12 +145,12 @@ func (v *VMwareConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, 
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: cfg.InsecureSkipTLS}, // #nosec G402 -- explizit pro Target für Bootstrap-Certs konfigurierbar
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: cfg.InsecureSkipTLS}, // #nosec G402 -- explicitly configurable per target for bootstrap certificates
 		},
 	}
 
 	if v.Kind == "vmware_vcenter" {
-		// 1. vSphere REST Session eröffnen
+		// 1. Open a vSphere REST session
 		sReq, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/session", nil)
 		if err != nil {
 			return nil, err
@@ -171,7 +171,7 @@ func (v *VMwareConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, 
 			sessionToken = strings.Trim(strings.TrimSpace(string(sBody)), `"`)
 		}
 
-		// 2. Machine SSL Zertifikat über Certificate-Management API ersetzen
+		// 2. Replace the machine SSL certificate via the certificate management API
 		payload, _ := json.Marshal(map[string]any{
 			"cert":      bundle.CertPEM,
 			"key":       bundle.PrivateKeyPEM,

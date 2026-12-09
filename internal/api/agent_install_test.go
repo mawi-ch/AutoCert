@@ -22,7 +22,7 @@ func TestAgentInstallScripts(t *testing.T) {
 		if strings.Contains(s, "\r") || strings.Contains(s, "web\n01") {
 			t.Errorf("%s: CR oder Zeilenumbruch aus dem Namen im Skript", name)
 		}
-		// Ohne Kette dient das Client-Zertifikat als ca.crt, damit die Datei nie leer ist.
+		// Without a chain the client certificate serves as ca.crt so the file is never empty.
 		if strings.Count(s, "QUJD") != 2 {
 			t.Errorf("%s: Zertifikat sollte als agent.crt und ca.crt erscheinen", name)
 		}
@@ -53,7 +53,7 @@ func TestAgentComposeFile(t *testing.T) {
 	}
 }
 
-// Der Agent prüft Port 8446 mit ca.crt: das Server-TLS-Zertifikat muss darin stehen, sonst scheitert jede Verbindung.
+// The agent checks port 8446 with ca.crt: the server TLS certificate must be in it, otherwise every connection fails.
 func TestAgentCAIncludesServerTLSCert(t *testing.T) {
 	e := newRBACEnv(t)
 	srv := mkCert(t, "ac.example", nil, false, time.Now().Add(24*time.Hour), nil)

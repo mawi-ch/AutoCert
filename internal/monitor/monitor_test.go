@@ -29,13 +29,13 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 		t.Fatalf("unerwartetes ProbeResult: %+v", res)
 	}
 
-	// Mismatch-Erkennung prüfen
+	// check mismatch detection
 	mismatchRes, err := ProbeEndpoint(context.Background(), host, port, "https", "example.com", "0000000000000000")
 	if err != nil || mismatchRes.ThumbprintMatches || mismatchRes.HealthState != "critical" {
 		t.Fatalf("Thumbprint-Abweichung wurde nicht als critical erkannt: %+v", mismatchRes)
 	}
 
-	// PSA/Ticket Deduplizierung & Auto-Resolve prüfen
+	// check PSA/ticket deduplication & auto-resolve
 	kek := make([]byte, acrypto.KeySize)
 	vault, _ := acrypto.NewEnvelopeVault(kek)
 	repo, _ := store.NewRepository(vault, "")

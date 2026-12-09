@@ -2,19 +2,19 @@ package store
 
 import "github.com/mawi-ch/AutoCert/internal/i18n"
 
-// I18nText ist ein gespeicherter, übersetzbarer Text: Meldungsschlüssel (msg.…) mit Argumenten.
-// Die Argumente sind Strings, damit sie verlustfrei persistiert werden (Formatverb %s im Katalog).
+// I18nText is a stored, translatable text: message key (msg.…) with arguments.
+// The arguments are strings so they are persisted losslessly (format verb %s in the catalog).
 type I18nText struct {
 	Key  string   `json:"key"`
 	Args []string `json:"args,omitempty"`
 }
 
-// Text baut einen übersetzbaren Text.
+// Text builds a translatable text.
 func Text(key string, args ...string) I18nText {
 	return I18nText{Key: key, Args: args}
 }
 
-// String liefert den Text in der Sprache lang.
+// String returns the text in the language lang.
 func (t I18nText) String(lang i18n.Lang) string {
 	args := make([]any, len(t.Args))
 	for i, a := range t.Args {
@@ -23,8 +23,8 @@ func (t I18nText) String(lang i18n.Lang) string {
 	return i18n.T(lang, t.Key, args...)
 }
 
-// Localized liefert eine Kopie des Incidents mit Titel und Details in der Sprache lang.
-// Ältere Incidents ohne Schlüssel behalten ihren gespeicherten Text.
+// Localized returns a copy of the incident with title and details in the language lang.
+// Older incidents without a key keep their stored text.
 func (inc *Incident) Localized(lang i18n.Lang) *Incident {
 	cp := *inc
 	if inc.TitleText != nil {

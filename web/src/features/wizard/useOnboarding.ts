@@ -22,10 +22,10 @@ export type TrackId = "basic" | "public" | "internal" | "security";
 export interface Step {
   id: StepId;
   done: boolean;
-  /** Bewusst übersprungen (z. B. kein Agent, keine Verteilung); zählt im Fortschritt wie erledigt. */
+  /** Deliberately skipped (e.g. no agent, no deployment); counts as done in the progress. */
   skipped: boolean;
   label: string;
-  /** Ziel für "Öffnen", wenn der Assistent den Schritt nicht selbst einbettet. */
+  /** Target for "Open" when the wizard does not embed the step itself. */
   tab: TabKey;
   sub?: string;
 }
@@ -35,15 +35,15 @@ export interface Track {
   steps: Step[];
 }
 
-/** Die CRL-Basis-URL ist eingerichtet, sobald sie nicht mehr auf localhost zeigt. */
+/** The CRL base URL is set up as soon as it no longer points to localhost. */
 export const crlBaseConfigured = (url?: string) =>
   !!url && !/\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url);
-/** Die Server-Adresse ist eingerichtet, sobald Clients sie auflösen können (nicht localhost). */
+/** The server address is set up as soon as clients can resolve it (not localhost). */
 export const hostConfigured = (host?: string) =>
   !!host && !/^(localhost|127\.0\.0\.1|::1)$/i.test(host.trim());
-/** Den Modul-Schritt gibt es nicht als Einstellung; "erledigt" merkt sich der Browser nach dem Speichern. */
+/** The module step is not a setting; the browser remembers "done" after saving. */
 export const modulesReviewedKey = "autocert.modulesReviewed";
-/** Übersprungene Schritte ("spur:schritt"), pro Browser wie modulesReviewedKey. */
+/** Skipped steps ("track:step"), per browser like modulesReviewedKey. */
 const skippedKey = "autocert.onboardingSkipped";
 const readSkipped = (): string[] => {
   try {
@@ -56,7 +56,7 @@ const readSkipped = (): string[] => {
   }
 };
 
-/** Schnellstart-Spuren mit Erledigt-Status; gemeinsam für Dashboard und Assistent. */
+/** Quick-start tracks with done status; shared by the dashboard and the wizard. */
 export function useOnboarding(): {
   tracks: Track[];
   refresh: () => void;
@@ -74,7 +74,7 @@ export function useOnboarding(): {
               (k) => k !== key && !(step === "deploy" && k.endsWith(":deploy")),
             );
         localStorage.setItem(skippedKey, JSON.stringify(next));
-        // Andere Nutzer dieses Hooks (Menü, Dashboard) sofort nachziehen.
+        // Update other users of this hook (menu, dashboard) immediately.
         setTimeout(() => window.dispatchEvent(new Event(skippedKey)));
         return next;
       });
@@ -88,7 +88,7 @@ export function useOnboarding(): {
   }, []);
   const { me, sys, sysSettings, selectedTenantId, cas, certs, targets } =
     useApp();
-  // Mengen, die nur das Onboarding braucht; Fehler (z. B. fehlende Rechte) lassen den Schritt einfach offen.
+  // Counts only the onboarding needs; errors (e.g. missing permissions) simply leave the step open.
   const [counts, setCounts] = useState({
     accounts: 0,
     providers: 0,
@@ -133,7 +133,7 @@ export function useOnboarding(): {
   const all: (
     (Omit<Track, "steps"> & { steps: Omit<Step, "skipped">[] }) | false
   )[] = [
-    // Nur Superadmins können die Grundeinrichtung speichern; andere sehen sie nicht.
+    // Only superadmins can save the basic setup; others do not see it.
     !!sysSettings && {
       id: "basic",
       title: t("dashboard.trackBasic"),
@@ -257,7 +257,7 @@ export function useOnboarding(): {
       ...tr,
       steps: tr.steps.map((s) => ({
         ...s,
-        // "deploy" steht in beiden Spuren und ist derselbe Schritt: einmal überspringen gilt für beide.
+        // "deploy" is in both tracks and is the same step: skipping it once applies to both.
         skipped:
           !s.done &&
           (skipped.includes(`${tr.id}:${s.id}`) ||

@@ -6,7 +6,7 @@ type Zone = { zone: string; server: string };
 
 const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono";
 
-/** DNS-Server je Zone (Split-DNS): gilt für dns-01 des internen ACME, CAA-, Propagations- und DNS-Prüfungen. */
+/** DNS server per zone (split DNS): applies to dns-01 of the internal ACME, CAA, propagation and DNS checks. */
 export function DnsZoneServers({ value, onChange }: { value: Zone[]; onChange: (v: Zone[]) => void }) {
   const { t } = useI18n();
   const set = (i: number, patch: Partial<Zone>) => onChange(value.map((z, j) => (j === i ? { ...z, ...patch } : z)));

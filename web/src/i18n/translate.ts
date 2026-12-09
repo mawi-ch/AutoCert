@@ -6,7 +6,7 @@ const catalogs: Record<Lang, Messages> = { de, en };
 
 const STORAGE_KEY = "autocert_lang";
 
-/** Ermittelt die Startsprache: gespeicherte Auswahl, sonst Browsersprache, sonst Deutsch. */
+/** Determines the initial language: saved choice, otherwise the browser language, otherwise the default language. */
 export function detectLang(): Lang {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -15,7 +15,7 @@ export function detectLang(): Lang {
     const match = SUPPORTED_LANGS.find((l) => nav === l || nav.startsWith(l + "-"));
     if (match) return match;
   } catch {
-    /* localStorage nicht verfügbar */
+    /* localStorage not available */
   }
   return DEFAULT_LANG;
 }
@@ -24,7 +24,7 @@ export function persistLang(lang: Lang) {
   try {
     localStorage.setItem(STORAGE_KEY, lang);
   } catch {
-    /* ignorieren */
+    /* ignore */
   }
 }
 
@@ -35,16 +35,16 @@ function lookup(lang: Lang, key: string): string | undefined {
   return ns?.[key.slice(dot + 1)];
 }
 
-/** Ersetzt `{name}`-Platzhalter. Unbekannte Platzhalter bleiben sichtbar stehen (Fehler fallen so auf). */
+/** Replaces `{name}` placeholders. Unknown placeholders stay visible (so errors stand out). */
 export function interpolate(message: string, params?: MessageParams): string {
   if (!params) return message;
   return message.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
 
 /**
- * Übersetzt einen Schlüssel. Fehlt der Text in der Zielsprache, wird auf Deutsch zurückgefallen;
- * fehlt er auch dort, erscheint der Schlüssel selbst (nur durch Tippfehler an Aufrufstellen möglich,
- * die der Compiler über `MessageKey` ohnehin verhindert).
+ * Translates a key. If the text is missing in the target language, it falls back to the default language;
+ * if it is missing there too, the key itself appears (only possible through typos at call sites,
+ * which the compiler prevents anyway via `MessageKey`).
  */
 export function translate(lang: Lang, key: MessageKey, params?: MessageParams): string {
   return interpolate(lookup(lang, key) ?? lookup(DEFAULT_LANG, key) ?? key, params);

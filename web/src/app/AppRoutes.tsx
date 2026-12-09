@@ -14,7 +14,7 @@ import { ClientAccessPage } from "../features/client-access/ClientAccessPage";
 import { WizardView } from "../features/wizard/WizardView";
 import { ModulesView } from "../features/modules/ModulesView";
 
-/** Wählt anhand des aktiven Tabs die passende Fachansicht. */
+/** Picks the matching feature view based on the active tab. */
 export function AppRoutes() {
   const { t } = useI18n();
   const {

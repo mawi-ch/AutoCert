@@ -22,7 +22,7 @@ func TestMatchesDomainPolicy(t *testing.T) {
 		{"nas*.example.com", "nas01.example.com.evil.net", false},
 		{"nas*.example.com", "*.example.com", false},
 		{"nas*", "nas01", true},
-		{"nas*", "nas.evil.com", false}, // früher ein Präfixvergleich
+		{"nas*", "nas.evil.com", false}, // used to be a prefix comparison
 		{"*", "anything.example", true},
 	}
 	for _, c := range cases {

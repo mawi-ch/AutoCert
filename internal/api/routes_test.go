@@ -50,7 +50,7 @@ func TestListenerIsolation(t *testing.T) {
 	agentHandler := plat.BuildAgentHandler()
 	crlHandler := plat.BuildPublicPKIHandler()
 
-	// Sicherstellen, dass Admin-Routen (/api/v1/tenants) auf Port 8444, 8446 und 8080 nicht existieren!
+	// Make sure admin routes (/api/v1/tenants) do not exist on ports 8444, 8446 and 8080!
 	for name, h := range map[string]http.Handler{"enroll-8444": enrollHandler, "agent-8446": agentHandler, "crl-8080": crlHandler} {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/tenants", nil)
 		req.RemoteAddr = "127.0.0.1:12345"
@@ -104,7 +104,7 @@ func TestFirewallRuleGeneration(t *testing.T) {
 	if mOn.InboundCount != 6 {
 		t.Fatalf("erwartet 6 aktive Inbound-Regeln bei winCA=true + 1 Agent (5-Port-Isolation), erhalten: %d", mOn.InboundCount)
 	}
-	// Gespeicherter, noch nicht gebundener Port erscheint mit restart_pending.
+	// A saved, not yet bound port appears with restart_pending.
 	if err := repo.UpdateSystemSettings(store.AccessScope{IsSuperAdmin: true, Actor: "test"}, store.SystemRuntimeSettings{
 		PublicACMEEnabled: true, InternalPKIEnabled: true, EnrollListenAddr: ":9444",
 	}); err != nil {

@@ -15,7 +15,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Module (deklarative Zielsysteme und DNS-Provider): nur GlobalSuperAdmin installiert, prüft und aktiviert.
+// Modules (declarative target systems and DNS providers): only the GlobalSuperAdmin installs, reviews and activates them.
 
 func superScope(claims *auth.SessionClaims) store.AccessScope {
 	return store.AccessScope{IsSuperAdmin: true, Actor: claims.Username}
@@ -29,8 +29,8 @@ func (p *Platform) requireSuper(w http.ResponseWriter, r *http.Request, claims *
 	return true
 }
 
-// LoadActiveModules füllt die Registry aus dem Zustand (beim Start und nach jeder Änderung). Ungültige Fassungen
-// werden übersprungen und geloggt, statt den Start zu verhindern.
+// LoadActiveModules fills the registry from the state (at startup and after every change). Invalid versions
+// are skipped and logged instead of preventing startup.
 func LoadActiveModules(repo *store.Repository) {
 	var list []*modules.Manifest
 	for _, m := range repo.ActiveAndInstalledModules() {
@@ -72,7 +72,7 @@ type moduleView struct {
 	ActivatedAt     *time.Time         `json:"activated_at,omitempty"`
 }
 
-// signer liefert den Namen des vertrauenswürdigen Schlüssels, der module.json signiert hat.
+// signer returns the name of the trusted key that signed module.json.
 func (p *Platform) signer(manifest []byte, sig string) string {
 	if sig == "" {
 		return ""
@@ -128,7 +128,7 @@ func (p *Platform) handleListModules(w http.ResponseWriter, r *http.Request, cla
 	writeJSON(w, http.StatusOK, map[string]any{"modules": out, "keys": p.Repo.ListTrustedModuleKeys()})
 }
 
-// installModule prüft ein Paket und speichert es inaktiv; eine laufende Fassung bleibt bis zur Freigabe aktiv.
+// installModule checks a package and stores it inactive; a running version stays active until approval.
 func (p *Platform) installModule(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, zipData []byte, source string) {
 	pkg, err := modules.ReadZip(zipData)
 	if err != nil {
@@ -243,7 +243,7 @@ func boolStr(b bool) string {
 	return "false"
 }
 
-// handleDeactivateModule und handleDeleteModule verweigern, solange Ziele oder DNS-Provider das Modul nutzen.
+// handleDeactivateModule and handleDeleteModule refuse as long as targets or DNS providers use the module.
 func (p *Platform) handleDeactivateModule(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	p.removeModule(w, r, claims, false)
 }

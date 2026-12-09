@@ -16,16 +16,16 @@ const split = (s: string) =>
 interface Props {
   name: string;
   url: string;
-  /** PUT-Ziel, z. B. /api/v1/pki/cas/{id}/acme-access */
+  /** PUT target, e.g. /api/v1/pki/cas/{id}/acme-access */
   saveUrl: string;
   open?: ACMEOpenAccess | null;
-  /** nur beim Public-Proxy: Kontowahl */
+  /** public proxy only: account choice */
   accounts?: ACMEAccountItem[];
   accountId?: string;
   onSaved: () => void;
 }
 
-/** Eine ACME-Quelle (Sub-CA oder Public-Proxy): Verzeichnis-URL, „EAB verlangen“ bzw. Domains + Netze, Proxy-Konto. */
+/** One ACME source (sub-CA or public proxy): directory URL, "require EAB" or domains + networks, proxy account. */
 export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, onSaved }: Props) {
   const { t } = useI18n();
   const can = useCan();

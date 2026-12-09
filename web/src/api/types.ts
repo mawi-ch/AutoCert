@@ -372,7 +372,7 @@ export interface CNAMEDiagnostic {
 }
 
 
-/** ACME ohne EAB: nur aus diesen Netzen und nur für diese Domains. null/fehlend = EAB Pflicht. */
+/** ACME without EAB: only from these networks and only for these domains. null/missing = EAB required. */
 export interface ACMEOpenAccess {
   allowed_domains: string[];
   allowed_cidrs: string[];

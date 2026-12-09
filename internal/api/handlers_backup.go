@@ -12,8 +12,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
-// handleBackupDownload liefert ein mit Passwort verschlüsseltes Komplett-Backup (Zustand, Audit-Kette, Master-Key)
-// als eine Datei. Nur Superadmins, nur nach erneuter Passworteingabe; wiederhergestellt wird offline per CLI.
+// handleBackupDownload returns a password-encrypted full backup (state, audit chain, master key)
+// as one file. Superadmins only, only after re-entering the password; restore happens offline via the CLI.
 func (p *Platform) handleBackupDownload(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if claims.GlobalRole != "GlobalSuperAdmin" {
 		p.fail(w, r, http.StatusForbidden, "msg.api.settings_superadmin_only")

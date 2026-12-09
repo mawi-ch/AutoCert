@@ -1,6 +1,6 @@
-// Package modules lädt deklarative Erweiterungen (Zielsysteme und DNS-01-Provider) aus einem signierbaren
-// module.json: Formularfelder plus eine feste Folge von HTTPS-Aufrufen gegen genau einen Host. Module enthalten
-// keinen Code; erlaubt sind nur Platzhalter {{ns.name|filter}} mit vorab deklarierten Namen.
+// Package modules loads declarative extensions (target systems and DNS-01 providers) from a signable
+// module.json: form fields plus a fixed sequence of HTTPS calls against exactly one host. Modules contain
+// no code; only placeholders {{ns.name|filter}} with names declared up front are allowed.
 package modules
 
 import (
@@ -29,7 +29,7 @@ var (
 	semverRe = regexp.MustCompile(`^\d{1,4}\.\d{1,4}\.\d{1,4}$`)
 	keyRe    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
 	headerRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
-	// Kopfzeilen, die der HTTP-Client selbst setzt oder die die Verbindung beeinflussen.
+	// Headers that the HTTP client sets itself or that affect the connection.
 	forbiddenHeaders = []string{"host", "content-length", "transfer-encoding", "connection", "upgrade", "te", "trailer", "proxy-authorization"}
 	methods          = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 	certVars         = []string{"pem", "chain", "fullchain", "key", "name", "cn", "serial", "sha256", "sha1"}
@@ -38,7 +38,7 @@ var (
 	fieldTypes       = []string{"", "text", "textarea", "number", "checkbox"}
 )
 
-// Field ist ein Formularfeld; Label und Hint je Sprache (de/en).
+// Field is a form field; label and hint per language.
 type Field struct {
 	Key         string            `json:"key"`
 	Label       map[string]string `json:"label"`
@@ -50,7 +50,7 @@ type Field struct {
 	Default     any               `json:"default,omitempty"`
 }
 
-// Step ist ein HTTPS-Aufruf. Path, Header-Werte und Body sind Vorlagen.
+// Step is an HTTPS call. Path, header values and body are templates.
 type Step struct {
 	Name         string            `json:"name"`
 	Method       string            `json:"method"`
@@ -62,7 +62,7 @@ type Step struct {
 	Extract      map[string]string `json:"extract,omitempty"`
 }
 
-// Manifest ist module.json, Schema 1.
+// Manifest is module.json, schema 1.
 type Manifest struct {
 	Schema          int               `json:"schema"`
 	Kind            string            `json:"kind"`
@@ -87,19 +87,19 @@ type parsedStep struct {
 	body    tmpl
 }
 
-// invalid meldet einen ungültigen Modulinhalt; key ist ein Meldungsschlüssel msg.module.…
+// invalid reports invalid module content; key is a message key msg.module.…
 func invalid(key string, args ...any) error {
 	return i18n.New("msg.module.invalid", i18n.New(key, args...))
 }
 
-// Text liefert einen Text in der Sprache lang, sonst in der Standardsprache, sonst Englisch, sonst in der ersten vorhandenen Sprache.
+// Text returns a text in the language lang, otherwise in the default language, otherwise English, otherwise in the first available language.
 func Text(m map[string]string, lang string) string {
 	for _, l := range []string{lang, string(i18n.Default), "en"} {
 		if s := strings.TrimSpace(m[l]); s != "" {
 			return s
 		}
 	}
-	// Sonst die erste vorhandene Sprache (alphabetisch, damit das Ergebnis stabil ist).
+	// Otherwise the first available language (alphabetical so the result is stable).
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -113,7 +113,7 @@ func Text(m map[string]string, lang string) string {
 	return ""
 }
 
-// Parse prüft module.json streng (unbekannte Felder, Namen, Pfade, Vorlagen) und bereitet die Schritte vor.
+// Parse checks module.json strictly (unknown fields, names, paths, templates) and prepares the steps.
 func Parse(raw []byte) (*Manifest, error) {
 	if len(raw) > maxManifest {
 		return nil, invalid("msg.module.manifest_too_large", maxManifest/1024)
@@ -190,7 +190,7 @@ func (m *Manifest) validate() error {
 		return invalid("msg.module.action_missing", allowedActions[0])
 	}
 	m.parsed = map[string][]parsedStep{}
-	vars := map[string]bool{} // aus extract; cleanup sieht die Werte aus present
+	vars := map[string]bool{} // from extract; cleanup sees the values from present
 	for _, action := range allowedActions {
 		steps, ok := m.Actions[action]
 		if !ok {

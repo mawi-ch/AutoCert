@@ -6,7 +6,7 @@ import { NetworkDiagram } from "./NetworkDiagram";
 
 interface Props {
   open: boolean;
-  /** Beim Öffnen direkt dieses Kapitel (Dateiname) oder "changelog" zeigen. */
+  /** Show this chapter (file name) or "changelog" directly when opening. */
   initialChapter?: string;
   onClose: () => void;
 }
@@ -53,7 +53,7 @@ function MarkdownView({ text }: { text: string }) {
 
     // Code block
     if (line.trim().startsWith("```")) {
-      // "```diagram network" zeigt die Netzwerkkarte; der Inhalt des Blocks ist nur der Text-Ersatz für GitHub.
+      // "```diagram network" shows the network map; the content of the block is only the text fallback for GitHub.
       const isNetworkDiagram = line.trim().slice(3).trim() === "diagram network";
       const codeLines: string[] = [];
       i++;

@@ -9,11 +9,11 @@ import { Field } from "../../../components/Field";
 import { PkiHierarchy } from "./PkiHierarchy";
 
 export const pkiInput = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
-// Gleiche Regeln wie internal/api/validate.go (slugRe, countryRe).
+// Same rules as internal/api/validate.go (slugRe, countryRe).
 export const slugPattern = "[a-z0-9][a-z0-9\\-]{1,62}";
 export const countryPattern = "[A-Z]{2}";
 
-/** Eigene Root-CA anlegen: nur nötig, wenn AutoCert die oberste Instanz der PKI ist. */
+/** Create an own root CA: only needed if AutoCert is the top-level authority of the PKI. */
 export function PkiRootTab() {
   const { t } = useI18n();
   const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData } = useApp();

@@ -20,7 +20,7 @@ export function PkiView() {
   const { t } = useI18n();
   const { cas, certs, pushToast, selectedTenantId, token, loadTenantScopedData, subTab, navigate } = useApp();
   const state = usePkiState();
-  // Externe Sub-CA aktivieren und CRL-Publisher gehören zur CA, nutzen aber den Zustand des Zertifikats-Tresors.
+  // Activating an external sub-CA and CRL publishers belong to the CA but use the state of the certificate vault.
   const vault = useVaultState({
     tenantId: selectedTenantId,
     cas,
@@ -29,7 +29,7 @@ export function PkiView() {
     pushToast,
   });
   const [pkiSubTab, setPkiSubTab] = useSubTab(["overview", "root", "sub", "adcs", "crl"] as const);
-  // Alte Adresse #/pki/setup (Lesezeichen, Doku) auf die Root-CA-Seite umleiten.
+  // Redirect the old address #/pki/setup (bookmarks, docs) to the root CA page.
   useEffect(() => {
     if (subTab === "setup") navigate("pki", "root");
   }, [subTab, navigate]);
@@ -39,7 +39,7 @@ export function PkiView() {
      <VaultContext.Provider value={vault}>
       <>
         <div className="space-y-6">
-          {/* Sub-Navigation für Interne CA */}
+          {/* Sub-navigation for the internal CA */}
           <div className="space-y-4">
             <div>
               <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
@@ -98,7 +98,7 @@ export function PkiView() {
             </div>
           )}
 
-          {/* Die CRL-/OCSP-/AIA-URL steht fest im Zertifikat: vor dem Ausstellen warnen, solange sie auf localhost zeigt. */}
+          {/* The CRL/OCSP/AIA URL is fixed in the certificate: warn before issuing as long as it points to localhost. */}
           {["overview", "root", "sub"].includes(pkiSubTab) && <CrlBaseCallout />}
 
           {pkiSubTab === "root" && <PkiRootTab />}

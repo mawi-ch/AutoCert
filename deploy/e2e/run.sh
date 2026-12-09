@@ -1,6 +1,6 @@
 #!/bin/sh
-# make e2e: baut die Images, startet AutoCert, Pebble und BIND und führt test.sh im Tools-Container aus.
-# Räumt immer auf (down -v); die Instanz des Maintainers und deren Volumes bleiben unberührt.
+# make e2e: builds the images, starts AutoCert, Pebble and BIND and runs test.sh in the tools container.
+# Always cleans up (down -v); the maintainer's instance and its volumes stay untouched.
 set -u
 cd "$(dirname "$0")"
 c="docker compose -f docker-compose.yml"

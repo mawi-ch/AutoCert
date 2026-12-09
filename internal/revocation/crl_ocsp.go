@@ -24,7 +24,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// CRLBundle enthält die frisch signierte Sperrliste in allen vier geforderten Formaten.
+// CRLBundle contains the freshly signed revocation list in all four required formats.
 type CRLBundle struct {
 	CASlug     string    `json:"ca_slug"`
 	CRLNumber  int64     `json:"crl_number"`
@@ -42,15 +42,15 @@ type jsonCRLEntry struct {
 	ReasonCode   int       `json:"reason_code"`
 }
 
-// Service erzeugt RFC-5280-konforme CRLs (DER, PEM, JSON, CSV) und beantwortet RFC-6960 OCSP-Anfragen.
+// Service creates RFC 5280 compliant CRLs (DER, PEM, JSON, CSV) and answers RFC 6960 OCSP requests.
 type Service struct {
 	repo *store.Repository
 	pki  *pki.Engine
 
-	genMu     sync.Mutex // serialisiert das Signieren (kein "Thundering Herd" bei leerem Cache)
+	genMu     sync.Mutex // serializes signing (no "thundering herd" with an empty cache)
 	cacheMu   sync.Mutex
-	crlCache  map[string]*cachedCRL  // Schlüssel: CA-ID
-	ocspCache map[string]*cachedOCSP // Schlüssel: CA-ID + "|" + SHA-256(Anfrage)
+	crlCache  map[string]*cachedCRL  // key: CA ID
+	ocspCache map[string]*cachedOCSP // key: CA ID + "|" + SHA-256(request)
 }
 
 type cachedCRL struct {
@@ -64,8 +64,8 @@ type cachedOCSP struct {
 }
 
 const (
-	// Die öffentlichen Endpunkte sind unauthentifiziert; ohne Cache würde jede Anfrage eine Signatur mit dem
-	// CA-Schlüssel auslösen (CPU-DoS). Widerrufe invalidieren den Cache sofort (RefreshCRL).
+	// The public endpoints are unauthenticated; without a cache every request would trigger a signature with the
+	// CA key (CPU DoS). Revocations invalidate the cache immediately (RefreshCRL).
 	crlCacheTTL   = 10 * time.Minute
 	ocspCacheTTL  = 5 * time.Minute
 	ocspCacheSize = 4096
@@ -80,7 +80,7 @@ func NewService(repo *store.Repository, pkiEngine *pki.Engine) *Service {
 	}
 }
 
-// GenerateCRL liefert die aktuelle CRL der CA (aus dem Cache, höchstens crlCacheTTL alt).
+// GenerateCRL returns the current CRL of the CA (from the cache, at most crlCacheTTL old).
 func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlugOrID)
 	if err != nil {
@@ -97,8 +97,8 @@ func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 	return s.signAndCacheCRL(ca)
 }
 
-// RefreshCRL erzwingt eine neue CRL (mit erhöhter CRL-Nummer) und verwirft zwischengespeicherte OCSP-Antworten
-// dieser CA. Aufzurufen nach Widerrufen und durch den Scheduler.
+// RefreshCRL forces a new CRL (with an incremented CRL number) and discards cached OCSP responses
+// of this CA. To be called after revocations and by the scheduler.
 func (s *Service) RefreshCRL(caSlugOrID string) (*CRLBundle, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlugOrID)
 	if err != nil {
@@ -140,9 +140,9 @@ func (s *Service) signAndCacheCRL(ca *store.CertificateAuthority) (*CRLBundle, e
 	return b, nil
 }
 
-// buildCRL signiert eine neue X.509 v2 CRL in DER, PEM, JSON und CSV.
+// buildCRL signs a new X.509 v2 CRL in DER, PEM, JSON and CSV.
 func (s *Service) buildCRL(ca *store.CertificateAuthority) (*CRLBundle, error) {
-	// RFC 5280 §5.2.3: Die CRL-Nummer muss pro ausgestellter CRL streng monoton steigen (persistiert).
+	// RFC 5280 §5.2.3: the CRL number must increase strictly monotonically per issued CRL (persisted).
 	crlNumber, err := s.repo.NextCRLNumber(ca.ID)
 	if err != nil {
 		return nil, err
@@ -279,10 +279,10 @@ type responseDataASN1 struct {
 	Extensions  []pkix.Extension `asn1:"optional,explicit,tag:1"`
 }
 
-// ocspUnauthorized: Antwortstatus 6 (RFC 6960 §2.3) – die Anfrage betrifft nicht diese CA.
+// ocspUnauthorized: response status 6 (RFC 6960 §2.3) – the request does not concern this CA.
 var ocspUnauthorized = []byte{0x30, 0x03, 0x0a, 0x01, 0x06}
 
-// issuedBy prüft Name- und Schlüssel-Hash der CertID gegen die CA (SHA-1 oder SHA-256, RFC 6960 §4.1.1).
+// issuedBy checks the name and key hash of the CertID against the CA (SHA-1 or SHA-256, RFC 6960 §4.1.1).
 func issuedBy(id ocspCertIDASN1, caCert *x509.Certificate) bool {
 	var spki struct {
 		Algorithm pkix.AlgorithmIdentifier
@@ -312,9 +312,9 @@ type singleResponseASN1 struct {
 	NextUpdate time.Time `asn1:"generalized,optional,explicit,tag:0"`
 }
 
-// HandleOCSPRequest verarbeitet eine eingehende RFC-6960 DER OCSP-Anfrage und signiert die Antwort.
-// Antworten werden kurz zwischengespeichert, damit unauthentifizierte Anfragen nicht jedes Mal eine
-// Signatur mit dem CA-Schlüssel auslösen; Widerrufe verwerfen den Cache (RefreshCRL).
+// HandleOCSPRequest processes an incoming RFC 6960 DER OCSP request and signs the response.
+// Responses are cached briefly so unauthenticated requests do not trigger a signature with the
+// CA key every time; revocations discard the cache (RefreshCRL).
 func (s *Service) HandleOCSPRequest(caSlug string, reqDER []byte) ([]byte, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
 	if err != nil {
@@ -388,7 +388,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byt
 
 	now := time.Now().UTC()
 	next := now.Add(6 * time.Hour)
-	// Alle Einträge der Liste beantworten; gehört einer nicht zu dieser CA, ist die ganze Anfrage "unauthorized".
+	// Answer all entries of the list; if one does not belong to this CA, the whole request is "unauthorized".
 	var responses []singleResponseASN1
 	for _, r := range parsedReq.TBSRequest.RequestList {
 		if !issuedBy(r.ReqCert, caCert) {
@@ -402,7 +402,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byt
 		ProducedAt:  now,
 		Responses:   responses,
 	}
-	// Nonce unverändert zurückgeben (RFC 8954), damit Clients Replays erkennen.
+	// Return the nonce unchanged (RFC 8954) so clients can detect replays.
 	for _, ext := range parsedReq.TBSRequest.Extensions {
 		if ext.Id.Equal(oidOCSPNonce) {
 			tbs.Extensions = []pkix.Extension{{Id: oidOCSPNonce, Value: ext.Value}}
@@ -428,8 +428,8 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, reqDER []byte) ([]byt
 		TBSResponseData:    asn1.RawValue{FullBytes: tbsDER},
 		SignatureAlgorithm: sigAlg,
 		Signature:          asn1.BitString{Bytes: sig, BitLength: len(sig) * 8},
-		// Keine certs: die CA signiert selbst. Ein eingebettetes Zertifikat gilt als delegierter Responder
-		// und müsste von der CA signiert sein – Go-Clients (x/crypto/ocsp) lehnen die Antwort sonst ab.
+		// No certs: the CA signs itself. An embedded certificate counts as a delegated responder
+		// and would have to be signed by the CA – Go clients (x/crypto/ocsp) reject the response otherwise.
 	}
 	basicDER, err := asn1.Marshal(basic)
 	if err != nil {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prüfschritte der E2E-Suite; läuft im Tools-Container (curl, openssl, jq, lego) mit IP 10.77.0.20.
+# Test steps of the E2E suite; runs in the tools container (curl, openssl, jq, lego) with IP 10.77.0.20.
 set -u
 API=https://autocert:8443/api/v1
 PUB=http://autocert:8080
@@ -10,7 +10,7 @@ TENANT=""
 
 ok() { echo "✔ $*"; }
 bad() { echo "✘ $*"; fail=1; }
-# check <beschreibung> <befehl…>: erwartet Erfolg; refuse: erwartet Ablehnung
+# check <description> <command…>: expects success; refuse: expects rejection
 check() { d=$1; shift; if "$@" >/tmp/out 2>&1; then ok "$d"; else bad "$d"; tail -15 /tmp/out | sed 's/^/    /'; fi; }
 refuse() { d=$1; shift; if "$@" >/tmp/out 2>&1; then bad "$d (unerwartet erfolgreich)"; else ok "$d"; fi; }
 api() { m=$1 p=$2; shift 2; curl -sk -X "$m" "$API$p" -H "Authorization: Bearer $TOKEN" -H "X-Tenant-ID: $TENANT" -H "Content-Type: application/json" "$@"; }
@@ -19,7 +19,7 @@ leaf() { openssl x509 -in "$(find "$1" -name "$2.crt" ! -name '*issuer*' | head 
 
 for _ in $(seq 1 90); do curl -skf "$API/healthz" >/dev/null 2>&1 && break; sleep 2; done
 
-# --- Bootstrap: Einmal-Passwort, Passwortwechsel, Mandant, Root- und Sub-CA ---
+# --- Bootstrap: one-time password, password change, tenant, root and sub-CA ---
 PW=$(sed -n 2p /data/initial-admin-password.txt | sed 's/^[^:]*: //')
 TOKEN=$(curl -sk "$API/auth/login" -H 'Content-Type: application/json' -d "{\"username\":\"admin\",\"password\":\"$PW\"}" | jq -r .token)
 NEWPW="E2e-$(openssl rand -hex 10)-Aa1!"
@@ -31,7 +31,7 @@ ROOT=$(api POST /pki/root-ca -d "{\"slug\":\"e2e-root\",\"common_name\":\"E2E Ro
 SUB=$(api POST /pki/sub-ca -d "{\"root_ca_id\":\"$ROOT\",\"root_passphrase\":\"$RP\",\"slug\":\"e2e-sub\",\"common_name\":\"E2E Sub\",\"organization\":\"E2E\",\"key_algorithm\":\"ECDSA-P256\",\"validity_years\":1}" | jq -r .id)
 [ "$SUB" != null ] && ok "PKI: Root- und Sub-CA angelegt" || { bad "PKI: Root/Sub-CA"; exit 1; }
 
-# --- Interner ACME (lego, http-01) ---
+# --- Internal ACME (lego, http-01) ---
 DIR=https://autocert:8444/acme/e2e-sub/directory
 EAB=$(api POST /acme/eab -d "{\"sub_ca_id\":\"$SUB\",\"description\":\"e2e\",\"allowed_domains\":[\"client.e2e.test\"]}")
 check "Intern: EAB + http-01 -> Zertifikat" lego_run /tmp/l1 --server "$DIR" --eab --eab.kid "$(echo "$EAB" | jq -r .kid)" --eab.hmac "$(echo "$EAB" | jq -r .hmac_key)" -d client.e2e.test
@@ -40,7 +40,7 @@ api PUT "/pki/cas/$SUB/acme-access" -d '{"open_access":{"allowed_domains":["open
 check "Intern: Zugang ohne EAB, erlaubte Domain" lego_run /tmp/l3 --server "$DIR" -d open.e2e.test
 refuse "Intern: Zugang ohne EAB, fremde Domain abgelehnt" lego_run /tmp/l4 --server "$DIR" -d foreign.e2e.test
 
-# dns-01 über BIND (lego RFC 2136), Wildcard ohne Vorab-Freigabe
+# dns-01 via BIND (lego RFC 2136), wildcard without prior approval
 DEAB=$(api POST /acme/eab -d "{\"sub_ca_id\":\"$SUB\",\"description\":\"dns\",\"allowed_domains\":[\"*.dns.e2e.test\"]}")
 dns01() {
   DNSUPDATE_NAMESERVER=10.77.0.53:53 DNSUPDATE_TSIG_ALGORITHM=hmac-sha256. DNSUPDATE_TSIG_KEY=autocert-e2e. DNSUPDATE_TSIG_SECRET="$(cat /certs/tsig.b64)" DNSUPDATE_ZONES=e2e.test \
@@ -50,14 +50,14 @@ dns01() {
 }
 check "Intern: dns-01 (RFC 2136) -> Wildcard-Zertifikat" dns01
 
-# DNS-Prüfung: CAA-Baumsuche findet den Eintrag der Elternebene (RFC 8659)
+# DNS check: CAA tree climbing finds the record of the parent level (RFC 8659)
 caacheck() {
   api POST /dns-check -d '{"domain":"www.caa-blocked.e2e.test"}' | tee /dev/stderr |
     jq -e '.results[] | select(.check=="caa") | .code=="caa_issuer_unknown" and .args.name=="caa-blocked.e2e.test" and (.args.values|contains("other.ca"))'
 }
 check "DNS: CAA-Eintrag der Elternebene gefunden" caacheck
 
-# --- CDP/OCSP/AIA, Sperrung ---
+# --- CDP/OCSP/AIA, revocation ---
 leaf /tmp/l1 client.e2e.test /tmp/leaf.pem
 fetch_ca() { curl -sf "$PUB/ca/e2e-sub.crt" | openssl x509 -inform DER -out /tmp/sub.pem && curl -sf "$PUB/ca/e2e-root.pem" -o /tmp/root.pem && openssl x509 -in /tmp/root.pem -noout; }
 check "AIA: CA-Zertifikate auf :8080 abrufbar" fetch_ca
@@ -72,11 +72,11 @@ in_crl() { curl -sf "$PUB/crl/e2e-sub.crl" | openssl crl -inform DER -CAfile /tm
 check "CRL enthält die Seriennummer" in_crl
 check "OCSP: revoked" ocsp_is revoked
 
-# --- Öffentlich: Pebble + DNS-01 über BIND (RFC 2136, TSIG) ---
+# --- Public: Pebble + DNS-01 via BIND (RFC 2136, TSIG) ---
 ACC=$(api POST /acme/accounts -d '{"name":"pebble","preset":"custom","directory_url":"https://pebble:14000/dir","email":"e2e@e2e.test"}' | jq -r .id)
 DP=$(api POST /dns-providers -d "{\"name\":\"bind\",\"provider_code\":\"rfc2136\",\"propagation_timeout_seconds\":60,\"credentials\":{\"nameserver\":\"10.77.0.53:53\",\"zone\":\"e2e.test\",\"tsig_key_name\":\"autocert-e2e.\",\"tsig_secret_hex\":\"$(cat /certs/tsig.hex)\"}}" | jq -r .id)
 [ "$ACC" != null ] && [ "$DP" != null ] && ok "Öffentlich: ACME-Konto (Pebble) und DNS-Provider (BIND)" || bad "Öffentlich: Konto/Provider ($ACC/$DP)"
-# wait_job <job_id>: wartet auf das Ende eines Bestell-/DNS-Test-Jobs, gibt ihn als JSON aus; Erfolg = status ok
+# wait_job <job_id>: waits for an order/DNS test job to finish, prints it as JSON; success = status ok
 wait_job() {
   for _ in $(seq 1 120); do
     api GET "/acme-jobs/$1" >/tmp/job.json
@@ -104,7 +104,7 @@ check "Proxy: lego über AutoCert -> Pebble" proxy
 samekey() { k=$(find /tmp/l5 -name "proxy.e2e.test.key" | head -1); [ "$(openssl pkey -in "$k" -pubout)" = "$(openssl x509 -in /tmp/proxy.pem -noout -pubkey)" ]; }
 check "Proxy: Zertifikat passt zum Schlüssel des Clients" samekey
 
-# --- Erneuern mit denselben Werten, altes Zertifikat sofort gesperrt ---
+# --- Renew with the same values, old certificate revoked immediately ---
 renew() {
   IID=$(api POST /certificates/internal -d "{\"name\":\"ren\",\"sub_ca_id\":\"$SUB\",\"profile\":\"tls_server\",\"common_name\":\"ren.e2e.test\",\"san_dns\":[\"ren.e2e.test\"],\"key_algorithm\":\"ECDSA-P256\",\"validity_days\":30,\"owner\":\"ops\"}" | jq -r .id)
   NID=$(api POST "/certificates/$IID/renew" -d '{"revoke_after_days":0}' | jq -r .id)
@@ -114,11 +114,11 @@ renew() {
 }
 check "Erneuern: gleiche Werte, altes Zertifikat gesperrt" renew
 
-# --- Erweiterungsmodule: Beispiel-Module aus docs/examples gegen die Test-API (modapi) ---
+# --- Extension modules: example modules from docs/examples against the test API (modapi) ---
 modzip() { rm -rf /tmp/m && mkdir /tmp/m && cp "/examples/$1/module.json" /tmp/m/ && (cd /tmp/m && zip -q autocert-module.zip module.json) && printf '{"zip_base64":"%s"}' "$(base64 -w0 /tmp/m/autocert-module.zip)"; }
 modinstall() {
   api POST /modules/upload -d "$(modzip "$1")" | jq -e '.status=="inactive"' >/dev/null &&
-    [ "$(api POST "/modules/$2/activate" -o /dev/null -w '%{http_code}')" = 400 ] && # unsigniert ohne Bestätigung
+    [ "$(api POST "/modules/$2/activate" -o /dev/null -w '%{http_code}')" = 400 ] && # unsigned without confirmation
     api POST "/modules/$2/activate" -d '{"confirm_unsigned":true}' | jq -e '.status=="active"'
 }
 check "Module: DNS-Beispielmodul hochladen und freigeben" modinstall module-dns-generic-rest autocert-examples.generic-rest-dns

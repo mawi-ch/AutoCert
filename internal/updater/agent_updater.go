@@ -12,7 +12,7 @@ import (
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 )
 
-// ReleaseManifest beschreibt ein kryptografisch signiertes Agent-Update.
+// ReleaseManifest describes a cryptographically signed agent update.
 type ReleaseManifest struct {
 	Version      string `json:"version"`
 	OSArch       string `json:"os_arch"`
@@ -21,8 +21,8 @@ type ReleaseManifest struct {
 	DownloadURL  string `json:"download_url"`
 }
 
-// ApplySignedAgentUpdate verifiziert SHA-256 + Ed25519-Signatur des heruntergeladenen Binaries,
-// führt einen Selbsttest (--self-test) aus und tauscht das laufende Agent-Binary atomar mit Rollback-Schutz aus.
+// ApplySignedAgentUpdate verifies the SHA-256 + Ed25519 signature of the downloaded binary,
+// runs a self-test (--self-test) and atomically swaps the running agent binary with rollback protection.
 func ApplySignedAgentUpdate(pubKey ed25519.PublicKey, manifest ReleaseManifest, newBinary []byte, currentExecPath string) error {
 	sum := sha256.Sum256(newBinary)
 	if hex.EncodeToString(sum[:]) != manifest.SHA256Hex {
@@ -38,7 +38,7 @@ func ApplySignedAgentUpdate(pubKey ed25519.PublicKey, manifest ReleaseManifest, 
 		return fmt.Errorf("neues Agent-Binary konnte nicht geschrieben werden: %w", err)
 	}
 
-	// Selbsttest des neuen Binaries VOR dem Austausch ausführen!
+	// Run the self-test of the new binary BEFORE the swap!
 	testCmd := exec.Command(stagedPath, "--self-test")
 	if out, err := testCmd.CombinedOutput(); err != nil {
 		_ = os.Remove(stagedPath)
@@ -51,7 +51,7 @@ func ApplySignedAgentUpdate(pubKey ed25519.PublicKey, manifest ReleaseManifest, 
 		return err
 	}
 	if err := os.Rename(stagedPath, currentExecPath); err != nil {
-		// Sofortiges Rollback auf die funktionierende Vorversion!
+		// Immediate rollback to the working previous version!
 		_ = os.Rename(backupPath, currentExecPath)
 		return fmt.Errorf("austausch fehlgeschlagen, Rollback durchgeführt: %w", err)
 	}

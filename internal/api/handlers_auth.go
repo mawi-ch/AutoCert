@@ -43,9 +43,9 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "claims": claims})
 }
 
-// verifyCurrentPassword prüft das Passwort für sensible Aktionen in einer bestehenden Sitzung und schützt sie vor
-// Durchprobieren (z. B. mit einem gestohlenen Token): nach zu vielen Fehlversuchen wird die Aktion gesperrt
-// (HTTP 429), ohne das normale Login des Kontos zu blockieren. Bei false hat die Funktion bereits geantwortet.
+// verifyCurrentPassword checks the password for sensitive actions in an existing session and protects them against
+// guessing (e.g. with a stolen token): after too many failed attempts the action is blocked
+// (HTTP 429) without blocking the account's normal login. On false the function has already responded.
 func (p *Platform) verifyCurrentPassword(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, u *store.User, password, failAction, failKey string) bool {
 	ip := auth.ExtractRemoteIP(r).String()
 	keys := auth.PasswordConfirmKeys(ip, u.ID)
@@ -65,8 +65,8 @@ func (p *Platform) verifyCurrentPassword(w http.ResponseWriter, r *http.Request,
 	return true
 }
 
-// sessionTokenFields stellt nach sicherheitsrelevanten Kontoänderungen ein frisches Token für die aktuelle Sitzung aus
-// (die Änderung entwertet alle bisherigen Tokens des Benutzers – auch das der aktuellen Sitzung).
+// sessionTokenFields issues a fresh token for the current session after security-relevant account changes
+// (the change invalidates all previous tokens of the user – including the one of the current session).
 func (p *Platform) sessionTokenFields(old *auth.SessionClaims) map[string]any {
 	_, tok, err := p.Auth.ReissueSession(old)
 	if err != nil {
@@ -75,7 +75,7 @@ func (p *Platform) sessionTokenFields(old *auth.SessionClaims) map[string]any {
 	return map[string]any{"token": tok}
 }
 
-// handleRefresh verlängert eine aktive Sitzung um die Idle-Zeit, höchstens bis zur absoluten Sitzungsgrenze.
+// handleRefresh extends an active session by the idle time, at most up to the absolute session limit.
 func (p *Platform) handleRefresh(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	newClaims, tok, err := p.Auth.ReissueSession(claims)
 	if err != nil {
@@ -85,7 +85,7 @@ func (p *Platform) handleRefresh(w http.ResponseWriter, r *http.Request, claims 
 	writeJSON(w, http.StatusOK, map[string]any{"token": tok, "claims": newClaims})
 }
 
-// handleLogout sperrt das aktuelle Token serverseitig.
+// handleLogout revokes the current token on the server.
 func (p *Platform) handleLogout(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	p.Auth.RevokeSession(claims)
 	p.Audit.Record(claims.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "auth.logout", "user", claims.Subject, nil)
@@ -109,13 +109,13 @@ func (p *Platform) handleAuthMe(w http.ResponseWriter, r *http.Request, claims *
 		"auth_source":         u.AuthSource,
 		"totp_enabled":        u.TOTPEnabled,
 		"recovery_codes_left": len(u.RecoveryCodeHashes),
-		"restriction":         claims.Restriction, // "", "password_change" oder "mfa_setup"
+		"restriction":         claims.Restriction, // "", "password_change" or "mfa_setup"
 		"expires_at":          claims.ExpiresAt,
 	})
 }
 
-// handleChangePassword ändert das Passwort des angemeldeten lokalen Kontos (Bestätigung per aktuellem Passwort,
-// Passwortrichtlinie, kein Wiederverwenden). Hebt eine erzwungene Passwortänderung auf.
+// handleChangePassword changes the password of the signed-in local account (confirmation with the current password,
+// password policy, no reuse). Clears an enforced password change.
 func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	var req struct {
 		CurrentPassword string `json:"current_password"`
@@ -161,7 +161,7 @@ func (p *Platform) handleChangePassword(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, http.StatusOK, out)
 }
 
-// removeBootstrapPasswordFile löscht die Datei mit dem Einmal-Passwort, sobald der Bootstrap-Admin es geändert hat.
+// removeBootstrapPasswordFile deletes the file with the one-time password as soon as the bootstrap admin has changed it.
 func (p *Platform) removeBootstrapPasswordFile(u *store.User) {
 	if p.Cfg == nil || p.Cfg.DataDir == "" || !strings.EqualFold(u.Username, p.Cfg.BootstrapAdminUser) {
 		return
@@ -169,7 +169,7 @@ func (p *Platform) removeBootstrapPasswordFile(u *store.User) {
 	_ = os.Remove(filepath.Join(p.Cfg.DataDir, "initial-admin-password.txt"))
 }
 
-// handleMFASetup erzeugt ein TOTP-Geheimnis und merkt es serverseitig vor (Bestätigung per handleMFAEnable).
+// handleMFASetup creates a TOTP secret and keeps it pending on the server (confirmed via handleMFAEnable).
 func (p *Platform) handleMFASetup(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	u, err := p.Repo.GetUserByID(claims.Subject)
 	if err != nil {
@@ -187,8 +187,8 @@ func (p *Platform) handleMFASetup(w http.ResponseWriter, r *http.Request, claims
 	})
 }
 
-// handleMFAEnable bestätigt die Einrichtung mit einem gültigen Code, aktiviert MFA und liefert einmalig die
-// Wiederherstellungscodes. Das Geheimnis stammt aus dem serverseitig vorgemerkten Setup, nicht vom Client.
+// handleMFAEnable confirms the setup with a valid code, enables MFA and returns the recovery codes
+// once. The secret comes from the setup pending on the server, not from the client.
 func (p *Platform) handleMFAEnable(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	var req struct {
 		Code string `json:"code"`
@@ -216,7 +216,7 @@ func (p *Platform) handleMFAEnable(w http.ResponseWriter, r *http.Request, claim
 	writeJSON(w, http.StatusOK, out)
 }
 
-// handleMFARecoveryCodes erzeugt neue Wiederherstellungscodes (Bestätigung per Passwort); die alten werden ungültig.
+// handleMFARecoveryCodes creates new recovery codes (confirmed with the password); the old ones become invalid.
 func (p *Platform) handleMFARecoveryCodes(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	var req struct {
 		CurrentPassword string `json:"current_password"`
@@ -244,8 +244,8 @@ func (p *Platform) handleMFARecoveryCodes(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "recovery_codes": codes})
 }
 
-// handleMFADisable deaktiviert MFA (Bestätigung per Passwort). Für Administratorrollen kann dies – je nach Richtlinie –
-// zur erneuten Pflicht der MFA-Einrichtung führen.
+// handleMFADisable disables MFA (confirmed with the password). For administrator roles this can – depending on the policy –
+// make MFA setup mandatory again.
 func (p *Platform) handleMFADisable(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	var req struct {
 		CurrentPassword string `json:"current_password"`

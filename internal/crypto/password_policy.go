@@ -12,8 +12,8 @@ var commonPasswords = map[string]bool{
 	"passwort1234": true, "password1234": true, "autocert123": true, "autocert1234": true,
 }
 
-// ValidatePassword prüft neue Passwörter: Mindestlänge 10, nicht aus Wiederholungen bestehend, weder Benutzername
-// noch Teil davon, und nicht in einer kleinen Liste häufiger Passwörter.
+// ValidatePassword checks new passwords: minimum length 10, not made of repetitions, neither the user name
+// nor part of it, and not in a small list of common passwords.
 func ValidatePassword(password, username string) error {
 	if len(password) < 10 {
 		return i18n.New("msg.api.password_too_short")

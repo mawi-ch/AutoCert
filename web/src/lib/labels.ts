@@ -1,6 +1,6 @@
 import type { TFunction } from "../i18n";
 
-/** Übersetzt Status- und Typwerte aus der API (Zertifikate, CAs); unbekannte Werte bleiben roh. */
+/** Translates status and type values from the API (certificates, CAs); unknown values stay raw. */
 export function statusLabel(t: TFunction, value: string): string {
   const labels: Record<string, string> = {
     pending: t("common.stPending"),
@@ -28,7 +28,7 @@ export function statusLabel(t: TFunction, value: string): string {
   return labels[value] ?? value;
 }
 
-/** Restlaufzeit in ganzen Tagen (negativ = abgelaufen) und passende Warnstufe (wie Dashboard: ≤21 Tage). */
+/** Remaining lifetime in whole days (negative = expired) and the matching warning level (like the dashboard: ≤21 days). */
 export function expiry(notAfter: string | undefined, now = Date.now()) {
   if (!notAfter) return { days: Infinity, level: "ok" as const };
   const days = Math.floor((Date.parse(notAfter) - now) / 86_400_000);
@@ -43,7 +43,7 @@ export const expiryClass = {
   ok: "text-slate-500 dark:text-slate-400",
 } as const;
 
-/** "noch 10 Tage" / "abgelaufen". */
+/** "10 days left" / "expired". */
 export function expiryText(t: TFunction, days: number): string {
   if (!Number.isFinite(days)) return "";
   return days < 0 ? t("common.expiredShort") : t("common.daysLeft", { days });

@@ -58,7 +58,7 @@ export function DashboardView() {
     localStorage.setItem("autocert.firstStepsCollapsed", stepsOpen ? "1" : "0");
     setStepsOpen(!stepsOpen);
   };
-  // Die nächsten Abläufe: das, was im Betrieb täglich zählt.
+  // The next expiries: what counts in daily operation.
   const soonest = certs
     .filter(
       (c) => c.status !== "revoked" && c.status !== "renewed" && c.not_after,
@@ -68,7 +68,7 @@ export function DashboardView() {
   const activeTenant = tenants.find((x) => x.id === selectedTenantId);
   const { tracks, setSkipped } = useOnboarding();
   const steps = tracks.flatMap((tr) => tr.steps);
-  const stepsDone = steps.filter((s) => s.done || s.skipped).length; // Balken: erledigt + übersprungen
+  const stepsDone = steps.filter((s) => s.done || s.skipped).length; // bar: done + skipped
   const stepsSkipped = steps.filter((s) => !s.done && s.skipped).length;
 
   return (

@@ -20,8 +20,8 @@ import (
 
 var validSlugRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 
-// Repository bietet mandantenisolierten Zugriff auf alle Domänenobjekte mit dauerhafter
-// Speicherung über ein StateBackend (sowie optionalem Datei-Fallback für isolierte Unit-Tests).
+// Repository provides tenant-isolated access to all domain objects with persistent
+// storage via a StateBackend (and an optional file fallback for isolated unit tests).
 type Repository struct {
 	mu          sync.RWMutex
 	vault       *crypto.EnvelopeVault
@@ -149,7 +149,7 @@ func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, er
 	return r, nil
 }
 
-// AttachBackend aktiviert die dauerhafte Speicherung (kind z. B. "sqlite") und lädt vorhandene Daten + Audit-Kette.
+// AttachBackend enables persistent storage (kind e.g. "sqlite") and loads existing data + audit chain.
 func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind string, auditLog *audit.Logger) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -195,14 +195,14 @@ func (r *Repository) StorageBackend() string {
 	return "memory"
 }
 
-// SyncAudit speichert neu hinzugekommene Audit-Einträge dauerhaft im Backend.
+// SyncAudit persists newly added audit entries in the backend.
 func (r *Repository) SyncAudit() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	_ = r.persistLocked()
 }
 
-// NormalizeSlug bereinigt Benutzereingaben (z. B. "Kunde Nord AG" -> "kunde-nord-ag").
+// NormalizeSlug cleans up user input (e.g. "Customer North Ltd" -> "customer-north-ltd").
 func NormalizeSlug(raw string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	replacer := strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss", " ", "-", "_", "-")
@@ -242,15 +242,15 @@ func matchesTenantFilter(scope AccessScope, itemTenantID string) bool {
 	return scope.IsSuperAdmin
 }
 
-// ExportSnapshot serialisiert den gesamten Zustand für verschlüsselte Backups.
+// ExportSnapshot serializes the entire state for encrypted backups.
 func (r *Repository) ExportSnapshot() ([]byte, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return json.MarshalIndent(r.state, "", "  ")
 }
 
-// RestoreSnapshot ersetzt den Zustand durch einen Backup-Snapshot und speichert ihn (inkl. Audit-Kette des Loggers).
-// Nur für die Offline-Wiederherstellung in ein leeres Datenverzeichnis gedacht.
+// RestoreSnapshot replaces the state with a backup snapshot and saves it (including the logger's audit chain).
+// Only intended for offline restore into an empty data directory.
 func (r *Repository) RestoreSnapshot(raw []byte) error {
 	loaded := newEmptyState()
 	if err := json.Unmarshal(raw, &loaded); err != nil {

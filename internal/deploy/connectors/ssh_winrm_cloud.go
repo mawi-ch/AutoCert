@@ -21,11 +21,11 @@ import (
 )
 
 // =============================================================================
-// SSH Webserver Konnektor für NGINX & Apache (inkl. Configtest & Auto-Rollback)
+// SSH web server connector for NGINX & Apache (including config test & auto rollback)
 // =============================================================================
 
 type SSHWebserverConnector struct {
-	ServerKind string // "ssh_nginx" oder "ssh_apache"
+	ServerKind string // "ssh_nginx" or "ssh_apache"
 }
 
 type sshWebConfig struct {
@@ -100,7 +100,7 @@ func (s *SSHWebserverConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 	_, _ = keyFile.WriteString(creds.PrivateKeyPEM)
 	keyFile.Close()
 
-	// Atomares Remote-Skript mit Backup, Dateirechten 0600, Pre-Reload-Configtest und automatischem Rollback!
+	// Atomic remote script with backup, file permissions 0600, pre-reload config test and automatic rollback!
 	certB64 := base64.StdEncoding.EncodeToString([]byte(bundle.FullChainPEM))
 	privB64 := base64.StdEncoding.EncodeToString([]byte(bundle.PrivateKeyPEM))
 	remoteScript := fmt.Sprintf(`set -eu
@@ -158,8 +158,8 @@ fi
 // WinRM (JEA) – ersetzt durch WinRMConnector ("winrm")
 // =============================================================================
 
-// WinRMJEAConnector bleibt registriert, damit bestehende Zielsysteme eine klare Meldung erhalten:
-// die frühere Variante übergab nur den Fingerabdruck und konnte nie ein Zertifikat installieren.
+// WinRMJEAConnector stays registered so existing target systems get a clear message:
+// the former variant only passed the thumbprint and could never install a certificate.
 type WinRMJEAConnector struct{}
 
 var errWinRMJEAReplaced = errors.New("der Typ winrm_jea wird nicht mehr unterstützt – bitte das Zielsystem mit der Vorlage „Windows Server per WinRM (ohne Agent)“ neu anlegen")
@@ -182,7 +182,7 @@ func (c *CloudWebhookConnector) Type() string { return "cloud_webhook" }
 
 func (c *CloudWebhookConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg struct {
-		Provider string `json:"provider"` // "azure_keyvault" oder "signed_webhook"
+		Provider string `json:"provider"` // "azure_keyvault" or "signed_webhook"
 		URL      string `json:"url"`
 	}
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.URL == "" {

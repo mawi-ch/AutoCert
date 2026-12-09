@@ -65,7 +65,7 @@ func (f *FortiGateConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 	base := strings.TrimRight(cfg.BaseURL, "/")
 	certObjName := fmt.Sprintf("autocert_%s", time.Now().UTC().Format("20060102_150405"))
 
-	// Schritt 1: Lokales Zertifikat + Private Key per FortiOS Monitor API importieren
+	// Step 1: import the local certificate + private key via the FortiOS monitor API
 	importBody, _ := json.Marshal(map[string]any{
 		"type":             "regular",
 		"certname":         certObjName,
@@ -78,7 +78,7 @@ func (f *FortiGateConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 		return nil, fmt.Errorf("fortigate cert-import fehlgeschlagen: %w", err)
 	}
 
-	// Schritt 2: Nahtloses Umbinden auf SSL-VPN, Admin-HTTPS-GUI und Firewall-VIPs
+	// Step 2: seamlessly rebind SSL VPN, admin HTTPS GUI and firewall VIPs
 	if cfg.BindSSLVPN {
 		body, _ := json.Marshal(map[string]string{"servercert": certObjName})
 		u := fmt.Sprintf("%s/api/v2/cmdb/vpn.ssl/settings?vdom=%s", base, url.QueryEscape(cfg.VDOM))
@@ -109,7 +109,7 @@ func (f *FortiGateConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 }
 
 // =============================================================================
-// 2. FortiMail Konnektor (FortiMail REST API für SMTP/STARTTLS & Webmail/Admin)
+// 2. FortiMail connector (FortiMail REST API for SMTP/STARTTLS & webmail/admin)
 // =============================================================================
 
 type FortiMailConnector struct{}
@@ -169,7 +169,7 @@ func (f *FortiMailConnector) Deploy(ctx context.Context, bundle deploy.CertBundl
 }
 
 // =============================================================================
-// 3. FortiPAM Konnektor (FortiPAM REST API v2 für Web-GUI & ZTNA/PAM-Gateway)
+// 3. FortiPAM connector (FortiPAM REST API v2 for web GUI & ZTNA/PAM gateway)
 // =============================================================================
 
 type FortiPAMConnector struct{}
@@ -242,7 +242,7 @@ func newApplianceHTTPClient(insecure bool) *http.Client {
 		Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{
 				MinVersion:         tls.VersionTLS12,
-				InsecureSkipVerify: insecure, // Nur bei initialem Bootstrap selbstsignierter Appliances aktivierbar
+				InsecureSkipVerify: insecure, // only enable for the initial bootstrap of self-signed appliances
 			},
 		},
 	}

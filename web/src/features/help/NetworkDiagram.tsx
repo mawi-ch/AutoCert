@@ -1,7 +1,7 @@
 import { useI18n, type MessageKey } from "../../i18n";
 
-// Netzwerkkarte für das Handbuch (Kapitel 1): Zonen über und unter einer zentralen Firewall,
-// Pfeile zeigen, wer die Verbindung aufbaut. Wird im Markdown über den Code-Fence "diagram network" eingebunden.
+// Network map for the manual (chapter 1): zones above and below a central firewall,
+// arrows show who opens the connection. Embedded in Markdown via the code fence "diagram network".
 
 type Tone = "slate" | "amber" | "emerald" | "indigo" | "sky" | "orange" | "violet" | "teal";
 type Flow = "push" | "agent" | "acme" | "plain" | "vpn";
@@ -37,9 +37,9 @@ interface ZoneDef {
   note: MessageKey;
   flow: Flow;
   label: MessageKey;
-  /** Pfeilrichtung relativ zur Firewall: "toFw" = Verbindung geht von der Zone aus, "fromFw" = in die Zone hinein. */
+  /** Arrow direction relative to the firewall: "toFw" = the connection starts in the zone, "fromFw" = into the zone. */
   dir: "toFw" | "fromFw" | "both";
-  /** Gestrichelter Pfeil zwischen erstem und zweitem Knoten (Agent verteilt lokal). */
+  /** Dashed arrow between the first and second node (agent deploys locally). */
   innerFlow?: Flow;
 }
 
@@ -160,7 +160,7 @@ function Head({ x, y, up, cls }: { x: number; y: number; up: boolean; cls: strin
   return <polygon points={d} className={cls} />;
 }
 
-/** Senkrechte Verbindung mit Pfeilspitze(n). up = Spitze am oberen Ende. */
+/** Vertical connection with arrowhead(s). up = arrowhead at the upper end. */
 function Connector({ x, y1, y2, flow, up, down }: { x: number; y1: number; y2: number; flow: Flow; up: boolean; down: boolean }) {
   const f = FLOWS[flow];
   return (
@@ -197,10 +197,10 @@ function Zone({ def, x, y, top }: { def: ZoneDef; x: number; y: number; top: boo
   const { t } = useI18n();
   const tone = TONES[def.tone];
   const cx = x + ZONE_W / 2;
-  // Verbindung zur Firewall: oben liegende Zonen von ihrer Unterkante zur Firewall, untere umgekehrt.
+  // Connection to the firewall: upper zones from their bottom edge to the firewall, lower ones the other way round.
   const y1 = top ? y + ZONE_H : BAR_Y + BAR_H;
   const y2 = top ? BAR_Y : y;
-  // "toFw" heisst: die Zone baut die Verbindung auf, der Pfeil zeigt zur Firewall.
+  // "toFw" means: the zone opens the connection, the arrow points to the firewall.
   const pointsUp = def.dir === "both" || (top ? def.dir === "fromFw" : def.dir === "toFw");
   const pointsDown = def.dir === "both" || (top ? def.dir === "toFw" : def.dir === "fromFw");
   return (
@@ -250,7 +250,7 @@ export function NetworkDiagram() {
         {TOP.map((z, i) => (
           <Zone key={z.title} def={z} x={ZONE_X[i]} y={TOP_Y} top />
         ))}
-        {/* Firewall als Mauer: Grundfläche plus Fugen */}
+        {/* Firewall as a wall: base plus joints */}
         <rect x={20} y={BAR_Y} width={W - 40} height={BAR_H} rx={8} className="fill-rose-100 stroke-rose-400 dark:fill-rose-950/60 dark:stroke-rose-700" strokeWidth={1.5} />
         <line x1={20} y1={BAR_Y + BAR_H / 2} x2={W - 20} y2={BAR_Y + BAR_H / 2} className="stroke-rose-300 dark:stroke-rose-800" strokeWidth={1} />
         {Array.from({ length: 24 }, (_, i) => {

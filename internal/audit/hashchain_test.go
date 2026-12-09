@@ -14,7 +14,7 @@ func TestAuditHashChainTamperDetection(t *testing.T) {
 		t.Fatalf("intakte Kette als fehlerhaft gemeldet: ok=%v count=%d err=%v", ok, count, err)
 	}
 
-	// Manipulation eines Eintrags in der Mitte simulieren
+	// Simulate tampering with an entry in the middle
 	chain[1].Actor = "attacker"
 	ok, badSeq, err := VerifyChain(chain)
 	if ok || badSeq != 2 || err == nil {
@@ -32,7 +32,7 @@ func TestKeyedChainDetectsRecomputedChain(t *testing.T) {
 	if ok, _, err := VerifyChainKeyed(all, key); !ok {
 		t.Fatalf("gültige Kette abgelehnt: %v", err)
 	}
-	// Angreifer ändert Eintrag 1 und berechnet die Hashkette ohne Schlüssel neu
+	// The attacker changes entry 1 and recomputes the hash chain without the key
 	forged := append([]Entry(nil), all...)
 	forged[0].Actor = "mallory"
 	forged[0].EntryHash = ComputeEntryHash(forged[0])

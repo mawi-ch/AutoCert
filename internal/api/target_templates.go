@@ -15,7 +15,7 @@ type targetFieldSpec struct {
 	DefaultVal  any    `json:"default_val,omitempty"`
 	Placeholder string `json:"placeholder,omitempty"`
 	Hint        string `json:"hint,omitempty"`
-	// Options gilt nur für input_type "select".
+	// Options only applies to input_type "select".
 	Options []targetFieldOption `json:"options,omitempty"`
 }
 

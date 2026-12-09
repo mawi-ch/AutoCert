@@ -14,7 +14,7 @@ import { LocalhostHint } from "../wizard/LocalhostHint";
 
 const card = "p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
 
-/** Alles, womit sich Clients verbinden: ACME-Quellen (interne Sub-CAs, Public-Proxy je DNS-Provider) mit Zugangsregeln und EAB-Tokens. */
+/** Everything clients connect to: ACME sources (internal sub-CAs, public proxy per DNS provider) with access rules and EAB tokens. */
 export function ClientAccessView() {
   const { t } = useI18n();
   const { selectedTenantId, token, cas, certs, pushToast, loadTenantScopedData, navigate, sys } = useApp();

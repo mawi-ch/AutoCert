@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Minimaler DNS-Client (RFC 1035) für die Prüfungen: eine Frage, UDP mit TCP-Fallback, Namenskompression beim Lesen.
+// Minimal DNS client (RFC 1035) for the checks: one question, UDP with TCP fallback, name compression when reading.
 
 const (
 	typeNS    = 2
@@ -29,13 +29,13 @@ type rr struct {
 	Name string
 	Type uint16
 	Data []byte // rohe RDATA
-	off  int    // Beginn der RDATA in msg (für komprimierte Namen)
+	off  int    // start of the RDATA in msg (for compressed names)
 	msg  []byte
 }
 
 type response struct {
 	RCode     int
-	AD        bool // Authenticated Data: der Resolver hat DNSSEC validiert
+	AD        bool // Authenticated Data: the resolver validated DNSSEC
 	AA        bool
 	Answer    []rr
 	Authority []rr
@@ -53,7 +53,7 @@ func encodeName(name string) []byte {
 	return append(b, 0)
 }
 
-// buildQuery: RD für rekursive Resolver, AD+DO (EDNS0) um den DNSSEC-Status zu erfahren (RFC 6840 §5.7).
+// buildQuery: RD for recursive resolvers, AD+DO (EDNS0) to learn the DNSSEC status (RFC 6840 §5.7).
 func buildQuery(id uint16, name string, qtype uint16, recursive bool) []byte {
 	flags := uint16(0x0020) // AD
 	if recursive {
@@ -65,11 +65,11 @@ func buildQuery(id uint16, name string, qtype uint16, recursive bool) []byte {
 	b = append(b, encodeName(name)...)
 	b = binary.BigEndian.AppendUint16(b, qtype)
 	b = binary.BigEndian.AppendUint16(b, classIN)
-	// OPT: Wurzelname, UDP-Grösse 1232, DO-Bit
+	// OPT: root name, UDP size 1232, DO bit
 	return append(b, 0, 0, typeOPT, 0x04, 0xd0, 0, 0, 0x80, 0, 0, 0)
 }
 
-// readName liest einen (ggf. komprimierten) Namen ab off; liefert Namen und Offset hinter dem Namen.
+// readName reads a (possibly compressed) name starting at off; returns the name and the offset after the name.
 func readName(msg []byte, off int) (string, int, error) {
 	var labels []string
 	end, jumps := -1, 0
@@ -140,7 +140,7 @@ func parseResponse(msg []byte, id uint16) (*response, error) {
 	return r, nil
 }
 
-// query fragt server (host:port) per UDP und bei abgeschnittener Antwort (TC) per TCP.
+// query asks server (host:port) via UDP and, for a truncated answer (TC), via TCP.
 func query(ctx context.Context, server, name string, qtype uint16, recursive bool) (*response, error) {
 	id := uint16(rand.Uint32())
 	q := buildQuery(id, name, qtype, recursive)
@@ -163,7 +163,7 @@ func query(ctx context.Context, server, name string, qtype uint16, recursive boo
 	if err != nil {
 		return nil, err
 	}
-	if n < 4 || binary.BigEndian.Uint16(buf[2:])&0x200 == 0 { // nicht abgeschnitten
+	if n < 4 || binary.BigEndian.Uint16(buf[2:])&0x200 == 0 { // not truncated
 		return parseResponse(buf[:n], id)
 	}
 	tc, err := d.DialContext(ctx, "tcp", server)
@@ -188,7 +188,7 @@ func query(ctx context.Context, server, name string, qtype uint16, recursive boo
 	return parseResponse(msg, id)
 }
 
-// SystemResolver liefert den ersten Nameserver aus /etc/resolv.conf (Linux/Container).
+// SystemResolver returns the first name server from /etc/resolv.conf (Linux/container).
 func SystemResolver() (string, error) {
 	raw, err := os.ReadFile("/etc/resolv.conf")
 	if err != nil {

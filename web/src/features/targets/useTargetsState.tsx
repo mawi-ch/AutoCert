@@ -33,7 +33,7 @@ export function useTargetsState(props: Props) {
         applyTemplateDefaults(tpls[0]);
       }
     } catch {
-      // Beim ersten Render ignorieren
+      // ignore on the first render
     }
   }
   useEffect(() => {

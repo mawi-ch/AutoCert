@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# AutoCert – Wartungsfreier Container-Updater mit Vorab-Backup & Auto-Rollback
-# Einbindung per systemd-Timer (z. B. wöchentlich im Wartungsfenster So 03:00)
+# AutoCert – maintenance-free container updater with pre-update backup & auto rollback
+# Hook it up via a systemd timer (e.g. weekly in the maintenance window Sun 03:00)
 # ==============================================================================
 set -euo pipefail
 
@@ -21,7 +21,7 @@ encrypt_to() {
 }
 
 echo "[1/4] Erstelle verschlüsseltes Datenbank-Vorab-Backup (${BACKUP_BASE}.*)..."
-# SQLite: Server kurz anhalten, damit Datenbank und WAL konsistent sind; danach in jedem Fall wieder starten.
+# SQLite: stop the server briefly so database and WAL are consistent; start it again in any case afterwards.
 "${DC[@]}" stop autocert-server
 trap '"${DC[@]}" start autocert-server' EXIT
 "${DC[@]}" cp autocert-server:/data - | encrypt_to "${BACKUP_BASE}.data.tar.gpg"

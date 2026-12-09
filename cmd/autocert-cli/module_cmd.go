@@ -12,8 +12,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
 
-// moduleKeygen erzeugt ein Ed25519-Schlüsselpaar für Modul-Herausgeber: privater Schlüssel (Hex-Seed, 0600) in
-// keyFile, der öffentliche wird ausgegeben und in AutoCert unter "Vertrauenswürdige Schlüssel" eingetragen.
+// moduleKeygen creates an Ed25519 key pair for module publishers: the private key (hex seed, 0600) goes to
+// keyFile, the public key is printed and entered in AutoCert under "Trusted keys".
 func moduleKeygen(keyFile string) error {
 	if _, err := os.Stat(keyFile); err == nil {
 		return fmt.Errorf("%s existiert bereits", keyFile)
@@ -29,7 +29,7 @@ func moduleKeygen(keyFile string) error {
 	return nil
 }
 
-// moduleSign prüft module.json wie der Server und schreibt module.json.sig daneben.
+// moduleSign checks module.json like the server does and writes module.json.sig next to it.
 func moduleSign(keyFile, manifestFile string) error {
 	seedHex, err := os.ReadFile(keyFile)
 	if err != nil {
@@ -56,7 +56,7 @@ func moduleSign(keyFile, manifestFile string) error {
 	return nil
 }
 
-// moduleCheck prüft module.json lokal mit denselben Regeln wie der Server.
+// moduleCheck checks module.json locally with the same rules as the server.
 func moduleCheck(manifestFile string) error {
 	manifest, err := os.ReadFile(manifestFile)
 	if err != nil {

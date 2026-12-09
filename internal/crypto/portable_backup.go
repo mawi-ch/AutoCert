@@ -9,8 +9,8 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// PortableBackup ist der Inhalt eines Backup-Downloads: alles, um AutoCert auf einem neuen Server wiederherzustellen.
-// Der Master-Key ist enthalten, weil alle versiegelten Geheimnisse im Zustand mit ihm verschlüsselt sind.
+// PortableBackup is the content of a backup download: everything needed to restore AutoCert on a new server.
+// The master key is included because all sealed secrets in the state are encrypted with it.
 type PortableBackup struct {
 	CreatedAt    time.Time       `json:"created_at"`
 	Version      string          `json:"version"`
@@ -36,8 +36,8 @@ type portableFile struct {
 
 var portableAAD = []byte("autocert-portable-backup:v3")
 
-// SealPortableBackup verschlüsselt Zustand, Audit-Kette und Master-Key mit einem Passwort (Argon2id + AES-256-GCM).
-// Die Datei ist ohne den Server und ohne Master-Key-Datei wiederherstellbar – das Passwort ist der einzige Schlüssel.
+// SealPortableBackup encrypts state, audit chain and master key with a password (Argon2id + AES-256-GCM).
+// The file can be restored without the server and without a master key file – the password is the only key.
 func (v *EnvelopeVault) SealPortableBackup(state, auditJSON []byte, version, password string) ([]byte, error) {
 	payload, err := json.Marshal(PortableBackup{
 		CreatedAt: time.Now().UTC(), Version: version, MasterKey: v.masterKEK,
@@ -60,14 +60,14 @@ func (v *EnvelopeVault) SealPortableBackup(state, auditJSON []byte, version, pas
 	return json.Marshal(portableFile{Version: 3, KDF: kdf, Data: data})
 }
 
-// OpenPortableBackup entschlüsselt einen Backup-Download. Ein falsches Passwort und eine veränderte Datei sind nicht
-// unterscheidbar (GCM-Authentifizierung schlägt fehl).
+// OpenPortableBackup decrypts a backup download. A wrong password and a modified file cannot be
+// told apart (GCM authentication fails).
 func OpenPortableBackup(file []byte, password string) (*PortableBackup, error) {
 	var f portableFile
 	if err := json.Unmarshal(file, &f); err != nil || f.Version != 3 || f.Data == nil || f.KDF.Alg != "argon2id" || len(f.KDF.Salt) < 16 {
 		return nil, errors.New("keine AutoCert-Backup-Datei (Format v3)")
 	}
-	// Obergrenzen gegen manipulierte Parameter (Speicher/CPU), weit über den geschriebenen Werten.
+	// Upper limits against manipulated parameters (memory/CPU), far above the written values.
 	if f.KDF.T == 0 || f.KDF.T > 10 || f.KDF.M == 0 || f.KDF.M > 1024*1024 || f.KDF.P == 0 || f.KDF.P > 16 {
 		return nil, errors.New("ungültige KDF-Parameter im Backup")
 	}

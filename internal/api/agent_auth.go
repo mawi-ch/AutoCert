@@ -14,21 +14,21 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// withAgentMTLS authentisiert jeden Aufruf des Agent-Listeners (:8446) anhand des mTLS-Client-Zertifikats.
-// Der Listener fordert ein Client-Zertifikat an (tls.RequireAnyClientCert); die eigentliche Prüfung erfolgt hier,
-// weil die vertrauenswürdigen Mandanten-CAs zur Laufzeit hinzukommen:
+// withAgentMTLS authenticates every call to the agent listener (:8446) using the mTLS client certificate.
+// The listener requests a client certificate (tls.RequireAnyClientCert); the actual check happens here
+// because the trusted tenant CAs are added at runtime:
 //
-//  1. Das Zertifikat muss zur Kette einer Mandanten-CA des Agenten führen (EKU clientAuth, gültig).
-//  2. Der SHA-256-Fingerabdruck muss exakt dem bei der Agent-Anlage registrierten Fingerabdruck entsprechen
-//     (Bindung Zertifikat <-> agentID aus dem URL-Pfad; verhindert, dass Agent A die Jobs von Agent B abholt).
-//  3. Das Zertifikat darf nicht widerrufen sein.
+//  1. The certificate must chain to a tenant CA of the agent (EKU clientAuth, valid).
+//  2. The SHA-256 fingerprint must exactly match the fingerprint registered when the agent was created
+//     (binds certificate <-> agentID from the URL path; prevents agent A from picking up agent B's jobs).
+//  3. The certificate must not be revoked.
 func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		agentID := r.PathValue("agentID")
 		ip := auth.ExtractRemoteIP(r).String()
 		deny := func(reason string) {
 			p.Audit.Record("", "agent:"+agentID, ip, "agent.auth_failed", "agent", agentID, map[string]string{"reason": reason})
-			// Bewusst generische Antwort: kein Orakel darüber, ob eine Agent-ID existiert.
+			// Deliberately generic response: no oracle about whether an agent ID exists.
 			p.fail(w, r, http.StatusForbidden, "msg.api.agent_auth_failed")
 		}
 
@@ -65,8 +65,8 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// verifyAgentChain prüft das Client-Zertifikat gegen die CA-Zertifikate des Mandanten.
-// Selbstsignierte Zertifikate aus CertPEM/ChainPEM gelten als Vertrauensanker, alle anderen als Zwischenzertifikate.
+// verifyAgentChain checks the client certificate against the tenant's CA certificates.
+// Self-signed certificates from CertPEM/ChainPEM are trust anchors, all others are intermediates.
 func verifyAgentChain(leaf *x509.Certificate, presented []*x509.Certificate, cas []*store.CertificateAuthority, now time.Time) error {
 	roots := x509.NewCertPool()
 	inters := x509.NewCertPool()
@@ -100,8 +100,8 @@ func verifyAgentChain(leaf *x509.Certificate, presented []*x509.Certificate, cas
 	if !hasRoot {
 		return errNoTrustAnchor
 	}
-	// Vom Client mitgesendete Zwischenzertifikate werden bewusst NICHT als Vertrauensbasis verwendet;
-	// sie dürfen nur Lücken schliessen, wenn sie ohnehin zur Kette der bekannten CAs führen.
+	// Intermediates sent by the client are deliberately NOT used as a basis of trust;
+	// they may only fill gaps if they lead to the chain of the known CAs anyway.
 	for _, c := range presented {
 		inters.AddCert(c)
 	}

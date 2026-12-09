@@ -6,7 +6,7 @@ import (
 )
 
 func TestBackupAlwaysEncrypted(t *testing.T) {
-	v, err := NewConfigurableEnvelopeVault(bytes.Repeat([]byte{7}, KeySize), false) // DB-Feldverschlüsselung aus
+	v, err := NewConfigurableEnvelopeVault(bytes.Repeat([]byte{7}, KeySize), false) // DB field encryption off
 	if err != nil {
 		t.Fatal(err)
 	}

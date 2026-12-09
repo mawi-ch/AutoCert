@@ -15,7 +15,7 @@ export function usePkiState() {
   const [showRootPass, setShowRootPass] = useState(false);
   const [certSubCA, setCertSubCA] = useState("");
   const [eabSubCA, setEabSubCA] = useState("");
-  // Standard: erste aktive Issuing Sub-CA vorauswählen, sobald die CA-Liste geladen ist.
+  // Default: preselect the first active issuing sub-CA as soon as the CA list is loaded.
   useEffect(() => {
     const activeSub = cas.find((c) => c.ca_type !== "root" && c.status === "active");
     if (activeSub) {

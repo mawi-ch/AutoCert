@@ -2,7 +2,7 @@ import { useApp } from "../app/AppContext";
 import { useI18n } from "../i18n";
 import { Callout } from "./Callout";
 
-/** Hinweis, solange gespeicherte Listener-Ports noch nicht gebunden sind (erst nach Neustart; in Docker zusätzlich compose anpassen). */
+/** Notice as long as saved listener ports are not bound yet (only after a restart; in Docker also adjust compose). */
 export function RestartHint({ force = false }: { force?: boolean }) {
   const { t } = useI18n();
   const { sys } = useApp();

@@ -1,17 +1,17 @@
-# AutoCert – Entwickler-Kommandos. `make help` zeigt alle Ziele.
-# Ohne lokale Go-/Node-Toolchain: Ziele mit Präfix docker- (nur Docker erforderlich).
+# AutoCert – developer commands. `make help` lists all targets.
+# Without a local Go/Node toolchain: targets with the prefix docker- (only Docker required).
 
 GO_IMAGE   ?= golang:1.26-alpine
 NODE_IMAGE ?= node:22-alpine
 STATICCHECK_VERSION ?= v0.6.1
 COMPOSE    ?= docker compose -f deploy/docker/docker-compose.yml --env-file .env
 SYFT_IMAGE ?= anchore/syft:v1.57.2
-# Optionale Authenticode-Signatur der Windows-Binaries (make dist-windows SIGN_PFX=... SIGN_PASS_FILE=...).
+# Optional Authenticode signature of the Windows binaries (make dist-windows SIGN_PFX=... SIGN_PASS_FILE=...).
 SIGN_PFX           ?=
 SIGN_PASS_FILE     ?=
 SIGN_TIMESTAMP_URL ?=
 VERSION    := $(shell sed -n 's/.*Version = "\(.*\)"/\1/p' internal/version/version.go)
-# Gleiche Ausschlüsse in .github/workflows/release.yml: nur Quellen (go.mod, package-lock.json) zählen, keine Build-Artefakte.
+# Same exclusions in .github/workflows/release.yml: only sources (go.mod, package-lock.json) count, no build artifacts.
 SBOM_ARGS  := --exclude './dist/**' --exclude './.github/**' --exclude './web/node_modules/**' --exclude './internal/ui/dist/**' \
               --source-name AutoCert -o cyclonedx-json -q
 
