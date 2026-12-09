@@ -66,9 +66,29 @@ func moduleCheck(manifestFile string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s %s (%s) is valid, SHA-256 %s\n", m.ID, m.Version, m.Kind, modules.SHA256(manifest))
+	fmt.Printf("%s %s (%s, %s) is valid, SHA-256 %s\n", m.ID, m.Version, m.Kind, m.CategoryOrDefault(), modules.SHA256(manifest))
 	for _, s := range m.Steps() {
-		fmt.Printf("  %-8s %-6s %s\n", s.Action, s.Method, s.Path)
+		var notes []string
+		if s.When != "" {
+			notes = append(notes, "when "+s.When)
+		}
+		if s.Foreach != "" {
+			notes = append(notes, "foreach "+s.Foreach)
+		}
+		if s.ContinueOnError {
+			notes = append(notes, "continue on error")
+		}
+		if s.Auth != "" {
+			notes = append(notes, "auth "+s.Auth)
+		}
+		if s.AuthHost != "" {
+			notes = append(notes, "token from "+s.AuthHost)
+		}
+		line := fmt.Sprintf("  %-8s %-6s %s", s.Action, s.Method, s.Path)
+		if len(notes) > 0 {
+			line += "  [" + strings.Join(notes, ", ") + "]"
+		}
+		fmt.Println(line)
 	}
 	return nil
 }

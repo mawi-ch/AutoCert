@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	MaxPackage      = 1 << 20 // gepackt
+	MaxPackage      = 1 << 20 // packed
 	maxUnpacked     = 2 << 20 // unpacked, protection against zip bombs
 	maxEntries      = 5
 	AssetName       = "autocert-module.zip"

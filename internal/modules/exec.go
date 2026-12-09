@@ -21,6 +21,14 @@ const (
 	maxResponse  = 1 << 20
 )
 
+// runState holds what one Run shares between its steps.
+type runState struct {
+	client      *http.Client
+	tokenClient *http.Client
+	base        *url.URL
+	tokens      map[string]string // oauth2 tokens per token URL and client
+}
+
 // Run executes the steps of an action. vars contains cred/cfg/rec/cert and optionally var (e.g. values from
 // present for cleanup); all extracted values are returned. Error texts contain no secret values.
 func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[string]string, error) {
@@ -44,37 +52,99 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 		return nil, i18n.New("msg.module.exec_base_url", m.ID, base)
 	}
 	insecure := vars["cfg"]["insecure_skip_tls"] == "true" || vars["cred"]["insecure_skip_tls"] == "true"
-	client := &http.Client{
-		Timeout: stepTimeout,
-		Transport: &http.Transport{
-			Proxy:           http.ProxyFromEnvironment,
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- only if the module declares the field and the admin sets it
+	rs := &runState{
+		base:   bu,
+		tokens: map[string]string{},
+		client: &http.Client{
+			Timeout: stepTimeout,
+			Transport: &http.Transport{
+				Proxy:           http.ProxyFromEnvironment,
+				TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- only if the module declares the field and the admin sets it
+			},
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.Host != bu.Host {
+					return i18n.New("msg.module.redirect_same_host", req.URL.Redacted())
+				}
+				return nil
+			},
 		},
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.Host != bu.Host {
-				return i18n.New("msg.module.redirect_same_host", req.URL.Redacted())
-			}
-			return nil
+		// Token endpoints are public identity providers: always verified, never redirected.
+		tokenClient: &http.Client{
+			Timeout:       stepTimeout,
+			Transport:     tokenTransport(),
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
 	ctx, cancel := context.WithTimeout(ctx, totalTimeout)
 	defer cancel()
+	defer delete(vars, "item")
+	status := map[string]string{} // step name → ok / failed (skipped steps have none)
 	for _, st := range steps {
-		if err := m.runStep(ctx, client, bu, st, vars); err != nil {
-			return nil, i18n.New("msg.module.step_failed", m.ID, st.Name, secretsOf(m, vars).Replace(err.Error()))
+		if !st.when.holds(vars, status) {
+			delete(status, st.Name)
+			continue
 		}
+		items := []string{""}
+		if st.foreachNS != "" {
+			items = lines(vars[st.foreachNS][st.foreachKey])
+			if len(items) > maxForeach {
+				return nil, i18n.New("msg.module.step_failed", m.ID, st.Name, i18n.New("msg.module.exec_foreach_max", st.Foreach, maxForeach))
+			}
+		}
+		var stepErr error
+		for _, item := range items {
+			if st.foreachNS != "" {
+				vars["item"] = map[string]string{"": item}
+			}
+			if stepErr = m.runStep(ctx, rs, st, vars); stepErr != nil {
+				break
+			}
+		}
+		delete(vars, "item")
+		if stepErr != nil {
+			if st.ContinueOnError && ctx.Err() == nil {
+				status[st.Name] = "failed"
+				continue
+			}
+			return nil, i18n.New("msg.module.step_failed", m.ID, st.Name, secretsOf(m, vars, rs).Replace(stepErr.Error()))
+		}
+		status[st.Name] = "ok"
 	}
 	return extracted, nil
 }
 
-func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.URL, st parsedStep, vars Vars) error {
+// lines splits a textarea value into trimmed, non-empty lines.
+func lines(s string) []string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// holds evaluates a when condition.
+func (c cond) holds(vars Vars, status map[string]string) bool {
+	switch c.kind {
+	case "field":
+		v := strings.TrimSpace(vars[c.ns][c.name])
+		set := v != "" && v != "false" && v != "0"
+		return set != c.neg
+	case "ok", "failed":
+		return status[c.stepName] == c.kind
+	}
+	return true
+}
+
+func (m *Manifest) runStep(ctx context.Context, rs *runState, st parsedStep, vars Vars) error {
 	path, err := st.path.render(vars)
 	if err != nil {
 		return err
 	}
-	u, err := url.Parse(base.String() + path)
-	if err != nil || u.Host != base.Host || u.Scheme != "https" {
-		return i18n.New("msg.module.exec_path", st.Path, base.Host)
+	u, err := url.Parse(rs.base.String() + path)
+	if err != nil || u.Host != rs.base.Host || u.Scheme != "https" {
+		return i18n.New("msg.module.exec_path", st.Path, rs.base.Host)
 	}
 	body, err := st.body.render(vars)
 	if err != nil {
@@ -99,7 +169,10 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 		}
 		req.Header.Set(k, v)
 	}
-	resp, err := client.Do(req)
+	if err := rs.authenticate(ctx, req, []byte(body), st.auth, vars); err != nil {
+		return err
+	}
+	resp, err := rs.client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -117,57 +190,86 @@ func (m *Manifest) runStep(ctx context.Context, client *http.Client, base *url.U
 		return i18n.New("msg.module.exec_http", resp.StatusCode, st.Method, st.Path, snippet)
 	}
 	var doc any
-	for name, src := range st.Extract {
-		kind, p, _ := strings.Cut(src, ":")
+	parsed := false
+	for name, ex := range st.extract {
 		var val string
-		if kind == "header" {
-			val = resp.Header.Get(p)
+		if !ex.json {
+			val = resp.Header.Get(ex.header)
 		} else {
-			if doc == nil {
+			if !parsed {
 				if err := json.Unmarshal(data, &doc); err != nil {
-					return i18n.New("msg.module.exec_not_json", src)
+					return i18n.New("msg.module.exec_not_json", st.Extract[name])
 				}
+				parsed = true
 			}
-			val = jsonPath(doc, p)
+			if val, err = ex.read(doc, vars); err != nil {
+				return err
+			}
 		}
 		if val == "" {
-			return i18n.New("msg.module.exec_not_found", src)
+			return i18n.New("msg.module.exec_not_found", st.Extract[name])
 		}
 		vars["var"][name] = val
 	}
 	return nil
 }
 
-// jsonPath reads a.b.0.c from a decoded JSON document; empty if not present.
-func jsonPath(doc any, path string) string {
+// read follows the path through a decoded JSON document; empty if not present.
+func (ex extractor) read(doc any, vars Vars) (string, error) {
 	cur := doc
-	for _, part := range strings.Split(path, ".") {
-		switch v := cur.(type) {
-		case map[string]any:
-			cur = v[part]
-		case []any:
-			i, err := strconv.Atoi(part)
-			if err != nil || i < 0 || i >= len(v) {
-				return ""
+	for _, seg := range ex.path {
+		if seg.key != "" {
+			switch v := cur.(type) {
+			case map[string]any:
+				cur = v[seg.key]
+			case []any:
+				i, err := strconv.Atoi(seg.key)
+				if err != nil || i < 0 || i >= len(v) {
+					return "", nil
+				}
+				cur = v[i]
+			default:
+				return "", nil
 			}
-			cur = v[i]
-		default:
-			return ""
+		}
+		if seg.hasSel {
+			want, err := seg.selVal.render(vars)
+			if err != nil {
+				return "", err
+			}
+			list, _ := cur.([]any)
+			cur = nil
+			for _, el := range list {
+				if obj, ok := el.(map[string]any); ok && scalar(obj[seg.selKey]) == want {
+					cur = obj
+					break
+				}
+			}
 		}
 	}
-	switch v := cur.(type) {
+	switch cur.(type) {
+	case map[string]any, []any:
+		// Whole objects are returned as compact JSON (e.g. a session object).
+		b, _ := json.Marshal(cur)
+		return string(b), nil
+	}
+	return scalar(cur), nil
+}
+
+func scalar(v any) string {
+	switch x := v.(type) {
 	case string:
-		return v
+		return x
 	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64)
+		return strconv.FormatFloat(x, 'f', -1, 64)
 	case bool:
-		return strconv.FormatBool(v)
+		return strconv.FormatBool(x)
 	}
 	return ""
 }
 
-// secretsOf masks secret fields, the private key and extracted values (often tokens) in error texts.
-func secretsOf(m *Manifest, vars Vars) *strings.Replacer {
+// secretsOf masks secret fields, the private key, extracted values (often tokens) and OAuth2 tokens in error texts.
+func secretsOf(m *Manifest, vars Vars, rs *runState) *strings.Replacer {
 	var pairs []string
 	add := func(s string) {
 		if len(s) >= 4 {
@@ -182,6 +284,11 @@ func secretsOf(m *Manifest, vars Vars) *strings.Replacer {
 	add(vars["cert"]["key"])
 	for _, v := range vars["var"] {
 		add(v)
+	}
+	if rs != nil {
+		for _, v := range rs.tokens {
+			add(v)
+		}
 	}
 	return strings.NewReplacer(pairs...)
 }
@@ -229,13 +336,18 @@ func (m *Manifest) CheckRequired(cred, cfg map[string]string) error {
 
 // StepInfo describes a step for the review before activation (headers with names only).
 type StepInfo struct {
-	Action  string   `json:"action"`
-	Name    string   `json:"name"`
-	Method  string   `json:"method"`
-	Path    string   `json:"path"`
-	Headers []string `json:"headers,omitempty"`
-	HasBody bool     `json:"has_body"`
-	Uses    []string `json:"uses"`
+	Action          string   `json:"action"`
+	Name            string   `json:"name"`
+	Method          string   `json:"method"`
+	Path            string   `json:"path"`
+	When            string   `json:"when,omitempty"`
+	Foreach         string   `json:"foreach,omitempty"`
+	ContinueOnError bool     `json:"continue_on_error,omitempty"`
+	Auth            string   `json:"auth,omitempty"`
+	AuthHost        string   `json:"auth_host,omitempty"` // second host contacted for a token
+	Headers         []string `json:"headers,omitempty"`
+	HasBody         bool     `json:"has_body"`
+	Uses            []string `json:"uses"`
 }
 
 // Steps lists all steps in execution order including the placeholders used.
@@ -243,18 +355,30 @@ func (m *Manifest) Steps() []StepInfo {
 	var out []StepInfo
 	for _, action := range []string{"deploy", "present", "cleanup"} {
 		for _, st := range m.parsed[action] {
-			si := StepInfo{Action: action, Name: st.Name, Method: st.Method, Path: st.Path, HasBody: st.Body != ""}
+			si := StepInfo{Action: action, Name: st.Name, Method: st.Method, Path: st.Path, HasBody: st.Body != "",
+				When: st.When, Foreach: st.Foreach, ContinueOnError: st.ContinueOnError}
 			uses := map[string]bool{}
-			parts := []tmpl{st.path, st.body}
+			st.path.uses(uses)
+			st.body.uses(uses)
 			for k, t := range st.headers {
 				si.Headers = append(si.Headers, k)
-				parts = append(parts, t)
+				t.uses(uses)
 			}
-			for _, t := range parts {
-				for _, s := range t {
-					if s.ns != "" {
-						uses[s.ns+"."+s.name] = true
-					}
+			for _, ex := range st.extract {
+				for _, seg := range ex.path {
+					seg.selVal.uses(uses)
+				}
+			}
+			if st.when.kind == "field" {
+				uses[st.when.ns+"."+st.when.name] = true
+			}
+			if st.foreachNS != "" {
+				uses[st.Foreach] = true
+			}
+			if st.auth != nil && st.auth.typ != "none" {
+				si.Auth, si.AuthHost = st.auth.typ, st.auth.tokenHost
+				for _, t := range st.auth.t {
+					t.uses(uses)
 				}
 			}
 			for u := range uses {

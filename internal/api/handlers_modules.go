@@ -53,6 +53,8 @@ type moduleView struct {
 	Version         string             `json:"version"`
 	Name            string             `json:"name"`
 	Publisher       string             `json:"publisher"`
+	Vendor          string             `json:"vendor,omitempty"`
+	Category        string             `json:"category"`
 	Description     string             `json:"description"`
 	Readme          string             `json:"readme,omitempty"`
 	SHA256          string             `json:"sha256"`
@@ -103,6 +105,7 @@ func (p *Platform) moduleView(m *store.Module, lang string) moduleView {
 		v.Description = modules.Text(mf.Description, lang)
 		v.NeedsPrivateKey = mf.NeedsPrivateKey
 		v.BaseURL = mf.BaseURL
+		v.Vendor, v.Category = mf.Vendor, mf.CategoryOrDefault()
 		v.Steps = mf.Steps()
 		for _, f := range append(mf.ConfigFields, mf.Fields...) {
 			v.Fields = append(v.Fields, f.Key)

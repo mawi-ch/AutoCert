@@ -3,7 +3,7 @@
 // Messages are referenced by stable keys (msg.<area>.<name>); the texts live in
 // messages_de.go (reference language) and messages_<code>.go per further language. Localizable errors carry
 // their key through all layers (Error) and are only translated into the caller's language
-// (Accept-Language header) at the API boundary. Logs and audit entries stay German.
+// (Accept-Language header) at the API boundary. Logs and audit entries are English and not translated.
 package i18n
 
 import (
