@@ -1,6 +1,6 @@
 # AutoCert (`v0.9.7-alpha`)
 
-[Deutsch](./README.de.md) · [English](./README.en.md)
+[Deutsch](./README.de.md) · [English](./README.md)
 
 **Mandantenfähige Enterprise-Plattform für öffentliches & internes Zertifikats-Lifecycle-Management (ACME DNS-01 inkl. Schweizer DNS-Templates, eigene 2-Stufen-PKI/Sub-CA, CRL/OCSP, `.pfx`-Tresor, Agentless-Push & Site-Relay-Agent) – ohne eingehende Firewall-Ports.**
 
