@@ -16,6 +16,7 @@ import type { TabKey } from "./app/types";
 
 // Handbuchkapitel (Dateiname in docs/) zur aktiven Seite: das „?“ öffnet direkt die passende Hilfe.
 const HELP_CHAPTER: Partial<Record<TabKey, string>> = {
+  dashboard: "01-introduction-and-network.md",
   vault: "03-public-certificates-and-dns.md",
   public_acme: "03-public-certificates-and-dns.md",
   pki: "04-internal-pki-acme-and-crl.md",

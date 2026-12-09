@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { BookOpen, History, Search, X } from "lucide-react";
 import { DocChapter, SystemDocsResponse, apiRequest, asArray } from "../../api";
 import { useI18n } from "../../i18n";
+import { NetworkDiagram } from "./NetworkDiagram";
 
 interface Props {
   open: boolean;
@@ -52,6 +53,8 @@ function MarkdownView({ text }: { text: string }) {
 
     // Code block
     if (line.trim().startsWith("```")) {
+      // "```diagram network" zeigt die Netzwerkkarte; der Inhalt des Blocks ist nur der Text-Ersatz für GitHub.
+      const isNetworkDiagram = line.trim().slice(3).trim() === "diagram network";
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !lines[i].trim().startsWith("```")) {
@@ -59,6 +62,10 @@ function MarkdownView({ text }: { text: string }) {
         i++;
       }
       i++;
+      if (isNetworkDiagram) {
+        blocks.push(<NetworkDiagram key={`diagram-${i}`} />);
+        continue;
+      }
       blocks.push(
         <pre
           key={`code-${i}`}
@@ -330,7 +337,7 @@ export function HelpAndChangelogModal({ open, initialChapter, onClose }: Props) 
           </div>
 
           {/* Content */}
-          <div className="flex-1 p-6 overflow-y-auto">
+          <div className="flex-1 min-w-0 p-6 overflow-y-auto">
             {error ? (
               <div className="p-4 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 text-sm">
                 {t("help.failedLoadDocumentation")} {error}

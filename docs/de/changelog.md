@@ -7,6 +7,11 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Geändert
+- **Handbuch-Einführung (Kapitel 1):** neues Kapitel „So arbeitet AutoCert in deinem Netzwerk“ mit Netzwerkkarte (Segmente, Filiale mit und ohne VPN, Firewall), Übersicht aller Verbindungen, Zugriffsschutz in zwei Ebenen (Segmentierungsfirewall und IP-Allowlist pro Port), Anforderungen des Agents (kein Internetzugang, keine eingehenden Ports), Einbindung von Standard-ACME-Clients (certbot, win-acme, Appliances; interner ACME und Public-ACME-Proxy), Vor- und Nachteilen sowie den Sicherheitsmerkmalen. Die übrigen Kapitel rücken eine Nummer nach; die Nummern entsprechen jetzt den Dateinamen.
+- **Begriffe:** Statt „Kundennetz“ ist durchgehend von einem anderen Netz (Segment, Filiale, Partner- oder Kundennetz, auch ohne VPN) die Rede – in Handbuch, Oberfläche und Firewall-Matrix.
+- **Handbuch in Du-Form:** Die restlichen Kapitel sprechen wie die Oberfläche mit „du“ statt „Sie“.
+
 ---
 
 ## [0.9.7-alpha] – 2026-12-09
