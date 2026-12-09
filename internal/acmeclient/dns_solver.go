@@ -57,6 +57,12 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 			return nil, errors.New("rfc2136 requires nameserver, zone, tsig_key_name and tsig_secret_hex")
 		}
 		return &r, nil
+	case "agent_windows_dns":
+		var a agentDNSSolver
+		if err := json.Unmarshal(credentialsJSON, &a); err != nil || a.AgentID == "" || a.Zone == "" {
+			return nil, errors.New("agent_windows_dns requires agent_id and zone")
+		}
+		return &a, nil
 	case "webhook":
 		var w webhookDNSSolver
 		if err := json.Unmarshal(credentialsJSON, &w); err != nil || w.PresentURL == "" {

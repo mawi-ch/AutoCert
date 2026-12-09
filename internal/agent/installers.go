@@ -264,7 +264,7 @@ func runPowerShell(ctx context.Context, script string) (string, error) {
 	cmd := exec.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("powershell fehler: %w (%s)", err, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("powershell error: %w (%s)", err, strings.TrimSpace(string(out)))
 	}
 	return strings.TrimSpace(string(out)), nil
 }

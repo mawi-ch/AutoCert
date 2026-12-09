@@ -225,6 +225,9 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		}
 		dnsSeen := map[string]bool{}
 		for _, dp := range repo.ListDNSProviders(scope) {
+			if dp.ProviderCode == "agent_windows_dns" {
+				continue // the agent talks to the DNS server in its own network
+			}
 			dest := dnsEndpoints[dp.ProviderCode]
 			if hosts := moduleHosts(modules.KindDNS, dp.ProviderCode); len(hosts) > 0 {
 				dest = strings.Join(hosts, ", ")

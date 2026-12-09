@@ -443,7 +443,11 @@ func (m *Manager) solverFor(tenant *store.Tenant, dnsProv *store.DNSProvider) (D
 		return nil, err
 	}
 	defer acrypto.ZeroBytes(dnsCreds)
-	return NewSolver(dnsProv.ProviderCode, dnsCreds)
+	s, err := NewSolver(dnsProv.ProviderCode, dnsCreds)
+	if a, ok := s.(*agentDNSSolver); ok {
+		a.repo, a.tenantID = m.repo, tenant.ID
+	}
+	return s, err
 }
 
 func propagationTimeout(dnsProv *store.DNSProvider) time.Duration {

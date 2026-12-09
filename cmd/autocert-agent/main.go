@@ -219,6 +219,17 @@ func pollAndExecuteJobs(
 				}
 			}
 
+		case "dns_txt":
+			// DNS-01 on a Windows DNS server in the agent's network (provider agent_windows_dns).
+			var q agent.DNSTXTRequest
+			if uErr := json.Unmarshal(job.PayloadJSON, &q); uErr != nil {
+				ok, msg = false, uErr.Error()
+			} else if out, rErr := q.Run(ctx); rErr != nil {
+				ok, msg = false, rErr.Error()
+			} else {
+				msg = out
+			}
+
 		case "agent_update":
 			if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
 				// In a container the binary is part of the image or mounted read-only.
@@ -243,7 +254,7 @@ func pollAndExecuteJobs(
 						ok = false
 						msg = uErr.Error()
 					} else {
-						msg = "Signiertes Agent-Update installiert: " + m.Version
+						msg = "signed agent update installed: " + m.Version
 					}
 				}
 			}

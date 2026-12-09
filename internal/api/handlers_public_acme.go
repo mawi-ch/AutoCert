@@ -75,6 +75,10 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
+	if req.ProviderCode == "agent_windows_dns" && !p.agentInScope(scope, req.Credentials) {
+		p.fail(w, r, http.StatusBadRequest, "msg.store.agent_not_found")
+		return
+	}
 
 	tenant, err := p.Repo.GetTenant(scope, scope.TenantID)
 	if err != nil {
@@ -386,4 +390,20 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		return cert.ID, nil
 	})
 	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": job.ID})
+}
+
+// agentInScope checks that credentials.agent_id names an agent of the caller's tenant.
+func (p *Platform) agentInScope(scope store.AccessScope, creds json.RawMessage) bool {
+	var c struct {
+		AgentID string `json:"agent_id"`
+	}
+	if json.Unmarshal(creds, &c) != nil || c.AgentID == "" {
+		return false
+	}
+	for _, a := range p.Repo.ListAgents(scope) {
+		if a.ID == c.AgentID && a.TenantID == scope.TenantID {
+			return true
+		}
+	}
+	return false
 }

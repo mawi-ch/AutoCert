@@ -124,6 +124,22 @@ func GetProviderTemplates() []ProviderTemplate {
 			},
 		},
 		{
+			Code:    "agent_windows_dns",
+			Name:    "Windows DNS über den AutoCert-Agent",
+			Region:  "GLOBAL",
+			Mode:    "native_api",
+			Summary: "Ein Windows-Agent im internen Netz setzt den TXT-Eintrag mit dem PowerShell-Modul DnsServer – ohne offenen Port 53 und ohne TSIG.",
+			PanelSteps: []string{
+				"Den Agent auf einem DNS-Server oder einem Server mit den RSAT-DNS-Tools installieren (Verteilung › Agenten).",
+				"Das Dienstkonto des Agents braucht Schreibrechte auf die Zone (Gruppe DnsAdmins oder delegierte Rechte nur für _acme-challenge).",
+			},
+			Fields: []ProviderField{
+				{Key: "agent_id", Label: "Agent-ID", Placeholder: "ID aus Verteilung › Agenten", Secret: false, Required: true},
+				{Key: "zone", Label: "DNS-Zone", Placeholder: "firma.ch", Secret: false, Required: true},
+				{Key: "dns_server", Label: "DNS-Server (leer = lokal)", Placeholder: "dc01.firma.ch", Secret: false, Required: false},
+			},
+		},
+		{
 			Code:    "webhook",
 			Name:    "Eigener Signierter Webhook (Custom Registrar)",
 			Region:  "GLOBAL",

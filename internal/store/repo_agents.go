@@ -101,6 +101,10 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// An agent only receives jobs of its own tenant: leasing filters by agent ID alone.
+	if a, ok := r.state.Agents[job.AgentID]; !ok || a.TenantID != job.TenantID {
+		return i18n.New("msg.store.agent_not_found")
+	}
 	if job.ID == "" {
 		job.ID = NewUUID()
 		job.CreatedAt = time.Now().UTC()
@@ -221,4 +225,20 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 		}
 	}
 	return r.persistLocked()
+}
+
+// GetAgentJob returns state and result of a job (without payload).
+func (r *Repository) GetAgentJob(scope AccessScope, id string) (*AgentJob, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	j, ok := r.state.AgentJobs[id]
+	if !ok {
+		return nil, i18n.New("msg.store.job_not_found")
+	}
+	if err := AssertScope(scope, j.TenantID); err != nil {
+		return nil, err
+	}
+	cp := *j
+	cp.PayloadJSON, cp.PayloadSealed = nil, nil
+	return &cp, nil
 }

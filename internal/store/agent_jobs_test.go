@@ -27,6 +27,7 @@ func newJobTestRepo(t *testing.T) (*Repository, *Tenant, AccessScope) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	repo.state.Agents["agent-1"] = &Agent{ID: "agent-1", TenantID: tn.ID, Name: "a1"}
 	return repo, tn, AccessScope{TenantID: tn.ID, IsSuperAdmin: true, Actor: "test"}
 }
 
