@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Copy } from "lucide-react";
+import { CopyButton } from "../../components/CopyButton";
 import { apiRequest, type ACMEAccountItem, type ACMEOpenAccess } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono";
+const input =
+  "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono";
 const split = (s: string) =>
   s
     .split(",")
@@ -61,37 +62,53 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
         <span className="font-semibold min-w-0 break-words">{name}</span>
         <span className="flex items-center gap-2 min-w-0">
           <code className="text-xs text-sky-600 dark:text-sky-400 break-all">{url}</code>
-          <button
-            type="button"
-            aria-label={t("app.copyClipboard")}
-            onClick={() => {
-              void navigator.clipboard.writeText(url);
-              pushToast("ok", t("app.directoryUrlCopied"));
-            }}
-            className="shrink-0 p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-600 hover:text-white cursor-pointer"
-          >
-            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          <CopyButton text={url} />
         </span>
       </div>
       {editable && (
         <form onSubmit={save} className="space-y-2 text-sm">
           <label className="flex items-start gap-2 cursor-pointer">
-            <input type="checkbox" checked={requireEab} onChange={(e) => setRequireEab(e.target.checked)} className="mt-0.5" />
+            <input
+              type="checkbox"
+              checked={requireEab}
+              onChange={(e) => setRequireEab(e.target.checked)}
+              className="mt-0.5"
+            />
             <span className="min-w-0">
               {t("app.requireEab")}
-              <span className="block text-xs text-slate-500 dark:text-slate-400">{requireEab ? t("app.requireEabOn") : t("app.requireEabOff")}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                {requireEab ? t("app.requireEabOn") : t("app.requireEabOff")}
+              </span>
             </span>
           </label>
           {!requireEab && (
             <div className="grid sm:grid-cols-2 gap-2">
-              <input aria-label={t("app.openDomains")} placeholder={t("app.openDomains")} value={domains} onChange={(e) => setDomains(e.target.value)} required className={input} />
-              <input aria-label={t("app.openCidrs")} placeholder={t("app.openCidrs")} value={cidrs} onChange={(e) => setCidrs(e.target.value)} required className={input} />
+              <input
+                aria-label={t("app.openDomains")}
+                placeholder={t("app.openDomains")}
+                value={domains}
+                onChange={(e) => setDomains(e.target.value)}
+                required
+                className={input}
+              />
+              <input
+                aria-label={t("app.openCidrs")}
+                placeholder={t("app.openCidrs")}
+                value={cidrs}
+                onChange={(e) => setCidrs(e.target.value)}
+                required
+                className={input}
+              />
             </div>
           )}
           {!requireEab && <p className="text-xs text-slate-500 dark:text-slate-400">{t("common.domainPatternHelp")}</p>}
           {accounts && (
-            <select aria-label={t("app.proxyAccount")} value={account} onChange={(e) => setAccount(e.target.value)} className={input}>
+            <select
+              aria-label={t("app.proxyAccount")}
+              value={account}
+              onChange={(e) => setAccount(e.target.value)}
+              className={input}
+            >
               <option value="">{t("app.proxyAccountAuto")}</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -100,7 +117,11 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
               ))}
             </select>
           )}
-          <button type="submit" disabled={busy} className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer">
+          <button
+            type="submit"
+            disabled={busy}
+            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+          >
             {t("app.saveAccess")}
           </button>
         </form>

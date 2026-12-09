@@ -30,7 +30,7 @@ export default function VaultAndCrlView(props: Props) {
     showImport,
     setShowImport,
   } = state;
-  const { subTab, navigate } = useApp();
+  const { subTab, navigate, targets } = useApp();
   // Detailansicht folgt der Adresse #/vault/<id>: Direktlinks und Zurück-Taste funktionieren.
   useEffect(() => {
     if (!props.certs.some((c) => c.id === subTab)) {
@@ -65,7 +65,9 @@ export default function VaultAndCrlView(props: Props) {
     if (format === "pfx" || format === "pem_bundle") {
       const decision = await confirm({
         title: t("vault.exportPrivateKey"),
-        message: t("vault.privateKeyLeavesVault", { common_name: selectedCert.common_name }),
+        message: t("vault.privateKeyLeavesVault", {
+          common_name: selectedCert.common_name,
+        }),
         confirmLabel: t("vault.export"),
         danger: false,
       });
@@ -73,19 +75,20 @@ export default function VaultAndCrlView(props: Props) {
     }
     setBusy(true);
     try {
-      const out = await apiRequest<{ filename: string; mime: string; data_b64: string }>(
-        `/api/v1/certificates/${selectedCert.id}/export`,
-        {
-          method: "POST",
-          body: { format, pfx_password: pfxExportPass },
-        }
-      );
+      const out = await apiRequest<{
+        filename: string;
+        mime: string;
+        data_b64: string;
+      }>(`/api/v1/certificates/${selectedCert.id}/export`, {
+        method: "POST",
+        body: { format, pfx_password: pfxExportPass },
+      });
       triggerDownloadFromBase64(out.filename, out.mime, out.data_b64);
       pushToast(
         "ok",
         format === "pfx" || format === "pem_bundle"
           ? `Datei ${out.filename} heruntergeladen (im SHA-256 Audit-Log protokolliert).`
-          : `Zertifikat ${out.filename} heruntergeladen.`
+          : `Zertifikat ${out.filename} heruntergeladen.`,
       );
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -97,7 +100,10 @@ export default function VaultAndCrlView(props: Props) {
     if (!selectedCert) return;
     const decision = await confirm({
       title: t("common.revokeCertificate"),
-      message: t("vault.reasonRevokedIrreversiblyCrl", { common_name: selectedCert.common_name, revokeReason }),
+      message: t("vault.reasonRevokedIrreversiblyCrl", {
+        common_name: selectedCert.common_name,
+        revokeReason,
+      }),
       confirmLabel: t("common.revoke"),
       requireText: selectedCert.common_name,
     });
@@ -138,7 +144,12 @@ export default function VaultAndCrlView(props: Props) {
         body:
           impMode === "pfx"
             ? { name: impName, pfx_base64: impPfxB64, pfx_password: impPfxPass }
-            : { name: impName, cert_pem: impCertPem, chain_pem: impChainPem, key_pem: impKeyPem },
+            : {
+                name: impName,
+                cert_pem: impCertPem,
+                chain_pem: impChainPem,
+                key_pem: impKeyPem,
+              },
       });
       setShowImport(false);
       setImpName("");
@@ -191,6 +202,43 @@ export default function VaultAndCrlView(props: Props) {
 
               <CertInspectPanel certId={selectedCert.id} />
 
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold">{t("vault.deployedTo")}</h4>
+                  {can("deploy_target") && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("targets", "targets/new/" + selectedCert.id)}
+                      className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {t("vault.deployToTarget")}
+                    </button>
+                  )}
+                </div>
+                {targets.some((tg) => tg.assigned_cert_id === selectedCert.id) ? (
+                  <ul className="text-xs divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+                    {targets
+                      .filter((tg) => tg.assigned_cert_id === selectedCert.id)
+                      .map((tg) => (
+                        <li key={tg.id} className="px-3 py-2 flex flex-wrap justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => navigate("targets")}
+                            className="font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                          >
+                            {tg.name}
+                          </button>
+                          <span className="min-w-0 break-words text-slate-500">
+                            {tg.last_deploy_status || t("vault.notDeployedYet")}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-slate-500">{t("vault.notAssignedToTarget")}</p>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                 <div>
                   <span className="text-slate-500 block">{t("vault.serialNumber")}</span>
@@ -241,7 +289,8 @@ export default function VaultAndCrlView(props: Props) {
                   </div>
                   <div className="flex flex-wrap gap-2.5">
                     <input
-                      type="password" {...secretInputProps}
+                      type="password"
+                      {...secretInputProps}
                       minLength={6}
                       value={pfxExportPass}
                       onChange={(e) => setPfxExportPass(e.target.value)}
@@ -348,7 +397,8 @@ export default function VaultAndCrlView(props: Props) {
                       className="w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold"
                     />
                     <input
-                      type="password" {...secretInputProps}
+                      type="password"
+                      {...secretInputProps}
                       value={impPfxPass}
                       onChange={(e) => setImpPfxPass(e.target.value)}
                       placeholder={t("vault.pfxPasswordDecryption")}

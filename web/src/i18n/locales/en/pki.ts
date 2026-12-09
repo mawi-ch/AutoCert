@@ -90,7 +90,6 @@ const pki: Messages["pki"] = {
   allowedFqdnsWildcardsE:
     "Allowed FQDNs / Wildcards (e.g. nas01.example.com,*.nas.example.com)",
   generateEabToken: "Generate EAB Token",
-  commandsCopiedClipboard: "Commands copied to clipboard.",
   issuedCertificates: "Issued Certificates",
   reasonUnspecified: "Unspecified",
   reasonKeyCompromise: "Key compromise",

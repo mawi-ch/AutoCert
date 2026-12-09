@@ -5,8 +5,8 @@ import { useI18n } from "../../i18n";
 
 interface Props {
   open: boolean;
-  /** Beim Öffnen direkt das Changelog zeigen. */
-  showChangelog?: boolean;
+  /** Beim Öffnen direkt dieses Kapitel (Dateiname) oder "changelog" zeigen. */
+  initialChapter?: string;
   onClose: () => void;
 }
 
@@ -65,7 +65,7 @@ function MarkdownView({ text }: { text: string }) {
           className="p-3.5 rounded-xl bg-slate-950 text-emerald-300 text-xs font-mono overflow-x-auto border border-slate-800"
         >
           {codeLines.join("\n")}
-        </pre>
+        </pre>,
       );
       continue;
     }
@@ -110,7 +110,7 @@ function MarkdownView({ text }: { text: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>,
       );
       continue;
     }
@@ -120,7 +120,7 @@ function MarkdownView({ text }: { text: string }) {
       blocks.push(
         <h1 key={`h1-${i}`} className="text-xl font-bold text-slate-900 dark:text-white pt-1">
           {renderInline(line.slice(2))}
-        </h1>
+        </h1>,
       );
       i++;
       continue;
@@ -132,7 +132,7 @@ function MarkdownView({ text }: { text: string }) {
           className="text-base font-bold text-sky-700 dark:text-sky-300 pt-4 pb-1 border-b border-slate-200 dark:border-slate-800"
         >
           {renderInline(line.slice(3))}
-        </h2>
+        </h2>,
       );
       i++;
       continue;
@@ -141,7 +141,7 @@ function MarkdownView({ text }: { text: string }) {
       blocks.push(
         <h3 key={`h3-${i}`} className="text-sm font-bold text-slate-800 dark:text-slate-100 pt-2">
           {renderInline(line.slice(4))}
-        </h3>
+        </h3>,
       );
       i++;
       continue;
@@ -162,7 +162,7 @@ function MarkdownView({ text }: { text: string }) {
           className="p-3 rounded-xl bg-amber-50 dark:bg-slate-800/80 border-l-4 border-amber-500 text-xs text-slate-800 dark:text-slate-200"
         >
           {renderInline(line.trim().slice(2))}
-        </div>
+        </div>,
       );
       i++;
       continue;
@@ -172,10 +172,7 @@ function MarkdownView({ text }: { text: string }) {
     if (line.trim().startsWith("- ") || /^\s*\d+\.\s/.test(line)) {
       const listItems: string[] = [];
       const ordered = /^\s*\d+\.\s/.test(line);
-      while (
-        i < lines.length &&
-        (lines[i].trim().startsWith("- ") || /^\s*\d+\.\s/.test(lines[i]))
-      ) {
+      while (i < lines.length && (lines[i].trim().startsWith("- ") || /^\s*\d+\.\s/.test(lines[i]))) {
         listItems.push(lines[i].trim().replace(/^(-\s+|\d+\.\s+)/, ""));
         i++;
       }
@@ -190,7 +187,7 @@ function MarkdownView({ text }: { text: string }) {
               {renderInline(item)}
             </li>
           ))}
-        </ListTag>
+        </ListTag>,
       );
       continue;
     }
@@ -205,7 +202,7 @@ function MarkdownView({ text }: { text: string }) {
     blocks.push(
       <p key={`p-${i}`} className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
         {renderInline(line)}
-      </p>
+      </p>,
     );
     i++;
   }
@@ -213,18 +210,18 @@ function MarkdownView({ text }: { text: string }) {
   return <div className="space-y-3">{blocks}</div>;
 }
 
-export function HelpAndChangelogModal({ open, showChangelog, onClose }: Props) {
+export function HelpAndChangelogModal({ open, initialChapter, onClose }: Props) {
   const { t, lang } = useI18n();
   const [docsData, setDocsData] = useState<SystemDocsResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string>("changelog");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
-    if (open && showChangelog) {
-      setSelectedId("changelog");
+    if (open && initialChapter) {
+      setSelectedId(initialChapter);
       setQuery("");
     }
-  }, [open, showChangelog]);
+  }, [open, initialChapter]);
 
   useEffect(() => {
     if (!open) return;
@@ -247,7 +244,7 @@ export function HelpAndChangelogModal({ open, showChangelog, onClose }: Props) {
     (c) =>
       !query.trim() ||
       c.title.toLowerCase().includes(query.toLowerCase()) ||
-      c.content.toLowerCase().includes(query.toLowerCase())
+      c.content.toLowerCase().includes(query.toLowerCase()),
   );
 
   const activeText =

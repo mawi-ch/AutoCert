@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Download, RefreshCw, Search } from "lucide-react";
 import { NewCertificateMenu } from "../../../components/NewCertificateMenu";
 import { useApp } from "../../../app/AppContext";
+import { apiRequest } from "../../../api";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import { useI18n } from "../../../i18n";
 import { useVaultCtx } from "../VaultContext";
 import { useCan } from "../../../lib/permissions";
@@ -18,7 +20,9 @@ const EXPIRING = "expiring";
 
 export function VaultCertificatesTab() {
   const { t } = useI18n();
-  const { certs, setShowImport } = useVaultCtx();
+  const { certs, setShowImport, busy, setBusy, onChanged, pushToast } =
+    useVaultCtx();
+  const confirm = useConfirm();
   const { subTab, navigate } = useApp();
   const can = useCan();
   const isActive = (c: { status: string }) =>
@@ -60,6 +64,35 @@ export function VaultCertificatesTab() {
         (a.not_after || "").localeCompare(b.not_after || ""),
     );
   const openCertDetails = (id: string) => navigate("vault", id);
+  const renewable =
+    source === EXPIRING ? filteredCerts.filter((c) => c.renewable) : [];
+  // Nacheinander statt parallel: schont die CA/ACME-Ratenlimits; zugeordnete Zielsysteme verteilt der Server neu.
+  async function renewAll() {
+    const decision = await confirm({
+      title: t("vault.renewAllTitle"),
+      message: t("vault.renewAllText", { count: renewable.length }),
+      confirmLabel: t("vault.renewAllConfirm"),
+      danger: false,
+    });
+    if (!decision.ok) return;
+    setBusy(true);
+    let ok = 0;
+    let failed = 0;
+    for (const c of renewable) {
+      try {
+        await apiRequest(`/api/v1/certificates/${c.id}/renew`, {
+          method: "POST",
+          body: { revoke_after_days: null },
+        });
+        ok++;
+      } catch {
+        failed++;
+      }
+    }
+    setBusy(false);
+    pushToast(failed ? "err" : "ok", t("vault.renewAllDone", { ok, failed }));
+    onChanged();
+  }
   return (
     <>
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
@@ -85,6 +118,17 @@ export function VaultCertificatesTab() {
             <option value="imported">{t("vault.sourceImported")}</option>
             <option value={EXPIRING}>{t("vault.filterExpiring")}</option>
           </select>
+          {renewable.length > 0 && can("issue_cert") && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={renewAll}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />{" "}
+              {t("vault.renewAll", { count: renewable.length })}
+            </button>
+          )}
           <NewCertificateMenu onImport={() => setShowImport(true)} />
         </div>
 

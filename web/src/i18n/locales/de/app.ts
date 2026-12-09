@@ -31,7 +31,6 @@ export default {
   hide: "Verbergen",
   show: "Anzeigen",
   rootCertificatePem: "Root-Zertifikat (PEM)",
-  rootCaBackupData: "Root-CA Backup-Daten kopiert.",
   copyClipboard: "In Zwischenablage kopieren",
   printPdf: "Drucken / PDF",
   understoodClose: "Verstanden & Schliessen",
@@ -59,7 +58,6 @@ export default {
   internalAcmeHint:
     "Eine Verzeichnis-URL je Issuing Sub-CA. Standard: Anmeldung nur mit EAB-Token. Ohne EAB nur aus festgelegten Netzen und für festgelegte Domains; jeder Name wird dann per http-01 (Port 80 am Ziel) geprüft.",
   acmeAccessSaved: "ACME-Zugang für {name} gespeichert.",
-  directoryUrlCopied: "Verzeichnis-URL kopiert.",
   requireEab: "EAB verlangen",
   requireEabOn:
     "Nur Clients mit EAB-Token (siehe unten) können ein Konto anlegen.",
@@ -76,4 +74,12 @@ export default {
   setupNav: "Einrichtung",
   clientAccessPageHint:
     "Wie Server, Geräte und Windows-Rechner selbst Zertifikate bei AutoCert anfordern: per ACME (optional mit EAB-Token) oder per Auto-Enrollment über Gruppenrichtlinie.",
+  searchTitle: "Schnellsuche",
+  searchShortcut: "Schnellsuche (Strg+K)",
+  searchPlaceholder: "Seite, Zertifikat, Zielsystem oder CA suchen …",
+  searchNoResults: "Keine Treffer.",
+  searchKindPage: "Seite",
+  searchKindCert: "Zertifikat",
+  searchKindTarget: "Zielsystem",
+  searchKindCa: "CA",
 } as const;

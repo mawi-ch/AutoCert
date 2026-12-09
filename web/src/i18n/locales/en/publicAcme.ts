@@ -27,7 +27,6 @@ const publicAcme: Messages["publicAcme"] = {
   publicAcmeProxySynology: "Public ACME Proxy (Synology/Exchange)",
   dbProtection: "DB Protection",
   directMode: "Direct Mode",
-  publicAcmeProxyUrl: "Public ACME Proxy URL copied.",
   europeanRegionalDnsProviders: "European & Regional DNS Providers",
   directApi: "Direct API",
   cnameDelegation: "CNAME Delegation",
@@ -52,7 +51,6 @@ const publicAcme: Messages["publicAcme"] = {
   targetDomainEG: "Target Domain (e.g. app.example.org)",
   apiDrivenChallengeZone:
     "Your API-driven challenge zone (empty = direct mode)",
-  cnameLineCopied: "CNAME line copied.",
   currentlyObservedDns: "Currently observed in DNS:",
   howDoesDns01: "How Does DNS-01 Work? (Direct API vs. CNAME Delegation)",
   inboundPort80443: "No Inbound Port 80/443 Needed",

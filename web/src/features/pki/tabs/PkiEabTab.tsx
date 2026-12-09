@@ -1,6 +1,6 @@
 import React, { useState } from "react";
+import { CopyButton } from "../../../components/CopyButton";
 import { useI18n } from "../../../i18n";
-import { Copy } from "lucide-react";
 import { apiRequest, type DNSProviderItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
@@ -46,7 +46,7 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
         `# ACME Directory URL:\n${out.directory_url}\n\n` +
           `# EAB Key ID:   ${out.kid}\n# EAB HMAC Key: ${out.hmac_key}\n\n` +
           `# Synology / Linux (certbot):\ncertbot certonly --standalone --server "${out.directory_url}" \\\n  --eab-kid "${out.kid}" --eab-hmac-key "${out.hmac_key}" -d ${out.allowed_domains[0]}\n\n` +
-          `# Windows (win-acme):\nwacs.exe --baseuri "${out.directory_url}" --eab-key-identifier "${out.kid}" --eab-key "${out.hmac_key}" --target manual --host ${out.allowed_domains[0]}`
+          `# Windows (win-acme):\nwacs.exe --baseuri "${out.directory_url}" --eab-key-identifier "${out.kid}" --eab-key "${out.hmac_key}" --target manual --host ${out.allowed_domains[0]}`,
       );
       pushToast("ok", t("pki.acmeEabProvisionerToken"));
       await loadTenantScopedData(selectedTenantId, token);
@@ -71,7 +71,10 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
           <h3 className="text-base font-bold mb-3">{t("pki.internalAcmeEabGenerator")}</h3>
           {subCAs.length === 0 && providers.length === 0 && (
-            <div role="status" className="mb-3 p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="status"
+              className="mb-3 p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs flex flex-wrap items-center justify-between gap-2"
+            >
               <span className="min-w-0">{t("pki.noActiveSubCaHint")}</span>
               <button
                 type="button"
@@ -141,15 +144,7 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
           </form>
           {eabSnippet && (
             <div className="mt-3 relative">
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(eabSnippet);
-                  pushToast("ok", t("pki.commandsCopiedClipboard"));
-                }}
-                className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-              </button>
+              <CopyButton text={eabSnippet} className="absolute top-2 right-2" />
               <pre className="p-3 rounded-xl bg-slate-950 text-xs text-sky-300 overflow-x-auto">{eabSnippet}</pre>
             </div>
           )}

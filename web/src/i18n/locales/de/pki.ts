@@ -89,7 +89,6 @@ export default {
   allowedFqdnsWildcardsE:
     "Erlaubte FQDNs / Wildcards (z. B. nas01.example.com,*.nas.example.com)",
   generateEabToken: "EAB-Token generieren",
-  commandsCopiedClipboard: "Befehle in Zwischenablage kopiert.",
   issuedCertificates: "Ausgestellte Zertifikate",
   reasonUnspecified: "Nicht angegeben",
   reasonKeyCompromise: "Schlüssel kompromittiert",

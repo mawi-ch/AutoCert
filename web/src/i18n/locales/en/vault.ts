@@ -190,6 +190,15 @@ const vault: Messages["vault"] = {
     "Stores the CRL in an S3/blob bucket that is publicly reachable over HTTP.",
   pubHelpWebhook:
     "Sends the CRL, signed, via HTTP POST to your own endpoint that distributes it further.",
+  deployedTo: "Deployed to",
+  deployToTarget: "Deploy to target",
+  notDeployedYet: "not deployed yet",
+  notAssignedToTarget: "Not assigned to any target yet.",
+  renewAll: "Renew all ({count})",
+  renewAllTitle: "Renew expiring certificates",
+  renewAllText: "{count} certificates will be renewed one after another. Assigned targets receive the new certificate automatically; the old ones stay valid until they expire.",
+  renewAllConfirm: "Renew",
+  renewAllDone: "Renewed: {ok}, failed: {failed}",
 };
 
 export default vault;

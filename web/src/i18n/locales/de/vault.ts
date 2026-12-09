@@ -190,4 +190,13 @@ export default {
     "Legt die CRL in einem S3-/Blob-Bucket ab, der öffentlich per HTTP erreichbar ist.",
   pubHelpWebhook:
     "Sendet die CRL signiert per HTTP POST an einen eigenen Endpunkt, der sie weiterverteilt.",
+  deployedTo: "Verteilt auf",
+  deployToTarget: "Auf Zielsystem verteilen",
+  notDeployedYet: "noch nicht verteilt",
+  notAssignedToTarget: "Noch keinem Zielsystem zugeordnet.",
+  renewAll: "Alle erneuern ({count})",
+  renewAllTitle: "Ablaufende Zertifikate erneuern",
+  renewAllText: "{count} Zertifikate werden nacheinander erneuert. Zugeordnete Zielsysteme erhalten das neue Zertifikat automatisch; die alten bleiben bis zu ihrem Ablauf gültig.",
+  renewAllConfirm: "Erneuern",
+  renewAllDone: "Erneuert: {ok}, fehlgeschlagen: {failed}",
 } as const;

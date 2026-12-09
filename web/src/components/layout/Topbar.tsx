@@ -1,4 +1,4 @@
-import { HelpCircle, LogOut, Menu, Moon, RefreshCw, Sun, Unlock, UserCheck } from "lucide-react";
+import { HelpCircle, LogOut, Menu, Moon, RefreshCw, Search, Sun, Unlock, UserCheck } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 
@@ -7,6 +7,7 @@ interface TopbarProps {
   onToggleTheme: () => void;
   onOpenMenu: () => void;
   onOpenHelp: () => void;
+  onOpenSearch: () => void;
   onLogout: () => void;
 }
 
@@ -16,7 +17,7 @@ const iconBtn =
 const labelBtn =
   "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap";
 
-export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }: TopbarProps) {
+export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSearch, onLogout }: TopbarProps) {
   const { t, lang, setLang } = useI18n();
   const { me, sys, tenants, selectedTenantId, token, handleSelectTenant, loadTenantScopedData, navigate } = useApp();
 
@@ -54,7 +55,9 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }
         {/* Nur der Warnzustand gehört in die Kopfleiste; Speicher und Verschlüsselung stehen unter System. */}
         {sys && !sys.db_encryption_enabled && (
           <span className="hidden xl:block">
-            <span className={`${chip} font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border-amber-400/50`}>
+            <span
+              className={`${chip} font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border-amber-400/50`}
+            >
               <Unlock className="w-3.5 h-3.5" aria-hidden="true" /> {t("app.dbPlaintextV0")}
             </span>
           </span>
@@ -62,6 +65,16 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onLogout }
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          title={t("app.searchShortcut")}
+          aria-label={t("app.searchTitle")}
+          aria-keyshortcuts="Control+K Meta+K"
+          className={iconBtn}
+        >
+          <Search className="w-4 h-4" aria-hidden="true" />
+        </button>
         <button
           onClick={onOpenHelp}
           title={t("app.helpChangelog")}

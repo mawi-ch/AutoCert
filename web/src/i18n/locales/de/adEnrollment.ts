@@ -37,7 +37,6 @@ export default {
   gpoDeploymentWindowsCep: "Verteilung per GPO & Windows-CEP/CES-Endpunkte",
   powershellPackageAutomaticallyPublishes:
     "Das PowerShell-Paket veröffentlicht automatisch die Root- & Issuing-Sub-CA in NTAuthCertificates im Active Directory und richtet das Computer-/User-Auto-Enrollment über Port 8445 ein.",
-  urlCopied: "URL kopiert.",
   downloadDeployAutocertgpoPs1: "Deploy-AutoCertGPO.ps1 herunterladen",
   firewallHintWinCa: "Windows-CA Port :8445 ({state})",
   moduleEnabledToast: "Windows-CA-Modul eingeschaltet.",

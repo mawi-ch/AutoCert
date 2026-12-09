@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Copy, Download, Laptop, Power, ShieldCheck } from "lucide-react";
+import { CopyButton } from "../../components/CopyButton";
+import { Download, Laptop, Power, ShieldCheck } from "lucide-react";
 import { CAItem, apiRequest, downloadAuthorizedFile } from "../../api";
 import { useI18n } from "../../i18n";
 import { secretInputProps } from "../../lib/noAutofill";
@@ -54,7 +55,13 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
   async function handleToggleModule(nextEnabled: boolean) {
     if (
       !nextEnabled &&
-      !(await confirm({ title: t("adEnrollment.disableConfirmTitle"), message: t("adEnrollment.disableConfirmText"), confirmLabel: t("adEnrollment.disableModule") })).ok
+      !(
+        await confirm({
+          title: t("adEnrollment.disableConfirmTitle"),
+          message: t("adEnrollment.disableConfirmText"),
+          confirmLabel: t("adEnrollment.disableModule"),
+        })
+      ).ok
     )
       return;
     setBusy(true);
@@ -66,9 +73,13 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
       setCfg((prev) => (prev ? { ...prev, win_ca_enabled: out.win_ca_enabled } : prev));
       pushToast(
         "ok",
-        out.win_ca_enabled ? t("adEnrollment.moduleEnabledToast") : t("adEnrollment.moduleDisabledToast")
+        out.win_ca_enabled ? t("adEnrollment.moduleEnabledToast") : t("adEnrollment.moduleDisabledToast"),
       );
-      onFirewallChange?.(t("adEnrollment.firewallHintWinCa", { state: out.win_ca_enabled ? t("common.on") : t("common.off") }));
+      onFirewallChange?.(
+        t("adEnrollment.firewallHintWinCa", {
+          state: out.win_ca_enabled ? t("common.on") : t("common.off"),
+        }),
+      );
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -125,7 +136,9 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            {t("adEnrollment.isolatedDedicated4thHttps", { v1: cfg?.win_ca_listen_addr || ":8445" })}
+            {t("adEnrollment.isolatedDedicated4thHttps", {
+              v1: cfg?.win_ca_listen_addr || ":8445",
+            })}
           </p>
         </div>
 
@@ -150,7 +163,10 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
       </div>
 
       {/* Grafische Architektur: offen nur, solange das Modul aus ist */}
-      <details open={!cfg?.win_ca_enabled} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+      <details
+        open={!cfg?.win_ca_enabled}
+        className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
+      >
         <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
           <h3 className="text-sm font-bold inline-flex items-center gap-2">
             <Laptop className="w-4 h-4 text-sky-500" />
@@ -167,23 +183,71 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                 <path d="M0,0 L7,3.5 L0,7 Z" fill="#0284c7" />
               </marker>
             </defs>
-            <rect x="12" y="18" width="250" height="98" rx="12" className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
-            <text x="28" y="42" className="fill-slate-800 dark:fill-slate-100 text-[12px] font-bold">{t("adEnrollment.n1ActiveDirectoryGpo")}</text>
-            <text x="28" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• NTAuthCertificates + Root CA</text>
-            <text x="28" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("adEnrollment.gpoPushesCepCes")}</text>
-            <text x="28" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Deploy-AutoCertGPO.ps1</text>
+            <rect
+              x="12"
+              y="18"
+              width="250"
+              height="98"
+              rx="12"
+              className="fill-slate-100 dark:fill-slate-950 stroke-slate-300 dark:stroke-slate-700"
+              strokeWidth="1.5"
+            />
+            <text x="28" y="42" className="fill-slate-800 dark:fill-slate-100 text-[12px] font-bold">
+              {t("adEnrollment.n1ActiveDirectoryGpo")}
+            </text>
+            <text x="28" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              • NTAuthCertificates + Root CA
+            </text>
+            <text x="28" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              • {t("adEnrollment.gpoPushesCepCes")}
+            </text>
+            <text x="28" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+              Deploy-AutoCertGPO.ps1
+            </text>
 
-            <rect x="335" y="18" width="250" height="98" rx="12" className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70" strokeWidth="1.5" />
-            <text x="351" y="42" className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold">{t("adEnrollment.n2WindowsClientsUsers")}</text>
-            <text x="351" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("adEnrollment.pollPoliciesViaMs")}</text>
-            <text x="351" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("adEnrollment.submitCsrViaMs")}</text>
-            <text x="351" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">802.1X · LDAPS · S/MIME · EFS</text>
+            <rect
+              x="335"
+              y="18"
+              width="250"
+              height="98"
+              rx="12"
+              className="fill-emerald-50/70 dark:fill-emerald-950/20 stroke-emerald-500/70"
+              strokeWidth="1.5"
+            />
+            <text x="351" y="42" className="fill-emerald-800 dark:fill-emerald-300 text-[12px] font-bold">
+              {t("adEnrollment.n2WindowsClientsUsers")}
+            </text>
+            <text x="351" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              • {t("adEnrollment.pollPoliciesViaMs")}
+            </text>
+            <text x="351" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              • {t("adEnrollment.submitCsrViaMs")}
+            </text>
+            <text x="351" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+              802.1X · LDAPS · S/MIME · EFS
+            </text>
 
-            <rect x="658" y="18" width="248" height="98" rx="12" className="fill-sky-50 dark:fill-sky-950/30 stroke-sky-500" strokeWidth="1.6" />
-            <text x="674" y="42" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">{t("adEnrollment.n3AutocertWinCa")} ({cfg?.win_ca_listen_addr || ":8445"})</text>
-            <text x="674" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("adEnrollment.signsIssuingSubCa")}</text>
-            <text x="674" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">• {t("adEnrollment.embedsStrongSidKb5014754")}</text>
-            <text x="674" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">• {t("adEnrollment.servesCrlOcsp8080")}</text>
+            <rect
+              x="658"
+              y="18"
+              width="248"
+              height="98"
+              rx="12"
+              className="fill-sky-50 dark:fill-sky-950/30 stroke-sky-500"
+              strokeWidth="1.6"
+            />
+            <text x="674" y="42" className="fill-sky-800 dark:fill-sky-200 text-[12px] font-bold">
+              {t("adEnrollment.n3AutocertWinCa")} ({cfg?.win_ca_listen_addr || ":8445"})
+            </text>
+            <text x="674" y="61" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              • {t("adEnrollment.signsIssuingSubCa")}
+            </text>
+            <text x="674" y="78" className="fill-slate-700 dark:fill-slate-300 text-[10px]">
+              • {t("adEnrollment.embedsStrongSidKb5014754")}
+            </text>
+            <text x="674" y="96" className="fill-slate-500 dark:fill-slate-400 text-[10px]">
+              • {t("adEnrollment.servesCrlOcsp8080")}
+            </text>
 
             <line x1="262" y1="67" x2="331" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#adArr)" />
             <line x1="585" y1="67" x2="654" y2="67" stroke="#0284c7" strokeWidth="2" markerEnd="url(#adArr)" />
@@ -221,7 +285,12 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   <input
                     type="checkbox"
                     checked={cfg.allow_computer_template}
-                    onChange={(e) => setCfg({ ...cfg, allow_computer_template: e.target.checked })}
+                    onChange={(e) =>
+                      setCfg({
+                        ...cfg,
+                        allow_computer_template: e.target.checked,
+                      })
+                    }
                   />
                   {t("adEnrollment.templateAutocertComputerServerauth")}
                 </label>
@@ -277,7 +346,8 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   {cfg.has_provisioner_pass ? t("adEnrollment.setLeaveBlankKeep") : "*"}
                 </label>
                 <input
-                  type="password" {...secretInputProps}
+                  type="password"
+                  {...secretInputProps}
                   value={provPass}
                   onChange={(e) => setProvPass(e.target.value)}
                   placeholder={t("adEnrollment.setStrongGpoCep")}
@@ -310,19 +380,14 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                 ["MS-WSTEP Enrollment URL (CES)", cfg.ces_url],
                 ["GPO JSON Enrollment URL", cfg.gpo_enroll_url],
               ].map(([lbl, val]) => (
-                <div key={lbl} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                <div
+                  key={lbl}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                >
                   <div className="text-[11px] font-semibold text-slate-500 mb-1">{lbl}</div>
                   <div className="flex items-center justify-between gap-2">
                     <code className="font-mono text-sky-700 dark:text-sky-300 break-all">{val}</code>
-                    <button
-                      onClick={() => {
-                        navigator.clipboard.writeText(val);
-                        pushToast("ok", t("adEnrollment.urlCopied"));
-                      }}
-                      className="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 cursor-pointer shrink-0"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
+                    <CopyButton text={val} />
                   </div>
                 </div>
               ))}
@@ -332,7 +397,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
           <button
             onClick={() =>
               downloadAuthorizedFile("/api/v1/ad/enrollment/gpo-script", "Deploy-AutoCertGPO.ps1").catch((err) =>
-                pushToast("err", (err as Error).message)
+                pushToast("err", (err as Error).message),
               )
             }
             disabled={!cfg?.issuing_ca_id}

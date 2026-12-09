@@ -37,7 +37,6 @@ const adEnrollment: Messages["adEnrollment"] = {
   gpoDeploymentWindowsCep: "Deployment via GPO & Windows CEP/CES endpoints",
   powershellPackageAutomaticallyPublishes:
     "The PowerShell package automatically publishes Root & Issuing Sub-CA into Active Directory NTAuthCertificates and configures Computer/User auto-enrollment via port 8445.",
-  urlCopied: "URL copied.",
   downloadDeployAutocertgpoPs1: "Download Deploy-AutoCertGPO.ps1",
   firewallHintWinCa: "Windows CA port :8445 ({state})",
   moduleEnabledToast: "Windows CA module turned on.",

@@ -1,9 +1,9 @@
 import React, { useState } from "react";
+import { CopyButton } from "../../../components/CopyButton";
 import {
   Globe,
   CheckCircle2,
   AlertTriangle,
-  Copy,
   Trash2,
   Search,
   Sparkles,
@@ -174,20 +174,11 @@ export function DnsProvidersTab() {
                           )}
                         </td>
                         <td className="py-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(proxyUrl);
-                              pushToast(
-                                "ok",
-                                t("publicAcme.publicAcmeProxyUrl"),
-                              );
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-600 hover:text-white text-[11px] font-mono cursor-pointer"
-                          >
-                            <Copy className="w-3 h-3" aria-hidden="true" />{" "}
-                            {`/acme/public/…`}
-                          </button>
+                          <CopyButton
+                            text={proxyUrl}
+                            label={`/acme/public/…`}
+                            className="font-mono text-[11px]"
+                          />
                         </td>
                         <td className="py-3 text-xs">{p.storage_mode}</td>
                         <td className="py-3">
@@ -483,17 +474,9 @@ export function DnsProvidersTab() {
               <ArrowRight className="inline w-3.5 h-3.5 text-slate-500 mx-1" />{" "}
               &nbsp; {computedTarget}.
             </div>
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(
-                  `_acme-challenge.${cleanCustDom}. 600 IN CNAME ${computedTarget}.`,
-                );
-                pushToast("ok", t("publicAcme.cnameLineCopied"));
-              }}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 shrink-0 cursor-pointer"
-            >
-              <Copy className="w-3.5 h-3.5" />
-            </button>
+            <CopyButton
+              text={`_acme-challenge.${cleanCustDom}. 600 IN CNAME ${computedTarget}.`}
+            />
           </div>
 
           {cnameDiag && (

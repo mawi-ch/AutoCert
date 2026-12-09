@@ -11,7 +11,21 @@ import { ToastStack } from "./components/layout/ToastStack";
 import { Topbar } from "./components/layout/Topbar";
 import { LoginView } from "./features/auth/LoginView";
 import { HelpAndChangelogModal } from "./features/help/HelpAndChangelogModal";
+import { CommandPalette } from "./components/CommandPalette";
 import type { TabKey } from "./app/types";
+
+// Handbuchkapitel (Dateiname in docs/) zur aktiven Seite: das „?“ öffnet direkt die passende Hilfe.
+const HELP_CHAPTER: Partial<Record<TabKey, string>> = {
+  vault: "03-public-certificates-and-dns.md",
+  public_acme: "03-public-certificates-and-dns.md",
+  pki: "04-internal-pki-acme-and-crl.md",
+  client_access: "04-internal-pki-acme-and-crl.md",
+  targets: "05-target-connectors-and-agent.md",
+  monitoring: "06-monitoring-and-operations.md",
+  modules: "08-extension-modules.md",
+  system: "02-installation-and-hardening.md",
+  wizard: "02-installation-and-hardening.md",
+};
 
 /** Angemeldete Oberfläche: Seitenleiste, Kopfleiste, Inhalt und Dialoge. */
 function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
@@ -19,8 +33,20 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
   const { sys, activeTab, navigate, setToken, setMe } = useApp();
   const navGroups = useNavGroups();
   const [menuOpen, setMenuOpen] = useState(false);
-  // "changelog": direkt beim Changelog öffnen (Versionsnummer in der Seitenleiste).
-  const [helpOpen, setHelpOpen] = useState<false | "help" | "changelog">(false);
+  // Offenes Kapitel; "changelog" über die Versionsnummer in der Seitenleiste, "" = zuletzt gezeigtes.
+  const [helpOpen, setHelpOpen] = useState<false | string>(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const selectTab = useCallback(
     (tab: TabKey) => {
@@ -30,7 +56,7 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
       window.scrollTo({ top: 0 });
       document.getElementById("main")?.focus({ preventScroll: true });
     },
-    [navigate]
+    [navigate],
   );
 
   useEffect(() => {
@@ -44,9 +70,10 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
     // Token serverseitig sperren (Fire-and-forget), danach lokal aufräumen.
     const tok = sessionStorage.getItem("autocert_token");
     if (tok) {
-      void fetch("/api/v1/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${tok}` } }).catch(
-        () => undefined
-      );
+      void fetch("/api/v1/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tok}` },
+      }).catch(() => undefined);
     }
     sessionStorage.clear();
     setToken("");
@@ -75,7 +102,8 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
           dark={dark}
           onToggleTheme={onToggleTheme}
           onOpenMenu={() => setMenuOpen(true)}
-          onOpenHelp={() => setHelpOpen("help")}
+          onOpenSearch={() => setSearchOpen(true)}
+          onOpenHelp={() => setHelpOpen(HELP_CHAPTER[activeTab] ?? "")}
           onLogout={handleLogout}
         />
         <FirewallHintBanner />
@@ -83,7 +111,12 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
           <AppRoutes />
         </main>
       </div>
-      <HelpAndChangelogModal open={!!helpOpen} showChangelog={helpOpen === "changelog"} onClose={() => setHelpOpen(false)} />
+      {searchOpen && <CommandPalette groups={navGroups} onClose={() => setSearchOpen(false)} />}
+      <HelpAndChangelogModal
+        open={helpOpen !== false}
+        initialChapter={helpOpen || undefined}
+        onClose={() => setHelpOpen(false)}
+      />
     </div>
   );
 }

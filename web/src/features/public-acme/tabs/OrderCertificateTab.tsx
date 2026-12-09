@@ -13,6 +13,7 @@ export function OrderCertificateTab() {
     usePublicAcmeCtx();
   const { navigate } = useApp();
   const [issued, setIssued] = useState("");
+  const [issuedId, setIssuedId] = useState("");
   // Public Cert Order Form
   const [ordName, setOrdName] = useState("");
   const [ordCN, setOrdCN] = useState("");
@@ -25,6 +26,7 @@ export function OrderCertificateTab() {
     setHistoryKey((k) => k + 1);
     if (j.status === "ok") {
       setIssued(j.subject);
+      setIssuedId(j.cert_id ?? "");
       setOrdName("");
       setOrdCN("");
       setOrdSANs("");
@@ -74,11 +76,14 @@ export function OrderCertificateTab() {
         </div>
 
         {issued && (
-          <div role="status" className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="status"
+            className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm flex flex-wrap items-center justify-between gap-3"
+          >
             <span className="min-w-0 break-words">{t("publicAcme.issuedNextStep", { cn: issued })}</span>
             <button
               type="button"
-              onClick={() => navigate("targets")}
+              onClick={() => navigate("targets", issuedId ? "targets/new/" + issuedId : undefined)}
               className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
             >
               {t("publicAcme.deployNow")}
@@ -200,7 +205,9 @@ export function OrderCertificateTab() {
 
             <DnsCheckPanel
               accountId={ordAccId}
-              domains={[ordCN, ...ordSANs.split(",")].map((s) => s.trim()).filter((s, i, all) => s && all.indexOf(s) === i)}
+              domains={[ordCN, ...ordSANs.split(",")]
+                .map((s) => s.trim())
+                .filter((s, i, all) => s && all.indexOf(s) === i)}
             />
 
             <button

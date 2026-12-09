@@ -33,7 +33,6 @@ const app: Messages["app"] = {
   hide: "Hide",
   show: "Show",
   rootCertificatePem: "Root Certificate (PEM)",
-  rootCaBackupData: "Root CA backup data copied.",
   copyClipboard: "Copy to Clipboard",
   printPdf: "Print / PDF",
   understoodClose: "Understood & Close",
@@ -60,7 +59,6 @@ const app: Messages["app"] = {
   internalAcmeHint:
     "One directory URL per issuing sub-CA. Default: sign-up only with an EAB token. Without EAB only from defined networks and for defined domains; every name is then validated via http-01 (port 80 on the target).",
   acmeAccessSaved: "ACME access for {name} saved.",
-  directoryUrlCopied: "Directory URL copied.",
   requireEab: "Require EAB",
   requireEabOn:
     "Only clients with an EAB token (see below) can create an account.",
@@ -77,6 +75,14 @@ const app: Messages["app"] = {
   setupNav: "Setup",
   clientAccessPageHint:
     "How servers, devices and Windows computers request certificates from AutoCert themselves: via ACME (optionally with an EAB token) or via auto-enrollment through group policy.",
+  searchTitle: "Quick search",
+  searchShortcut: "Quick search (Ctrl+K)",
+  searchPlaceholder: "Search page, certificate, target or CA …",
+  searchNoResults: "No results.",
+  searchKindPage: "Page",
+  searchKindCert: "Certificate",
+  searchKindTarget: "Target",
+  searchKindCa: "CA",
 };
 
 export default app;

@@ -25,7 +25,6 @@ export default {
   publicAcmeProxySynology: "Public-ACME-Proxy (Synology/Exchange)",
   dbProtection: "DB-Schutz",
   directMode: "Direktmodus",
-  publicAcmeProxyUrl: "Public-ACME-Proxy URL kopiert.",
   europeanRegionalDnsProviders: "Europäische & DACH DNS-Provider",
   directApi: "Direkt-API",
   cnameDelegation: "CNAME-Delegation",
@@ -51,7 +50,6 @@ export default {
   targetDomainEG: "Zieldomain (z. B. app.example.org)",
   apiDrivenChallengeZone:
     "Deine API-gesteuerte Challenge-Zone (leer = Direktmodus)",
-  cnameLineCopied: "CNAME-Zeile kopiert.",
   currentlyObservedDns: "Aktuell im DNS beobachtet:",
   howDoesDns01: "Wie funktioniert DNS-01? (Direkt-API vs. CNAME-Delegation)",
   inboundPort80443: "Kein Port 80/443 eingehend nötig",
