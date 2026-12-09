@@ -2,7 +2,7 @@
 
 Firewalls, Load Balancer, Hypervisoren, Storage, Cloud-Dienste und die meisten DNS-Provider bindet AutoCert über **Module** an. Ein Modul ist eine Datei `module.json`: Formularfelder plus eine feste Folge von HTTPS-Aufrufen – kein Code. So lassen sich Integrationen unabhängig von einem AutoCert-Release korrigieren und ergänzen.
 
-Fest eingebaut bleiben nur Verfahren, die mehr als HTTPS brauchen: SSH (NGINX, Apache, HAProxy), WinRM, die Agent-Installationen für Windows und Linux, der signierte Webhook, RFC 2136, Exoscale, die CNAME-Anleitungen und Windows-DNS über den Agent.
+Fest eingebaut bleiben nur Verfahren, die mehr als HTTPS brauchen: SSH (NGINX, Apache, HAProxy), WinRM, die Agent-Installationen für Windows und Linux, der signierte Webhook, RFC 2136, die CNAME-Anleitungen und Windows-DNS über den Agent.
 
 > **Hinweis:** Die offiziellen Module sind mit Mock-Tests geprüft, aber noch nicht an echten Geräten getestet. Teste ein Modul an einem unkritischen Gerät, bevor du es breit einsetzt. Solange ein Modul nicht an einem echten System geprüft ist, bleibt seine Version unter 1.0.0.
 
@@ -24,7 +24,7 @@ Die offiziellen Module liegen im Repository [mawi-ch/AutoCert-Modules](https://g
 | Storage & NAS | Synology DSM, TrueNAS, Proxmox Backup Server |
 | Cloud | AWS Certificate Manager, Azure Key Vault, Cloudflare (eigenes Zertifikat) |
 | DevOps & Secrets | Kubernetes TLS-Secret, HashiCorp Vault (KV v2) |
-| DNS Schweiz & DACH | Infomaniak, Hetzner, IONOS, netcup, hosttech, deSEC |
+| DNS Schweiz & DACH | Infomaniak, Exoscale, Hetzner, IONOS, netcup, hosttech, deSEC |
 | DNS international | Cloudflare, Amazon Route 53, Azure DNS, DigitalOcean, GoDaddy, Gandi, Porkbun, PowerDNS, Infoblox NIOS (WAPI) |
 
 Feldbeschreibungen und nötige Rechte stehen im README jedes Moduls (Detailansicht › README).
@@ -39,6 +39,7 @@ Beim ersten Start einer neuen Version stellt AutoCert bestehende Zielsysteme und
 | DNS `cloudflare`, `infomaniak`, `hetzner`, `ionos`, `netcup` | `module:autocert.<name>` |
 | DNS `azure` | `module:autocert.azure-dns` – **neue Zugangsdaten nötig:** App-Registrierung mit `tenant_id`, `client_id`, `client_secret` statt eines statischen Tokens |
 | DNS `powerdns`, `infoblox` | `module:autocert.powerdns`; `server_url` heisst jetzt `base_url` und muss HTTPS sein (z. B. hinter einem Reverse Proxy). Für Infoblox NIOS gibt es das eigene Modul `autocert.infoblox` (WAPI). |
+| DNS `exoscale` | `module:autocert.exoscale` – **Feld „Zone (Domain)“ (`zone_name`) einmal nachtragen**; der eingebaute Treiber schickte den vollen Namen und das falsche Wertfeld |
 | `vmware_esxi` | entfällt – nutze vCenter oder SSH |
 
 Gegenüber den eingebauten Versionen sind mehrere Fehler behoben (u. a. F5-Upload, Synology-Anmeldung, Aufräumen bei IONOS und netcup, mehrere TXT-Werte bei Azure DNS und PowerDNS, VIP-Bindung bei FortiGate).

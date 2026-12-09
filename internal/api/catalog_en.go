@@ -60,10 +60,8 @@ var catalogEN = map[string]string{
 	"Erlaubt sind systemctl reload/restart, service … reload, nginx -s reload und apachectl graceful; weitere gibt der Betreiber am Agent mit AUTOCERT_AGENT_ALLOWED_RELOAD frei. Leer lassen, wenn der Dienst die Dateien selbst neu liest.": "Allowed are systemctl reload/restart, service … reload, nginx -s reload and apachectl graceful; the operator allows more on the agent with AUTOCERT_AGENT_ALLOWED_RELOAD. Leave empty if the service rereads the files itself.",
 
 	// --- DNS-Provider ---
-	"Exoscale Cloud DNS (CH – Zürich / Genf)":                                                                                           "Exoscale Cloud DNS (CH – Zurich / Geneva)",
-	"Direkte Schweizer Cloud-DNS-API v2 (Zonen ch-dk-2 Zürich & ch-gva-2 Genf) mit EXO2-HMAC-SHA256 Signierung.":                        "Direct Swiss cloud DNS API v2 (zones ch-dk-2 Zurich & ch-gva-2 Geneva) with EXO2-HMAC-SHA256 signing.",
-	"Hostpoint (CH – via CNAME-Delegation)":                                                                                             "Hostpoint (CH – via CNAME delegation)",
-	"Empfohlener Sicherheitsstandard für Hostpoint-Domains: Einmaliger CNAME im Hostpoint Control Panel auf deine API-Challenge-Zone.":  "Recommended for Hostpoint domains: a one-time CNAME in the Hostpoint control panel pointing to your API challenge zone.",
+	"Hostpoint (CH – via CNAME-Delegation)": "Hostpoint (CH – via CNAME delegation)",
+	"Empfohlener Sicherheitsstandard für Hostpoint-Domains: Einmaliger CNAME im Hostpoint Control Panel auf deine API-Challenge-Zone.": "Recommended for Hostpoint domains: a one-time CNAME in the Hostpoint control panel pointing to your API challenge zone.",
 	"cyon (CH – my.cyon.ch via CNAME-Delegation)":                                                                                       "cyon (CH – my.cyon.ch via CNAME delegation)",
 	"Sichere Anbindung von cyon-Kundendomains ohne Herausgabe des my.cyon.ch Hauptlogins.":                                              "Connects cyon customer domains without handing out the my.cyon.ch main login.",
 	"Metanet (CH – via CNAME-Delegation)":                                                                                               "Metanet (CH – via CNAME delegation)",
@@ -84,8 +82,6 @@ var catalogEN = map[string]string{
 	"DNS-Server (leer = lokal)":                     "DNS server (empty = local)",
 	"Eigener Signierter Webhook (Custom Registrar)": "Own signed webhook (custom registrar)",
 	"Ruft ein eigenes internes Skript / Gateway mit HMAC-SHA256-Signatur auf.":                                                                                                                 "Calls your own internal script / gateway with an HMAC-SHA256 signature.",
-	"Im Exoscale Portal unter IAM -> API Keys einen eingeschränkten Key nur für den Dienst 'dns' erstellen.":                                                                                   "In the Exoscale portal under IAM -> API keys, create a restricted key for the 'dns' service only.",
-	"Die UUID der DNS-Domain aus dem Exoscale Portal kopieren und unten einfügen.":                                                                                                             "Copy the UUID of the DNS domain from the Exoscale portal and paste it below.",
 	"Im Hostpoint Control Panel -> Domains -> [Deine Domain] -> DNS-Zone bearbeiten öffnen.":                                                                                                   "Open Hostpoint Control Panel -> Domains -> [your domain] -> Edit DNS zone.",
 	"Neuen Eintrag hinzufügen: Typ = CNAME, Hostname = _acme-challenge, Ziel = siehe berechneten CNAME-Zielwert unten.":                                                                        "Add a new record: type = CNAME, host name = _acme-challenge, target = the computed CNAME target below.",
 	"Die eigentliche TXT-Ausstellung erfolgt vollautomatisch über einen deiner API-Provider (z. B. Infomaniak, Cloudflare oder Exoscale) mit gesetztem Feld 'Isolierte CNAME-Challenge-Zone'.": "The TXT records themselves are set automatically by one of your API providers (e.g. Infomaniak, Cloudflare or Exoscale) with the field 'Isolated CNAME challenge zone' set.",

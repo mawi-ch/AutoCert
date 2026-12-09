@@ -220,15 +220,12 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		}
 
 		// 3. DNS-01 provider APIs (outbound); modules declare their fixed hosts.
-		dnsEndpoints := map[string]string{
-			"exoscale": "api-ch-dk-2.exoscale.com",
-		}
 		dnsSeen := map[string]bool{}
 		for _, dp := range repo.ListDNSProviders(scope) {
 			if dp.ProviderCode == "agent_windows_dns" {
 				continue // the agent talks to the DNS server in its own network
 			}
-			dest := dnsEndpoints[dp.ProviderCode]
+			dest := ""
 			if hosts := moduleHosts(modules.KindDNS, dp.ProviderCode); len(hosts) > 0 {
 				dest = strings.Join(hosts, ", ")
 			}

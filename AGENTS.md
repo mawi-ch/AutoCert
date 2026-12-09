@@ -71,7 +71,7 @@ Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8
 
 ## Extension modules
 
-- Vendor HTTPS integrations (firewalls, load balancers, hypervisors, cloud DNS …) are **not** Go code: they are declarative modules (`internal/modules`, docs chapter 08) maintained in the separate repo `mawi-ch/AutoCert-Modules`, signed in its CI with the `MODULE_SIGNING_KEY` secret. Never commit a signing private key. Built in stay only SSH, WinRM, the agent, webhooks, RFC 2136, Exoscale and Windows DNS via the agent.
+- Vendor HTTPS integrations (firewalls, load balancers, hypervisors, cloud DNS …) are **not** Go code: they are declarative modules (`internal/modules`, docs chapter 08) maintained in the separate repo `mawi-ch/AutoCert-Modules`, signed in its CI with the `MODULE_SIGNING_KEY` secret. Never commit a signing private key. Built in stay only SSH, WinRM, the agent, webhooks, RFC 2136 and Windows DNS via the agent.
 - The pre-trusted public key and the default catalog URL are constants in `internal/modules/catalog.go`. `internal/modules/seed/` holds the signed ZIPs plus `catalog.json` of a release (bundled offline fallback); to update it, copy the release assets there unchanged – `module_catalog_test.go` checks every bundled module against the official key.
 - Mapping of removed built-in types to modules (and credential field renames) lives in `internal/api/module_catalog.go` (`SetupOfficialModules`, run at server start). Module field names must keep the old names so sealed credentials stay valid.
 - Tooling: `autocert-cli module-test` (render steps against sample data), `module-pack`, `module-catalog`.

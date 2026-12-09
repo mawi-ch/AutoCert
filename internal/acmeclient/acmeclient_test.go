@@ -40,15 +40,12 @@ func TestSwissProviderTemplatesAndBuiltinSolvers(t *testing.T) {
 			chCount++
 		}
 	}
-	if chCount < 6 {
-		t.Fatalf("expected at least 6 Swiss (CH) templates, found %d", chCount)
+	if chCount < 5 { // the CNAME guides; Swiss API providers are modules
+		t.Fatalf("expected at least 5 Swiss (CH) templates, found %d", chCount)
 	}
 
-	if _, err := NewSolver("exoscale", []byte(`{"api_key":"EXO123","api_secret":"sec","domain_id":"uuid-1"}`)); err != nil {
-		t.Fatalf("exoscale solver init failed: %v", err)
-	}
 	// Providers moved to modules are no longer built in; without an active module they are rejected.
-	for _, code := range []string{"infomaniak", "cloudflare", "netcup", "module:autocert.infomaniak"} {
+	for _, code := range []string{"infomaniak", "cloudflare", "netcup", "exoscale", "module:autocert.infomaniak"} {
 		if _, err := NewSolver(code, []byte(`{"api_token":"x","zone_name":"example.com"}`)); err == nil {
 			t.Fatalf("%s: expected an error without an active module", code)
 		}

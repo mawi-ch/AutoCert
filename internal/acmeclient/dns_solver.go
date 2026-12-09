@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -14,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
@@ -45,12 +43,6 @@ func ResolveChallengeRecordName(domain, challengeAliasDomain string) string {
 // NewSolver creates the matching DNS-01 driver from the provider code and the decrypted credentials.
 func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver, error) {
 	switch strings.ToLower(strings.TrimSpace(providerCode)) {
-	case "exoscale":
-		var ex exoscaleSolver
-		if err := json.Unmarshal(credentialsJSON, &ex); err != nil || ex.APIKey == "" || ex.APISecret == "" || ex.DomainID == "" {
-			return nil, errors.New("exoscale requires api_key, api_secret and domain_id")
-		}
-		return &ex, nil
 	case "rfc2136":
 		var r rfc2136Solver
 		if err := json.Unmarshal(credentialsJSON, &r); err != nil || r.Nameserver == "" || r.Zone == "" {
@@ -75,30 +67,6 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 		}
 		return nil, fmt.Errorf("unsupported DNS-01 provider: %s", providerCode)
 	}
-}
-
-// recordIDs remembers the record ID per TXT (name + value): an order with several names creates several records,
-// and each one has to be deleted again during cleanup.
-type recordIDs struct {
-	mu  sync.Mutex
-	ids map[string]string
-}
-
-func (r *recordIDs) put(fqdn, value, id string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.ids == nil {
-		r.ids = map[string]string{}
-	}
-	r.ids[fqdn+"|"+value] = id
-}
-
-func (r *recordIDs) take(fqdn, value string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	id := r.ids[fqdn+"|"+value]
-	delete(r.ids, fqdn+"|"+value)
-	return id
 }
 
 // --- RFC 2136 dynamic DNS update solver (with TSIG HMAC-SHA256) ---
@@ -268,86 +236,6 @@ func (w *webhookDNSSolver) call(ctx context.Context, targetURL, fqdn, txtValue s
 		return fmt.Errorf("webhook DNS solver HTTP %d", resp.StatusCode)
 	}
 	return nil
-}
-
-// =============================================================================
-// Swiss cloud: Exoscale DNS v2 (ch-dk-2 Zurich / ch-gva-2 Geneva)
-// =============================================================================
-
-type exoscaleSolver struct {
-	APIKey       string `json:"api_key"`
-	APISecret    string `json:"api_secret"`
-	DomainID     string `json:"domain_id"`
-	ZoneEndpoint string `json:"zone_endpoint"`
-	recIDs       recordIDs
-}
-
-func (ex *exoscaleSolver) endpoint() string {
-	if strings.TrimSpace(ex.ZoneEndpoint) != "" {
-		return strings.TrimRight(ex.ZoneEndpoint, "/")
-	}
-	return "https://api-ch-dk-2.exoscale.com" // Default: Swiss data center in Zurich
-}
-
-func (ex *exoscaleSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
-	path := fmt.Sprintf("/v2/dns-domain/%s/record", ex.DomainID)
-	body, _ := json.Marshal(map[string]any{
-		"name":   fqdn,
-		"type":   "TXT",
-		"string": txtValue,
-		"ttl":    60,
-	})
-	respBody, err := ex.doSignedV2(ctx, http.MethodPost, path, body)
-	if err != nil {
-		return err
-	}
-	var out struct {
-		Reference struct {
-			ID string `json:"id"`
-		} `json:"reference"`
-	}
-	_ = json.Unmarshal(respBody, &out)
-	ex.recIDs.put(fqdn, txtValue, out.Reference.ID)
-	return nil
-}
-
-func (ex *exoscaleSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) error {
-	recID := ex.recIDs.take(fqdn, txtValue)
-	if recID == "" {
-		return nil
-	}
-	path := fmt.Sprintf("/v2/dns-domain/%s/record/%s", ex.DomainID, recID)
-	_, _ = ex.doSignedV2(ctx, http.MethodDelete, path, nil)
-	return nil
-}
-
-func (ex *exoscaleSolver) doSignedV2(ctx context.Context, method, reqPath string, body []byte) ([]byte, error) {
-	exp := time.Now().UTC().Add(5 * time.Minute).Unix()
-	msg := fmt.Sprintf("%s %s\n%s\n\n\n%d", method, reqPath, string(body), exp)
-	mac := hmac.New(sha256.New, []byte(ex.APISecret))
-	mac.Write([]byte(msg))
-	sig := base64.StdEncoding.EncodeToString(mac.Sum(nil))
-	authHdr := fmt.Sprintf("EXO2-HMAC-SHA256 credential=%s,expires=%d,signature=%s", ex.APIKey, exp, sig)
-
-	req, err := http.NewRequestWithContext(ctx, method, ex.endpoint()+reqPath, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", authHdr)
-	if len(body) > 0 {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("exoscale DNS v2 HTTP %d", resp.StatusCode)
-	}
-	var out bytes.Buffer
-	_, _ = out.ReadFrom(resp.Body)
-	return out.Bytes(), nil
 }
 
 // =============================================================================

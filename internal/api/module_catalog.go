@@ -43,6 +43,7 @@ var (
 		"powerdns":   "module:autocert.powerdns",
 		"infoblox":   "module:autocert.powerdns", // the old "infoblox" type always spoke the PowerDNS API
 		"netcup":     "module:autocert.netcup",
+		"exoscale":   "module:autocert.exoscale",
 	}
 	legacyDNSRenames = map[string]map[string]string{
 		"powerdns": {"server_url": "base_url"},

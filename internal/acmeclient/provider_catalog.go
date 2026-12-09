@@ -26,23 +26,6 @@ func GetProviderTemplates() []ProviderTemplate {
 	return []ProviderTemplate{
 		// ==================== SCHWEIZER ANBIETER (CH) ====================
 		{
-			Code:    "exoscale",
-			Name:    "Exoscale Cloud DNS (CH – Zürich / Genf)",
-			Region:  "CH",
-			Mode:    "native_api",
-			Summary: "Direkte Schweizer Cloud-DNS-API v2 (Zonen ch-dk-2 Zürich & ch-gva-2 Genf) mit EXO2-HMAC-SHA256 Signierung.",
-			PanelSteps: []string{
-				"Im Exoscale Portal unter IAM -> API Keys einen eingeschränkten Key nur für den Dienst 'dns' erstellen.",
-				"Die UUID der DNS-Domain aus dem Exoscale Portal kopieren und unten einfügen.",
-			},
-			Fields: []ProviderField{
-				{Key: "api_key", Label: "Exoscale IAM API Key", Placeholder: "EXO...", Secret: false, Required: true},
-				{Key: "api_secret", Label: "Exoscale API Secret", Placeholder: "...", Secret: true, Required: true},
-				{Key: "domain_id", Label: "Exoscale DNS Domain UUID", Placeholder: "f47ac10b-58cc-...", Secret: false, Required: true},
-				{Key: "zone_endpoint", Label: "Exoscale API Endpoint", Placeholder: "https://api-ch-dk-2.exoscale.com", Secret: false, Required: false},
-			},
-		},
-		{
 			Code:    "ch_cname_hostpoint",
 			Name:    "Hostpoint (CH – via CNAME-Delegation)",
 			Region:  "CH",
