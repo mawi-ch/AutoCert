@@ -44,6 +44,14 @@ export function DnsProvidersTab() {
   const toolsProvider = providers.find((x) => x.id === toolsId);
   const activeTemplate =
     templates.find((t) => t.code === selectedCode) || templates[0];
+  function selectTemplate(tpl: (typeof templates)[number]) {
+    setSelectedCode(tpl.code);
+    const defaults: Record<string, string> = {};
+    for (const f of tpl.fields) {
+      if (f.default) defaults[f.key] = f.default;
+    }
+    setFieldValues(defaults);
+  }
   const chTemplates = templates.filter(
     (t) => t.region === "CH" || t.region === "DACH",
   );
@@ -251,11 +259,9 @@ export function DnsProvidersTab() {
                 <div className="space-y-1.5">
                   {chTemplates.map((tpl) => (
                     <button
+                      type="button"
                       key={tpl.code}
-                      onClick={() => {
-                        setSelectedCode(tpl.code);
-                        setFieldValues({});
-                      }}
+                      onClick={() => selectTemplate(tpl)}
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition cursor-pointer flex items-center justify-between ${
                         activeTemplate?.code === tpl.code
                           ? "bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300 font-semibold"
@@ -286,11 +292,9 @@ export function DnsProvidersTab() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {otherTemplates.map((t) => (
                     <button
+                      type="button"
                       key={t.code}
-                      onClick={() => {
-                        setSelectedCode(t.code);
-                        setFieldValues({});
-                      }}
+                      onClick={() => selectTemplate(t)}
                       className={`text-left px-3 py-2 rounded-xl border text-xs transition cursor-pointer ${
                         activeTemplate?.code === t.code
                           ? "bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300 font-semibold"
@@ -385,9 +389,9 @@ export function DnsProvidersTab() {
                             {f.label} {f.required && "*"}
                           </label>
                           <input
-                            type={f.secret ? "password" : "text"}
+                            type={f.secret ? "password" : f.type || "text"}
                             {...(f.secret ? secretInputProps : plainInputProps)}
-                            value={fieldValues[f.key] || ""}
+                            value={fieldValues[f.key] ?? f.default ?? ""}
                             onChange={(e) =>
                               setFieldValues((prev) => ({
                                 ...prev,
@@ -398,6 +402,9 @@ export function DnsProvidersTab() {
                             placeholder={f.placeholder}
                             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                           />
+                          {f.hint && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{f.hint}</p>
+                          )}
                         </div>
                       ))}
 

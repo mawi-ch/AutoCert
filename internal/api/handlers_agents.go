@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -49,7 +50,11 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 	if strings.TrimSpace(agentAddr) == "" {
 		agentAddr = ":8446"
 	}
-	enrollURL := fmt.Sprintf("https://%s%s", p.Cfg.BaseDomain, agentAddr)
+	_, agentPort, portErr := net.SplitHostPort(agentAddr)
+	if portErr != nil || agentPort == "" {
+		agentPort = "8446"
+	}
+	enrollURL := "https://" + net.JoinHostPort(p.Cfg.BaseDomain, agentPort)
 	var mtlsThumb, certPEM, keyPEM, caChainPEM string
 
 	if strings.TrimSpace(req.IssuingCAID) != "" {
@@ -89,6 +94,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		Hostname:           strings.TrimSpace(req.Hostname),
 		OSArch:             req.OSArch,
 		IsSiteRelay:        req.IsSiteRelay,
+		IssuingCAID:        strings.TrimSpace(req.IssuingCAID),
 		MTLSCertThumbprint: mtlsThumb,
 		Status:             "pending",
 	}
@@ -97,8 +103,8 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		return
 	}
 
-	winScript, linuxScript := agentInstallScripts(ag.Name, enrollURL, ag.ID, certPEM, keyPEM, caChainPEM)
-	compose := agentComposeFile(ag.Name, enrollURL, ag.ID, certPEM, keyPEM, caChainPEM)
+	winScript, linuxScript := agentInstallScriptsForArch(ag.Name, enrollURL, ag.ID, ag.OSArch, certPEM, keyPEM, caChainPEM)
+	compose := agentComposeFileForArch(ag.Name, enrollURL, ag.ID, ag.OSArch, certPEM, keyPEM, caChainPEM)
 	winCmd := "powershell -ExecutionPolicy Bypass -File .\\install-agent.ps1"
 	linuxCmd := "sudo sh ./install-agent.sh"
 
@@ -125,11 +131,41 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 
 func (p *Platform) handleDeleteAgent(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
+	ag, err := p.Repo.GetAgent(scope, id)
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	// Revoke active/pending mTLS client certificates bound to this agent (cessationOfOperation = 5).
+	casToRefresh := map[string]bool{}
+	for _, c := range p.Repo.ListCertificates(scope) {
+		if c.Status == "revoked" {
+			continue
+		}
+		matchActive := ag.MTLSCertThumbprint != "" && strings.EqualFold(c.ThumbprintSHA256, ag.MTLSCertThumbprint)
+		matchNext := ag.NextMTLSCertThumbprint != "" && strings.EqualFold(c.ThumbprintSHA256, ag.NextMTLSCertThumbprint)
+		if matchActive || matchNext {
+			if p.PKI != nil {
+				_, _ = p.PKI.RevokeCertificate(scope, c.ID, 5)
+			} else {
+				c.Status = "revoked"
+				_ = p.Repo.SaveCertificate(scope, c)
+			}
+			if c.IssuingCAID != "" {
+				casToRefresh[c.IssuingCAID] = true
+			}
+		}
+	}
+	if p.Revocation != nil {
+		for caID := range casToRefresh {
+			_, _ = p.Revocation.RefreshCRL(caID)
+		}
+	}
 	if err := p.Repo.DeleteAgent(scope, id); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
-	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "agent.deleted", "agent", id, nil)
+	p.Audit.Record(scope.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "agent.deleted", "agent", id, map[string]string{"name": ag.Name})
 	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
@@ -139,6 +175,7 @@ func (p *Platform) handleDownloadAgentBinary(w http.ResponseWriter, r *http.Requ
 	allowed := map[string]string{
 		"autocert-agent-windows-amd64.exe": "application/vnd.microsoft.portable-executable",
 		"autocert-agent-linux-amd64":       "application/octet-stream",
+		"autocert-agent-linux-arm64":       "application/octet-stream",
 	}
 	contentType, ok := allowed[file]
 	if !ok {

@@ -115,8 +115,9 @@ func (li *LocalInstaller) installMicrosoftExchange(ctx context.Context, bundle d
 		Services string `json:"services"` // default: "SMTP,IIS"
 	}
 	_ = json.Unmarshal(rawCfg, &cfg)
-	if cfg.Services == "" {
-		cfg.Services = "SMTP,IIS"
+	services, err := validateExchangeServices(cfg.Services)
+	if err != nil {
+		return nil, err
 	}
 
 	env, prelude, err := buildWinCertImportPrelude(bundle)
@@ -127,7 +128,7 @@ func (li *LocalInstaller) installMicrosoftExchange(ctx context.Context, bundle d
 Add-PSSnapin Microsoft.Exchange.Management.PowerShell.SnapIn -ErrorAction SilentlyContinue
 Enable-ExchangeCertificate -Thumbprint $importedCert.Thumbprint -Services %s -Force -Confirm:$false
 Write-Output ("EXCHANGE_OK:" + $importedCert.Thumbprint)
-`, sanitizeTokenList(cfg.Services))
+`, services)
 
 	out, err := runPowerShell(ctx, script, env...)
 	if err != nil {
@@ -135,9 +136,45 @@ Write-Output ("EXCHANGE_OK:" + $importedCert.Thumbprint)
 	}
 	return &deploy.DeployResult{
 		ObjectName: bundle.ThumbprintSHA1,
-		MessageKey: "msg.deploy.ok_agent_exchange", MessageArgs: []any{cfg.Services, out},
+		MessageKey: "msg.deploy.ok_agent_exchange", MessageArgs: []any{services, out},
 		DeployedAt: time.Now().UTC(),
 	}, nil
+}
+
+var allowedExchangeServices = map[string]string{
+	"SMTP":         "SMTP",
+	"IIS":          "IIS",
+	"IMAP":         "IMAP",
+	"POP":          "POP",
+	"UM":           "UM",
+	"UMCALLROUTER": "UMCallRouter",
+	"FEDERATION":   "Federation",
+}
+
+func validateExchangeServices(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "SMTP,IIS", nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, tok := range strings.Split(raw, ",") {
+		k := strings.ToUpper(strings.TrimSpace(tok))
+		if k == "" {
+			continue
+		}
+		canon, ok := allowedExchangeServices[k]
+		if !ok {
+			return "", fmt.Errorf("agent_exchange: invalid service %q (allowed: SMTP, IIS, IMAP, POP, UM, UMCallRouter, Federation)", tok)
+		}
+		if !seen[canon] {
+			seen[canon] = true
+			out = append(out, canon)
+		}
+	}
+	if len(out) == 0 {
+		return "", errors.New("agent_exchange: at least one service must be specified")
+	}
+	return strings.Join(out, ","), nil
 }
 
 // 3. Windows NPS (Network Policy Server / RADIUS 802.1X EAP-TLS & PEAP policy thumbprint update)
@@ -152,19 +189,29 @@ func (li *LocalInstaller) installWindowsNPS(ctx context.Context, bundle deploy.C
 		return nil, err
 	}
 	script := prelude + fmt.Sprintf(`
-$exportXml = Join-Path $env:TEMP ("autocert_nps_" + [guid]::NewGuid().ToString() + ".xml")
+$tmpDir = Join-Path $env:ProgramData "AutoCert\nps_tmp"
+New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+icacls $tmpDir /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" | Out-Null
+$exportXml = Join-Path $tmpDir ("autocert_nps_" + [guid]::NewGuid().ToString() + ".xml")
 try {
     netsh nps export filename="$exportXml" exportPSK=YES | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "netsh nps export failed with exit code $LASTEXITCODE" }
     [string]$xmlText = Get-Content -Raw -Path $exportXml
     $newHash = $importedCert.Thumbprint.ToLower()
     $oldHash = "%s".ToLower()
-    if ($oldHash -ne "" -and $xmlText.Contains($oldHash)) {
-        $xmlText = $xmlText.Replace($oldHash, $newHash)
-        Set-Content -Path $exportXml -Value $xmlText -Encoding UTF8
+    if ($oldHash -eq "") {
+        $m = [regex]::Match($xmlText, '(?i)([0-9a-f]{40})')
+        if ($m.Success) { $oldHash = $m.Groups[1].Value.ToLower() }
+    }
+    if ($oldHash -ne "" -and $oldHash -ne $newHash -and ($xmlText -match ("(?i)" + [regex]::Escape($oldHash)))) {
+        $xmlText = [regex]::Replace($xmlText, "(?i)" + [regex]::Escape($oldHash), $newHash)
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($exportXml, $xmlText, $utf8NoBom)
         netsh nps import filename="$exportXml" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "netsh nps import failed with exit code $LASTEXITCODE" }
     }
 } finally {
-    Remove-Item -Force $exportXml -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $exportXml -Force -ErrorAction SilentlyContinue
 }
 Restart-Service -Name IAS -Force
 Write-Output ("NPS_RADIUS_OK:" + $importedCert.Thumbprint)
@@ -184,16 +231,29 @@ Write-Output ("NPS_RADIUS_OK:" + $importedCert.Thumbprint)
 // 4. Microsoft Remote Desktop Services / Terminal Server (RDGateway, RDWebAccess, RDBroker & RDSessionHost 3389)
 func (li *LocalInstaller) installWindowsRDS(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
-		Roles            []string `json:"roles"` // RDSessionHost, RDGateway, RDWebAccess, RDPublishing, RDRedirector
-		ConnectionBroker string   `json:"connection_broker"`
+		Roles            json.RawMessage `json:"roles"` // []string or comma-separated string
+		ConnectionBroker string          `json:"connection_broker"`
 	}
 	_ = json.Unmarshal(rawCfg, &cfg)
+	var roles []string
+	if len(cfg.Roles) > 0 {
+		if err := json.Unmarshal(cfg.Roles, &roles); err != nil {
+			var s string
+			if json.Unmarshal(cfg.Roles, &s) == nil {
+				for _, part := range strings.Split(s, ",") {
+					if part = strings.TrimSpace(part); part != "" {
+						roles = append(roles, part)
+					}
+				}
+			}
+		}
+	}
 
 	env, prelude, err := buildWinCertImportPrelude(bundle)
 	if err != nil {
 		return nil, err
 	}
-	script := prelude + winps.RDSRoles(cfg.Roles, cfg.ConnectionBroker) + `Write-Output ("RDS_OK:" + $importedCert.Thumbprint)`
+	script := prelude + winps.RDSRoles(roles, cfg.ConnectionBroker) + `Write-Output ("RDS_OK:" + $importedCert.Thumbprint)`
 	out, err := runPowerShell(ctx, script, env...)
 	if err != nil {
 		return nil, err
@@ -246,6 +306,9 @@ var defaultAllowedLinuxCertDirs = []string{
 
 func allowedLinuxCertDirs() []string {
 	dirs := append([]string(nil), defaultAllowedLinuxCertDirs...)
+	if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
+		dirs = append(dirs, "/certs")
+	}
 	if extra := strings.TrimSpace(os.Getenv("AUTOCERT_AGENT_ALLOWED_DIRS")); extra != "" {
 		for _, raw := range strings.Split(extra, ",") {
 			raw = strings.TrimSpace(raw)
@@ -303,6 +366,10 @@ func validateLinuxCertPath(p string) error {
 		}
 	}
 	clean := filepath.Clean(p)
+	baseLower := strings.ToLower(filepath.Base(clean))
+	if baseLower == "agent.crt" || baseLower == "agent.key" || strings.HasSuffix(baseLower, ".conf") || strings.HasSuffix(baseLower, ".cfg") {
+		return fmt.Errorf("agent_linux refuses overwriting protected agent or config file: %s", clean)
+	}
 	allowed := allowedLinuxCertDirs()
 	matchedBase := false
 	for _, base := range allowed {
@@ -397,9 +464,11 @@ func writeFileNoSymlink(path string, data []byte, perm os.FileMode) error {
 // 6. Local Linux service (NGINX, Apache, Postfix, Dovecot, HAProxy, etc.)
 func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
-		FullChainPath string `json:"fullchain_path"`
-		PrivKeyPath   string `json:"privkey_path"`
-		ReloadCommand string `json:"reload_command"`
+		FullChainPath   string `json:"fullchain_path"`
+		PrivKeyPath     string `json:"privkey_path"`
+		CombinedPEMPath string `json:"combined_pem_path"`
+		TestCommand     string `json:"test_command"`
+		ReloadCommand   string `json:"reload_command"`
 	}
 	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.FullChainPath == "" || cfg.PrivKeyPath == "" {
 		return nil, errors.New("agent_linux requires fullchain_path and privkey_path")
@@ -410,28 +479,88 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 	if err := validateLinuxCertPath(cfg.PrivKeyPath); err != nil {
 		return nil, err
 	}
+	if cfg.CombinedPEMPath != "" {
+		if err := validateLinuxCertPath(cfg.CombinedPEMPath); err != nil {
+			return nil, err
+		}
+	}
+	var testArgv, reloadArgv []string
+	if strings.TrimSpace(cfg.TestCommand) != "" {
+		var perr error
+		testArgv, perr = parseReloadCommand(cfg.TestCommand)
+		if perr != nil {
+			return nil, perr
+		}
+	}
+	if strings.TrimSpace(cfg.ReloadCommand) != "" {
+		var perr error
+		reloadArgv, perr = parseReloadCommand(cfg.ReloadCommand)
+		if perr != nil {
+			return nil, perr
+		}
+	}
+
 	fullChainPath := filepath.Clean(cfg.FullChainPath)
 	privKeyPath := filepath.Clean(cfg.PrivKeyPath)
+	combinedPath := ""
+	if cfg.CombinedPEMPath != "" {
+		combinedPath = filepath.Clean(cfg.CombinedPEMPath)
+	}
+
+	prevFull, hadFull := readOptionalFile(fullChainPath)
+	prevKey, hadKey := readOptionalFile(privKeyPath)
+	var prevComb []byte
+	var hadComb bool
+	if combinedPath != "" {
+		prevComb, hadComb = readOptionalFile(combinedPath)
+	}
+
 	if err := os.MkdirAll(filepath.Dir(fullChainPath), 0o755); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(privKeyPath), 0o700); err != nil {
 		return nil, err
 	}
+	if combinedPath != "" {
+		if err := os.MkdirAll(filepath.Dir(combinedPath), 0o700); err != nil {
+			return nil, err
+		}
+	}
 	if err := writeFileNoSymlink(fullChainPath, []byte(bundle.FullChainPEM), 0o644); err != nil {
 		return nil, err
 	}
 	if err := writeFileNoSymlink(privKeyPath, []byte(bundle.PrivateKeyPEM), 0o600); err != nil {
+		restoreOptionalFile(fullChainPath, prevFull, hadFull, 0o644)
 		return nil, err
 	}
-	if cfg.ReloadCommand != "" {
-		argv, perr := parseReloadCommand(cfg.ReloadCommand)
-		if perr != nil {
-			return nil, perr
+	if combinedPath != "" {
+		combined := strings.TrimSpace(bundle.FullChainPEM) + "\n" + strings.TrimSpace(bundle.PrivateKeyPEM) + "\n"
+		if err := writeFileNoSymlink(combinedPath, []byte(combined), 0o600); err != nil {
+			restoreOptionalFile(fullChainPath, prevFull, hadFull, 0o644)
+			restoreOptionalFile(privKeyPath, prevKey, hadKey, 0o600)
+			return nil, err
 		}
-		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	}
+
+	rollback := func() {
+		restoreOptionalFile(fullChainPath, prevFull, hadFull, 0o644)
+		restoreOptionalFile(privKeyPath, prevKey, hadKey, 0o600)
+		if combinedPath != "" {
+			restoreOptionalFile(combinedPath, prevComb, hadComb, 0o600)
+		}
+	}
+	if len(testArgv) > 0 {
+		cmd := exec.CommandContext(ctx, testArgv[0], testArgv[1:]...)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return nil, fmt.Errorf("reload failed: %w (%s)", err, string(out))
+			rollback()
+			return nil, fmt.Errorf("test_command failed (rolled back): %w (%s)", err, string(out))
+		}
+	}
+	if len(reloadArgv) > 0 {
+		cmd := exec.CommandContext(ctx, reloadArgv[0], reloadArgv[1:]...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			rollback()
+			return nil, fmt.Errorf("reload failed (rolled back): %w (%s)", err, string(out))
 		}
 	}
 	return &deploy.DeployResult{
@@ -439,6 +568,22 @@ func (li *LocalInstaller) installLinuxLocal(ctx context.Context, bundle deploy.C
 		MessageKey: "msg.deploy.ok_agent_linux",
 		DeployedAt: time.Now().UTC(),
 	}, nil
+}
+
+func readOptionalFile(path string) ([]byte, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, false
+	}
+	return b, true
+}
+
+func restoreOptionalFile(path string, prev []byte, had bool, perm os.FileMode) {
+	if had {
+		_ = writeFileNoSymlink(path, prev, perm)
+	} else {
+		_ = os.Remove(path)
+	}
 }
 
 // buildWinCertImportPrelude imports certificate and key in memory (without a plain-text key file)
@@ -481,16 +626,6 @@ func runPowerShell(ctx context.Context, script string, extraEnv ...string) (stri
 		return "", fmt.Errorf("powershell error: %w (%s)", err, strings.TrimSpace(string(out)))
 	}
 	return strings.TrimSpace(string(out)), nil
-}
-
-func sanitizeTokenList(s string) string {
-	var clean []rune
-	for _, r := range s {
-		if (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || r == ',' {
-			clean = append(clean, r)
-		}
-	}
-	return string(clean)
 }
 
 func sanitizeHex(s string) string {

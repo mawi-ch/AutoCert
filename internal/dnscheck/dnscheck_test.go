@@ -133,3 +133,87 @@ func TestZoneOfWithoutAuthoritySection(t *testing.T) {
 		t.Fatalf("zoneOf = %q, %v; erwartet zone.test", zone, err)
 	}
 }
+
+func TestDNSWireAndServfailAndCNAME(t *testing.T) {
+	// Reject reserved label flag bits (0x40 / 0x80 non-pointer) and QR=0 reflected queries
+	if _, _, err := readName([]byte{0x41, 'a', 0}, 0); err == nil {
+		t.Fatal("expected reserved label flag 0x41 to fail")
+	}
+	if _, err := parseResponse([]byte{0x12, 0x34, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0}, 0x1234); err == nil {
+		t.Fatal("expected QR=0 packet to be rejected")
+	}
+
+	// SERVFAIL server for CheckDNSSEC -> Fail
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pc.Close() })
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, addr, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			q := buf[:n]
+			name, off, err := readName(q, 12)
+			if err != nil {
+				continue
+			}
+			qtype := binary.BigEndian.Uint16(q[off:])
+			if name == "broken.dnssec" && qtype == typeSOA {
+				resp := append([]byte(nil), q[:off+4]...)
+				binary.BigEndian.PutUint16(resp[2:4], 0x8182) // QR=1, RCODE=2 (SERVFAIL)
+				binary.BigEndian.PutUint16(resp[10:12], 0)
+				_, _ = pc.WriteTo(resp, addr)
+				continue
+			}
+			if name == "_acme-challenge.cname.test" && qtype == typeTXT {
+				// Answer with CNAME -> target.auth.test
+				targetWire, _ := encodeName("target.auth.test")
+				a := []byte{0xc0, 12}
+				a = binary.BigEndian.AppendUint16(a, typeCNAME)
+				a = append(a, 0, 1, 0, 0, 0, 60)
+				a = binary.BigEndian.AppendUint16(a, uint16(len(targetWire)))
+				a = append(a, targetWire...)
+				resp := binary.BigEndian.AppendUint16(nil, binary.BigEndian.Uint16(q))
+				resp = binary.BigEndian.AppendUint16(resp, 0x8180)
+				resp = append(resp, 0, 1, 0, 1, 0, 0, 0, 0)
+				resp = append(resp, q[12:off+4]...)
+				resp = append(resp, a...)
+				_, _ = pc.WriteTo(resp, addr)
+				continue
+			}
+			if name == "target.auth.test" && qtype == typeTXT {
+				val := "cname-token-ok"
+				rd := append([]byte{byte(len(val))}, val...)
+				a := []byte{0xc0, 12}
+				a = binary.BigEndian.AppendUint16(a, typeTXT)
+				a = append(a, 0, 1, 0, 0, 0, 60)
+				a = binary.BigEndian.AppendUint16(a, uint16(len(rd)))
+				a = append(a, rd...)
+				resp := binary.BigEndian.AppendUint16(nil, binary.BigEndian.Uint16(q))
+				resp = binary.BigEndian.AppendUint16(resp, 0x8180)
+				resp = append(resp, 0, 1, 0, 1, 0, 0, 0, 0)
+				resp = append(resp, q[12:off+4]...)
+				resp = append(resp, a...)
+				_, _ = pc.WriteTo(resp, addr)
+				continue
+			}
+			resp := binary.BigEndian.AppendUint16(nil, binary.BigEndian.Uint16(q))
+			resp = binary.BigEndian.AppendUint16(resp, 0x8183)
+			resp = append(resp, 0, 1, 0, 0, 0, 0, 0, 0)
+			resp = append(resp, q[12:off+4]...)
+			_, _ = pc.WriteTo(resp, addr)
+		}
+	}()
+
+	ctx := context.Background()
+	if res := CheckDNSSEC(ctx, pc.LocalAddr().String(), "broken.dnssec"); res.Status != Fail || res.Code != "dnssec_servfail" {
+		t.Fatalf("expected Fail/dnssec_servfail, got %+v", res)
+	}
+	if _, missing := TXTVisible(ctx, pc.LocalAddr().String(), "_acme-challenge.cname.test", "cname-token-ok"); len(missing) != 0 {
+		t.Fatalf("expected CNAME chain TXT to resolve, missing=%v", missing)
+	}
+}

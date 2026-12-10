@@ -21,6 +21,7 @@ const texts: Record<string, MessageKey> = {
   caa_lookup_failed: "publicAcme.dnsLookupFailed",
   dnssec_ok: "publicAcme.dnsDnssecOk",
   dnssec_none: "publicAcme.dnsDnssecNone",
+  dnssec_servfail: "publicAcme.dnsDnssecServfail",
   ns_ok: "publicAcme.dnsNsOk",
   ns_mismatch: "publicAcme.dnsNsMismatch",
   ns_unreachable: "publicAcme.dnsNsUnreachable",

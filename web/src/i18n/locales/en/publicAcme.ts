@@ -95,6 +95,8 @@ const publicAcme: Messages["publicAcme"] = {
   or: "or",
   additionalSanDomains: "Additional SAN domains",
   optionalCommaSeparatedE: "(optional, comma-separated, e.g. company.ch)",
+  orderCnPlaceholder: "*.company.ch or mail.company.ch",
+  orderSanPlaceholder: "company.ch, vpn.company.ch",
   runningAcmeDns01: "Running ACME DNS-01 validation…",
   obtainCertificateNowVia: "Obtain certificate now via DNS-01 (outbound)",
   issuedNextStep:
@@ -121,6 +123,8 @@ const publicAcme: Messages["publicAcme"] = {
     "DNSSEC: answers for {name} are signed and were validated by the resolver.",
   dnsDnssecNone:
     "DNSSEC: answers for {name} are not validated (unsigned zone or non-validating resolver). With DNSSEC, CAA and challenge records cannot be forged.",
+  dnsDnssecServfail:
+    "DNSSEC validation failure (SERVFAIL) for {name}: the resolver rejected the signature – public CAs will refuse issuance.",
   dnsNsOk:
     "All {count} name servers of {zone} return the same serial ({serials}).",
   dnsNsMismatch:

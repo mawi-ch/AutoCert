@@ -11,7 +11,9 @@ var catalogEN = map[string]string{
 	// --- Targets ---
 	"NGINX Webserver / Reverse Proxy (SSH)": "NGINX web server / reverse proxy (SSH)",
 	"Schreibt Zertifikat & Key atomar per SSH, prüft mit 'nginx -t' (inkl. Auto-Rollback bei Fehler) und lädt NGINX neu.": "Writes certificate & key atomically via SSH, checks with 'nginx -t' (with automatic rollback on error) and reloads NGINX.",
-	"SSH Benutzer":                 "SSH user",
+	"SSH Benutzer": "SSH user",
+	"SSH Host-Key Fingerabdruck (SHA-256, optional)":                                                      "SSH host key fingerprint (SHA-256, optional)",
+	"Empfohlen gegen MitM: Ausgabe von ssh-keyscan / ssh-keygen -lf. Leer lassen für Trust-On-First-Use.": "Recommended against MitM: output of ssh-keyscan / ssh-keygen -lf. Leave empty for Trust On First Use.",
 	"Pfad für Fullchain-PEM":       "Path for full-chain PEM",
 	"Pfad für Private-Key (0600)":  "Path for private key (0600)",
 	"Pre-Reload Testbefehl":        "Pre-reload test command",
@@ -54,29 +56,37 @@ var catalogEN = map[string]string{
 	"Importiert in den Windows Machine Store und aktualisiert das HTTPS/SNI-Binding der gewählten IIS-Site.":                       "Imports into the Windows machine store and updates the HTTPS/SNI binding of the selected IIS site.",
 	"Lokaler Linux-Dienst (NGINX / Postfix / HAProxy)":                                                                             "Local Linux service (NGINX / Postfix / HAProxy)",
 	"Schreibt Zertifikat & Key lokal über den Linux-Agenten ohne eingehenden SSH-Port und führt optional einen Reload-Befehl aus.": "Writes certificate & key locally through the Linux agent without an inbound SSH port and optionally runs a reload command.",
-	"Lokaler Fullchain-Pfad":   "Local full-chain path",
-	"Lokaler Private-Key-Pfad": "Local private key path",
+	"Lokaler Fullchain-Pfad":                            "Local full-chain path",
+	"Lokaler Private-Key-Pfad":                          "Local private key path",
+	"Kombiniertes PEM-Bundle (optional, z. B. HAProxy)": "Combined PEM bundle path (optional, e.g. HAProxy)",
+	"Pre-Reload Testbefehl (optional)":                  "Pre-reload test command (optional)",
+	"Wird vor Reload ausgeführt; bei Fehler erfolgt automatischer Rollback der Zertifikatsdateien.": "Executed before reload; rolls back the certificate files automatically on failure.",
+	"RDS Rollen (kommagetrennt)": "RDS roles (comma-separated)",
+	"Erlaubt: RDSessionHost, RDGateway, RDWebAccess, RDPublishing, RDRedirector.": "Allowed: RDSessionHost, RDGateway, RDWebAccess, RDPublishing, RDRedirector.",
 	"Reload-Befehl (optional)": "Reload command (optional)",
 	"Erlaubt sind systemctl reload/restart, service … reload, nginx -s reload und apachectl graceful; weitere gibt der Betreiber am Agent mit AUTOCERT_AGENT_ALLOWED_RELOAD frei. Leer lassen, wenn der Dienst die Dateien selbst neu liest.": "Allowed are systemctl reload/restart, service … reload, nginx -s reload and apachectl graceful; the operator allows more on the agent with AUTOCERT_AGENT_ALLOWED_RELOAD. Leave empty if the service rereads the files itself.",
 
 	// --- DNS-Provider ---
 	"Hostpoint (CH – via CNAME-Delegation)": "Hostpoint (CH – via CNAME delegation)",
 	"Empfohlener Sicherheitsstandard für Hostpoint-Domains: Einmaliger CNAME im Hostpoint Control Panel auf deine API-Challenge-Zone.": "Recommended for Hostpoint domains: a one-time CNAME in the Hostpoint control panel pointing to your API challenge zone.",
-	"cyon (CH – my.cyon.ch via CNAME-Delegation)":                                                                                       "cyon (CH – my.cyon.ch via CNAME delegation)",
-	"Sichere Anbindung von cyon-Kundendomains ohne Herausgabe des my.cyon.ch Hauptlogins.":                                              "Connects cyon customer domains without handing out the my.cyon.ch main login.",
-	"Metanet (CH – via CNAME-Delegation)":                                                                                               "Metanet (CH – via CNAME delegation)",
-	"Einmalige CNAME-Hinterlegung in der Metanet DNS-Verwaltung für vollautomatische Wildcard- & Einzelzertifikate.":                    "A one-time CNAME in the Metanet DNS management for fully automatic wildcard & single certificates.",
-	"Hoststar (CH – MyPanel via CNAME-Delegation)":                                                                                      "Hoststar (CH – MyPanel via CNAME delegation)",
-	"Einmaliger CNAME im Hoststar MyPanel -> Domain -> DNS-Einstellungen.":                                                              "A one-time CNAME in Hoststar MyPanel -> Domain -> DNS settings.",
-	"Swisscom / SWITCH (CH – via CNAME-Delegation)":                                                                                     "Swisscom / SWITCH (CH – via CNAME delegation)",
-	"Für Swisscom HomepageTool / Enterprise DNS verwaltete Zonen ohne direkte ACME-API.":                                                "For zones managed in Swisscom HomepageTool / Enterprise DNS without a direct ACME API.",
-	"RFC 2136 Dynamic DNS (BIND9 / Windows DNS mit TSIG)":                                                                               "RFC 2136 dynamic DNS (BIND9 / Windows DNS with TSIG)",
-	"Standardisiertes DNS-UPDATE-Protokoll (Port 53 + HMAC-SHA256 TSIG) für eigene Nameserver.":                                         "Standard DNS UPDATE protocol (port 53 + HMAC-SHA256 TSIG) for your own name servers.",
-	"Autoritativer Nameserver (IP:Port)":                                                                                                "Authoritative name server (IP:port)",
-	"Windows DNS über den AutoCert-Agent":                                                                                               "Windows DNS via the AutoCert agent",
-	"Ein Windows-Agent im internen Netz setzt den TXT-Eintrag mit dem PowerShell-Modul DnsServer – ohne offenen Port 53 und ohne TSIG.": "A Windows agent in the internal network sets the TXT record with the DnsServer PowerShell module – no open port 53 and no TSIG.",
-	"Den Agent auf einem DNS-Server oder einem Server mit den RSAT-DNS-Tools installieren (Verteilung › Agenten).":                      "Install the agent on a DNS server or a server with the RSAT DNS tools (Deployment › Agents).",
-	"Das Dienstkonto des Agents braucht Schreibrechte auf die Zone (Gruppe DnsAdmins oder delegierte Rechte nur für _acme-challenge).":  "The agent service account needs write access to the zone (DnsAdmins group or rights delegated for _acme-challenge only).",
+	"cyon (CH – my.cyon.ch via CNAME-Delegation)":                                                                    "cyon (CH – my.cyon.ch via CNAME delegation)",
+	"Sichere Anbindung von cyon-Kundendomains ohne Herausgabe des my.cyon.ch Hauptlogins.":                           "Connects cyon customer domains without handing out the my.cyon.ch main login.",
+	"Metanet (CH – via CNAME-Delegation)":                                                                            "Metanet (CH – via CNAME delegation)",
+	"Einmalige CNAME-Hinterlegung in der Metanet DNS-Verwaltung für vollautomatische Wildcard- & Einzelzertifikate.": "A one-time CNAME in the Metanet DNS management for fully automatic wildcard & single certificates.",
+	"Hoststar (CH – MyPanel via CNAME-Delegation)":                                                                   "Hoststar (CH – MyPanel via CNAME delegation)",
+	"Einmaliger CNAME im Hoststar MyPanel -> Domain -> DNS-Einstellungen.":                                           "A one-time CNAME in Hoststar MyPanel -> Domain -> DNS settings.",
+	"Swisscom / SWITCH (CH – via CNAME-Delegation)":                                                                  "Swisscom / SWITCH (CH – via CNAME delegation)",
+	"Für Swisscom HomepageTool / Enterprise DNS verwaltete Zonen ohne direkte ACME-API.":                             "For zones managed in Swisscom HomepageTool / Enterprise DNS without a direct ACME API.",
+	"RFC 2136 Dynamic DNS (BIND9 / Knot / PowerDNS mit TSIG)":                                                        "RFC 2136 dynamic DNS (BIND9 / Knot / PowerDNS with TSIG)",
+	"Standardisiertes DNS-UPDATE-Protokoll (Port 53 + HMAC-SHA256 TSIG) für eigene Nameserver (Windows DNS unterstützt nur GSS-TSIG → dafür Agent nutzen).": "Standard DNS UPDATE protocol (port 53 + HMAC-SHA256 TSIG) for your own name servers (Windows DNS only supports GSS-TSIG → use the agent instead).",
+	"TSIG Secret (Base64 oder Hex)":     "TSIG secret (Base64 or hex)",
+	"Base64 aus tsig-keygen oder Hex …": "Base64 from tsig-keygen or hex …",
+	"Akzeptiert direkt das Base64-Secret aus BIND tsig-keygen oder dessen Hex-Darstellung.": "Accepts the Base64 secret from BIND tsig-keygen directly or its hex representation.",
+	"Autoritativer Nameserver (IP:Port)":                                                    "Authoritative name server (IP:port)",
+	"Windows DNS über den AutoCert-Agent":                                                   "Windows DNS via the AutoCert agent",
+	"Ein Windows-Agent im internen Netz setzt den TXT-Eintrag mit dem PowerShell-Modul DnsServer – ohne offenen Port 53 und ohne TSIG.":                                         "A Windows agent in the internal network sets the TXT record with the DnsServer PowerShell module – no open port 53 and no TSIG.",
+	"Den Agent auf einem DNS-Server oder einem Server mit den RSAT-DNS-Tools installieren (Verteilung › Agenten).":                                                              "Install the agent on a DNS server or a server with the RSAT DNS tools (Deployment › Agents).",
+	"Minimal-Rechte empfohlen: Auf der Zone bzw. nur auf _acme-challenge delegierte Schreibrechte für das Agent-Konto (DnsAdmins nur falls nötig, da weitreichende AD-Rechte).": "Least privilege recommended: delegate write rights on the zone or only on _acme-challenge to the agent account (DnsAdmins only if needed due to broad AD privileges).",
 	"Agent-ID":                                      "Agent ID",
 	"ID aus Verteilung › Agenten":                   "ID from Deployment › Agents",
 	"DNS-Server (leer = lokal)":                     "DNS server (empty = local)",
@@ -95,7 +105,7 @@ var catalogEN = map[string]string{
 	"Im Swisscom Kundencenter / Enterprise DNS Portal den DNS-Eintrag für die Domain bearbeiten.":                                                                                              "Edit the DNS record of the domain in the Swisscom customer center / Enterprise DNS portal.",
 	"CNAME anlegen: _acme-challenge -> berechneter Delegations-FQDN deiner Challenge-Zone.":                                                                                                    "Create the CNAME: _acme-challenge -> the computed delegation FQDN of your challenge zone.",
 	"Auf dem Nameserver einen TSIG-Schlüssel anlegen (BIND: tsig-keygen -a hmac-sha256 autocert-tsig) und ihm nur 'update-policy' für _acme-challenge-Einträge der Zone erlauben.":             "Create a TSIG key on the name server (BIND: tsig-keygen -a hmac-sha256 autocert-tsig) and allow it only an 'update-policy' for _acme-challenge records of the zone.",
-	"Das Geheimnis wird hier als Hex erwartet: base64 -d | xxd -p wandelt den BIND-Wert um.":                                                                                                   "The secret is expected as hex here: base64 -d | xxd -p converts the BIND value.",
+	"Das Geheimnis kann direkt als Base64 aus BIND (secret \"...\") oder als Hex-String (base64 -d | xxd -p -c 256) eingefügt werden.":                                                         "The secret can be pasted directly as Base64 from BIND (secret \"...\") or as a hex string (base64 -d | xxd -p -c 256).",
 	"Der Webhook erhält per POST JSON mit fqdn und value und muss den TXT-Eintrag setzen bzw. wieder löschen.":                                                                                 "The webhook receives a POST with JSON fqdn and value and has to set or remove the TXT record.",
 	"Mit HMAC-Secret signiert AutoCert jede Anfrage im Header X-AutoCert-Signature (sha256=<HMAC-SHA256 des Bodys als Hex>).":                                                                  "With an HMAC secret, AutoCert signs every request in the X-AutoCert-Signature header (sha256=<HMAC-SHA256 of the body as hex>).",
 }
@@ -164,7 +174,7 @@ func localizeProviderTemplates(ts []acmeclient.ProviderTemplate, lang string) []
 		ts[i].PanelSteps = steps
 		fields := make([]acmeclient.ProviderField, len(ts[i].Fields))
 		for j, f := range ts[i].Fields {
-			f.Label, f.Placeholder = tr(f.Label), tr(f.Placeholder)
+			f.Label, f.Placeholder, f.Hint = tr(f.Label), tr(f.Placeholder), tr(f.Hint)
 			fields[j] = f
 		}
 		ts[i].Fields = fields

@@ -9,9 +9,6 @@ import { useApp } from "../../../app/AppContext";
 import { CopyButton } from "../../../components/CopyButton";
 import { triggerTextDownload } from "../../../lib/download";
 
-const DOCKER_CMD =
-  "chmod +x autocert-agent-linux-amd64 && chmod 600 docker-compose.yml && docker compose up -d";
-
 export function AgentsTab() {
   const { t } = useI18n();
   const confirm = useConfirm();
@@ -380,10 +377,18 @@ export function AgentsTab() {
               <Download className="w-3.5 h-3.5" /> Windows Agent (.exe)
             </button>
             <button
+              type="button"
               onClick={() => downloadBinary("autocert-agent-linux-amd64")}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" /> Linux Agent (amd64)
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux Agent (amd64)
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadBinary("autocert-agent-linux-arm64")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux Agent (arm64)
             </button>
           </div>
         </div>
@@ -415,6 +420,7 @@ export function AgentsTab() {
                 >
                   <option value="windows/amd64">Windows Server (amd64)</option>
                   <option value="linux/amd64">Linux (amd64)</option>
+                  <option value="linux/arm64">Linux (arm64)</option>
                 </select>
               </div>
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -477,15 +483,20 @@ export function AgentsTab() {
               (() => {
                 const isWin =
                   onboardingResult.agent.os_arch.startsWith("windows");
+                const isArm =
+                  onboardingResult.agent.os_arch === "linux/arm64";
                 const exe = isWin
                   ? "autocert-agent-windows-amd64.exe"
-                  : "autocert-agent-linux-amd64";
+                  : isArm
+                    ? "autocert-agent-linux-arm64"
+                    : "autocert-agent-linux-amd64";
                 const script = isWin ? "install-agent.ps1" : "install-agent.sh";
                 const cmd = isWin
                   ? onboardingResult.windows_command
                   : onboardingResult.linux_command;
                 const btn =
                   "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer";
+                const dockerCmd = `chmod +x ${exe} && chmod 600 docker-compose.yml && docker compose up -d`;
                 return (
                   <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/30 space-y-3 text-xs">
                     <p className="font-bold text-sm text-emerald-700 dark:text-emerald-300">
@@ -590,9 +601,9 @@ export function AgentsTab() {
                           </div>
                           <div className="flex items-center gap-2 min-w-0">
                             <code className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 text-sky-300 font-mono [overflow-wrap:anywhere]">
-                              {DOCKER_CMD}
+                              {dockerCmd}
                             </code>
-                            <CopyButton text={DOCKER_CMD} />
+                            <CopyButton text={dockerCmd} />
                           </div>
                           <p className="text-slate-600 dark:text-slate-400">
                             {t("targets.dockerLimits")}

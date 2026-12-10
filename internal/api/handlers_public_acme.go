@@ -13,6 +13,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/dnscheck"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -222,7 +223,11 @@ func (p *Platform) handleCheckCNAMEDelegation(w http.ResponseWriter, r *http.Req
 		p.fail(w, r, http.StatusBadRequest, "msg.api.domain_invalid")
 		return
 	}
-	diag := acmeclient.CheckCNAMEDelegation(r.Context(), req.Domain, req.ChallengeAliasDomain, i18n.FromRequest(r))
+	srv := ""
+	if s, err := dnscheck.Server(p.Repo.GetSystemSettings(p.defaultSystemSettings()).DNSServerFor(req.Domain)); err == nil {
+		srv = s
+	}
+	diag := acmeclient.CheckCNAMEDelegationVia(r.Context(), srv, req.Domain, req.ChallengeAliasDomain, i18n.FromRequest(r))
 	writeJSON(w, http.StatusOK, diag)
 }
 

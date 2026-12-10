@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -49,6 +52,14 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 		if err := json.Unmarshal(credentialsJSON, &r); err != nil || r.Nameserver == "" || r.Zone == "" {
 			return nil, errors.New("rfc2136 requires nameserver, zone, tsig_key_name and tsig_secret_hex")
 		}
+		if _, _, err := net.SplitHostPort(r.Nameserver); err != nil {
+			r.Nameserver = net.JoinHostPort(strings.Trim(r.Nameserver, "[]"), "53")
+		}
+		if strings.TrimSpace(r.TSIGSecretHex) != "" {
+			if _, err := decodeTSIGSecret(r.TSIGSecretHex); err != nil {
+				return nil, fmt.Errorf("rfc2136 TSIG secret invalid: %w", err)
+			}
+		}
 		return &r, nil
 	case "agent_windows_dns":
 		var a agentDNSSolver
@@ -58,7 +69,7 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 		return &a, nil
 	case "webhook":
 		var w webhookDNSSolver
-		if err := json.Unmarshal(credentialsJSON, &w); err != nil || w.PresentURL == "" {
+		if err := json.Unmarshal(credentialsJSON, &w); err != nil || w.PresentURL == "" || w.CleanupURL == "" {
 			return nil, errors.New("webhook requires present_url and cleanup_url")
 		}
 		return &w, nil
@@ -87,50 +98,165 @@ func (r *rfc2136Solver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) e
 }
 
 func (r *rfc2136Solver) sendDNSUpdate(ctx context.Context, fqdn, txtValue string, remove bool) error {
-	pkt := buildRFC2136Packet(r.Zone, fqdn, txtValue, remove, r.TSIGKeyName, r.TSIGSecretHex)
-	dialer := netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true})
-	conn, err := dialer.DialContext(ctx, "udp", r.Nameserver)
+	target := strings.TrimSpace(r.Nameserver)
+	if _, _, err := net.SplitHostPort(target); err != nil {
+		target = net.JoinHostPort(strings.Trim(target, "[]"), "53")
+	}
+	pkt, reqMAC, err := buildRFC2136Packet(r.Zone, fqdn, txtValue, remove, r.TSIGKeyName, r.TSIGSecretHex)
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
-	if _, err := conn.Write(pkt); err != nil {
-		return err
+	dialer := netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true})
+	var resp []byte
+	if len(pkt) <= 512 {
+		resp, err = sendUDPUpdate(ctx, dialer, target, pkt)
+		if err != nil {
+			return err
+		}
+		// TC bit (0x0200) -> retry over TCP per RFC 1035 / RFC 2136.
+		if len(resp) >= 4 && binary.BigEndian.Uint16(resp[2:4])&0x0200 != 0 {
+			resp, err = sendTCPUpdate(ctx, dialer, target, pkt)
+			if err != nil {
+				return err
+			}
+		}
+	} else {
+		resp, err = sendTCPUpdate(ctx, dialer, target, pkt)
+		if err != nil {
+			return err
+		}
 	}
-	resp := make([]byte, 512)
-	n, err := conn.Read(resp)
-	if err != nil || n < 12 {
-		return fmt.Errorf("rfc2136 response invalid: %w", err)
+	if len(resp) < 12 {
+		return errors.New("rfc2136 response too short")
+	}
+	if resp[0] != pkt[0] || resp[1] != pkt[1] {
+		return errors.New("rfc2136 response ID mismatch")
+	}
+	if resp[2]&0x80 == 0 {
+		return errors.New("rfc2136 response missing QR=1 bit")
+	}
+	if reqMAC != nil {
+		if err := verifyTSIGResponse(resp, reqMAC, r.TSIGKeyName, r.TSIGSecretHex, pkt[0:2], time.Now()); err != nil {
+			return fmt.Errorf("rfc2136 TSIG verification failed: %w", err)
+		}
 	}
 	rcode := resp[3] & 0x0f
 	if rcode != 0 {
-		return fmt.Errorf("rfc2136 DNS server lehnte UPDATE ab (RCODE=%d)", rcode)
+		return fmt.Errorf("rfc2136 DNS server rejected UPDATE (RCODE=%d)", rcode)
 	}
 	return nil
 }
 
-func buildRFC2136Packet(zone, fqdn, txt string, remove bool, tsigName, tsigHex string) []byte {
+func sendUDPUpdate(ctx context.Context, dialer *net.Dialer, target string, pkt []byte) ([]byte, error) {
+	conn, err := dialer.DialContext(ctx, "udp", target)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	if _, err := conn.Write(pkt); err != nil {
+		return nil, err
+	}
+	buf := make([]byte, 4096)
+	n, err := conn.Read(buf)
+	if err != nil || n < 12 {
+		return nil, fmt.Errorf("rfc2136 response invalid: %w", err)
+	}
+	return buf[:n], nil
+}
+
+func sendTCPUpdate(ctx context.Context, dialer *net.Dialer, target string, pkt []byte) ([]byte, error) {
+	conn, err := dialer.DialContext(ctx, "tcp", target)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	var framed []byte
+	framed = binary.BigEndian.AppendUint16(framed, uint16(len(pkt)))
+	framed = append(framed, pkt...)
+	if _, err := conn.Write(framed); err != nil {
+		return nil, err
+	}
+	var lenBuf [2]byte
+	if _, err := io.ReadFull(conn, lenBuf[:]); err != nil {
+		return nil, fmt.Errorf("rfc2136 TCP length read failed: %w", err)
+	}
+	resp := make([]byte, binary.BigEndian.Uint16(lenBuf[:]))
+	if _, err := io.ReadFull(conn, resp); err != nil {
+		return nil, fmt.Errorf("rfc2136 TCP body read failed: %w", err)
+	}
+	return resp, nil
+}
+
+func decodeTSIGSecret(raw string) ([]byte, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil, errors.New("empty TSIG secret")
+	}
+	if len(s)%2 == 0 {
+		if b, err := hex.DecodeString(s); err == nil && len(b) > 0 {
+			return b, nil
+		}
+	}
+	if b, err := base64.StdEncoding.DecodeString(s); err == nil && len(b) > 0 {
+		return b, nil
+	}
+	if b, err := base64.RawStdEncoding.DecodeString(s); err == nil && len(b) > 0 {
+		return b, nil
+	}
+	return nil, errors.New("invalid TSIG secret: expected hex or base64")
+}
+
+func encodeTXTRData(txt string) []byte {
+	b := []byte(txt)
+	if len(b) == 0 {
+		return []byte{0}
+	}
+	var out []byte
+	for len(b) > 0 {
+		chunk := len(b)
+		if chunk > 255 {
+			chunk = 255
+		}
+		out = append(out, byte(chunk))
+		out = append(out, b[:chunk]...)
+		b = b[chunk:]
+	}
+	return out
+}
+
+func buildRFC2136Packet(zone, fqdn, txt string, remove bool, tsigName, tsigSecret string) ([]byte, []byte, error) {
+	var idBytes [2]byte
+	if _, err := rand.Read(idBytes[:]); err != nil {
+		return nil, nil, err
+	}
+	txID := binary.BigEndian.Uint16(idBytes[:])
+	zoneWire, err := encodeDNSNameChecked(zone)
+	if err != nil {
+		return nil, nil, fmt.Errorf("rfc2136 zone invalid: %w", err)
+	}
+	fqdnWire, err := encodeDNSNameChecked(fqdn)
+	if err != nil {
+		return nil, nil, fmt.Errorf("rfc2136 fqdn invalid: %w", err)
+	}
+
 	var buf bytes.Buffer
-	// Header: ID=0x4143, Flags=0x2800 (Opcode=5 UPDATE), ZOCOUNT=1, PRCOUNT=0, UPCOUNT=1, ADCOUNT=0
-	_ = binary.Write(&buf, binary.BigEndian, uint16(0x4143))
+	// Header: random ID, Flags=0x2800 (Opcode=5 UPDATE), ZOCOUNT=1, PRCOUNT=0, UPCOUNT=1, ADCOUNT=0
+	_ = binary.Write(&buf, binary.BigEndian, txID)
 	_ = binary.Write(&buf, binary.BigEndian, uint16(0x2800))
 	_ = binary.Write(&buf, binary.BigEndian, uint16(1))
 	_ = binary.Write(&buf, binary.BigEndian, uint16(0))
 	_ = binary.Write(&buf, binary.BigEndian, uint16(1))
-	adCount := uint16(0)
-	if tsigName != "" && tsigHex != "" {
-		adCount = 1
-	}
-	_ = binary.Write(&buf, binary.BigEndian, adCount)
+	_ = binary.Write(&buf, binary.BigEndian, uint16(0))
 
 	// Zone Section: QNAME=zone, ZTYPE=SOA(6), ZCLASS=IN(1)
-	buf.Write(encodeDNSName(zone))
+	buf.Write(zoneWire)
 	_ = binary.Write(&buf, binary.BigEndian, uint16(6))
 	_ = binary.Write(&buf, binary.BigEndian, uint16(1))
 
 	// Update Section: NAME=fqdn, TYPE=TXT(16)
-	buf.Write(encodeDNSName(fqdn))
+	buf.Write(fqdnWire)
 	_ = binary.Write(&buf, binary.BigEndian, uint16(16))
 	if remove {
 		_ = binary.Write(&buf, binary.BigEndian, uint16(254)) // CLASS NONE
@@ -139,22 +265,28 @@ func buildRFC2136Packet(zone, fqdn, txt string, remove bool, tsigName, tsigHex s
 		_ = binary.Write(&buf, binary.BigEndian, uint16(1)) // CLASS IN
 		_ = binary.Write(&buf, binary.BigEndian, uint32(60))
 	}
-	rdata := append([]byte{byte(len(txt))}, []byte(txt)...)
+	rdata := encodeTXTRData(txt)
 	_ = binary.Write(&buf, binary.BigEndian, uint16(len(rdata)))
 	buf.Write(rdata)
 
-	if adCount == 1 {
-		return appendTSIG(buf.Bytes(), tsigName, tsigHex, time.Now())
+	if strings.TrimSpace(tsigName) != "" && strings.TrimSpace(tsigSecret) != "" {
+		return appendTSIG(buf.Bytes(), tsigName, tsigSecret, time.Now())
 	}
-	return buf.Bytes()
+	return buf.Bytes(), nil, nil
 }
 
 // appendTSIG signs the message per RFC 8945 (hmac-sha256): MAC over the message without TSIG (ARCOUNT 0)
 // plus the TSIG variables, then the TSIG RR is appended and ARCOUNT set to 1.
-func appendTSIG(msg []byte, keyName, secretHex string, now time.Time) []byte {
-	secret, _ := hex.DecodeString(secretHex)
-	name := encodeDNSName(strings.ToLower(keyName))
-	alg := encodeDNSName("hmac-sha256")
+func appendTSIG(msg []byte, keyName, secretRaw string, now time.Time) ([]byte, []byte, error) {
+	secret, err := decodeTSIGSecret(secretRaw)
+	if err != nil {
+		return nil, nil, err
+	}
+	name, err := encodeDNSNameChecked(strings.ToLower(keyName))
+	if err != nil {
+		return nil, nil, err
+	}
+	alg, _ := encodeDNSNameChecked("hmac-sha256")
 	signed := uint64(now.Unix())
 	timeFudge := []byte{byte(signed >> 40), byte(signed >> 32), byte(signed >> 24), byte(signed >> 16), byte(signed >> 8), byte(signed), 0x01, 0x2c} // Fudge 300 s
 
@@ -186,19 +318,148 @@ func appendTSIG(msg []byte, keyName, secretHex string, now time.Time) []byte {
 	out.Write(rdata.Bytes())
 	b := out.Bytes()
 	b[10], b[11] = 0, 1
-	return b
+	return b, sum, nil
 }
 
-func encodeDNSName(name string) []byte {
+func skipWireName(msg []byte, off int) (int, error) {
+	for {
+		if off >= len(msg) {
+			return 0, errors.New("truncated DNS name")
+		}
+		l := int(msg[off])
+		if l == 0 {
+			return off + 1, nil
+		}
+		if l&0xc0 == 0xc0 {
+			if off+1 >= len(msg) {
+				return 0, errors.New("truncated DNS pointer")
+			}
+			return off + 2, nil
+		}
+		if l&0xc0 != 0 {
+			return 0, errors.New("invalid DNS label flag")
+		}
+		off += 1 + l
+		if off > len(msg) {
+			return 0, errors.New("truncated DNS label")
+		}
+	}
+}
+
+// verifyTSIGResponse checks the RFC 8945 §5.3 TSIG MAC appended as the final Additional RR of a server response.
+func verifyTSIGResponse(resp, reqMAC []byte, keyName, secretRaw string, origID []byte, now time.Time) error {
+	secret, err := decodeTSIGSecret(secretRaw)
+	if err != nil {
+		return err
+	}
+	qd := int(binary.BigEndian.Uint16(resp[4:6]))
+	an := int(binary.BigEndian.Uint16(resp[6:8]))
+	ns := int(binary.BigEndian.Uint16(resp[8:10]))
+	ar := int(binary.BigEndian.Uint16(resp[10:12]))
+	if ar < 1 {
+		return errors.New("response missing TSIG record")
+	}
+	off := 12
+	for range qd {
+		if off, err = skipWireName(resp, off); err != nil || off+4 > len(resp) {
+			return errors.New("malformed question section")
+		}
+		off += 4
+	}
+	skipRRs := an + ns + ar - 1
+	for range skipRRs {
+		if off, err = skipWireName(resp, off); err != nil || off+10 > len(resp) {
+			return errors.New("malformed RR section")
+		}
+		rdlen := int(binary.BigEndian.Uint16(resp[off+8 : off+10]))
+		off += 10 + rdlen
+		if off > len(resp) {
+			return errors.New("truncated RR")
+		}
+	}
+	tsigStart := off
+	if off, err = skipWireName(resp, off); err != nil || off+10 > len(resp) {
+		return errors.New("malformed TSIG owner")
+	}
+	typ := binary.BigEndian.Uint16(resp[off : off+2])
+	cls := binary.BigEndian.Uint16(resp[off+2 : off+4])
+	rdlen := int(binary.BigEndian.Uint16(resp[off+8 : off+10]))
+	rdataStart := off + 10
+	if typ != 250 || cls != 255 || rdataStart+rdlen > len(resp) {
+		return errors.New("final RR is not a valid TSIG")
+	}
+	rdata := resp[rdataStart : rdataStart+rdlen]
+	algEnd, err := skipWireName(rdata, 0)
+	if err != nil || algEnd+8+2 > len(rdata) {
+		return errors.New("malformed TSIG RDATA")
+	}
+	timeSigned := uint64(rdata[algEnd])<<40 | uint64(rdata[algEnd+1])<<32 | uint64(rdata[algEnd+2])<<24 |
+		uint64(rdata[algEnd+3])<<16 | uint64(rdata[algEnd+4])<<8 | uint64(rdata[algEnd+5])
+	fudge := int64(binary.BigEndian.Uint16(rdata[algEnd+6 : algEnd+8]))
+	diff := now.Unix() - int64(timeSigned)
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff > fudge {
+		return errors.New("TSIG timestamp outside fudge window")
+	}
+	macSize := int(binary.BigEndian.Uint16(rdata[algEnd+8 : algEnd+10]))
+	macStart := algEnd + 10
+	if macStart+macSize+6 > len(rdata) {
+		return errors.New("malformed TSIG MAC field")
+	}
+	gotMAC := rdata[macStart : macStart+macSize]
+	tsigErr := binary.BigEndian.Uint16(rdata[macStart+macSize+2 : macStart+macSize+4])
+	if tsigErr != 0 {
+		return fmt.Errorf("server returned TSIG error %d", tsigErr)
+	}
+	otherLen := int(binary.BigEndian.Uint16(rdata[macStart+macSize+4 : macStart+macSize+6]))
+	if macStart+macSize+6+otherLen > len(rdata) {
+		return errors.New("truncated TSIG other data")
+	}
+	otherData := rdata[macStart+macSize+6 : macStart+macSize+6+otherLen]
+
+	canonName, _ := encodeDNSNameChecked(strings.ToLower(keyName))
+	canonAlg, _ := encodeDNSNameChecked("hmac-sha256")
+	unsigned := append([]byte{}, resp[:tsigStart]...)
+	copy(unsigned[0:2], origID)
+	binary.BigEndian.PutUint16(unsigned[10:12], uint16(ar-1))
+
+	m := hmac.New(sha256.New, secret)
+	var rl [2]byte
+	binary.BigEndian.PutUint16(rl[:], uint16(len(reqMAC)))
+	m.Write(rl[:])
+	m.Write(reqMAC)
+	m.Write(unsigned)
+	m.Write(canonName)
+	m.Write([]byte{0x00, 0xff, 0, 0, 0, 0})
+	m.Write(canonAlg)
+	m.Write(rdata[algEnd : algEnd+8])
+	m.Write(rdata[macStart+macSize+2 : macStart+macSize+6])
+	m.Write(otherData)
+	if !hmac.Equal(gotMAC, m.Sum(nil)) {
+		return errors.New("TSIG MAC mismatch")
+	}
+	return nil
+}
+
+func encodeDNSNameChecked(name string) ([]byte, error) {
+	trimmed := strings.Trim(strings.TrimSpace(name), ".")
+	if len(trimmed) > 253 {
+		return nil, errors.New("DNS name exceeds 253 bytes")
+	}
 	var out []byte
-	for _, label := range strings.Split(strings.Trim(name, "."), ".") {
+	for _, label := range strings.Split(trimmed, ".") {
 		if label == "" {
 			continue
+		}
+		if len(label) > 63 {
+			return nil, errors.New("DNS label exceeds 63 bytes")
 		}
 		out = append(out, byte(len(label)))
 		out = append(out, []byte(label)...)
 	}
-	return append(out, 0x00)
+	return append(out, 0x00), nil
 }
 
 // --- Generic signed webhook DNS solver ---
@@ -261,8 +522,13 @@ type CNAMEDiagnostic struct {
 	Message            string   `json:"message"`
 }
 
-// CheckCNAMEDelegation checks the CNAME delegation; Message is in the language lang.
+// CheckCNAMEDelegation checks the CNAME delegation using the system resolver; Message is in the language lang.
 func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain string, lang i18n.Lang) CNAMEDiagnostic {
+	return CheckCNAMEDelegationVia(ctx, "", domain, challengeAliasDomain, lang)
+}
+
+// CheckCNAMEDelegationVia checks the CNAME delegation via a configured DNS resolver (host:port); Message is in lang.
+func CheckCNAMEDelegationVia(ctx context.Context, dnsServer, domain, challengeAliasDomain string, lang i18n.Lang) CNAMEDiagnostic {
 	cleanDom := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), "*.")
 	cleanDom = strings.TrimSuffix(cleanDom, ".")
 	acmeFQDN := "_acme-challenge." + cleanDom
@@ -271,9 +537,19 @@ func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain stri
 		expected = ResolveChallengeRecordName(cleanDom, challengeAliasDomain)
 	}
 
-	cname, cnameErr := net.DefaultResolver.LookupCNAME(ctx, acmeFQDN)
+	resolver := net.DefaultResolver
+	if srv := strings.TrimSpace(dnsServer); srv != "" {
+		resolver = &net.Resolver{
+			PreferGo: true,
+			Dial: func(dCtx context.Context, network, _ string) (net.Conn, error) {
+				return netguard.Dialer(5*time.Second, netguard.Options{BlockLoopback: false}).DialContext(dCtx, network, srv)
+			},
+		}
+	}
+
+	cname, cnameErr := resolver.LookupCNAME(ctx, acmeFQDN)
 	cname = strings.TrimSuffix(strings.ToLower(cname), ".")
-	txts, _ := net.DefaultResolver.LookupTXT(ctx, acmeFQDN)
+	txts, _ := resolver.LookupTXT(ctx, acmeFQDN)
 	if txts == nil {
 		txts = []string{}
 	}

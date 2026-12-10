@@ -190,19 +190,21 @@ type CRLPublisher struct {
 }
 
 type Agent struct {
-	ID                  string    `json:"id"`
-	TenantID            string    `json:"tenant_id"`
-	Name                string    `json:"name"`
-	Hostname            string    `json:"hostname"`
-	OSArch              string    `json:"os_arch"`
-	Version             string    `json:"version"`
-	Capabilities        []string  `json:"capabilities"`
-	IsSiteRelay         bool      `json:"is_site_relay"`
-	MTLSCertThumbprint  string    `json:"mtls_cert_thumbprint,omitempty"`
-	EnrollmentTokenHash string    `json:"enrollment_token_hash,omitempty"`
-	Status              string    `json:"status"` // pending, online, offline
-	LastSeenAt          time.Time `json:"last_seen_at"`
-	CreatedAt           time.Time `json:"created_at"`
+	ID                     string    `json:"id"`
+	TenantID               string    `json:"tenant_id"`
+	Name                   string    `json:"name"`
+	Hostname               string    `json:"hostname"`
+	OSArch                 string    `json:"os_arch"`
+	Version                string    `json:"version"`
+	Capabilities           []string  `json:"capabilities"`
+	IsSiteRelay            bool      `json:"is_site_relay"`
+	IssuingCAID            string    `json:"issuing_ca_id,omitempty"`
+	MTLSCertThumbprint     string    `json:"mtls_cert_thumbprint,omitempty"`
+	NextMTLSCertThumbprint string    `json:"next_mtls_cert_thumbprint,omitempty"`
+	EnrollmentTokenHash    string    `json:"enrollment_token_hash,omitempty"`
+	Status                 string    `json:"status"` // pending, online, offline
+	LastSeenAt             time.Time `json:"last_seen_at"`
+	CreatedAt              time.Time `json:"created_at"`
 }
 
 type Target struct {
@@ -225,11 +227,13 @@ type AgentJob struct {
 	ID            string          `json:"id"`
 	TenantID      string          `json:"tenant_id"`
 	AgentID       string          `json:"agent_id"`
+	TargetID      string          `json:"target_id,omitempty"`
 	JobType       string          `json:"job_type"` // deploy_cert, publish_crl, tls_probe, agent_update
 	ConnectorType string          `json:"connector_type,omitempty"`
 	PayloadJSON   json.RawMessage `json:"payload_json,omitempty"`
 	// PayloadSealed keeps the payload (including private key & credentials) tenant-encrypted at rest.
 	PayloadSealed *crypto.SealedBlob `json:"payload_sealed,omitempty"`
+	Attempts      int                `json:"attempts,omitempty"`
 	LeasedAt      *time.Time         `json:"leased_at,omitempty"`
 	State         string             `json:"state"` // queued, leased, completed, failed, expired
 	ResultMessage string             `json:"result_message,omitempty"`

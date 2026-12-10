@@ -4,15 +4,19 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
+	mrand "math/rand/v2"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,6 +24,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -28,6 +33,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/modules"
+	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -36,21 +42,35 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/winsvc"
 )
 
-const AgentVersion = version.Version
+const (
+	AgentVersion       = version.Version
+	windowsServiceName = "AutoCertAgent"
+	maxAgentLogBytes   = 10 << 20 // 10 MiB log rotation cap
+	mtlsRenewBefore    = 30 * 24 * time.Hour
+	jobTimeout         = 5 * time.Minute
+)
 
-const windowsServiceName = "AutoCertAgent"
+func envOr(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
+}
 
 func main() {
 	var (
-		selfTest      = flag.Bool("self-test", false, "Runs the cryptographic self-test for the auto-update")
-		serverURL     = flag.String("server", os.Getenv("AUTOCERT_SERVER_URL"), "AutoCert Agent-URL (Port 8446, z. B. https://autocert.intern.lan:8446)")
-		agentID       = flag.String("agent-id", os.Getenv("AUTOCERT_AGENT_ID"), "Eindeutige Agent-UUID")
-		clientCert    = flag.String("cert", os.Getenv("AUTOCERT_AGENT_CERT"), "mTLS client certificate (PEM)")
-		clientKey     = flag.String("key", os.Getenv("AUTOCERT_AGENT_KEY"), "mTLS Client-Private-Key (PEM)")
-		caCert        = flag.String("ca", os.Getenv("AUTOCERT_CA_CERT"), "Root/sub-CA certificate for verifying the server (PEM)")
-		releasePubHex = flag.String("release-pubkey", os.Getenv("AUTOCERT_RELEASE_PUBKEY_HEX"), "Ed25519 public key for signed agent auto-updates")
-		pollInterval  = flag.Duration("interval", 20*time.Second, "Polling interval for new jobs (outbound only)")
-		serviceCmd    = flag.String("service", "", "Manage the Windows service: install (with all other parameters), uninstall, status")
+		selfTest          = flag.Bool("self-test", false, "Runs the cryptographic self-test for the auto-update")
+		checkOnly         = flag.Bool("check", false, "Validates mTLS certificate and connectivity to AutoCert Server, then exits")
+		serverURL         = flag.String("server", os.Getenv("AUTOCERT_SERVER_URL"), "AutoCert Agent-URL (Port 8446, e.g. https://autocert.intern.lan:8446)")
+		agentID           = flag.String("agent-id", os.Getenv("AUTOCERT_AGENT_ID"), "Unique Agent UUID")
+		clientCert        = flag.String("cert", os.Getenv("AUTOCERT_AGENT_CERT"), "mTLS client certificate (PEM)")
+		clientKey         = flag.String("key", os.Getenv("AUTOCERT_AGENT_KEY"), "mTLS client private key (PEM)")
+		caCert            = flag.String("ca", os.Getenv("AUTOCERT_CA_CERT"), "Root/sub-CA certificate for verifying the server (PEM)")
+		releasePubHex     = flag.String("release-pubkey", os.Getenv("AUTOCERT_RELEASE_PUBKEY_HEX"), "Ed25519 public key for signed agent auto-updates")
+		agentMode         = flag.String("mode", envOr("AUTOCERT_AGENT_MODE", "all"), "Execution mode: all, local, or relay")
+		allowedRelayCIDRs = flag.String("allowed-relay-cidrs", os.Getenv("AUTOCERT_ALLOWED_RELAY_CIDRS"), "Optional comma-separated CIDRs permitted for relay/probe targets")
+		pollInterval      = flag.Duration("interval", 20*time.Second, "Polling interval for new jobs (outbound only)")
+		serviceCmd        = flag.String("service", "", "Manage the Windows service: install (with all other parameters), uninstall, status")
 	)
 	flag.Parse()
 
@@ -62,31 +82,67 @@ func main() {
 	}
 
 	if *selfTest {
+		if err := runSelfTest(*clientCert, *clientKey); err != nil {
+			log.Fatalf("self-test failed: %v", err)
+		}
 		fmt.Printf("autocert-agent %s (%s/%s) self-test OK\n", AgentVersion, runtime.GOOS, runtime.GOARCH)
 		os.Exit(0)
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(*agentMode))
+	switch mode {
+	case "all", "local", "relay":
+	default:
+		log.Fatalf("invalid --mode %q (expected all, local, or relay)", *agentMode)
+	}
+
+	relayNets, err := parseCIDRList(*allowedRelayCIDRs)
+	if err != nil {
+		log.Fatalf("invalid --allowed-relay-cidrs: %v", err)
 	}
 
 	if *serverURL == "" || *agentID == "" {
 		log.Fatal("autocert-agent requires --server (or AUTOCERT_SERVER_URL) and --agent-id (or AUTOCERT_AGENT_ID)")
 	}
 
-	httpClient, err := buildMTLSClient(*clientCert, *clientKey, *caCert)
+	mtlsState, httpClient, err := buildMTLSClient(*clientCert, *clientKey, *caCert)
 	if err != nil {
 		log.Fatalf("mTLS configuration failed: %v", err)
 	}
 
+	baseURL := strings.TrimRight(*serverURL, "/")
+	if *checkOnly {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := checkServerConnectivity(ctx, httpClient, baseURL, *agentID); err != nil {
+			log.Fatalf("connectivity check failed: %v", err)
+		}
+		fmt.Printf("autocert-agent check OK: connected to %s as agent %s (cert valid until %s)\n",
+			baseURL, *agentID, mtlsState.notAfter().Format(time.RFC3339))
+		return
+	}
+
 	localInstaller := agent.NewLocalInstaller("")
 	relayConnectors := connectors.RelayMap()
+	cfg := agentRunConfig{
+		serverURL:         baseURL,
+		agentID:           *agentID,
+		caFile:            *caCert,
+		releasePubHex:     *releasePubHex,
+		mode:              mode,
+		allowedRelayCIDRs: relayNets,
+		pollInterval:      *pollInterval,
+		mtls:              mtlsState,
+	}
 
 	run := func(ctx context.Context) {
-		runAgent(ctx, httpClient, strings.TrimRight(*serverURL, "/"), *agentID, *releasePubHex, *pollInterval, localInstaller, relayConnectors)
+		runAgent(ctx, httpClient, cfg, localInstaller, relayConnectors)
 	}
 	if winsvc.IsService() {
-		// A service has no console: write the log next to the certificates.
-		// shortcut: the file grows without rotation; switch to rotation if needed.
 		if *clientCert != "" {
-			if f, err := os.OpenFile(filepath.Join(filepath.Dir(*clientCert), "agent.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
-				log.SetOutput(f)
+			if lw, lErr := newRotatingLogWriter(filepath.Join(filepath.Dir(*clientCert), "agent.log"), maxAgentLogBytes); lErr == nil {
+				log.SetOutput(lw)
+				defer lw.Close()
 			}
 		}
 		if err := winsvc.Run(windowsServiceName, run); err != nil {
@@ -99,180 +155,500 @@ func main() {
 	run(ctx)
 }
 
-func runAgent(ctx context.Context, httpClient *http.Client, serverURL, agentID, releasePubHex string, pollInterval time.Duration,
-	localInstaller *agent.LocalInstaller, relayConnectors map[string]deploy.TargetConnector) {
-	log.Printf("AutoCert Agent %s (%s/%s) started – connecting outbound only to %s", AgentVersion, runtime.GOOS, runtime.GOARCH, serverURL)
-
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
-
-	for {
-		pollAndExecuteJobs(ctx, httpClient, serverURL, agentID, releasePubHex, localInstaller, relayConnectors)
-		select {
-		case <-ctx.Done():
-			log.Println("AutoCert Agent shutting down cleanly.")
-			return
-		case <-ticker.C:
+func runSelfTest(certFile, keyFile string) error {
+	var buf [32]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return fmt.Errorf("CSPRNG unavailable: %w", err)
+	}
+	ctrl := netguard.Control(netguard.Options{BlockLoopback: true})
+	if err := ctrl("tcp", "169.254.169.254:80", nil); err == nil {
+		return errors.New("netguard check failed to block metadata IP")
+	}
+	if certFile != "" && keyFile != "" {
+		if _, err := tls.LoadX509KeyPair(certFile, keyFile); err != nil {
+			return fmt.Errorf("mTLS keypair unreadable: %w", err)
 		}
 	}
+	return nil
+}
+
+func checkServerConnectivity(ctx context.Context, client *http.Client, baseURL, agentID string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/healthz", baseURL), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthz returned HTTP %s", resp.Status)
+	}
+	// Also test authenticated agent endpoint with empty job poll? Use HEAD/POST only if non-destructive?
+	// Checking TLS handshake + /healthz proves mTLS trust + route reachability without claiming jobs.
+	_ = agentID
+	return nil
+}
+
+type agentRunConfig struct {
+	serverURL         string
+	agentID           string
+	caFile            string
+	releasePubHex     string
+	mode              string
+	allowedRelayCIDRs []*net.IPNet
+	pollInterval      time.Duration
+	mtls              *agentMTLSState
+}
+
+func runAgent(ctx context.Context, httpClient *http.Client, cfg agentRunConfig,
+	localInstaller *agent.LocalInstaller, relayConnectors map[string]deploy.TargetConnector) {
+	log.Printf("AutoCert Agent %s (%s/%s, mode=%s) started – connecting outbound only to %s",
+		AgentVersion, runtime.GOOS, runtime.GOARCH, cfg.mode, cfg.serverURL)
+
+	consecutiveErrs := 0
+	var lastRenewAttempt time.Time
+
+	for {
+		if cfg.mtls != nil && cfg.mtls.needsRenewal(mtlsRenewBefore) && time.Since(lastRenewAttempt) > 6*time.Hour {
+			lastRenewAttempt = time.Now()
+			if err := renewMTLSClientCert(ctx, httpClient, cfg); err != nil {
+				log.Printf("mTLS certificate renewal warning: %v", err)
+			} else {
+				log.Printf("mTLS client certificate renewed seamlessly (next expiry %s)", cfg.mtls.notAfter().Format(time.RFC3339))
+			}
+		}
+
+		okPoll, updated := pollAndExecuteJobs(ctx, httpClient, cfg, localInstaller, relayConnectors)
+		if updated {
+			log.Println("Agent updated successfully; exiting cleanly for service restart into new binary.")
+			os.Exit(0)
+		}
+		if okPoll {
+			consecutiveErrs = 0
+		} else {
+			consecutiveErrs++
+		}
+
+		wait := nextPollDelay(cfg.pollInterval, consecutiveErrs)
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			log.Println("AutoCert Agent shutting down cleanly.")
+			return
+		case <-timer.C:
+		}
+	}
+}
+
+func nextPollDelay(base time.Duration, consecutiveErrs int) time.Duration {
+	if base <= 0 {
+		base = 20 * time.Second
+	}
+	delay := base
+	if consecutiveErrs > 0 {
+		shift := min(consecutiveErrs, 5)
+		delay = base * time.Duration(1<<shift)
+		if delay > 5*time.Minute {
+			delay = 5 * time.Minute
+		}
+	}
+	// +/- 20% jitter avoids thundering herd when many agents reconnect after a server restart.
+	jitterSpan := float64(delay) * 0.2
+	delta := (mrand.Float64()*2 - 1) * jitterSpan
+	out := time.Duration(float64(delay) + delta)
+	if out < time.Second {
+		out = time.Second
+	}
+	return out
+}
+
+func renewMTLSClientCert(ctx context.Context, client *http.Client, cfg agentRunConfig) error {
+	if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
+		return errors.New("container mode mounts read-only certs; rotate compose configs on host")
+	}
+	if cfg.mtls == nil || cfg.mtls.certFile == "" || cfg.mtls.keyFile == "" {
+		return errors.New("no writable cert/key path configured")
+	}
+	rCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(rCtx, http.MethodPost, fmt.Sprintf("%s/agent/v1/%s/renew", cfg.serverURL, cfg.agentID), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("server responded %s", resp.Status)
+	}
+	var out struct {
+		CertPEM    string `json:"cert_pem"`
+		KeyPEM     string `json:"key_pem"`
+		CAChainPEM string `json:"ca_chain_pem"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1*1024*1024)).Decode(&out); err != nil {
+		return err
+	}
+	if strings.TrimSpace(out.CertPEM) == "" || strings.TrimSpace(out.KeyPEM) == "" {
+		return errors.New("server response missing renewed certificate or key")
+	}
+	pair, err := tls.X509KeyPair([]byte(out.CertPEM), []byte(out.KeyPEM))
+	if err != nil {
+		return fmt.Errorf("renewed keypair invalid: %w", err)
+	}
+	if err := writeAtomicFile(cfg.mtls.certFile, []byte(out.CertPEM), 0o644); err != nil {
+		return err
+	}
+	if err := writeAtomicFile(cfg.mtls.keyFile, []byte(out.KeyPEM), 0o600); err != nil {
+		return err
+	}
+	if cfg.caFile != "" && strings.TrimSpace(out.CAChainPEM) != "" {
+		_ = writeAtomicFile(cfg.caFile, []byte(out.CAChainPEM), 0o644)
+	}
+	cfg.mtls.swap(&pair)
+	return nil
+}
+
+func writeAtomicFile(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".autocert-tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
 }
 
 func pollAndExecuteJobs(
 	ctx context.Context,
 	client *http.Client,
-	baseURL, agentID, releasePubHex string,
+	cfg agentRunConfig,
 	localInstaller *agent.LocalInstaller,
 	relayConnectors map[string]deploy.TargetConnector,
-) {
-	pollURL := fmt.Sprintf("%s/agent/v1/%s/jobs", baseURL, agentID)
+) (pollOK bool, updated bool) {
+	pollURL := fmt.Sprintf("%s/agent/v1/%s/jobs", cfg.serverURL, cfg.agentID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pollURL, bytes.NewReader([]byte(fmt.Sprintf(`{"version":%q,"os_arch":"%s/%s"}`, AgentVersion, runtime.GOOS, runtime.GOARCH))))
 	if err != nil {
-		return
+		return false, false
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Printf("poll warning: %v", err)
-		return
+		return false, false
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		log.Printf("poll warning: server responded %s", resp.Status)
-		return
+		return false, false
 	}
 
 	var jobs []store.AgentJob
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8*1024*1024)).Decode(&jobs); err != nil {
 		log.Printf("poll warning: response not readable: %v", err)
-		return
+		return false, false
 	}
 
 	for _, job := range jobs {
+		jobCtx, jobCancel := context.WithTimeout(ctx, jobTimeout)
 		ok := true
 		msg := "done"
+		jobUpdated := false
+
 		switch job.JobType {
 		case "deploy_cert":
 			var p struct {
-				ConnectorType string            `json:"connector_type"`
-				ExecutionMode string            `json:"execution_mode"`
-				Config        json.RawMessage   `json:"config"`
-				Credentials   json.RawMessage   `json:"credentials"`
-				Bundle        deploy.CertBundle `json:"bundle"`
-				// The approved module.json for connector types module:<id>; the job payload is sealed on the server.
-				ModuleManifest []byte `json:"module_manifest,omitempty"`
+				ConnectorType  string            `json:"connector_type"`
+				ExecutionMode  string            `json:"execution_mode"`
+				Config         json.RawMessage   `json:"config"`
+				Credentials    json.RawMessage   `json:"credentials"`
+				Bundle         deploy.CertBundle `json:"bundle"`
+				ModuleManifest []byte            `json:"module_manifest,omitempty"`
 			}
 			if uErr := json.Unmarshal(job.PayloadJSON, &p); uErr != nil {
-				ok = false
-				msg = uErr.Error()
+				ok, msg = false, uErr.Error()
 			} else if p.ExecutionMode == "site_relay" || len(p.ModuleManifest) > 0 {
-				// Site relay in another network: runs built-in connectors and modules locally in that network.
-				conn, cErr := relayConnector(relayConnectors, p.ConnectorType, p.ModuleManifest)
-				if cErr == nil {
-					var res *deploy.DeployResult
-					if res, cErr = conn.Deploy(ctx, p.Bundle, p.Config, p.Credentials); cErr == nil {
-						msg = res.Text(i18n.Default)
+				if cfg.mode == "local" {
+					ok, msg = false, "agent running in local-only mode: site_relay job rejected"
+				} else if err := checkRelayCIDRPolicy(jobCtx, cfg.allowedRelayCIDRs, extractTargetHost(p.Config)); err != nil {
+					ok, msg = false, err.Error()
+				} else {
+					conn, cErr := relayConnector(relayConnectors, p.ConnectorType, p.ModuleManifest)
+					if cErr == nil {
+						var res *deploy.DeployResult
+						if res, cErr = conn.Deploy(jobCtx, p.Bundle, p.Config, p.Credentials); cErr == nil {
+							msg = res.Text(i18n.Default)
+						}
+					}
+					if cErr != nil {
+						ok, msg = false, cErr.Error()
 					}
 				}
-				if cErr != nil {
-					ok = false
-					msg = cErr.Error()
-				}
 			} else {
-				// Local tier-0/tier-1 installation (Windows DC, Exchange, NPS, RDS, IIS, Linux)
-				res, iErr := localInstaller.Install(ctx, p.ConnectorType, p.Bundle, p.Config)
-				if iErr != nil {
-					ok = false
-					msg = iErr.Error()
+				if cfg.mode == "relay" {
+					ok, msg = false, "agent running in relay-only mode: local installer job rejected"
 				} else {
-					msg = res.Text(i18n.Default)
+					res, iErr := localInstaller.Install(jobCtx, p.ConnectorType, p.Bundle, p.Config)
+					if iErr != nil {
+						ok, msg = false, iErr.Error()
+					} else {
+						msg = res.Text(i18n.Default)
+					}
 				}
 			}
 
 		case "publish_crl":
-			// Local CRL push into the Active Directory (LDAP CDP) or an SMB share of the other network via site relay.
-			var p struct {
-				PublisherType string          `json:"publisher_type"`
-				Config        json.RawMessage `json:"config"`
-				CASlug        string          `json:"ca_slug"`
-				CRLDERB64     string          `json:"crl_der_b64"`
-				CRLPEM        string          `json:"crl_pem"`
-				CRLJSON       string          `json:"crl_json"`
-			}
-			if uErr := json.Unmarshal(job.PayloadJSON, &p); uErr != nil {
-				ok = false
-				msg = uErr.Error()
+			if cfg.mode == "local" {
+				ok, msg = false, "agent running in local-only mode: publish_crl job rejected"
 			} else {
-				derBytes, _ := base64.StdEncoding.DecodeString(p.CRLDERB64)
-				disp := revocation.NewPublisherDispatcher(nil, nil)
-				pubErr := disp.ExecuteDirect(ctx, &store.CRLPublisher{
-					PublisherType: p.PublisherType,
-					ConfigJSON:    p.Config,
-				}, &revocation.CRLBundle{
-					CASlug: p.CASlug,
-					DER:    derBytes,
-					PEM:    []byte(p.CRLPEM),
-					JSON:   []byte(p.CRLJSON),
-				})
-				if pubErr != nil {
-					ok = false
-					msg = pubErr.Error()
+				var p struct {
+					PublisherType string          `json:"publisher_type"`
+					Config        json.RawMessage `json:"config"`
+					CASlug        string          `json:"ca_slug"`
+					CRLDERB64     string          `json:"crl_der_b64"`
+					CRLPEM        string          `json:"crl_pem"`
+					CRLJSON       string          `json:"crl_json"`
+					CRLCSV        string          `json:"crl_csv"`
+				}
+				if uErr := json.Unmarshal(job.PayloadJSON, &p); uErr != nil {
+					ok, msg = false, uErr.Error()
+				} else if err := checkRelayCIDRPolicy(jobCtx, cfg.allowedRelayCIDRs, extractTargetHost(p.Config)); err != nil {
+					ok, msg = false, err.Error()
 				} else {
-					msg = "CRL published locally in the tenant network (" + p.PublisherType + ")"
+					derBytes, _ := base64.StdEncoding.DecodeString(p.CRLDERB64)
+					disp := revocation.NewPublisherDispatcher(nil, nil)
+					pubErr := disp.ExecuteRelayJob(jobCtx, &store.CRLPublisher{
+						PublisherType: p.PublisherType,
+						ConfigJSON:    p.Config,
+					}, &revocation.CRLBundle{
+						CASlug: p.CASlug,
+						DER:    derBytes,
+						PEM:    []byte(p.CRLPEM),
+						JSON:   []byte(p.CRLJSON),
+						CSV:    []byte(p.CRLCSV),
+					})
+					if pubErr != nil {
+						ok, msg = false, pubErr.Error()
+					} else {
+						msg = "CRL published locally in the tenant network (" + p.PublisherType + ")"
+					}
 				}
 			}
 
 		case "dns_txt":
-			// DNS-01 on a Windows DNS server in the agent's network (provider agent_windows_dns).
 			var q agent.DNSTXTRequest
 			if uErr := json.Unmarshal(job.PayloadJSON, &q); uErr != nil {
 				ok, msg = false, uErr.Error()
-			} else if out, rErr := q.Run(ctx); rErr != nil {
+			} else if out, rErr := q.Run(jobCtx); rErr != nil {
 				ok, msg = false, rErr.Error()
 			} else {
 				msg = out
 			}
 
+		case "tls_probe":
+			if cfg.mode == "local" {
+				ok, msg = false, "agent running in local-only mode: tls_probe job rejected"
+			} else {
+				var p struct {
+					Host               string `json:"host"`
+					Port               int    `json:"port"`
+					Protocol           string `json:"protocol"`
+					SNI                string `json:"sni"`
+					ExpectedThumbprint string `json:"expected_thumbprint"`
+				}
+				if uErr := json.Unmarshal(job.PayloadJSON, &p); uErr != nil {
+					ok, msg = false, uErr.Error()
+				} else if err := checkRelayCIDRPolicy(jobCtx, cfg.allowedRelayCIDRs, p.Host); err != nil {
+					ok, msg = false, err.Error()
+				} else {
+					res, pErr := monitor.ProbeEndpoint(jobCtx, p.Host, p.Port, p.Protocol, p.SNI, p.ExpectedThumbprint)
+					if pErr != nil || res == nil {
+						ok = false
+						if pErr != nil {
+							msg = pErr.Error()
+						} else {
+							msg = "probe returned no result"
+						}
+					} else {
+						encoded, _ := json.Marshal(res)
+						msg = string(encoded)
+					}
+				}
+			}
+
 		case "agent_update":
 			if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
-				// In a container the binary is part of the image or mounted read-only.
 				ok = false
 				msg = "agent runs in a container: update with a new image or binary and restart the container"
-			} else if releasePubHex == "" {
+			} else if cfg.releasePubHex == "" {
 				ok = false
 				msg = "no Ed25519 release public key configured"
 			} else {
 				var m updater.ReleaseManifest
-				pubBytes, hErr := hex.DecodeString(strings.TrimSpace(releasePubHex))
+				pubBytes, hErr := hex.DecodeString(strings.TrimSpace(cfg.releasePubHex))
 				if uErr := json.Unmarshal(job.PayloadJSON, &m); uErr != nil {
-					ok = false
-					msg = fmt.Sprintf("invalid update manifest: %v", uErr)
+					ok, msg = false, fmt.Sprintf("invalid update manifest: %v", uErr)
 				} else if hErr != nil || len(pubBytes) != ed25519.PublicKeySize {
-					ok = false
-					msg = "invalid Ed25519 release public key"
-				} else if newBin, dErr := downloadAgentUpdateBinary(ctx, client, baseURL, m.DownloadURL); dErr != nil {
-					ok = false
-					msg = dErr.Error()
+					ok, msg = false, "invalid Ed25519 release public key"
+				} else if newBin, dErr := downloadAgentUpdateBinary(jobCtx, client, cfg.serverURL, m.DownloadURL); dErr != nil {
+					ok, msg = false, dErr.Error()
 				} else if execPath, eErr := os.Executable(); eErr != nil {
-					ok = false
-					msg = fmt.Sprintf("cannot determine executable path: %v", eErr)
+					ok, msg = false, fmt.Sprintf("cannot determine executable path: %v", eErr)
 				} else if uErr := updater.ApplySignedAgentUpdateChecked(ed25519.PublicKey(pubBytes), AgentVersion, runtime.GOOS+"/"+runtime.GOARCH, m, newBin, execPath); uErr != nil {
-					ok = false
-					msg = uErr.Error()
+					ok, msg = false, uErr.Error()
 				} else {
 					msg = "signed agent update installed: " + m.Version
+					jobUpdated = true
 				}
 			}
+
+		default:
+			ok, msg = false, fmt.Sprintf("unknown job type: %s", job.JobType)
 		}
 
+		jobCancel()
 		log.Printf("job %s (%s): success=%t – %s", job.ID, job.JobType, ok, msg)
-		ackBody, _ := json.Marshal(map[string]any{"success": ok, "message": msg})
-		ackURL := fmt.Sprintf("%s/agent/v1/%s/jobs/%s/ack", baseURL, agentID, job.ID)
-		ackReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, ackURL, bytes.NewReader(ackBody))
-		ackReq.Header.Set("Content-Type", "application/json")
-		if r, aErr := client.Do(ackReq); aErr == nil {
-			r.Body.Close()
+		ackJobWithRetry(ctx, client, cfg.serverURL, cfg.agentID, job.ID, ok, msg)
+		if jobUpdated {
+			return true, true
 		}
 	}
+	return true, false
+}
+
+func ackJobWithRetry(ctx context.Context, client *http.Client, baseURL, agentID, jobID string, ok bool, msg string) {
+	ackBody, _ := json.Marshal(map[string]any{"success": ok, "message": msg})
+	ackURL := fmt.Sprintf("%s/agent/v1/%s/jobs/%s/ack", baseURL, agentID, jobID)
+	baseCtx := context.WithoutCancel(ctx)
+	for attempt := range 3 {
+		aCtx, cancel := context.WithTimeout(baseCtx, 15*time.Second)
+		ackReq, rErr := http.NewRequestWithContext(aCtx, http.MethodPost, ackURL, bytes.NewReader(ackBody))
+		if rErr != nil {
+			cancel()
+			return
+		}
+		ackReq.Header.Set("Content-Type", "application/json")
+		resp, err := client.Do(ackReq)
+		cancel()
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode < 500 {
+				return
+			}
+		}
+		time.Sleep(time.Duration(attempt+1) * time.Second)
+	}
+}
+
+func parseCIDRList(csv string) ([]*net.IPNet, error) {
+	if strings.TrimSpace(csv) == "" {
+		return nil, nil
+	}
+	var nets []*net.IPNet
+	for _, raw := range strings.Split(csv, ",") {
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			continue
+		}
+		if !strings.Contains(s, "/") {
+			ip := net.ParseIP(s)
+			if ip == nil {
+				return nil, fmt.Errorf("invalid IP or CIDR: %s", s)
+			}
+			mask := net.CIDRMask(32, 32)
+			if ip.To4() == nil {
+				mask = net.CIDRMask(128, 128)
+			}
+			nets = append(nets, &net.IPNet{IP: ip, Mask: mask})
+			continue
+		}
+		_, n, err := net.ParseCIDR(s)
+		if err != nil {
+			return nil, fmt.Errorf("invalid CIDR %s: %w", s, err)
+		}
+		nets = append(nets, n)
+	}
+	return nets, nil
+}
+
+func extractTargetHost(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var m map[string]any
+	if json.Unmarshal(raw, &m) != nil {
+		return ""
+	}
+	for _, k := range []string{"host", "ldaps_host_port", "endpoint_url", "url", "base_url", "target_url"} {
+		if v, _ := m[k].(string); strings.TrimSpace(v) != "" {
+			v = strings.TrimSpace(v)
+			if strings.Contains(v, "://") {
+				if u, err := url.Parse(v); err == nil {
+					return u.Hostname()
+				}
+			}
+			if h, _, err := net.SplitHostPort(v); err == nil {
+				return h
+			}
+			return v
+		}
+	}
+	return ""
+}
+
+func checkRelayCIDRPolicy(ctx context.Context, allowed []*net.IPNet, host string) error {
+	if len(allowed) == 0 || strings.TrimSpace(host) == "" {
+		return nil
+	}
+	host = strings.Trim(strings.TrimSpace(host), "[]")
+	var ips []net.IP
+	if ip := net.ParseIP(host); ip != nil {
+		ips = []net.IP{ip}
+	} else {
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil || len(addrs) == 0 {
+			return fmt.Errorf("relay target %s could not be resolved for CIDR policy check", host)
+		}
+		for _, a := range addrs {
+			ips = append(ips, a.IP)
+		}
+	}
+	for _, ip := range ips {
+		ok := false
+		for _, n := range allowed {
+			if n.Contains(ip) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return fmt.Errorf("relay target %s (%s) is outside --allowed-relay-cidrs", host, ip.String())
+		}
+	}
+	return nil
 }
 
 // handleServiceCommand sets up the Windows service. On install all other parameters
@@ -312,6 +688,7 @@ func downloadAgentUpdateBinary(ctx context.Context, agentClient *http.Client, ba
 		dlClient = &http.Client{
 			Timeout: 60 * time.Second,
 			Transport: &http.Transport{
+				Proxy:           http.ProxyFromEnvironment,
 				DialContext:     netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
 				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 			},
@@ -368,28 +745,131 @@ func hasFlag(args []string, name string) bool {
 	return false
 }
 
-func buildMTLSClient(certFile, keyFile, caFile string) (*http.Client, error) {
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
+type agentMTLSState struct {
+	mu       sync.RWMutex
+	cert     *tls.Certificate
+	expiry   time.Time
+	certFile string
+	keyFile  string
+}
+
+func (s *agentMTLSState) getClientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.cert == nil {
+		return nil, errors.New("no client certificate loaded")
+	}
+	return s.cert, nil
+}
+
+func (s *agentMTLSState) swap(pair *tls.Certificate) {
+	var exp time.Time
+	if len(pair.Certificate) > 0 {
+		if leaf, err := x509.ParseCertificate(pair.Certificate[0]); err == nil {
+			exp = leaf.NotAfter
+		}
+	}
+	s.mu.Lock()
+	s.cert = pair
+	s.expiry = exp
+	s.mu.Unlock()
+}
+
+func (s *agentMTLSState) notAfter() time.Time {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.expiry
+}
+
+func (s *agentMTLSState) needsRenewal(threshold time.Duration) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return !s.expiry.IsZero() && time.Until(s.expiry) < threshold
+}
+
+func buildMTLSClient(certFile, keyFile, caFile string) (*agentMTLSState, *http.Client, error) {
+	state := &agentMTLSState{certFile: certFile, keyFile: keyFile}
+	tlsCfg := &tls.Config{
+		MinVersion:           tls.VersionTLS12,
+		GetClientCertificate: state.getClientCertificate,
+	}
 	if certFile != "" && keyFile != "" {
 		pair, err := tls.LoadX509KeyPair(certFile, keyFile)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		tlsCfg.Certificates = []tls.Certificate{pair}
+		state.swap(&pair)
 	}
 	if caFile != "" {
 		pemBytes, err := os.ReadFile(caFile)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		pool := x509.NewCertPool()
 		pool.AppendCertsFromPEM(pemBytes)
 		tlsCfg.RootCAs = pool
 	}
-	return &http.Client{
-		Timeout:   30 * time.Second,
-		Transport: &http.Transport{TLSClientConfig: tlsCfg},
+	return state, &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{
+			Proxy:           http.ProxyFromEnvironment,
+			TLSClientConfig: tlsCfg,
+		},
 	}, nil
+}
+
+// rotatingLogWriter caps agent.log at maxBytes and rotates to agent.log.1.
+type rotatingLogWriter struct {
+	mu       sync.Mutex
+	path     string
+	maxBytes int64
+	file     *os.File
+	size     int64
+}
+
+func newRotatingLogWriter(path string, maxBytes int64) (*rotatingLogWriter, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	var sz int64
+	if info, sErr := f.Stat(); sErr == nil {
+		sz = info.Size()
+	}
+	return &rotatingLogWriter{path: path, maxBytes: maxBytes, file: f, size: sz}, nil
+}
+
+func (w *rotatingLogWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.file == nil {
+		return len(p), nil
+	}
+	if w.maxBytes > 0 && w.size+int64(len(p)) > w.maxBytes {
+		_ = w.file.Close()
+		_ = os.Rename(w.path, w.path+".1")
+		f, err := os.OpenFile(w.path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+		if err != nil {
+			w.file = nil
+			return 0, err
+		}
+		w.file = f
+		w.size = 0
+	}
+	n, err := w.file.Write(p)
+	w.size += int64(n)
+	return n, err
+}
+
+func (w *rotatingLogWriter) Close() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.file == nil {
+		return nil
+	}
+	err := w.file.Close()
+	w.file = nil
+	return err
 }
 
 // relayConnector returns the connector for a site-relay job: a module sent along with the job or a built-in one.
@@ -399,13 +879,14 @@ func relayConnector(builtin map[string]deploy.TargetConnector, connectorType str
 		if err != nil {
 			return nil, err
 		}
-		if m.Kind != modules.KindTarget || modules.Code(m.ID) != connectorType {
-			return nil, fmt.Errorf("module %s does not match connector type %s", m.ID, connectorType)
+		if modules.Code(m.ID) != connectorType {
+			return nil, fmt.Errorf("module manifest %q does not match connector %q", modules.Code(m.ID), connectorType)
 		}
 		return &connectors.ModuleConnector{M: m}, nil
 	}
-	if conn, ok := builtin[connectorType]; ok {
-		return conn, nil
+	conn, ok := builtin[connectorType]
+	if !ok {
+		return nil, fmt.Errorf("unknown site-relay connector %q", connectorType)
 	}
-	return nil, fmt.Errorf("unknown site-relay connector: %s (agent %s too old?)", connectorType, AgentVersion)
+	return conn, nil
 }

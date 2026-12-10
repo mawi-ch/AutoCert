@@ -32,6 +32,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-server-windows-amd64.exe ./cmd/autocert-server && \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-cli ./cmd/autocert-cli && \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-agent-linux-amd64 ./cmd/autocert-agent && \
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o /out/autocert-agent-linux-arm64 ./cmd/autocert-agent && \
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-agent-windows-amd64.exe ./cmd/autocert-agent && \
     mkdir -p /out/data/tls /out/backups
 
@@ -57,6 +58,7 @@ COPY --from=builder --chown=65532:65532 /out/backups /backups
 COPY --from=builder /out/autocert-server /usr/local/bin/autocert-server
 COPY --from=builder /out/autocert-cli /usr/local/bin/autocert-cli
 COPY --from=builder /out/autocert-agent-linux-amd64 /opt/autocert/releases/autocert-agent-linux-amd64
+COPY --from=builder /out/autocert-agent-linux-arm64 /opt/autocert/releases/autocert-agent-linux-arm64
 COPY --from=builder /out/autocert-agent-windows-amd64.exe /opt/autocert/releases/autocert-agent-windows-amd64.exe
 
 USER 65532:65532

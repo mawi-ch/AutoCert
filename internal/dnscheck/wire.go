@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -18,10 +19,12 @@ import (
 // Minimal DNS client (RFC 1035) for the checks: one question, UDP with TCP fallback, name compression when reading.
 
 const (
+	typeA     = 1
 	typeNS    = 2
 	typeCNAME = 5
 	typeSOA   = 6
 	typeTXT   = 16
+	typeAAAA  = 28
 	typeOPT   = 41
 	typeCAA   = 257
 	classIN   = 1
@@ -106,9 +109,11 @@ func readName(msg []byte, off int) (string, int, error) {
 			}
 			off = int(binary.BigEndian.Uint16(msg[off:]) & 0x3fff)
 			jumps++
+		case l&0xc0 != 0:
+			return "", 0, errors.New("invalid DNS label type")
 		default:
 			if off+1+l > len(msg) {
-				return "", 0, errors.New("Label abgeschnitten")
+				return "", 0, errors.New("DNS label truncated")
 			}
 			labels = append(labels, string(msg[off+1:off+1+l]))
 			off += 1 + l
@@ -121,6 +126,9 @@ func parseResponse(msg []byte, id uint16) (*response, error) {
 		return nil, errors.New("invalid DNS response")
 	}
 	flags := binary.BigEndian.Uint16(msg[2:])
+	if flags&0x8000 == 0 {
+		return nil, errors.New("invalid DNS response: expected QR=1")
+	}
 	r := &response{RCode: int(flags & 0xf), AD: flags&0x20 != 0, AA: flags&0x400 != 0}
 	qd, an, ns := int(binary.BigEndian.Uint16(msg[4:])), int(binary.BigEndian.Uint16(msg[6:])), int(binary.BigEndian.Uint16(msg[8:]))
 	off := 12
@@ -134,13 +142,13 @@ func parseResponse(msg []byte, id uint16) (*response, error) {
 	for i := range an + ns {
 		name, o, err := readName(msg, off)
 		if err != nil || o+10 > len(msg) {
-			return nil, errors.New("Ressourceneintrag abgeschnitten")
+			return nil, errors.New("DNS resource record truncated")
 		}
 		typ := binary.BigEndian.Uint16(msg[o:])
 		rdlen := int(binary.BigEndian.Uint16(msg[o+8:]))
 		start := o + 10
 		if start+rdlen > len(msg) {
-			return nil, errors.New("RDATA abgeschnitten")
+			return nil, errors.New("DNS RDATA truncated")
 		}
 		rec := rr{Name: name, Type: typ, Data: msg[start : start+rdlen], off: start, msg: msg}
 		if i < an {
@@ -210,10 +218,14 @@ func queryWithGuard(ctx context.Context, server, name string, qtype uint16, recu
 	return parseResponse(msg, id)
 }
 
-// SystemResolver returns the first name server from /etc/resolv.conf (Linux/container).
+// SystemResolver returns the first name server from /etc/resolv.conf (or a public validating resolver on Windows).
 func SystemResolver() (string, error) {
 	raw, err := os.ReadFile("/etc/resolv.conf")
 	if err != nil {
+		if runtime.GOOS == "windows" {
+			// Windows has no /etc/resolv.conf; fall back to Quad9 validating resolver when no custom resolver is set.
+			return "9.9.9.9:53", nil
+		}
 		return "", fmt.Errorf("no DNS server configured (system setting \"DNS server for ACME checks\"): %w", err)
 	}
 	for _, line := range strings.Split(string(raw), "\n") {

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -52,11 +53,30 @@ func ApplySignedAgentUpdateChecked(pubKey ed25519.PublicKey, currentVersion, exp
 		return errors.New("agent update aborted: Ed25519 signature check failed")
 	}
 
-	stagedPath := currentExecPath + ".new"
-	backupPath := currentExecPath + ".prev"
-	if err := os.WriteFile(stagedPath, newBinary, 0o755); err != nil {
+	suffix := ".tmp"
+	if runtime.GOOS == "windows" {
+		suffix = ".exe"
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(currentExecPath), ".autocert-update-*"+suffix)
+	if err != nil {
+		return fmt.Errorf("new agent binary could not be staged: %w", err)
+	}
+	stagedPath := tmp.Name()
+	if _, err := tmp.Write(newBinary); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(stagedPath)
 		return fmt.Errorf("new agent binary could not be written: %w", err)
 	}
+	if err := tmp.Chmod(0o755); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(stagedPath)
+		return fmt.Errorf("new agent binary chmod failed: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(stagedPath)
+		return fmt.Errorf("new agent binary close failed: %w", err)
+	}
+	backupPath := currentExecPath + ".prev"
 
 	// Run the self-test of the new binary BEFORE the swap with a bounded timeout!
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

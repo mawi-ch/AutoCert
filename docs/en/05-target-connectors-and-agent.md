@@ -1,6 +1,6 @@
 # 05 – Target Connectors, Windows/Linux Agent & Site Relay
 
-> **Connectors, modules & agent:** Built-in connectors (native SSH for NGINX/Apache/HAProxy via `golang.org/x/crypto/ssh`, WinRM, webhook, agent) as well as enabled extension modules and one-click agent onboarding including binary download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) and mTLS client certificate issuance are available under **"Targets & Agents"** in the web UI.
+> **Connectors, modules & agent:** Built-in connectors (native SSH for NGINX/Apache/HAProxy via `golang.org/x/crypto/ssh`, WinRM, webhook, agent) as well as enabled extension modules and one-click agent onboarding including binary download (`autocert-agent-windows-amd64.exe`, `autocert-agent-linux-amd64` & `autocert-agent-linux-arm64`) and mTLS client certificate issuance are available under **"Targets & Agents"** in the web UI.
 
 ## 1. Overview of the Distribution Models
 
@@ -10,7 +10,7 @@ How the three models fit into the network (segments, branch offices, firewall ru
 2. **`site_relay` (another network – segment, branch office, partner or customer network – even without VPN and without inbound firewall ports):** A single `autocert-agent` in that network connects **outbound only** via HTTPS/mTLS to port `8446` (agent listener, client certificate mandatory) and executes all connectors and modules (e.g. FortiGate, NetScaler, NGINX/Apache) and AD CRL updates locally in the LAN.
 3. **`agent_local` (tier-0/tier-1 protection):** The `autocert-agent` runs locally as a Windows service on domain controllers, Exchange, NPS or RDS servers. **AutoCert stores no domain admin credentials whatsoever!**
 
-**Agent authentication:** When creating an agent you must pick an issuing CA – AutoCert issues a dedicated mTLS client certificate. On port `8446` every call is checked: certificate chain against the tenant CAs (EKU `clientAuth`), revocation status and binding of the certificate fingerprint to the agent ID in the URL. Job payloads (private key, credentials) are sealed at rest, decrypted only on delivery and deleted after acknowledgement; jobs that are never fetched expire after 24 h.
+**Agent authentication & lifecycle:** When creating an agent you must pick an issuing CA – AutoCert issues a dedicated mTLS client certificate. On port `8446` every call is checked: certificate chain against active (non-revoked) tenant CAs (EKU `clientAuth`), revocation status and binding of the certificate fingerprint to the agent ID in the URL. Agents renew their mTLS certificate automatically before expiry (< 30 days left) via `POST /agent/v1/{agentID}/renew` with seamless hot-reload (old cert automatically marked `superseded` on handover). Agents missing heartbeats > 10 minutes are flagged offline and alerted; deleting an agent revokes its mTLS certificates and scrubs pending jobs. Site-relay agents also support `--mode` (`all`/`local`/`relay`), `--allowed-relay-cidrs`, `--check`, environment HTTP proxies, and remote `tls_probe` checks. Job payloads (private key, credentials) are sealed at rest, decrypted only on delivery and deleted after acknowledgement; jobs that are never fetched expire after 24 h.
 
 ---
 
@@ -72,9 +72,10 @@ The agent needs **no credentials**: it signs in with its client certificate (mTL
 Supported local Windows modules (store import without plaintext key files on disk):
 - **`agent_windows_dc`:** Installs the certificate (profile `domain_controller` including the Kerberos KDC OID) into `LocalMachine\My` (optionally `NTDS\MY`) and triggers `renewServerCertificate=1` via RootDSE for an **immediate reload of LDAPS port 636 without restart**.
 - **`agent_exchange`:** Activates the new certificate via `Enable-ExchangeCertificate -Services SMTP,IIS -Force`.
-- **`agent_windows_nps`:** Updates the certificate thumbprint directly in the Windows NPS 802.1X EAP-TLS/PEAP policies (`netsh nps`) and restarts the `IAS` service in a controlled way.
-- **`agent_windows_rds`:** Supports all Microsoft terminal server/RDS roles (`RDSessionHost` port 3389 WMI `Win32_TSGeneralSetting`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
-- **`agent_windows_iis`:** Rebinds HTTPS SNI certificates in IIS without interruption.
+- **`agent_windows_nps`:** Updates the certificate thumbprint directly in the Windows NPS 802.1X EAP-TLS/PEAP policies (`netsh nps`, BOM-free UTF-8, restricted temp dir, `$LASTEXITCODE` verification) and restarts the `IAS` service in a controlled way.
+- **`agent_windows_rds`:** Supports all Microsoft terminal server/RDS roles (`RDSessionHost` port 3389 WMI `Win32_TSGeneralSetting` including private-key read ACL for `NETWORK SERVICE`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
+- **`agent_windows_iis`:** Rebinds HTTPS SNI certificates strictly by site, port, and host header in IIS.
+- **`agent_linux`:** Also supports `combined_pem_path` (e.g. HAProxy) and `test_command` with automatic certificate file rollback on failure.
 
 ## 4. Agent as a container
 

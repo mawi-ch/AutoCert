@@ -94,6 +94,8 @@ export default {
   or: "oder",
   additionalSanDomains: "Weitere SAN-Domains",
   optionalCommaSeparatedE: "(optional, kommagetrennt, z. B. firma.ch)",
+  orderCnPlaceholder: "*.firma.ch oder mail.firma.ch",
+  orderSanPlaceholder: "firma.ch, vpn.firma.ch",
   runningAcmeDns01: "Führe ACME DNS-01 Validierung durch...",
   obtainCertificateNowVia: "Zertifikat jetzt ausgehend per DNS-01 beziehen",
   issuedNextStep:
@@ -120,6 +122,8 @@ export default {
     "DNSSEC: Antworten für {name} sind signiert und wurden vom Resolver geprüft.",
   dnsDnssecNone:
     "DNSSEC: Antworten für {name} sind nicht validiert (Zone unsigniert oder Resolver prüft nicht). Mit DNSSEC lassen sich CAA- und Challenge-Einträge nicht fälschen.",
+  dnsDnssecServfail:
+    "DNSSEC-Fehler (SERVFAIL) für {name}: Der Resolver konnte die Signatur nicht validieren – öffentliche CAs werden die Ausstellung ablehnen.",
   dnsNsOk:
     "Alle {count} Nameserver von {zone} liefern dieselbe Seriennummer ({serials}).",
   dnsNsMismatch:

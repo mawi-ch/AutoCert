@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -47,34 +48,48 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 			continue
 		}
 		var err error
+		queuedJobID := ""
 		if pub.RelayAgentID != "" {
-			// Other network without inbound ports: hand over to the site relay agent!
-			cfgForJob := d.mergedPublisherConfig(pub)
-			payload, _ := json.Marshal(map[string]any{
-				"publisher_type": pub.PublisherType,
-				"config":         cfgForJob,
-				"ca_slug":        bundle.CASlug,
-				"crl_der_b64":    base64.StdEncoding.EncodeToString(bundle.DER),
-				"crl_pem":        string(bundle.PEM),
-				"crl_json":       string(bundle.JSON),
-			})
-			err = d.repo.EnqueueAgentJob(scope, &store.AgentJob{
-				TenantID:      pub.TenantID,
-				AgentID:       pub.RelayAgentID,
-				JobType:       "publish_crl",
-				ConnectorType: pub.PublisherType,
-				PayloadJSON:   payload,
-			})
+			ag, aErr := d.repo.GetAgent(scope, pub.RelayAgentID)
+			if aErr != nil || !ag.IsSiteRelay {
+				err = errors.New("CRL relay requires an active agent with site-relay capability")
+			} else {
+				// Other network without inbound ports: hand over to the site relay agent!
+				queuedJobID = store.NewUUID()
+				cfgForJob := d.mergedPublisherConfig(pub)
+				payload, _ := json.Marshal(map[string]any{
+					"publisher_id":   pub.ID,
+					"publisher_type": pub.PublisherType,
+					"config":         cfgForJob,
+					"ca_slug":        bundle.CASlug,
+					"crl_der_b64":    base64.StdEncoding.EncodeToString(bundle.DER),
+					"crl_pem":        string(bundle.PEM),
+					"crl_json":       string(bundle.JSON),
+					"crl_csv":        string(bundle.CSV),
+				})
+				err = d.repo.EnqueueAgentJob(scope, &store.AgentJob{
+					ID:            queuedJobID,
+					TenantID:      pub.TenantID,
+					AgentID:       pub.RelayAgentID,
+					TargetID:      pub.ID,
+					JobType:       "publish_crl",
+					ConnectorType: pub.PublisherType,
+					PayloadJSON:   payload,
+				})
+			}
 		} else {
 			err = d.ExecuteDirect(ctx, pub, bundle)
 		}
 
 		now := time.Now().UTC()
 		pub.LastPublishedAt = &now
-		if err != nil {
+		switch {
+		case err != nil:
 			pub.LastStatus = "error: " + err.Error()
 			errs = append(errs, fmt.Errorf("publisher %s (%s): %w", pub.Name, pub.PublisherType, err))
-		} else {
+		case queuedJobID != "":
+			pub.LastStatus = "queued_for_agent:" + queuedJobID
+		default:
 			pub.LastStatus = "ok"
 		}
 		_ = d.repo.SavePublisher(scope, pub)
@@ -84,19 +99,28 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 
 // ExecuteDirect performs the actual transfer of a revocation list to a third-party system.
 func (d *PublisherDispatcher) ExecuteDirect(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+	return d.execute(ctx, pub, bundle, false)
+}
+
+// ExecuteRelayJob runs a CRL publisher job on behalf of a site-relay agent (disallows server-local key paths and enforces CRL path bounds).
+func (d *PublisherDispatcher) ExecuteRelayJob(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle) error {
+	return d.execute(ctx, pub, bundle, true)
+}
+
+func (d *PublisherDispatcher) execute(ctx context.Context, pub *store.CRLPublisher, bundle *CRLBundle, agentMode bool) error {
 	secrets, err := d.openPublisherSecrets(pub)
 	if err != nil {
 		return err
 	}
 	switch pub.PublisherType {
 	case "smb_share":
-		return publishToFileOrSMBShare(pub.ConfigJSON, bundle)
+		return publishToFileOrSMBShare(pub.ConfigJSON, bundle, agentMode)
 	case "webhook_rest":
 		return d.publishViaWebhookREST(ctx, pub, secrets, bundle)
 	case "s3_blob":
 		return d.publishViaS3Put(ctx, pub, secrets, bundle)
 	case "sftp_scp":
-		return publishViaSCP(ctx, pub.ConfigJSON, secrets, bundle)
+		return publishViaSCP(ctx, pub.ConfigJSON, secrets, bundle, agentMode)
 	case "ad_ldap_cdp":
 		return d.publishViaADLDAPCDP(ctx, pub, secrets, bundle)
 	default:
@@ -143,13 +167,47 @@ func (d *PublisherDispatcher) mergedPublisherConfig(pub *store.CRLPublisher) jso
 	return b
 }
 
+func allowedAgentCRLDir(dir string) bool {
+	clean := filepath.Clean(dir)
+	for _, seg := range strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if seg == ".." {
+			return false
+		}
+	}
+	if runtime.GOOS == "windows" && strings.HasPrefix(clean, `\\`) {
+		parts := strings.Split(strings.TrimPrefix(clean, `\\`), `\`)
+		return len(parts) >= 2 && parts[0] != "" && parts[1] != ""
+	}
+	allowed := []string{"/var/www", "/srv", "/var/lib/autocert", "/etc/autocert", "/opt/autocert"}
+	if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
+		allowed = append(allowed, "/certs")
+	}
+	if extra := strings.TrimSpace(os.Getenv("AUTOCERT_AGENT_CRL_DIRS")); extra != "" {
+		for _, p := range strings.Split(extra, ",") {
+			if p = strings.TrimSpace(p); p != "" && filepath.IsAbs(p) {
+				allowed = append(allowed, filepath.Clean(p))
+			}
+		}
+	}
+	for _, base := range allowed {
+		rel, err := filepath.Rel(base, clean)
+		if err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
+			return true
+		}
+	}
+	return false
+}
+
 // 1. SMB / UNC / local web server share (atomic temp write + rename)
-func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
+func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle, agentMode bool) error {
 	var cfg struct {
 		TargetDir string `json:"target_dir"` // e.g. \\dc01.intern.lan\PKI\CRL or /var/www/crl
 	}
-	if err := json.Unmarshal(rawCfg, &cfg); err != nil || cfg.TargetDir == "" {
+	if err := json.Unmarshal(rawCfg, &cfg); err != nil || strings.TrimSpace(cfg.TargetDir) == "" {
 		return errors.New("smb_share requires target_dir")
+	}
+	if agentMode && !allowedAgentCRLDir(cfg.TargetDir) {
+		return fmt.Errorf("smb_share agent target_dir outside allowed CRL directories: %s", cfg.TargetDir)
 	}
 	if err := os.MkdirAll(cfg.TargetDir, 0o755); err != nil {
 		return err
@@ -162,6 +220,9 @@ func publishToFileOrSMBShare(rawCfg json.RawMessage, bundle *CRLBundle) error {
 	}
 	for name, content := range files {
 		dest := filepath.Join(cfg.TargetDir, name)
+		if fi, err := os.Lstat(dest); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("smb_share refuses symlink target: %s", dest)
+		}
 		tmp := dest + ".tmp"
 		if err := os.WriteFile(tmp, content, 0o644); err != nil {
 			return err
@@ -270,12 +331,13 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 }
 
 // 4. Native SFTP/SSH file upload to a DMZ/web server (works inside distroless containers)
-func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, secrets map[string]string, bundle *CRLBundle) error {
+func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, secrets map[string]string, bundle *CRLBundle, agentMode bool) error {
 	var cfg struct {
 		Host               string `json:"host"`
 		Port               int    `json:"port"`
 		User               string `json:"user"`
 		KeyPath            string `json:"ssh_key_path"`
+		SSHPrivateKey      string `json:"ssh_private_key,omitempty"`
 		RemotePath         string `json:"remote_path"`
 		HostKeyFingerprint string `json:"host_key_fingerprint,omitempty"`
 	}
@@ -288,7 +350,13 @@ func publishViaSCP(ctx context.Context, rawCfg json.RawMessage, secrets map[stri
 	if cfg.User == "" {
 		cfg.User = "autocert"
 	}
+	if agentMode && strings.TrimSpace(cfg.KeyPath) != "" {
+		return errors.New("sftp_scp in site-relay mode does not permit local ssh_key_path; configure ssh_private_key")
+	}
 	privKey := secrets["ssh_private_key"]
+	if privKey == "" {
+		privKey = cfg.SSHPrivateKey
+	}
 	if privKey == "" && cfg.KeyPath != "" {
 		rawKey, err := os.ReadFile(cfg.KeyPath)
 		if err != nil {

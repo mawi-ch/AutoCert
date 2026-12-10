@@ -233,6 +233,7 @@ func (p *Platform) BuildAgentHandler() http.Handler {
 	// All agent routes require a valid mTLS client certificate bound to the agentID.
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs", p.withAgentMTLS(p.handleAgentLeaseJobs))
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.withAgentMTLS(p.handleAgentAckJob))
+	mux.HandleFunc("POST /agent/v1/{agentID}/renew", p.withAgentMTLS(p.handleAgentRenewMTLS))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "agent-8446"})
 	})

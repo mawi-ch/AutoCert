@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Agent lifecycle, site-relay & monitoring:** Automatic mTLS certificate renewal (`POST /agent/v1/{agentID}/renew` with zero-downtime hot reload), agent offline detection with incident/recovery and Prometheus metrics (`autocert_agents_*`), site-relay support for `tls_probe` and CRL publishers (`relay_agent_id` in UI with `queued_for_agent` status tracking), `--mode`/`--allowed-relay-cidrs`/`--check` flags, HTTP proxy support, Windows log rotation, and `linux/arm64` agent binary builds.
+- **Extended DNS-01 & target options:** `agent_linux` supports `combined_pem_path` and `test_command` rollback; `agent_windows_rds` exposes `roles` in the UI; SSH templates expose `host_key_fingerprint`; EAB snippets add `acme.sh` and wildcard handling; DNS provider templates support `type`, `default`, and `hint`.
+
+### Fixed
+- **RFC compliance & interoperability:** Base64URL thumbprints in JWS/EAB (RFC 7638/8555), PKIX Subject/KeyUsage/SAN fixes for AD and sub-CA profiles, OCSP `KeyHash` `responderID` and consistent `thisUpdate`/`nextUpdate`, `Retry-After` headers on rate-limit/brute-force responses, and strict `Content-Type`/`Cache-Control` on ACME responses.
+- **Comprehensive security hardening:** Strict AD identity binding in WinCA (ESC1 mitigation), expanded `netguard` SSRF ranges (IMDSv6, NAT64, `0.0.0.0/8`, CGNAT), keyed audit HMAC verification with tamper preservation and CEF escaping, hardened HAProxy/SSH/WinRM shell execution, Argon2id concurrency bounds, webhook sealing, domain-separated global secrets DEK, OIDC claim validation, hardened HTTP headers (`WWW-Authenticate`, `Cache-Control: no-store`, tighter CSP), and a React `ErrorBoundary`.
+- **DNS, device & GPO scripts:** RFC 2136 updates accept Base64/hex TSIG secrets, use random TxIDs, verify response TSIG MACs, and support TCP fallback; `dnscheck` flags `SERVFAIL` as failure, follows CNAME chains, and uses the configured resolver; `winps` closes X509 stores in `try/finally`, grants `NETWORK SERVICE` key read ACLs for RDS/RDP, and matches IIS bindings strictly; GPO and NPS scripts validate `$LASTEXITCODE`, write BOM-free UTF-8, and clean up temporary files reliably.
+
 ---
 
 ## [0.9.8-alpha] – 2026-12-10

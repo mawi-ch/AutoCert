@@ -321,8 +321,13 @@ func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if relayID := strings.TrimSpace(req.RelayAgentID); relayID != "" {
-		if _, err := p.Repo.GetAgent(scope, relayID); err != nil {
+		ag, err := p.Repo.GetAgent(scope, relayID)
+		if err != nil {
 			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+		if !ag.IsSiteRelay {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.crl_relay_requires_site_relay")
 			return
 		}
 	}

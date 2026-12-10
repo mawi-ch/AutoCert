@@ -33,6 +33,7 @@ func (p *Platform) handleCreateEndpoint(w http.ResponseWriter, r *http.Request, 
 		Protocol       string `json:"protocol"`
 		SNI            string `json:"sni"`
 		ExpectedCertID string `json:"expected_cert_id"`
+		RelayAgentID   string `json:"relay_agent_id"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -58,9 +59,22 @@ func (p *Platform) handleCreateEndpoint(w http.ResponseWriter, r *http.Request, 
 		}
 	}
 
+	if relayID := strings.TrimSpace(req.RelayAgentID); relayID != "" {
+		ag, err := p.Repo.GetAgent(scope, relayID)
+		if err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+		if !ag.IsSiteRelay {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.crl_relay_requires_site_relay")
+			return
+		}
+	}
+
 	ep := &store.MonitoredEndpoint{
 		TenantID:       scope.TenantID,
 		ExpectedCertID: strings.TrimSpace(req.ExpectedCertID),
+		RelayAgentID:   strings.TrimSpace(req.RelayAgentID),
 		Name:           strings.TrimSpace(req.Name),
 		Host:           strings.TrimSpace(req.Host),
 		Port:           req.Port,
@@ -112,16 +126,44 @@ func (p *Platform) runEndpointCheck(ctx context.Context, scope store.AccessScope
 			expectedThumb = c.ThumbprintSHA256
 		}
 	}
+	if ep.RelayAgentID != "" {
+		payload, _ := json.Marshal(map[string]any{
+			"endpoint_id":         ep.ID,
+			"host":                ep.Host,
+			"port":                ep.Port,
+			"protocol":            ep.Protocol,
+			"sni":                 ep.SNI,
+			"expected_thumbprint": expectedThumb,
+		})
+		_ = p.Repo.EnqueueAgentJob(scope, &store.AgentJob{
+			TenantID:    ep.TenantID,
+			AgentID:     ep.RelayAgentID,
+			TargetID:    ep.ID,
+			JobType:     "tls_probe",
+			PayloadJSON: payload,
+		})
+		return ep
+	}
 	res, err := monitor.ProbeEndpoint(ctx, ep.Host, ep.Port, ep.Protocol, ep.SNI, expectedThumb)
+	errStr := ""
+	if err != nil {
+		errStr = err.Error()
+	}
+	return p.applyEndpointProbeResult(ctx, scope, ep, res, errStr)
+}
+
+func (p *Platform) applyEndpointProbeResult(ctx context.Context, scope store.AccessScope, ep *store.MonitoredEndpoint, res *monitor.ProbeResult, probeErr string) *store.MonitoredEndpoint {
 	now := time.Now().UTC()
 	ep.LastCheckedAt = &now
 	dedupKey := fmt.Sprintf("endpoint:%s", ep.ID)
 
-	if err != nil {
+	if probeErr != "" || res == nil {
 		ep.HealthState = "unreachable"
-		ep.LastError = err.Error()
+		ep.LastError = probeErr
 		ep.ChainValid = false
-		_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", store.Text("msg.alert.endpoint_unreachable", ep.Name), store.Text("msg.alert.error", err.Error()))
+		if p.Alerts != nil {
+			_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", store.Text("msg.alert.endpoint_unreachable", ep.Name), store.Text("msg.alert.error", probeErr))
+		}
 	} else {
 		ep.ObservedThumbprint = res.ObservedThumbprint
 		ep.ObservedNotAfter = &res.NotAfter
@@ -130,11 +172,13 @@ func (p *Platform) runEndpointCheck(ctx context.Context, scope store.AccessScope
 		ep.ChainValid = res.ChainLength > 0
 		ep.HealthState = res.HealthState
 		ep.LastError = ""
-		if res.HealthState == "critical" {
-			_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", store.Text("msg.alert.endpoint_critical", ep.Name),
-				store.Text("msg.alert.endpoint_critical_details", strconv.Itoa(res.DaysRemaining), strconv.FormatBool(res.ThumbprintMatches)))
-		} else {
-			p.Alerts.ReportRecovery(ctx, scope, ep.TenantID, dedupKey)
+		if p.Alerts != nil {
+			if res.HealthState == "critical" {
+				_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", store.Text("msg.alert.endpoint_critical", ep.Name),
+					store.Text("msg.alert.endpoint_critical_details", strconv.Itoa(res.DaysRemaining), strconv.FormatBool(res.ThumbprintMatches)))
+			} else {
+				p.Alerts.ReportRecovery(ctx, scope, ep.TenantID, dedupKey)
+			}
 		}
 	}
 	_ = p.Repo.SaveEndpoint(scope, ep)

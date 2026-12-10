@@ -22,6 +22,23 @@ type moduleSolver struct {
 	values map[string][]string // fqdn → active TXT values
 }
 
+var (
+	providerRunMuLock sync.Mutex
+	providerRunMuMap  = map[string]*sync.Mutex{}
+)
+
+func lockProvider(key string) func() {
+	providerRunMuLock.Lock()
+	mu, ok := providerRunMuMap[key]
+	if !ok {
+		mu = &sync.Mutex{}
+		providerRunMuMap[key] = mu
+	}
+	providerRunMuLock.Unlock()
+	mu.Lock()
+	return mu.Unlock
+}
+
 func newModuleSolver(id string, credentialsJSON []byte) (DNSChallengeSolver, error) {
 	m, ok := modules.Lookup(modules.KindDNS, id)
 	if !ok {
@@ -37,21 +54,34 @@ func newModuleSolver(id string, credentialsJSON []byte) (DNSChallengeSolver, err
 	return &moduleSolver{m: m, cred: cred, vars: map[string]map[string]string{}, values: map[string][]string{}}, nil
 }
 
+func (s *moduleSolver) providerLockKey() string {
+	zone := s.cred["zone"]
+	if strings.TrimSpace(zone) == "" {
+		zone = s.cred["zone_name"]
+	}
+	return s.m.ID + "|" + strings.TrimSuffix(strings.ToLower(strings.TrimSpace(zone)), ".")
+}
+
 func (s *moduleSolver) recVars(fqdn, value string, values []string) map[string]string {
-	fqdn = strings.TrimSuffix(strings.ToLower(fqdn), ".")
+	fqdn = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
 	zone := s.cred["zone"]
 	if strings.TrimSpace(zone) == "" {
 		zone = s.cred["zone_name"]
 	}
 	zone = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(zone)), ".")
-	name := strings.TrimSuffix(fqdn, "."+zone)
+	name := fqdn
 	if fqdn == zone {
 		name = "@"
+	} else if zone != "" {
+		name = strings.TrimSuffix(fqdn, "."+zone)
 	}
 	return map[string]string{"fqdn": fqdn, "name": name, "value": value, "values": strings.Join(values, "\n")}
 }
 
 func (s *moduleSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
+	unlock := lockProvider(s.providerLockKey())
+	defer unlock()
+	fqdn = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
 	s.mu.Lock()
 	values := append(slices.Clone(s.values[fqdn]), txtValue)
 	s.mu.Unlock()
@@ -67,6 +97,9 @@ func (s *moduleSolver) PresentTXT(ctx context.Context, fqdn, txtValue string) er
 }
 
 func (s *moduleSolver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) error {
+	unlock := lockProvider(s.providerLockKey())
+	defer unlock()
+	fqdn = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
 	s.mu.Lock()
 	prev := s.vars[fqdn+"|"+txtValue]
 	delete(s.vars, fqdn+"|"+txtValue)

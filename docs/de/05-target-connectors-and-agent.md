@@ -1,6 +1,6 @@
 # 05 – Zielsystem-Konnektoren, Windows/Linux-Agent & Site-Relay
 
-> **Konnektoren, Module & Agent:** Eingebaute Konnektoren (SSH für NGINX/Apache/HAProxy nativ über `golang.org/x/crypto/ssh`, WinRM, Webhook, Agent) sowie aktivierte Erweiterungsmodule und das Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe` & `autocert-agent-linux-amd64`) und mTLS-Client-Zertifikatserzeugung stehen unter **„Ziele & Agenten“** bereit.
+> **Konnektoren, Module & Agent:** Eingebaute Konnektoren (SSH für NGINX/Apache/HAProxy nativ über `golang.org/x/crypto/ssh`, WinRM, Webhook, Agent) sowie aktivierte Erweiterungsmodule und das Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe`, `autocert-agent-linux-amd64` & `autocert-agent-linux-arm64`) und mTLS-Client-Zertifikatserzeugung stehen unter **„Ziele & Agenten“** bereit.
 
 ## 1. Übersicht der Verteilmodelle
 
@@ -12,7 +12,7 @@ Wie die drei Modelle im Netzwerk zusammenspielen (Segmente, Filialen, Firewall-F
 
 ---
 
-**Agent-Authentisierung:** Beim Anlegen eines Agenten ist die Wahl einer ausstellenden CA Pflicht – AutoCert stellt ein eigenes mTLS-Client-Zertifikat aus. Auf Port `8446` wird jeder Aufruf geprüft: Zertifikatskette gegen die Mandanten-CAs (EKU `clientAuth`), Widerrufsstatus und Bindung des Zertifikats-Fingerabdrucks an die Agent-ID im URL-Pfad. Job-Nutzlasten (Private Key, Zugangsdaten) liegen verschlüsselt im Ruhezustand, werden erst bei der Auslieferung entschlüsselt und nach der Quittierung gelöscht; nie abgeholte Jobs verfallen nach 24 h.
+**Agent-Authentisierung & Lebenszyklus:** Beim Anlegen eines Agenten ist die Wahl einer ausstellenden CA Pflicht – AutoCert stellt ein eigenes mTLS-Client-Zertifikat aus. Auf Port `8446` wird jeder Aufruf geprüft: Zertifikatskette gegen die aktiven (nicht widerrufenen) Mandanten-CAs (EKU `clientAuth`), Widerrufsstatus und Bindung des Zertifikats-Fingerabdrucks an die Agent-ID im URL-Pfad. Agenten erneuern ihr mTLS-Zertifikat vor Ablauf (< 30 Tage Restlaufzeit) nahtlos per `POST /agent/v1/{agentID}/renew` (Hot-Reload ohne Neustart, altes Zertifikat wird nach Übergang automatisch als `superseded` widerrufen). Überfällige Agenten (> 10 Min. ohne Heartbeat) werden als offline erkannt und alarmiert; beim Löschen eines Agenten werden seine mTLS-Zertifikate widerrufen und ausstehende Jobs gelöscht. Site-Relay-Agenten unterstützen ausserdem `--mode` (`all`/`local`/`relay`), `--allowed-relay-cidrs`, `--check` sowie Proxy-Variablen (`HTTP_PROXY`/`HTTPS_PROXY`) und entfernte `tls_probe`-Prüfungen. Job-Nutzlasten (Private Key, Zugangsdaten) liegen verschlüsselt im Ruhezustand, werden erst bei der Auslieferung entschlüsselt und nach der Quittierung gelöscht; nie abgeholte Jobs verfallen nach 24 h.
 
 ---
 
@@ -77,9 +77,10 @@ Der Agent braucht **keine Zugangsdaten**: Er meldet sich mit seinem Client-Zerti
 Unterstützte lokale Windows-Module (Speicher-Import ohne Klartext-Keydateien auf Disk):
 - **`agent_windows_dc`:** Installiert das Zertifikat (Profil `domain_controller` inkl. Kerberos KDC OID) in `LocalMachine\My` (optional `NTDS\MY`) und triggert per RootDSE `renewServerCertificate=1` das **sofortige Neuladen von LDAPS Port 636 ohne Neustart**.
 - **`agent_exchange`:** Aktiviert das neue Zertifikat via `Enable-ExchangeCertificate -Services SMTP,IIS -Force`.
-- **`agent_windows_nps`:** Aktualisiert den Zertifikats-Thumbprint direkt in den Windows NPS 802.1X EAP-TLS/PEAP Richtlinien (`netsh nps`) und startet den `IAS`-Dienst kontrolliert neu.
-- **`agent_windows_rds`:** Unterstützt alle Microsoft Terminalserver-/RDS-Rollen (`RDSessionHost` Port 3389 WMI `Win32_TSGeneralSetting`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
-- **`agent_windows_iis`:** Bindet HTTPS-SNI-Zertifikate unterbrechungsfrei in IIS um.
+- **`agent_windows_nps`:** Aktualisiert den Zertifikats-Thumbprint direkt in den Windows NPS 802.1X EAP-TLS/PEAP Richtlinien (`netsh nps`, BOM-freies UTF-8, geschütztes Temp-Verzeichnis, `$LASTEXITCODE`-Prüfung) und startet den `IAS`-Dienst kontrolliert neu.
+- **`agent_windows_rds`:** Unterstützt alle Microsoft Terminalserver-/RDS-Rollen (`RDSessionHost` Port 3389 WMI `Win32_TSGeneralSetting` inkl. Private-Key-Leserecht für `NETWORK SERVICE`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
+- **`agent_windows_iis`:** Bindet HTTPS-SNI-Zertifikate exakt auf Site + Port + Hostheader in IIS um.
+- **`agent_linux`:** Unterstützt zusätzlich `combined_pem_path` (z. B. HAProxy) und `test_command` mit automatischem Rollback der Zertifikatsdateien bei Fehler.
 
 ## 4. Agent als Container
 

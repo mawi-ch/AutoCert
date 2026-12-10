@@ -7,6 +7,15 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **Agent-Lebenszyklus, Site-Relay & Monitoring:** Automatische mTLS-Zertifikatserneuerung (`POST /agent/v1/{agentID}/renew` + Hot-Reload ohne Neustart), Agent-Offline-Erkennung inkl. Incident/Recovery und Prometheus-Metriken (`autocert_agents_*`), Site-Relay-Unterstützung für `tls_probe` und CRL-Publisher (`relay_agent_id` in der UI inkl. `queued_for_agent`-Status-Tracking), `--mode`/`--allowed-relay-cidrs`/`--check`, Proxy-Support, Windows-Logrotation sowie `linux/arm64`-Agent-Build.
+- **Erweiterte DNS-01- & Zielsystem-Optionen:** `agent_linux` unterstützt `combined_pem_path` und `test_command`-Rollback; `agent_windows_rds` legt `roles` im UI frei; SSH-Vorlagen zeigen `host_key_fingerprint`; EAB-Snippets enthalten `acme.sh` und Wildcard-Unterscheidung; DNS-Provider-Vorlagen unterstützen `type`, `default` und `hint`.
+
+### Behoben
+- **RFC-Konformität & Interoperabilität:** Base64URL-Thumbprints bei JWS/EAB (RFC 7638/8555), PKIX-Subject/KeyUsage/SAN-Korrekturen bei AD- und Sub-CA-Profilen, `responderID` per `KeyHash` und konsistentes `thisUpdate`/`nextUpdate` bei OCSP/CRL, `Retry-After` bei Rate-Limits/Brute-Force sowie korrektes `Content-Type`/`Cache-Control` auf ACME-Antworten.
+- **Umfassende Sicherheits-Härtung:** Strikte AD-Identity-Bindung im WinCA-Modul (ESC1-Schutz), erweiterter `netguard`-SSRF-Schutz (IMDSv6, NAT64, `0.0.0.0/8`, CGNAT), Audit-HMAC-Prüfung mit Tamper-Erhalt und CEF-Escaping, gehärtete HAProxy/SSH/WinRM-Befehle, Argon2id-Concurrency-Grenzen, Webhook-Versiegelung, getrennter DEK für globale Secrets, OIDC-Claim-Prüfung, HTTP-Header (`WWW-Authenticate`, `Cache-Control: no-store`, strengere CSP) und React-ErrorBoundary.
+- **DNS, Geräte- & GPO-Skripte:** RFC-2136-Updates akzeptieren Base64/Hex-TSIG-Secrets, nutzen Zufalls-TxID, prüfen TSIG-Antworten und nutzen TCP-Fallback; `dnscheck` meldet `SERVFAIL` als Fehler, folgt CNAMEs und nutzt den konfigurierten Resolver; `winps` schliesst X509-Stores via `try/finally`, vergibt `NETWORK SERVICE`-Key-ACLs bei RDS/RDP und prüft exakte IIS-Bindings; PowerShell-GPO- und NPS-Skripte prüfen `$LASTEXITCODE`, nutzen BOM-freies UTF-8 und räumen temporäre Dateien sauber auf.
+
 ---
 
 ## [0.9.8-alpha] – 2026-12-10

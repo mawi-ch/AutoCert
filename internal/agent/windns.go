@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"net"
 	"regexp"
 	"strings"
 
@@ -37,7 +38,7 @@ func (q DNSTXTRequest) Script() (string, error) {
 		return "", errors.New("dns_txt: invalid record name")
 	case !txtValueRe.MatchString(q.Value):
 		return "", errors.New("dns_txt: invalid TXT value")
-	case q.Server != "" && (len(q.Server) > 253 || !dnsHostRe.MatchString(q.Server)):
+	case q.Server != "" && net.ParseIP(strings.Trim(q.Server, "[]")) == nil && (len(q.Server) > 253 || !dnsHostRe.MatchString(q.Server)):
 		return "", errors.New("dns_txt: invalid DNS server")
 	}
 	var b strings.Builder
@@ -45,10 +46,11 @@ func (q DNSTXTRequest) Script() (string, error) {
 	b.WriteString("Import-Module DnsServer\n")
 	b.WriteString("$c = @{}\n")
 	if q.Server != "" {
-		b.WriteString("$c.ComputerName = " + winps.Quote(q.Server) + "\n")
+		b.WriteString("$c.ComputerName = " + winps.Quote(strings.Trim(q.Server, "[]")) + "\n")
 	}
 	b.WriteString("$zone = " + winps.Quote(q.Zone) + "\n$name = " + winps.Quote(q.Name) + "\n$value = " + winps.Quote(q.Value) + "\n")
-	b.WriteString("$found = @(Get-DnsServerResourceRecord @c -ZoneName $zone -Name $name -RRType Txt -ErrorAction SilentlyContinue | Where-Object { $_.RecordData.DescriptiveText -eq $value })\n")
+	b.WriteString("try { $records = @(Get-DnsServerResourceRecord @c -ZoneName $zone -Name $name -RRType Txt) } catch { if ($_.Exception.Message -match 'not found|nicht gefunden|ResourceRecordNotFound') { $records = @() } else { throw } }\n")
+	b.WriteString("$found = @($records | Where-Object { $_.RecordData.DescriptiveText -eq $value })\n")
 	if q.Action == "present" {
 		b.WriteString("if ($found.Count -eq 0) { Add-DnsServerResourceRecord @c -ZoneName $zone -Name $name -Txt -DescriptiveText $value -TimeToLive ([TimeSpan]::FromSeconds(60)) }\n")
 		b.WriteString("'TXT set: ' + $name + '.' + $zone\n")

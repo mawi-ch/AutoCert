@@ -290,6 +290,9 @@ type MonitoringSummary struct {
 	MinDaysRemaining  int `json:"min_days_remaining"`
 	OpenIncidents     int `json:"open_incidents"`
 	UnhealthyTargets  int `json:"unhealthy_targets"`
+	AgentsTotal       int `json:"agents_total"`
+	AgentsOnline      int `json:"agents_online"`
+	AgentsOffline     int `json:"agents_offline"`
 	PRTG              any `json:"prtg"`
 }
 
@@ -297,6 +300,7 @@ func BuildMonitoringSummary(repo *store.Repository, scope store.AccessScope) Mon
 	certs := repo.ListCertificates(scope)
 	endpoints := repo.ListEndpoints(scope)
 	incidents := repo.ListIncidents(scope)
+	agents := repo.ListAgents(scope)
 
 	sum := MonitoringSummary{
 		TotalCertificates: len(certs),
@@ -332,6 +336,16 @@ func BuildMonitoringSummary(repo *store.Repository, scope store.AccessScope) Mon
 			sum.OpenIncidents++
 		}
 	}
+	now := time.Now().UTC()
+	for _, a := range agents {
+		sum.AgentsTotal++
+		switch {
+		case a.Status == "offline" || (a.Status == "online" && !a.LastSeenAt.IsZero() && now.Sub(a.LastSeenAt) > 10*time.Minute):
+			sum.AgentsOffline++
+		case a.Status == "online":
+			sum.AgentsOnline++
+		}
+	}
 
 	// Direkt kompatibles Paessler PRTG Custom REST Sensor Format
 	sum.PRTG = map[string]any{
@@ -364,6 +378,15 @@ func RenderPrometheusMetrics(sum MonitoringSummary) string {
 	fmt.Fprintf(&b, "# HELP autocert_unhealthy_endpoints Unhealthy live TLS endpoints\n")
 	fmt.Fprintf(&b, "# TYPE autocert_unhealthy_endpoints gauge\n")
 	fmt.Fprintf(&b, "autocert_unhealthy_endpoints %d\n", sum.UnhealthyTargets)
+	fmt.Fprintf(&b, "# HELP autocert_agents_total Number of registered agents\n")
+	fmt.Fprintf(&b, "# TYPE autocert_agents_total gauge\n")
+	fmt.Fprintf(&b, "autocert_agents_total %d\n", sum.AgentsTotal)
+	fmt.Fprintf(&b, "# HELP autocert_agents_online Online agents within heartbeat window\n")
+	fmt.Fprintf(&b, "# TYPE autocert_agents_online gauge\n")
+	fmt.Fprintf(&b, "autocert_agents_online %d\n", sum.AgentsOnline)
+	fmt.Fprintf(&b, "# HELP autocert_agents_offline Offline agents missed heartbeat threshold\n")
+	fmt.Fprintf(&b, "# TYPE autocert_agents_offline gauge\n")
+	fmt.Fprintf(&b, "autocert_agents_offline %d\n", sum.AgentsOffline)
 	return b.String()
 }
 

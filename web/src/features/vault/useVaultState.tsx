@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { apiRequest, asArray, isAbortError, type CAItem, type CertItem, type CRLPublisherItem, type EABTokenItem } from "../../api";
+import { apiRequest, asArray, isAbortError, type AgentItem, type CAItem, type CertItem, type CRLPublisherItem, type EABTokenItem } from "../../api";
 import { triggerBase64Download } from "../../lib/download";
 
 export interface Props {
@@ -25,17 +25,20 @@ export function useVaultState(props: Props) {
   // CRL Publishers & EAB
   const [publishers, setPublishers] = useState<CRLPublisherItem[]>([]);
   const [eabList, setEabList] = useState<EABTokenItem[]>([]);
+  const [agents, setAgents] = useState<AgentItem[]>([]);
   const [pubCAId, setPubCAId] = useState("");
   async function loadExtras(signal?: AbortSignal) {
     if (!tenantId) return;
     try {
-      const [pubs, eabs] = await Promise.all([
+      const [pubs, eabs, ags] = await Promise.all([
         apiRequest<CRLPublisherItem[]>("/api/v1/crl-publishers", { signal }),
         apiRequest<EABTokenItem[]>("/api/v1/acme/eab", { signal }),
+        apiRequest<AgentItem[]>("/api/v1/agents", { signal }).catch((): AgentItem[] => []),
       ]);
       if (signal?.aborted) return;
       setPublishers(asArray(pubs));
       setEabList(asArray(eabs));
+      setAgents(asArray(ags));
       const sub = cas.find((c) => c.ca_type !== "root" && c.status === "active");
       setPubCAId((prev) => (cas.some((c) => c.id === prev) ? prev : sub?.id || ""));
       const pending = cas.find((c) => c.status === "pending_csr");
@@ -73,6 +76,7 @@ export function useVaultState(props: Props) {
     setActCAId,
     publishers,
     eabList,
+    agents,
     pubCAId,
     setPubCAId,
     loadExtras,

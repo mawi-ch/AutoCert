@@ -11,9 +11,9 @@ Im WebGUI unter **Öffentl. SSL & DNS-01** stehen sowohl direkte API-Treiber (DA
 
 ### A. Direkte DNS-APIs
 - **Als Erweiterungsmodul (Kapitel 8):** Cloudflare, Azure DNS (App-Registrierung mit Rolle *DNS Zone Contributor*), Amazon Route 53, Infomaniak, Exoscale, Hetzner, IONOS, netcup, hosttech, deSEC, DigitalOcean, GoDaddy, Gandi, Porkbun, PowerDNS und Infoblox NIOS. Der Superadmin aktiviert sie unter *Administration › Erweiterungsmodule*; danach erscheinen sie in der Provider-Liste.
-- **Eingebaut:** RFC 2136 mit TSIG (BIND9, Windows DNS), signierter Webhook und **Windows DNS über den AutoCert-Agent** (`agent_windows_dns`).
+- **Eingebaut:** RFC 2136 mit TSIG (BIND9, Knot, PowerDNS; akzeptiert Base64 aus `tsig-keygen` direkt oder Hex, inkl. TCP-Fallback und TSIG-Antwortprüfung), signierter Webhook (erfordert Present- & Cleanup-URL) und **Windows DNS über den AutoCert-Agent** (`agent_windows_dns`). Hinweis: Windows DNS Server unterstützt kein HMAC-SHA256-TSIG (nur GSS-TSIG) – dort den AutoCert-Agent nutzen.
 
-**Windows DNS über den Agent:** Ein Windows-Agent im internen Netz setzt den TXT-Eintrag mit dem PowerShell-Modul `DnsServer` (`Add-/Remove-DnsServerResourceRecord`) – ohne offenen Port 53 und ohne TSIG. Der Agent läuft auf einem DNS-Server oder einem Server mit den RSAT-DNS-Tools; sein Dienstkonto braucht Schreibrechte auf die Zone (Gruppe DnsAdmins oder delegierte Rechte). Felder: Agent-ID (aus *Verteilung › Agenten*), Zone und optional der DNS-Server (leer = lokal). AutoCert wartet höchstens 2 Minuten auf die Quittung des Agents.
+**Windows DNS über den Agent:** Ein Windows-Agent im internen Netz setzt den TXT-Eintrag mit dem PowerShell-Modul `DnsServer` (`Add-/Remove-DnsServerResourceRecord`) – ohne offenen Port 53 und ohne TSIG. Der Agent läuft auf einem DNS-Server oder einem Server mit den RSAT-DNS-Tools; empfohlen sind delegierte Schreibrechte nur auf `_acme-challenge` (statt der breit berechtigten Gruppe `DnsAdmins`). Felder: Agent-ID (aus *Verteilung › Agenten*), Zone und optional der DNS-Server (leer = lokal). AutoCert wartet höchstens 2 Minuten auf die Quittung des Agents.
 
 ---
 
@@ -50,7 +50,7 @@ Die Lösung ist ein **einmaliger CNAME-Eintrag** auf deiner Hauptdomain (`exampl
 
 - **Beim Bestellen** zeigt „DNS prüfen“ unter den Namen eine Ampel (`POST /api/v1/dns-check`):
   - **CAA (RFC 8659):** AutoCert sucht das massgebliche CAA-RRset (erst der Name, dann die Elternebenen) und prüft, ob die CA des gewählten ACME-Kontos ausstellen darf – `issue`, bei Wildcards `issuewild`, dazu der Parameter `validationmethods`. Fehlt CAA, schlägt AutoCert einen Eintrag vor, z. B. `example.com. CAA 0 issue "letsencrypt.org; validationmethods=dns-01"`. Die CA-Kennung kommt aus dem ACME-Verzeichnis (`caaIdentities`) oder einer Liste bekannter CAs.
-  - **DNSSEC:** ob der Resolver die Antwort validiert hat (AD-Bit). Das sagt nur mit einem validierenden Resolver etwas aus und ist deshalb höchstens eine Warnung.
+  - **DNSSEC:** ob der Resolver die Antwort validiert hat (AD-Bit); ein `SERVFAIL` wegen defektem DNSSEC wird sofort als Fehler gemeldet, weil öffentliche CAs dann nicht ausstellen.
   - **Nameserver:** AutoCert fragt jeden autoritativen Nameserver nach der SOA-Seriennummer. Weichen sie ab, ist eine Änderung (auch der `_acme-challenge`-TXT) noch nicht überall angekommen.
 - **Vor jeder öffentlichen Bestellung** prüft AutoCert CAA und bricht mit einer verständlichen Meldung ab, wenn der Eintrag die CA verbietet – statt mit einem Fehler der CA.
 - **Täglich** prüft der Scheduler die Namen aller öffentlichen Zertifikate. Verbietet CAA die CA, gibt es einen Alarm, der sich nach der Korrektur selbst auflöst.

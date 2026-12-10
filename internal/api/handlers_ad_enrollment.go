@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"regexp"
 	"strings"
@@ -164,23 +165,27 @@ func (p *Platform) handleDownloadGPOScript(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	winCAURL := fmt.Sprintf("https://%s%s", p.Cfg.BaseDomain, p.Cfg.WinCAListenAddr)
+	_, port, portErr := net.SplitHostPort(p.Cfg.WinCAListenAddr)
+	if portErr != nil || port == "" {
+		port = "8445"
+	}
+	winCAURL := "https://" + net.JoinHostPort(p.Cfg.BaseDomain, port)
 	cepURL := winCAURL + "/ADPolicyProvider_CEP_UsernamePassword/service.svc/CEP"
 	gpoEnrollURL := winCAURL + "/ad-enroll/v1/gpo-enroll"
 
 	script := fmt.Sprintf(`<#
 .SYNOPSIS
-  AutoCert Active Directory GPO Auto-Enrollment Deployment (v0.8.0-alpha)
+  AutoCert Active Directory GPO Auto-Enrollment Deployment (v0.9.8-alpha)
   Replaces a classic Microsoft Windows CA for computer, user & DC certificates.
 #>
 [CmdletBinding()]
 param(
   [string]$ProvisionerUser = '%s',
-  [Parameter(Mandatory=$true)][string]$ProvisionerPassword,
   [string]$GPOName = "AutoCert-PKI-AutoEnrollment"
 )
 
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $WorkDir = "C:\ProgramData\AutoCert\AD"
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
 
@@ -193,12 +198,17 @@ $ChainCert = @"
 "@
 
 Set-Content -Path "$WorkDir\AutoCert-SubCA.cer" -Value $SubCACert -Encoding ASCII
-if ($ChainCert.Trim() -ne "") {
-  Set-Content -Path "$WorkDir\AutoCert-RootChain.cer" -Value $ChainCert -Encoding ASCII
-  certutil -dspublish -f "$WorkDir\AutoCert-RootChain.cer" RootCA
+$chainBlocks = [regex]::Matches($ChainCert, '-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----')
+for ($i = 0; $i -lt $chainBlocks.Count; $i++) {
+  $chainFile = "$WorkDir\AutoCert-Chain-$i.cer"
+  Set-Content -Path $chainFile -Value $chainBlocks[$i].Value -Encoding ASCII
+  certutil -dspublish -f $chainFile RootCA
+  if ($LASTEXITCODE -ne 0) { throw "certutil RootCA dspublish failed ($LASTEXITCODE)" }
 }
 certutil -dspublish -f "$WorkDir\AutoCert-SubCA.cer" SubCA
+if ($LASTEXITCODE -ne 0) { throw "certutil SubCA dspublish failed ($LASTEXITCODE)" }
 certutil -dspublish -f "$WorkDir\AutoCert-SubCA.cer" NTAuthCA
+if ($LASTEXITCODE -ne 0) { throw "certutil NTAuthCA dspublish failed ($LASTEXITCODE)" }
 
 # 2. Register the native Windows Certificate Enrollment Policy (CEP on port 8445)
 Write-Host 'AutoCert CEP Policy URL: %s'
@@ -206,18 +216,42 @@ Write-Host 'AutoCert GPO Enroll URL: %s'
 
 # 3. Create the GPO script for computer & user auto-enrollment (including strong SID mapping)
 $EnrollScript = @'
-param([string]$Mode = "Computer")
+param(
+  [string]$Mode = "Computer",
+  [switch]$Force
+)
+$ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $EnrollURL = '%s'
 $User = '%s'
 $Pass = $env:AUTOCERT_GPO_PASS
 if (-not $Pass) { exit 0 }
 
 $Template = if ($Mode -eq "User") { "ad_user" } else { "ad_computer" }
-$CN = if ($Mode -eq "User") { "$env:USERNAME@$env:USERDNSDOMAIN" } else { "$env:COMPUTERNAME.$env:USERDNSDOMAIN" }
+$FQDN = "$env:COMPUTERNAME.$env:USERDNSDOMAIN"
+try {
+  $resolved = [System.Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName.TrimEnd('.')
+  if ($resolved) { $FQDN = $resolved }
+} catch {}
+$CN = if ($Mode -eq "User") { "$env:USERNAME@$env:USERDNSDOMAIN" } else { $FQDN }
 $SID = if ($Mode -eq "User") {
   ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value
 } else {
   (New-Object System.Security.Principal.NTAccount("$env:COMPUTERNAME$")).Translate([System.Security.Principal.SecurityIdentifier]).Value
+}
+
+$StorePath = if ($Mode -eq "User") { "Cert:\CurrentUser\My" } else { "Cert:\LocalMachine\My" }
+if (-not $Force) {
+  $valid = Get-ChildItem -Path $StorePath -ErrorAction SilentlyContinue | Where-Object {
+    $_.Subject -like "CN=$CN*" -and $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date).AddDays(30)
+  }
+  if ($valid) { exit 0 }
+}
+
+$SanExt = if ($Mode -eq "User") {
+  '_continue_ = "upn=' + $CN + '&"'
+} else {
+  '_continue_ = "dns=' + $FQDN + '&"' + [Environment]::NewLine + '_continue_ = "dns=' + $env:COMPUTERNAME + '&"'
 }
 
 $Inf = @"
@@ -227,31 +261,47 @@ KeyLength = 2048
 Exportable = FALSE
 MachineKeySet = $($Mode -eq "Computer")
 RequestType = PKCS10
+[Extensions]
+2.5.29.17 = "{text}"
+$SanExt
 "@
-$InfPath = "$env:TEMP\autocert_req.inf"
-$CsrPath = "$env:TEMP\autocert_req.csr"
-Set-Content -Path $InfPath -Value $Inf -Encoding ASCII
-certreq -new -f $InfPath $CsrPath | Out-Null
-$CsrPem = Get-Content -Raw -Path $CsrPath
 
-$Body = @{
-  username   = $User
-  password   = $Pass
-  template   = $Template
-  csr_pem    = $CsrPem
-  object_sid = $SID
-  upn        = $CN
-} | ConvertTo-Json -Compress
+$TempDir = Join-Path $env:ProgramData "AutoCert\AD\tmp"
+New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
+$RunId = [guid]::NewGuid().ToString("N")
+$InfPath = Join-Path $TempDir "req_$RunId.inf"
+$CsrPath = Join-Path $TempDir "req_$RunId.csr"
+$CertPath = Join-Path $TempDir "issued_$RunId.cer"
+try {
+  Set-Content -Path $InfPath -Value $Inf -Encoding ASCII
+  certreq -new -f $InfPath $CsrPath | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "certreq -new failed ($LASTEXITCODE)" }
+  $CsrPem = Get-Content -Raw -Path $CsrPath
 
-$Resp = Invoke-RestMethod -Method Post -Uri $EnrollURL -ContentType "application/json" -Body $Body
-$CertPath = "$env:TEMP\autocert_issued.cer"
-Set-Content -Path $CertPath -Value $Resp.cert_pem -Encoding ASCII
-certreq -accept $CertPath | Out-Null
-Remove-Item -Force $InfPath,$CsrPath,$CertPath -ErrorAction SilentlyContinue
+  $Body = @{
+    username   = $User
+    password   = $Pass
+    template   = $Template
+    csr_pem    = $CsrPem
+    object_sid = $SID
+    upn        = $CN
+  } | ConvertTo-Json -Compress
+
+  $Resp = Invoke-RestMethod -Method Post -Uri $EnrollURL -ContentType "application/json" -Body $Body
+  Set-Content -Path $CertPath -Value $Resp.cert_pem -Encoding ASCII
+  if ($Mode -eq "Computer") {
+    certreq -accept -machine $CertPath | Out-Null
+  } else {
+    certreq -accept -user $CertPath | Out-Null
+  }
+  if ($LASTEXITCODE -ne 0) { throw "certreq -accept failed ($LASTEXITCODE)" }
+} finally {
+  Remove-Item -Force $InfPath,$CsrPath,$CertPath -ErrorAction SilentlyContinue
+}
 '@
 
 Set-Content -Path "$WorkDir\Invoke-AutoCertEnroll.ps1" -Value $EnrollScript -Encoding UTF8
-Write-Host "GPO package ready in $WorkDir. Roll it out with New-GPO '$GPOName' as a computer/user task."
+Write-Host "GPO package ready in $WorkDir. Set AUTOCERT_GPO_PASS via GPO/GPP environment or Task Scheduler and invoke Invoke-AutoCertEnroll.ps1 via New-GPO '$GPOName'."
 `, psSingleQuote(cfg.ProvisionerUser), strings.TrimSpace(ca.CertPEM), strings.TrimSpace(ca.ChainPEM), psSingleQuote(cepURL), psSingleQuote(gpoEnrollURL), psSingleQuote(gpoEnrollURL), psSingleQuote(cfg.ProvisionerUser))
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

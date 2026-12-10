@@ -25,7 +25,7 @@ func TestCatalogTextsHaveEnglish(t *testing.T) {
 		texts = append(texts, tpl.Name, tpl.Summary)
 		texts = append(texts, tpl.PanelSteps...)
 		for _, f := range tpl.Fields {
-			texts = append(texts, f.Label, f.Placeholder)
+			texts = append(texts, f.Label, f.Placeholder, f.Hint)
 		}
 	}
 	for _, s := range texts {

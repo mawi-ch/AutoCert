@@ -1,6 +1,8 @@
 package api
 
 import (
+	"fmt"
+
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/modules"
 )
@@ -20,8 +22,20 @@ func moduleDNSTemplates(lang string) []acmeclient.ProviderTemplate {
 		t := acmeclient.ProviderTemplate{Code: modules.Code(m.ID), Name: m.Name, Region: region, Mode: "native_api",
 			Summary: modules.Text(m.Description, lang), Module: true}
 		for _, f := range m.Fields {
-			t.Fields = append(t.Fields, acmeclient.ProviderField{Key: f.Key, Label: modules.Text(f.Label, lang),
-				Placeholder: f.Placeholder, Secret: f.Secret, Required: f.Required})
+			var defVal string
+			if f.Default != nil {
+				defVal = fmt.Sprint(f.Default)
+			}
+			t.Fields = append(t.Fields, acmeclient.ProviderField{
+				Key:         f.Key,
+				Label:       modules.Text(f.Label, lang),
+				Placeholder: f.Placeholder,
+				Type:        f.Type,
+				Default:     defVal,
+				Hint:        modules.Text(f.Hint, lang),
+				Secret:      f.Secret,
+				Required:    f.Required,
+			})
 		}
 		out = append(out, t)
 	}

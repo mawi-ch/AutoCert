@@ -35,4 +35,16 @@ func TestBindingScripts(t *testing.T) {
 	if !strings.Contains(RDSRoles(nil, ""), "Win32_TSGeneralSetting") {
 		t.Error("ohne Rollen gilt RDSessionHost")
 	}
+	if !strings.Contains(RDSRoles(nil, ""), "NETWORK SERVICE") {
+		t.Error("RDSessionHost must grant private key read ACL to NETWORK SERVICE")
+	}
+	if strings.Contains(RDSRoles([]string{"RDGateway"}, ""), "-ConnectionBroker") {
+		t.Error("empty connectionBroker must omit -ConnectionBroker flag")
+	}
+	if !strings.Contains(ImportScript, "finally") || !strings.Contains(ImportScript, "FriendlyName") {
+		t.Error("ImportScript must close stores in finally block and set FriendlyName")
+	}
+	if !strings.Contains(iis, "bindingInformation") {
+		t.Error("IISBinding must match bindingInformation hostheader strictly")
+	}
 }

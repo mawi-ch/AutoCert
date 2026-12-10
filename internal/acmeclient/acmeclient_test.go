@@ -1,14 +1,25 @@
 package acmeclient
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 func TestCNAMEDelegationAndDNS01DigestAndEAB(t *testing.T) {
@@ -81,5 +92,115 @@ func TestSignedPostRetriesOnBadNonce(t *testing.T) {
 	}
 	if attempts.Load() != 2 || loc != "https://acme.test/acct/123" || nextNonce != "fresh-nonce" || len(body) == 0 {
 		t.Fatalf("unexpected retry result: attempts=%d loc=%q nonce=%q", attempts.Load(), loc, nextNonce)
+	}
+}
+
+func TestRFC2136AndWebhookValidation(t *testing.T) {
+	// Webhook requires cleanup_url
+	if _, err := NewSolver("webhook", []byte(`{"present_url":"https://hook.test/p"}`)); err == nil {
+		t.Fatal("expected webhook without cleanup_url to fail")
+	}
+	if _, err := NewSolver("webhook", []byte(`{"present_url":"https://hook.test/p","cleanup_url":"https://hook.test/c"}`)); err != nil {
+		t.Fatalf("valid webhook rejected: %v", err)
+	}
+
+	// RFC 2136 TSIG secret supports Base64 & Hex and rejects garbage
+	rawSecret := bytes.Repeat([]byte{0xab}, 32)
+	if _, err := NewSolver("rfc2136", []byte(`{"nameserver":"198.51.100.1","zone":"example.com","tsig_key_name":"k.","tsig_secret_hex":"!!!not-valid!!!"}`)); err == nil {
+		t.Fatal("expected invalid TSIG secret to fail")
+	}
+	for _, enc := range []string{hex.EncodeToString(rawSecret), base64.StdEncoding.EncodeToString(rawSecret)} {
+		if got, err := decodeTSIGSecret(enc); err != nil || !bytes.Equal(got, rawSecret) {
+			t.Fatalf("decodeTSIGSecret failed: err=%v len=%d", err, len(got))
+		}
+	}
+
+	// >255 byte TXT chunks cleanly per RFC 1035
+	longTXT := strings.Repeat("a", 300)
+	txtWire := encodeTXTRData(longTXT)
+	if len(txtWire) != 302 || txtWire[0] != 255 || txtWire[256] != 45 {
+		t.Fatalf("unexpected TXT chunking: len=%d header=%d,%d", len(txtWire), txtWire[0], txtWire[256])
+	}
+
+	// Build & verify signed TSIG response + TCP fallback
+	netguard.AllowLoopbackForTesting(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	secretB64 := base64.StdEncoding.EncodeToString(rawSecret)
+	go func() {
+		conn, aErr := ln.Accept()
+		if aErr != nil {
+			return
+		}
+		defer conn.Close()
+		var lBuf [2]byte
+		_, _ = conn.Read(lBuf[:])
+		req := make([]byte, binary.BigEndian.Uint16(lBuf[:]))
+		_, _ = conn.Read(req)
+
+		// Extract request MAC from request TSIG
+		arOff := 12
+		arOff, _ = skipWireName(req, arOff)
+		arOff += 4
+		arOff, _ = skipWireName(req, arOff)
+		rdl := int(binary.BigEndian.Uint16(req[arOff+8 : arOff+10]))
+		arOff += 10 + rdl
+		arOff, _ = skipWireName(req, arOff)
+		tsigRDStart := arOff + 10
+		algEnd, _ := skipWireName(req[tsigRDStart:], 0)
+		macSz := int(binary.BigEndian.Uint16(req[tsigRDStart+algEnd+8 : tsigRDStart+algEnd+10]))
+		reqMAC := req[tsigRDStart+algEnd+10 : tsigRDStart+algEnd+10+macSz]
+
+		// Build signed RCODE=0 response echoing ID + QR=1
+		respHdr := make([]byte, 12)
+		copy(respHdr[0:2], req[0:2])
+		binary.BigEndian.PutUint16(respHdr[2:4], 0xa800) // QR=1, Opcode=5, RCODE=0
+		signed := uint64(time.Now().Unix())
+		tf := []byte{byte(signed >> 40), byte(signed >> 32), byte(signed >> 24), byte(signed >> 16), byte(signed >> 8), byte(signed), 0x01, 0x2c}
+		kName, _ := encodeDNSNameChecked("k")
+		algName, _ := encodeDNSNameChecked("hmac-sha256")
+		m := hmac.New(sha256.New, rawSecret)
+		var rl [2]byte
+		binary.BigEndian.PutUint16(rl[:], uint16(len(reqMAC)))
+		m.Write(rl[:])
+		m.Write(reqMAC)
+		m.Write(respHdr)
+		m.Write(kName)
+		m.Write([]byte{0, 0xff, 0, 0, 0, 0})
+		m.Write(algName)
+		m.Write(tf)
+		m.Write([]byte{0, 0, 0, 0})
+		sum := m.Sum(nil)
+
+		var rd bytes.Buffer
+		rd.Write(algName)
+		rd.Write(tf)
+		_ = binary.Write(&rd, binary.BigEndian, uint16(len(sum)))
+		rd.Write(sum)
+		rd.Write(req[0:2])
+		rd.Write([]byte{0, 0, 0, 0})
+		var full bytes.Buffer
+		full.Write(respHdr)
+		full.Write(kName)
+		_ = binary.Write(&full, binary.BigEndian, uint16(250))
+		_ = binary.Write(&full, binary.BigEndian, uint16(255))
+		_ = binary.Write(&full, binary.BigEndian, uint32(0))
+		_ = binary.Write(&full, binary.BigEndian, uint16(rd.Len()))
+		full.Write(rd.Bytes())
+		out := full.Bytes()
+		out[10], out[11] = 0, 1
+		var framed []byte
+		framed = binary.BigEndian.AppendUint16(framed, uint16(len(out)))
+		framed = append(framed, out...)
+		_, _ = conn.Write(framed)
+	}()
+
+	solver := &rfc2136Solver{Nameserver: ln.Addr().String(), Zone: "example.com", TSIGKeyName: "k.", TSIGSecretHex: secretB64}
+	// >512 bytes TXT forces TCP transport and verifies TSIG response MAC
+	if err := solver.PresentTXT(context.Background(), "_acme-challenge.example.com", strings.Repeat("Z", 520)); err != nil {
+		t.Fatalf("RFC 2136 TCP+TSIG failed: %v", err)
 	}
 }

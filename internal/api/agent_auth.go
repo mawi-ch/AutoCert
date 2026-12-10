@@ -26,8 +26,9 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		agentID := r.PathValue("agentID")
 		ip := auth.ExtractRemoteIP(r).String()
+		tenantForAudit := ""
 		deny := func(reason string) {
-			p.Audit.Record("", "agent:"+agentID, ip, "agent.auth_failed", "agent", agentID, map[string]string{"reason": reason})
+			p.Audit.Record(tenantForAudit, "agent:"+agentID, ip, "agent.auth_failed", "agent", agentID, map[string]string{"reason": reason})
 			// Deliberately generic response: no oracle about whether an agent ID exists.
 			p.fail(w, r, http.StatusForbidden, "msg.api.agent_auth_failed")
 		}
@@ -45,11 +46,14 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 			deny("unknown agent")
 			return
 		}
-		if agent.MTLSCertThumbprint == "" {
+		tenantForAudit = agent.TenantID
+		if agent.MTLSCertThumbprint == "" && agent.NextMTLSCertThumbprint == "" {
 			deny("no mTLS certificate registered for this agent")
 			return
 		}
-		if subtle.ConstantTimeCompare([]byte(strings.ToUpper(agent.MTLSCertThumbprint)), []byte(fingerprint)) != 1 {
+		activeMatch := agent.MTLSCertThumbprint != "" && subtle.ConstantTimeCompare([]byte(strings.ToUpper(agent.MTLSCertThumbprint)), []byte(fingerprint)) == 1
+		nextMatch := agent.NextMTLSCertThumbprint != "" && subtle.ConstantTimeCompare([]byte(strings.ToUpper(agent.NextMTLSCertThumbprint)), []byte(fingerprint)) == 1
+		if !activeMatch && !nextMatch {
 			deny("fingerprint does not match the agent ID")
 			return
 		}
@@ -60,6 +64,24 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 		if err := verifyAgentChain(leaf, r.TLS.PeerCertificates[1:], cas, time.Now()); err != nil {
 			deny("chain verification failed: " + err.Error())
 			return
+		}
+		if nextMatch && !activeMatch {
+			if oldThumb, pErr := p.Repo.PromoteAgentNextThumbprint(agentID); pErr == nil && oldThumb != "" {
+				super := store.AccessScope{IsSuperAdmin: true, TenantID: agent.TenantID, Actor: "agent:" + agentID}
+				for _, c := range p.Repo.ListCertificates(super) {
+					if c.Status != "revoked" && strings.EqualFold(c.ThumbprintSHA256, oldThumb) && p.PKI != nil {
+						_, _ = p.PKI.RevokeCertificate(super, c.ID, 4) // superseded
+						if p.Revocation != nil && c.IssuingCAID != "" {
+							_, _ = p.Revocation.RefreshCRL(c.IssuingCAID)
+						}
+					}
+				}
+				p.Audit.Record(agent.TenantID, "agent:"+agentID, ip, "agent.mtls_rotated", "agent", agentID, map[string]string{
+					"old_thumbprint": oldThumb,
+					"new_thumbprint": fingerprint,
+				})
+				p.Repo.SyncAudit()
+			}
 		}
 		next(w, r)
 	}

@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"strconv"
@@ -143,6 +144,7 @@ func (s *Service) RunOnce(ctx context.Context) Status {
 		renewed, errR = s.runCertLifecycle(ctx, super)
 		crls, errC = s.runCRLRefresh(ctx, super)
 		s.runCAAChecks(ctx, super)
+		s.runAgentHealthCheck(ctx, super)
 	}()
 
 	var errMsg string
@@ -196,6 +198,25 @@ func (s *Service) runEndpointProbes(ctx context.Context, super store.AccessScope
 			if cert, err := s.repo.GetCertificate(super, ep.ExpectedCertID); err == nil && cert.TenantID == ep.TenantID {
 				expectedThumb = cert.ThumbprintSHA256
 			}
+		}
+		if ep.RelayAgentID != "" {
+			payload, _ := json.Marshal(map[string]any{
+				"endpoint_id":         ep.ID,
+				"host":                ep.Host,
+				"port":                ep.Port,
+				"protocol":            ep.Protocol,
+				"sni":                 ep.SNI,
+				"expected_thumbprint": expectedThumb,
+			})
+			_ = s.repo.EnqueueAgentJob(super, &store.AgentJob{
+				TenantID:    ep.TenantID,
+				AgentID:     ep.RelayAgentID,
+				TargetID:    ep.ID,
+				JobType:     "tls_probe",
+				PayloadJSON: payload,
+			})
+			count++
+			continue
 		}
 		res, pErr := monitor.ProbeEndpoint(ctx, ep.Host, ep.Port, ep.Protocol, ep.SNI, expectedThumb)
 		now := time.Now().UTC()

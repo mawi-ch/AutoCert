@@ -5,6 +5,9 @@ type ProviderField struct {
 	Key         string `json:"key"`
 	Label       string `json:"label"`
 	Placeholder string `json:"placeholder"`
+	Type        string `json:"type,omitempty"`
+	Default     string `json:"default,omitempty"`
+	Hint        string `json:"hint,omitempty"`
 	Secret      bool   `json:"secret"`
 	Required    bool   `json:"required"`
 }
@@ -91,19 +94,19 @@ func GetProviderTemplates() []ProviderTemplate {
 		// ==================== DACH & GLOBAL NATIVE APIs ====================
 		{
 			Code:    "rfc2136",
-			Name:    "RFC 2136 Dynamic DNS (BIND9 / Windows DNS mit TSIG)",
+			Name:    "RFC 2136 Dynamic DNS (BIND9 / Knot / PowerDNS mit TSIG)",
 			Region:  "GLOBAL",
 			Mode:    "native_api",
-			Summary: "Standardisiertes DNS-UPDATE-Protokoll (Port 53 + HMAC-SHA256 TSIG) für eigene Nameserver.",
+			Summary: "Standardisiertes DNS-UPDATE-Protokoll (Port 53 + HMAC-SHA256 TSIG) für eigene Nameserver (Windows DNS unterstützt nur GSS-TSIG → dafür Agent nutzen).",
 			PanelSteps: []string{
 				"Auf dem Nameserver einen TSIG-Schlüssel anlegen (BIND: tsig-keygen -a hmac-sha256 autocert-tsig) und ihm nur 'update-policy' für _acme-challenge-Einträge der Zone erlauben.",
-				"Das Geheimnis wird hier als Hex erwartet: base64 -d | xxd -p wandelt den BIND-Wert um.",
+				"Das Geheimnis kann direkt als Base64 aus BIND (secret \"...\") oder als Hex-String (base64 -d | xxd -p -c 256) eingefügt werden.",
 			},
 			Fields: []ProviderField{
-				{Key: "nameserver", Label: "Autoritativer Nameserver (IP:Port)", Placeholder: "195.186.1.10:53", Secret: false, Required: true},
+				{Key: "nameserver", Label: "Autoritativer Nameserver (IP:Port)", Placeholder: "195.186.1.10:53", Default: "", Secret: false, Required: true},
 				{Key: "zone", Label: "DNS-Zone", Placeholder: "acme-auth.firma.ch", Secret: false, Required: true},
 				{Key: "tsig_key_name", Label: "TSIG Key Name", Placeholder: "autocert-tsig.", Secret: false, Required: true},
-				{Key: "tsig_secret_hex", Label: "TSIG Secret (Hex)", Placeholder: "a1b2c3...", Secret: true, Required: true},
+				{Key: "tsig_secret_hex", Label: "TSIG Secret (Base64 oder Hex)", Placeholder: "Base64 aus tsig-keygen oder Hex …", Hint: "Akzeptiert direkt das Base64-Secret aus BIND tsig-keygen oder dessen Hex-Darstellung.", Secret: true, Required: true},
 			},
 		},
 		{
@@ -114,7 +117,7 @@ func GetProviderTemplates() []ProviderTemplate {
 			Summary: "Ein Windows-Agent im internen Netz setzt den TXT-Eintrag mit dem PowerShell-Modul DnsServer – ohne offenen Port 53 und ohne TSIG.",
 			PanelSteps: []string{
 				"Den Agent auf einem DNS-Server oder einem Server mit den RSAT-DNS-Tools installieren (Verteilung › Agenten).",
-				"Das Dienstkonto des Agents braucht Schreibrechte auf die Zone (Gruppe DnsAdmins oder delegierte Rechte nur für _acme-challenge).",
+				"Minimal-Rechte empfohlen: Auf der Zone bzw. nur auf _acme-challenge delegierte Schreibrechte für das Agent-Konto (DnsAdmins nur falls nötig, da weitreichende AD-Rechte).",
 			},
 			Fields: []ProviderField{
 				{Key: "agent_id", Label: "Agent-ID", Placeholder: "ID aus Verteilung › Agenten", Secret: false, Required: true},

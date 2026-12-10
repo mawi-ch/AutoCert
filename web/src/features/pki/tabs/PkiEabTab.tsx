@@ -42,11 +42,20 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
           allow_preauthorized: true,
         },
       });
+      const domains = out.allowed_domains.length > 0 ? out.allowed_domains : ["app.example.com"];
+      const domainFlags = domains.map((d) => `-d "${d}"`).join(" ");
+      const hasWildcard = domains.some((d) => d.startsWith("*."));
+      const certbotChallenge = hasWildcard ? "--manual --preferred-challenges dns" : "--standalone";
+      const acmeShDomains = domains.map((d) => `-d "${d}"`).join(" ");
       setEabSnippet(
         `# ACME Directory URL:\n${out.directory_url}\n\n` +
           `# EAB Key ID:   ${out.kid}\n# EAB HMAC Key: ${out.hmac_key}\n\n` +
-          `# Synology / Linux (certbot):\ncertbot certonly --standalone --server "${out.directory_url}" \\\n  --eab-kid "${out.kid}" --eab-hmac-key "${out.hmac_key}" -d ${out.allowed_domains[0]}\n\n` +
-          `# Windows (win-acme):\nwacs.exe --baseuri "${out.directory_url}" --eab-key-identifier "${out.kid}" --eab-key "${out.hmac_key}" --target manual --host ${out.allowed_domains[0]}`,
+          `# Linux / Synology (certbot – if :8444 uses internal TLS CA, set REQUESTS_CA_BUNDLE=/etc/ssl/certs/autocert-root.crt):\n` +
+          `REQUESTS_CA_BUNDLE=/etc/ssl/certs/autocert-root.crt certbot certonly ${certbotChallenge} --server "${out.directory_url}" \\\n  --eab-kid "${out.kid}" --eab-hmac-key "${out.hmac_key}" ${domainFlags}\n\n` +
+          `# Synology / Linux (acme.sh):\n` +
+          `acme.sh --issue ${acmeShDomains} --standalone --server "${out.directory_url}" \\\n  --eab-kid "${out.kid}" --eab-hmac-key "${out.hmac_key}" --ca-bundle /etc/ssl/certs/autocert-root.crt\n\n` +
+          `# Windows (win-acme):\n` +
+          `wacs.exe --baseuri "${out.directory_url}" --eab-key-identifier "${out.kid}" --eab-key "${out.hmac_key}" --target manual --host "${domains[0]}"`,
       );
       pushToast("ok", t("pki.acmeEabProvisionerToken"));
       await loadTenantScopedData(selectedTenantId, token);

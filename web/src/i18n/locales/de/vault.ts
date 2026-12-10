@@ -212,4 +212,6 @@ export default {
   s3EndpointLabel: "S3 / Blob PUT-URL",
   webhookUrlLabel: "Ziel-Webhook-URL",
   hmacSecretLabel: "HMAC-SHA256-Signatur-Secret",
+  relayAgentOptional: "Site-Relay-Agent (optional, für isolierte Netze)",
+  relayAgentDirect: "Direkt vom AutoCert-Server",
 } as const;

@@ -297,3 +297,29 @@ func (s *Service) revokeDue(ctx context.Context, scope store.AccessScope) {
 		}
 	}
 }
+
+const agentOfflineThreshold = 10 * time.Minute
+
+// runAgentHealthCheck marks agents missing heartbeats > 10 minutes as offline, opens incidents, and recovers when online.
+func (s *Service) runAgentHealthCheck(ctx context.Context, super store.AccessScope) {
+	now := time.Now().UTC()
+	for _, ag := range s.repo.ListAgents(super) {
+		if ag.LastSeenAt.IsZero() {
+			continue
+		}
+		dedup := "agent-offline-" + ag.ID
+		if now.Sub(ag.LastSeenAt) > agentOfflineThreshold {
+			if ag.Status != "offline" {
+				ag.Status = "offline"
+				_ = s.repo.SaveAgent(super, ag)
+			}
+			if s.alerts != nil {
+				_, _ = s.alerts.ReportProblem(ctx, super, ag.TenantID, dedup, "critical",
+					store.Text("msg.alert.agent_offline", ag.Name),
+					store.Text("msg.alert.agent_offline_details", ag.LastSeenAt.Format(time.RFC3339), strconv.Itoa(int(agentOfflineThreshold.Minutes()))))
+			}
+		} else if ag.Status == "online" && s.alerts != nil {
+			s.alerts.ReportRecovery(ctx, super, ag.TenantID, dedup)
+		}
+	}
+}

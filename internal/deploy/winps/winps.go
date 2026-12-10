@@ -75,15 +75,82 @@ $importedCert = $null
 $my = New-Object System.Security.Cryptography.X509Certificates.X509Store("My", "LocalMachine")
 $ca = New-Object System.Security.Cryptography.X509Certificates.X509Store("CA", "LocalMachine")
 $my.Open("ReadWrite"); $ca.Open("ReadWrite")
-foreach ($c in $coll) {
-    if ($c.HasPrivateKey) { $my.Add($c); $importedCert = $c }
-    elseif ($c.Subject -ne $c.Issuer) { $ca.Add($c) }
+try {
+    foreach ($c in $coll) {
+        if ($c.HasPrivateKey) {
+            if (-not $c.FriendlyName) {
+                $cn = $c.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+                if ($cn) { $c.FriendlyName = "AutoCert - " + $cn }
+            }
+            $my.Add($c); $importedCert = $c
+        } elseif ($c.Subject -ne $c.Issuer) {
+            $ca.Add($c)
+        }
+    }
+} finally {
+    $my.Close(); $ca.Close()
 }
-$my.Close(); $ca.Close()
 if (-not $importedCert) { throw "The certificate package contains no private key." }
 `
 
-// IISBinding binds $importedCert to an HTTPS binding (with SNI if a host header is set).
+// ImportScriptWithOptions builds a custom PFX import snippet with optional friendly name and exportable key flag.
+func ImportScriptWithOptions(friendlyName string, exportable bool) string {
+	flags := "MachineKeySet,PersistKeySet"
+	if exportable {
+		flags = "MachineKeySet,PersistKeySet,Exportable"
+	}
+	fnAssign := `$cn = $c.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+                if ($cn) { $c.FriendlyName = "AutoCert - " + $cn }`
+	if strings.TrimSpace(friendlyName) != "" {
+		fnAssign = `$c.FriendlyName = ` + Quote(strings.TrimSpace(friendlyName))
+	}
+	return fmt.Sprintf(`$ErrorActionPreference = "Stop"
+$flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]'%s'
+$coll = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
+$coll.Import([Convert]::FromBase64String($pfxB64), $pfxPw, $flags)
+$importedCert = $null
+$my = New-Object System.Security.Cryptography.X509Certificates.X509Store("My", "LocalMachine")
+$ca = New-Object System.Security.Cryptography.X509Certificates.X509Store("CA", "LocalMachine")
+$my.Open("ReadWrite"); $ca.Open("ReadWrite")
+try {
+    foreach ($c in $coll) {
+        if ($c.HasPrivateKey) {
+            %s
+            $my.Add($c); $importedCert = $c
+        } elseif ($c.Subject -ne $c.Issuer) {
+            $ca.Add($c)
+        }
+    }
+} finally {
+    $my.Close(); $ca.Close()
+}
+if (-not $importedCert) { throw "The certificate package contains no private key." }
+`, flags, fnAssign)
+}
+
+// GrantPrivateKeyReadACL grants read permission on $importedCert's CNG/CSP private key container to account.
+func GrantPrivateKeyReadACL(account string) string {
+	return fmt.Sprintf(`$acct = %s
+$keyPath = $null
+$rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($importedCert)
+if ($rsa -and ($rsa -is [System.Security.Cryptography.RSACng])) {
+    $keyPath = Join-Path $env:ProgramData ("Microsoft\Crypto\Keys\" + $rsa.Key.UniqueName)
+} elseif ($rsa -and ($rsa -is [System.Security.Cryptography.RSACryptoServiceProvider])) {
+    $keyPath = Join-Path $env:ProgramData ("Microsoft\Crypto\RSA\MachineKeys\" + $rsa.CspKeyContainerInfo.UniqueKeyContainerName)
+}
+if (-not $keyPath) {
+    $ecdsa = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($importedCert)
+    if ($ecdsa -and ($ecdsa -is [System.Security.Cryptography.ECDsaCng])) {
+        $keyPath = Join-Path $env:ProgramData ("Microsoft\Crypto\Keys\" + $ecdsa.Key.UniqueName)
+    }
+}
+if ($keyPath -and (Test-Path -LiteralPath $keyPath)) {
+    icacls $keyPath /grant "${acct}:R" | Out-Null
+}
+`, Quote(account))
+}
+
+// IISBinding binds $importedCert to an exact HTTPS binding (with SNI if a host header is set).
 func IISBinding(site, hostHeader string, port int) string {
 	if strings.TrimSpace(site) == "" {
 		site = "Default Web Site"
@@ -97,10 +164,10 @@ func IISBinding(site, hostHeader string, port int) string {
 	}
 	return fmt.Sprintf(`Import-Module WebAdministration
 $site = %s; $hostHeader = %s; $port = %d
-$binding = Get-WebBinding -Name $site -Protocol "https" -Port $port -HostHeader $hostHeader -ErrorAction SilentlyContinue
+$binding = Get-WebBinding -Name $site -Protocol "https" -Port $port -ErrorAction SilentlyContinue | Where-Object { ($_.bindingInformation -split ':')[2] -eq $hostHeader } | Select-Object -First 1
 if (-not $binding) {
     New-WebBinding -Name $site -Protocol "https" -Port $port -HostHeader $hostHeader -SslFlags %d | Out-Null
-    $binding = Get-WebBinding -Name $site -Protocol "https" -Port $port -HostHeader $hostHeader
+    $binding = Get-WebBinding -Name $site -Protocol "https" -Port $port -ErrorAction SilentlyContinue | Where-Object { ($_.bindingInformation -split ':')[2] -eq $hostHeader } | Select-Object -First 1
 }
 $binding.AddSslCertificate($importedCert.Thumbprint, "my")
 `, Quote(site), Quote(hostHeader), port, sslFlags)
@@ -115,13 +182,17 @@ func RDSRoles(roles []string, connectionBroker string) string {
 	for _, role := range roles {
 		switch role {
 		case "RDSessionHost":
+			b.WriteString(GrantPrivateKeyReadACL(`NT AUTHORITY\NETWORK SERVICE`))
 			b.WriteString(`$ts = Get-CimInstance -Namespace "root/cimv2/TerminalServices" -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'"
 Set-CimInstance -InputObject $ts -Property @{SSLCertificateSHA1Hash = $importedCert.Thumbprint}
 `)
 		case "RDGateway", "RDWebAccess", "RDPublishing", "RDRedirector":
-			fmt.Fprintf(&b, `Import-Module RemoteDesktop
-Set-RDCertificate -Role %s -Thumbprint $importedCert.Thumbprint -ConnectionBroker %s -Force
-`, role, Quote(connectionBroker))
+			b.WriteString("Import-Module RemoteDesktop\n")
+			if strings.TrimSpace(connectionBroker) != "" {
+				fmt.Fprintf(&b, "Set-RDCertificate -Role %s -Thumbprint $importedCert.Thumbprint -ConnectionBroker %s -Force\n", role, Quote(connectionBroker))
+			} else {
+				fmt.Fprintf(&b, "Set-RDCertificate -Role %s -Thumbprint $importedCert.Thumbprint -Force\n", role)
+			}
 		}
 	}
 	return b.String()

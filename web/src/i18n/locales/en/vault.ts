@@ -212,6 +212,8 @@ const vault: Messages["vault"] = {
   s3EndpointLabel: "S3 / Blob PUT URL",
   webhookUrlLabel: "Target webhook URL",
   hmacSecretLabel: "HMAC-SHA256 signature secret",
+  relayAgentOptional: "Site-relay agent (optional, for isolated networks)",
+  relayAgentDirect: "Direct from AutoCert server",
 };
 
 export default vault;

@@ -1,11 +1,13 @@
 package agent
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"math/big"
 	"os"
@@ -117,5 +119,72 @@ func TestBuildWinCertImportPreludeUsesEnvNotScript(t *testing.T) {
 	}
 	if !strings.Contains(script, "$env:AUTOCERT_PFX_B64") || !strings.Contains(script, "Remove-Item Env:AUTOCERT_PFX_B64,Env:AUTOCERT_PFX_PW") {
 		t.Fatalf("prelude does not read and clear env secrets cleanly")
+	}
+}
+
+func TestBlockCInstallerHardening(t *testing.T) {
+	if got, err := validateExchangeServices("smtp, iis, IMAP"); err != nil || got != "SMTP,IIS,IMAP" {
+		t.Fatalf("validateExchangeServices failed: %q %v", got, err)
+	}
+	if _, err := validateExchangeServices("SMTP,INVALID_SVC"); err == nil {
+		t.Fatal("expected unknown Exchange service to be rejected")
+	}
+
+	// Container mode unlocks /certs and rejects overwriting agent.key / *.conf
+	t.Setenv("AUTOCERT_AGENT_CONTAINER", "1")
+	dirs := allowedLinuxCertDirs()
+	hasCerts := false
+	for _, d := range dirs {
+		if d == "/certs" {
+			hasCerts = true
+		}
+	}
+	if !hasCerts {
+		t.Fatal("expected /certs in allowedLinuxCertDirs when AUTOCERT_AGENT_CONTAINER=1")
+	}
+	base := t.TempDir()
+	t.Setenv("AUTOCERT_AGENT_ALLOWED_DIRS", base)
+	for _, protected := range []string{"agent.crt", "agent.key", "haproxy.cfg", "nginx.conf"} {
+		if err := validateLinuxCertPath(filepath.Join(base, protected)); err == nil {
+			t.Errorf("expected protected filename %q to be rejected", protected)
+		}
+	}
+
+	// Combined PEM + test_command rollback
+	if runtime.GOOS != "windows" {
+		li := NewLocalInstaller(base)
+		bundle := testCertBundle(t)
+		fullPath := filepath.Join(base, "site.fullchain.pem")
+		keyPath := filepath.Join(base, "site.key")
+		combPath := filepath.Join(base, "site.bundle.pem")
+		_ = os.WriteFile(fullPath, []byte("OLD-CERT"), 0o644)
+		_ = os.WriteFile(keyPath, []byte("OLD-KEY"), 0o600)
+
+		rawCfg, _ := json.Marshal(map[string]string{
+			"fullchain_path":    fullPath,
+			"privkey_path":      keyPath,
+			"combined_pem_path": combPath,
+			"test_command":      "systemctl reload -evil",
+		})
+		if _, err := li.installLinuxLocal(context.Background(), bundle, rawCfg); err == nil {
+			t.Fatal("expected invalid test_command to fail")
+		}
+
+		// Valid test command path failure using nonexistent config rolls back previous files
+		rawCfg2, _ := json.Marshal(map[string]string{
+			"fullchain_path":    fullPath,
+			"privkey_path":      keyPath,
+			"combined_pem_path": combPath,
+			"test_command":      "nginx -t -c " + filepath.Join(base, "missing.conf"),
+		})
+		if _, err := li.installLinuxLocal(context.Background(), bundle, rawCfg2); err == nil {
+			t.Fatal("expected failing test_command to return error and roll back")
+		}
+		if got, _ := os.ReadFile(fullPath); string(got) != "OLD-CERT" {
+			t.Fatalf("expected rollback of fullchain_path to OLD-CERT, got %q", string(got))
+		}
+		if _, err := os.Stat(combPath); !os.IsNotExist(err) {
+			t.Fatalf("expected newly created combined_pem_path to be removed on rollback")
+		}
 	}
 }

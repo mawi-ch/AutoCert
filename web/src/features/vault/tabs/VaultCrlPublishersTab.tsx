@@ -14,6 +14,7 @@ export function VaultCrlPublishersTab() {
   const can = useCan();
   const {
     cas,
+    agents,
     pushToast,
     busy,
     setBusy,
@@ -24,7 +25,9 @@ export function VaultCrlPublishersTab() {
   } = useVaultCtx();
   const [pubName, setPubName] = useState("");
   const [pubType, setPubType] = useState("smb_share");
+  const [relayAgentId, setRelayAgentId] = useState("");
   const [pubFields, setPubFields] = useState<Record<string, string>>({});
+  const relayAgents = agents.filter((a) => a.is_site_relay);
   async function handleCreatePublisher(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -38,10 +41,12 @@ export function VaultCrlPublishersTab() {
           ca_id: pubCAId,
           name: pubName,
           publisher_type: pubType,
+          relay_agent_id: relayAgentId || undefined,
           config: cfg,
         },
       });
       setPubName("");
+      setRelayAgentId("");
       setPubFields({});
       pushToast("ok", t("vault.crlPublisherSaved"));
       await loadExtras();
@@ -307,6 +312,26 @@ export function VaultCrlPublishersTab() {
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                   />
                 </Field>
+              </div>
+            )}
+
+            {relayAgents.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {t("vault.relayAgentOptional")}
+                </label>
+                <select
+                  value={relayAgentId}
+                  onChange={(e) => setRelayAgentId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="">{t("vault.relayAgentDirect")}</option>
+                  {relayAgents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.hostname || a.os_arch})
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 

@@ -68,11 +68,49 @@ func (r *Repository) DeleteAgent(scope AccessScope, id string) error {
 		return err
 	}
 	delete(r.state.Agents, id)
+	for jid, j := range r.state.AgentJobs {
+		if j.AgentID == id {
+			scrubJobLocked(j)
+			delete(r.state.AgentJobs, jid)
+		}
+	}
 	return r.persistLocked()
 }
 
+// SetAgentNextThumbprint stores a pending mTLS certificate thumbprint for hitless agent rotation.
+func (r *Repository) SetAgentNextThumbprint(agentID, nextThumb string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.state.Agents[agentID]
+	if !ok {
+		return i18n.New("msg.store.agent_not_found")
+	}
+	a.NextMTLSCertThumbprint = strings.ToUpper(strings.TrimSpace(nextThumb))
+	return r.persistLocked()
+}
+
+// PromoteAgentNextThumbprint activates the pending mTLS thumbprint and returns the superseded thumbprint.
+func (r *Repository) PromoteAgentNextThumbprint(agentID string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.state.Agents[agentID]
+	if !ok {
+		return "", i18n.New("msg.store.agent_not_found")
+	}
+	if a.NextMTLSCertThumbprint == "" {
+		return "", nil
+	}
+	old := a.MTLSCertThumbprint
+	a.MTLSCertThumbprint = a.NextMTLSCertThumbprint
+	a.NextMTLSCertThumbprint = ""
+	if err := r.persistLocked(); err != nil {
+		return old, err
+	}
+	return old, nil
+}
+
 // LookupAgentIdentity returns (without a scope, only for the internal mTLS authentication) the agent,
-// the certificates of the tenant CAs and the revocation status of the client certificate with the given SHA-256 fingerprint.
+// the certificates of the active tenant CAs and the revocation status of the client certificate with the given SHA-256 fingerprint.
 func (r *Repository) LookupAgentIdentity(agentID, thumbprintSHA256 string) (agent *Agent, cas []*CertificateAuthority, certRevoked bool, err error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -82,7 +120,7 @@ func (r *Repository) LookupAgentIdentity(agentID, thumbprintSHA256 string) (agen
 	}
 	cp := *a
 	for _, ca := range r.state.CAs {
-		if ca.TenantID == a.TenantID && ca.CertPEM != "" {
+		if ca.TenantID == a.TenantID && ca.Status != "revoked" && ca.CertPEM != "" {
 			c := *ca
 			c.PrivateKeySealed = nil
 			cas = append(cas, &c)
@@ -104,6 +142,12 @@ const (
 )
 
 func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
+	if len(version) > 64 {
+		version = version[:64]
+	}
+	if len(osArch) > 64 {
+		osArch = osArch[:64]
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	a, ok := r.state.Agents[agentID]
@@ -147,6 +191,8 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 	}
 	if job.ID == "" {
 		job.ID = NewUUID()
+	}
+	if job.CreatedAt.IsZero() {
 		job.CreatedAt = time.Now().UTC()
 	}
 	job.State = "queued"
@@ -171,6 +217,8 @@ func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
 const (
 	agentJobLeaseTimeout = 10 * time.Minute // unacknowledged jobs are delivered again afterwards
 	agentJobMaxAge       = 24 * time.Hour   // jobs never picked up expire (including deletion of the payload)
+	maxJobsPerLease      = 5
+	maxJobAttempts       = 5
 )
 
 // scrubJobLocked irrevocably removes the sensitive payload of a job.
@@ -180,7 +228,7 @@ func scrubJobLocked(j *AgentJob) {
 }
 
 // LeaseAgentJobs delivers due jobs of the agent. The payload is only decrypted here – and only for the
-// response. Expired jobs are discarded, orphaned leases are delivered again.
+// response. Expired jobs are discarded, orphaned leases are delivered again (up to maxJobAttempts).
 func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -199,8 +247,18 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 			continue
 		}
 		orphaned := j.State == "leased" && j.LeasedAt != nil && now.Sub(*j.LeasedAt) > agentJobLeaseTimeout
+		if orphaned && j.Attempts >= maxJobAttempts {
+			j.State = "failed"
+			j.ResultMessage = "exceeded maximum delivery attempts"
+			scrubJobLocked(j)
+			changed = true
+			continue
+		}
 		if j.State != "queued" && !orphaned {
 			continue
+		}
+		if len(out) >= maxJobsPerLease {
+			break
 		}
 		cp := *j
 		if j.PayloadSealed != nil && r.vault != nil {
@@ -220,6 +278,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 			cp.PayloadSealed = nil
 		}
 		j.State = "leased"
+		j.Attempts++
 		j.LeasedAt = &now
 		changed = true
 		out = append(out, &cp)
@@ -257,7 +316,7 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	} else {
 		j.State = "failed"
 	}
-	// The target system waits with "queued_for_agent:<job>" for exactly this acknowledgement.
+	// The target system or CRL publisher waits with "queued_for_agent:<job>" for this acknowledgement.
 	for _, tg := range r.state.Targets {
 		if tg.TenantID != j.TenantID || tg.LastDeployStatus != "queued_for_agent:"+jobID {
 			continue
@@ -267,6 +326,19 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 			tg.LastDeployStatus = "ok: " + message
 		} else {
 			tg.LastDeployStatus = "error: " + message
+		}
+	}
+	for _, pub := range r.state.Publishers {
+		if pub.TenantID != j.TenantID || (pub.LastStatus != "queued_for_agent:"+jobID && (j.TargetID == "" || pub.ID != j.TargetID)) {
+			continue
+		}
+		if j.JobType == "publish_crl" {
+			pub.LastPublishedAt = &now
+			if success {
+				pub.LastStatus = "ok"
+			} else {
+				pub.LastStatus = "error: " + message
+			}
 		}
 	}
 	r.pruneAgentJobsLocked(now)

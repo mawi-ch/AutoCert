@@ -11,9 +11,13 @@ func TestDNSTXTScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"$c.ComputerName = 'dc01.corp.example.ch'", "$zone = 'corp.example.ch'", "Add-DnsServerResourceRecord @c", "$value = 'abc_DEF-123'"} {
-		if !strings.Contains(s, want) {
+		if strings.Contains(s, want) == false {
 			t.Errorf("script lacks %q:\n%s", want, s)
 		}
+	}
+	// IPv6 DNS server address must be allowed
+	if s6, err := (DNSTXTRequest{Action: "cleanup", Zone: "corp.example.ch", Name: "_acme-challenge", Value: "x", Server: "fd00::53"}).Script(); err != nil || !strings.Contains(s6, "$c.ComputerName = 'fd00::53'") || strings.Contains(s6, "ErrorAction SilentlyContinue") {
+		t.Errorf("expected IPv6 support and non-silent cleanup error handling: err=%v\n%s", err, s6)
 	}
 	if s, _ := (DNSTXTRequest{Action: "cleanup", Zone: "corp.example.ch", Name: "_acme-challenge", Value: "x"}).Script(); !strings.Contains(s, "Remove-DnsServerResourceRecord") || strings.Contains(s, "ComputerName") {
 		t.Errorf("cleanup script wrong:\n%s", s)

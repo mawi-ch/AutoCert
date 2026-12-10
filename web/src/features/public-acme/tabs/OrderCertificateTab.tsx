@@ -185,7 +185,7 @@ export function OrderCertificateTab() {
                 value={ordCN}
                 onChange={(e) => setOrdCN(e.target.value)}
                 required
-                placeholder="*.firma.ch"
+                placeholder={t("publicAcme.orderCnPlaceholder")}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
               />
             </div>
@@ -198,7 +198,7 @@ export function OrderCertificateTab() {
               <input
                 value={ordSANs}
                 onChange={(e) => setOrdSANs(e.target.value)}
-                placeholder="firma.ch, vpn.firma.ch"
+                placeholder={t("publicAcme.orderSanPlaceholder")}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
               />
             </div>

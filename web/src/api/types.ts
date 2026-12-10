@@ -327,6 +327,9 @@ export interface ProviderField {
   key: string;
   label: string;
   placeholder: string;
+  type?: string;
+  default?: string;
+  hint?: string;
   secret: boolean;
   required: boolean;
 }

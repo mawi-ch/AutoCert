@@ -195,13 +195,15 @@ func orDefault(s, d string) string {
 	return s
 }
 
-// CheckDNSSEC reports whether the resolver validated the answer via DNSSEC (AD bit). Only meaningful with
-// a validating resolver, therefore at most a warning.
+// CheckDNSSEC reports whether the resolver validated the answer via DNSSEC (AD bit) or failed validation (SERVFAIL).
 func CheckDNSSEC(ctx context.Context, server, name string) Result {
 	host := strings.TrimPrefix(strings.ToLower(name), "*.")
 	resp, err := query(ctx, server, host, typeSOA, true)
 	if err != nil {
 		return Result{Check: "dnssec", Status: Warn, Code: "dns_error", Args: map[string]string{"name": host, "error": err.Error()}}
+	}
+	if resp.RCode == 2 {
+		return Result{Check: "dnssec", Status: Fail, Code: "dnssec_servfail", Args: map[string]string{"name": host}}
 	}
 	if resp.AD {
 		return Result{Check: "dnssec", Status: OK, Code: "dnssec_ok", Args: map[string]string{"name": host}}
@@ -248,9 +250,36 @@ func soaSerial(r rr) (uint32, bool) {
 	return binary.BigEndian.Uint32(r.msg[o:]), true
 }
 
-type nameserver struct{ name, addr string }
+type nameserver struct {
+	name  string
+	addrs []string
+}
 
-// authoritative returns the zone and authoritative name servers (with address) of host; failed are servers that cannot be resolved.
+func lookupNSAddrs(ctx context.Context, server, ns string) []string {
+	var ips []string
+	for _, qt := range []uint16{typeA, typeAAAA} {
+		if resp, err := query(ctx, server, ns, qt, true); err == nil && resp.RCode == 0 {
+			for _, a := range resp.Answer {
+				if a.Type == typeA && len(a.Data) == net.IPv4len {
+					ips = append(ips, net.JoinHostPort(net.IP(a.Data).String(), "53"))
+				} else if a.Type == typeAAAA && len(a.Data) == net.IPv6len {
+					ips = append(ips, net.JoinHostPort(net.IP(a.Data).String(), "53"))
+				}
+			}
+		}
+	}
+	if len(ips) > 0 {
+		return ips
+	}
+	if hosts, err := net.DefaultResolver.LookupHost(ctx, ns); err == nil {
+		for _, h := range hosts {
+			ips = append(ips, net.JoinHostPort(h, "53"))
+		}
+	}
+	return ips
+}
+
+// authoritative returns the zone and authoritative name servers (with all resolved A/AAAA addresses) of host.
 func authoritative(ctx context.Context, server, host string) (string, []nameserver, []string, error) {
 	zone, err := zoneOf(ctx, server, host)
 	if err != nil {
@@ -270,12 +299,12 @@ func authoritative(ctx context.Context, server, host string) (string, []nameserv
 		if err != nil {
 			continue
 		}
-		addrs, err := net.DefaultResolver.LookupHost(ctx, ns)
-		if err != nil || len(addrs) == 0 {
+		addrs := lookupNSAddrs(ctx, server, ns)
+		if len(addrs) == 0 {
 			failed = append(failed, ns)
 			continue
 		}
-		out = append(out, nameserver{ns, net.JoinHostPort(addrs[0], "53")})
+		out = append(out, nameserver{ns, addrs})
 	}
 	return zone, out, failed, nil
 }
@@ -290,13 +319,19 @@ func CheckNameservers(ctx context.Context, server, name string) Result {
 	}
 	serials := map[string]uint32{}
 	for _, ns := range nss {
-		r, err := queryWithGuard(ctx, ns.addr, zone, typeSOA, false, true)
-		if err != nil || len(r.Answer) == 0 {
-			failed = append(failed, ns.name)
-			continue
+		var queried bool
+		for _, addr := range ns.addrs {
+			r, err := queryWithGuard(ctx, addr, zone, typeSOA, false, true)
+			if err == nil && len(r.Answer) > 0 {
+				if s, ok := soaSerial(r.Answer[0]); ok {
+					serials[ns.name] = s
+					queried = true
+					break
+				}
+			}
 		}
-		if s, ok := soaSerial(r.Answer[0]); ok {
-			serials[ns.name] = s
+		if !queried {
+			failed = append(failed, ns.name)
 		}
 	}
 	if len(serials) == 0 {
@@ -332,6 +367,42 @@ func txtStrings(data []byte) string {
 	return b.String()
 }
 
+// txtContains follows CNAMEs up to depth 5 to verify TXT propagation even across CNAME delegation.
+func txtContains(ctx context.Context, addr, recursiveServer, record, value string, recursive, blockLoopback bool, depth int) bool {
+	if depth > 5 {
+		return false
+	}
+	r, err := queryWithGuard(ctx, addr, record, typeTXT, recursive, blockLoopback)
+	if err != nil {
+		return false
+	}
+	var cnames []string
+	for _, a := range r.Answer {
+		if a.Type == typeTXT && txtStrings(a.Data) == value {
+			return true
+		}
+		if a.Type == typeCNAME {
+			if target, _, nErr := readName(a.msg, a.off); nErr == nil && target != "" {
+				cnames = append(cnames, target)
+			}
+		}
+	}
+	for _, target := range cnames {
+		// Same-server recursive lookup handles external CNAME targets cleanly; authoritative queries also check local CNAMEs.
+		nextAddr, nextRec, nextBlock := addr, recursive, blockLoopback
+		if !recursive && recursiveServer != "" {
+			if txtContains(ctx, addr, recursiveServer, target, value, false, blockLoopback, depth+1) {
+				return true
+			}
+			nextAddr, nextRec, nextBlock = recursiveServer, true, false
+		}
+		if txtContains(ctx, nextAddr, recursiveServer, target, value, nextRec, nextBlock, depth+1) {
+			return true
+		}
+	}
+	return false
+}
+
 // TXTVisible asks every authoritative name server of the zone of record directly for value – the way the CA sees it.
 // If the name servers cannot be determined, the recursive server decides. Returns the queried and the missing servers.
 func TXTVisible(ctx context.Context, server, record, value string) (servers, missing []string) {
@@ -339,19 +410,17 @@ func TXTVisible(ctx context.Context, server, record, value string) (servers, mis
 	_, nss, failed, err := authoritative(ctx, server, record)
 	recursive := false
 	if err != nil || len(nss) == 0 {
-		nss, failed, recursive = []nameserver{{server, server}}, nil, true
+		nss, failed, recursive = []nameserver{{server, []string{server}}}, nil, true
 	}
 	missing = append(missing, failed...)
 	servers = append(servers, failed...)
 	for _, ns := range nss {
 		servers = append(servers, ns.name)
-		r, err := queryWithGuard(ctx, ns.addr, record, typeTXT, recursive, !recursive)
 		found := false
-		if err == nil {
-			for _, a := range r.Answer {
-				if a.Type == typeTXT && txtStrings(a.Data) == value {
-					found = true
-				}
+		for _, addr := range ns.addrs {
+			if txtContains(ctx, addr, server, record, value, recursive, !recursive, 0) {
+				found = true
+				break
 			}
 		}
 		if !found {
