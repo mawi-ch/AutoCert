@@ -207,6 +207,23 @@ func TestSigV4Step(t *testing.T) {
 	}
 }
 
+func TestSigV4SignsAllXAmzHeaders(t *testing.T) {
+	m := mustParse(t, manifest(`"auth": {"type": "aws_sigv4", "access_key": "{{cred.ak|raw}}", "secret_key": "{{cred.sk|raw}}", "session_token": "{{cred.st|raw}}", "region": "eu-central-1", "service": "acm"},`, "",
+		`{"key": "ak", "label": {"en": "Key"}}, {"key": "sk", "label": {"en": "Secret"}, "secret": true}, {"key": "st", "label": {"en": "Token"}, "secret": true}`,
+		`{"name": "import", "method": "POST", "path": "/", "headers": {"X-Amz-Target": "CertificateManager.ImportCertificate", "Content-Type": "application/x-amz-json-1.1"}, "body": "{}"}`))
+	var rc recorder
+	srv := rc.server(t, func(*http.Request, string) (int, string) { return 200, "{}" })
+	_, err := m.Run(context.Background(), "deploy", Vars{"cfg": {"base_url": srv.URL, "insecure_skip_tls": "true"}, "cred": {"ak": "AKID", "sk": "secret", "st": "sts-tok"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := rc.reqs[0].Header.Get("Authorization")
+	wantSigned := "SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target"
+	if !strings.Contains(auth, wantSigned) || rc.reqs[0].Header.Get("X-Amz-Security-Token") != "sts-tok" || rc.reqs[0].Header.Get("X-Amz-Target") != "CertificateManager.ImportCertificate" {
+		t.Errorf("unexpected SigV4 headers: auth=%q token=%q target=%q", auth, rc.reqs[0].Header.Get("X-Amz-Security-Token"), rc.reqs[0].Header.Get("X-Amz-Target"))
+	}
+}
+
 func TestExoscaleV2Signature(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "https://api-ch-gva-2.exoscale.com/v2/dns-domain/d1/record?type=TXT&name=_acme-challenge", nil)
 	body := []byte(`{"a":1}`)

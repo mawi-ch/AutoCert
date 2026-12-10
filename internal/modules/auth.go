@@ -135,8 +135,16 @@ func signV4(req *http.Request, body []byte, accessKey, secretKey, sessionToken, 
 	if ct := req.Header.Get("Content-Type"); ct != "" {
 		headers["content-type"] = ct
 	}
-	if sessionToken != "" {
-		headers["x-amz-security-token"] = sessionToken
+	for k, vals := range req.Header {
+		lk := strings.ToLower(k)
+		if !strings.HasPrefix(lk, "x-amz-") || len(vals) == 0 {
+			continue
+		}
+		trimmed := make([]string, 0, len(vals))
+		for _, v := range vals {
+			trimmed = append(trimmed, strings.TrimSpace(v))
+		}
+		headers[lk] = strings.Join(trimmed, ",")
 	}
 	names := make([]string, 0, len(headers))
 	for k := range headers {
