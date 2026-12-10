@@ -352,8 +352,8 @@ export function DnsProvidersTab() {
                       autoComplete="off"
                       className="space-y-3.5"
                     >
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                        <div className="min-w-0">
                           <label className="block text-xs font-medium mb-1">
                             {t("publicAcme.displayNameAutocert")}
                           </label>
@@ -366,7 +366,7 @@ export function DnsProvidersTab() {
                             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
                           />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <label className="block text-xs font-medium mb-1">
                             {t("publicAcme.isolatedCnameChallengeZone")}{" "}
                             <span className="text-slate-500">

@@ -68,10 +68,19 @@ export function DnsProviderTools({
         </button>
       </div>
 
-      <form onSubmit={save} autoComplete="off" className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-        <Field label={t("common.name")}>
-          <input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" className={input} />
-        </Field>
+      <form onSubmit={save} autoComplete="off" className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div className="sm:col-span-2 min-w-0">
+            <Field label={t("common.name")}>
+              <input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" className={input} />
+            </Field>
+          </div>
+          <div className="min-w-0">
+            <Field label={t("publicAcme.propagationSeconds")}>
+              <input type="number" min={10} max={600} value={timeout} onChange={(e) => setTimeoutSecs(Number(e.target.value))} className={input} />
+            </Field>
+          </div>
+        </div>
         <Field label={t("publicAcme.isolatedCnameChallengeZone")} hint={t("publicAcme.aliasHint")}>
           <input
             value={alias}
@@ -81,10 +90,7 @@ export function DnsProviderTools({
             className={`${input} font-mono`}
           />
         </Field>
-        <Field label={t("publicAcme.propagationSeconds")}>
-          <input type="number" min={10} max={600} value={timeout} onChange={(e) => setTimeoutSecs(Number(e.target.value))} className={input} />
-        </Field>
-        <div className="md:col-span-3">
+        <div>
           <button
             type="submit"
             disabled={saving}
@@ -95,7 +101,7 @@ export function DnsProviderTools({
         </div>
       </form>
 
-      <form onSubmit={test} autoComplete="off" className="space-y-2">
+      <form onSubmit={test} autoComplete="off" className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
         <p className="text-xs text-slate-600 dark:text-slate-300">{t("publicAcme.dnsTestHint")}</p>
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex-1 min-w-0 basis-60">
