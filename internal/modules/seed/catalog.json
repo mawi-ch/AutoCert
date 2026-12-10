@@ -22,14 +22,14 @@
       "category": "ch_dach",
       "vendor": "Exoscale",
       "name": "Exoscale DNS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Legt den _acme-challenge-TXT über die Exoscale API v2 (Rechenzentrum Zürich) an und löscht ihn danach anhand der Record-ID. Signiert mit EXO2-HMAC-SHA256.",
         "en": "Creates the _acme-challenge TXT through the Exoscale API v2 (Zurich data center) and deletes it afterwards by record ID. Signed with EXO2-HMAC-SHA256."
       },
       "asset": "autocert.exoscale.zip",
-      "asset_sha256": "189bb14974e1a2b66c40d677c4b73d5a1c09746ab50bd7ce668d3510e41d5491",
-      "manifest_sha256": "2c65cd0e31e4b3ccf2ac844e1e74ac3986e751efa084c7bc900156ede3ea8fca"
+      "asset_sha256": "c2b0c17d61f5087f9af66e52887a32f97ae06355c240b0e59a6143e74df66b80",
+      "manifest_sha256": "8efbad791362bb92b531d0ca7ca30c72e347a3588e4b1af7f4cdb523fb4042c3"
     },
     {
       "id": "autocert.hetzner",
@@ -37,14 +37,14 @@
       "category": "ch_dach",
       "vendor": "Hetzner",
       "name": "Hetzner DNS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Legt den _acme-challenge-TXT über die Hetzner DNS API (dns.hetzner.com) an und löscht ihn danach anhand der Record-ID.",
         "en": "Creates the _acme-challenge TXT through the Hetzner DNS API (dns.hetzner.com) and deletes it afterwards by record ID."
       },
       "asset": "autocert.hetzner.zip",
-      "asset_sha256": "23315c7bcb3f863c362a891e5b9dc3fe266b46d1b5b073d793d730a91636625f",
-      "manifest_sha256": "0d89d1b1766716796beed2d593ad6ec019b46fa4104c6211894a5e35f1522984"
+      "asset_sha256": "c4fda8a65ce0fed9b3dba7d9c51670080fa36ed2d8f08199191e76d07790f6d5",
+      "manifest_sha256": "8890bbb4e65de57dbe5e97b35929710466d7e6f4d7babb400b867f58c6c14c36"
     },
     {
       "id": "autocert.hosttech",
@@ -52,14 +52,14 @@
       "category": "ch_dach",
       "vendor": "hosttech",
       "name": "hosttech DNS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Legt den _acme-challenge-TXT über die hosttech DNS API an und löscht ihn danach anhand der Record-ID. Daten in der Schweiz.",
         "en": "Creates the _acme-challenge TXT through the hosttech DNS API and deletes it afterwards by record ID. Data in Switzerland."
       },
       "asset": "autocert.hosttech.zip",
-      "asset_sha256": "89f0fbcbb0363d087745dae32b0078d615e0f6127a1df3bf904e5043321486bb",
-      "manifest_sha256": "3627a397bb9535fae69bf8005b4e4d509cfe65bac588fd52f566255a05970927"
+      "asset_sha256": "a139418d06d54ac4490c93e50489cd2133ee395276234d4527f1ccb638bad698",
+      "manifest_sha256": "a9b706b14a8ffa7392a997f03367c1081b5475a83b02b67365f70b16cc68f719"
     },
     {
       "id": "autocert.infomaniak",
@@ -82,14 +82,14 @@
       "category": "ch_dach",
       "vendor": "IONOS",
       "name": "IONOS DNS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Legt den _acme-challenge-TXT über die IONOS Hosting DNS API an und löscht ihn danach wieder.",
         "en": "Creates the _acme-challenge TXT through the IONOS hosting DNS API and deletes it again afterwards."
       },
       "asset": "autocert.ionos.zip",
-      "asset_sha256": "442495675cc42e56e6bd854ba98ba2fc64df290f92aecf2864e984c9459844ad",
-      "manifest_sha256": "d4fd38727fabf4b1cd67e971e22457cad88cb6214396303264789d050f202bdd"
+      "asset_sha256": "98d9c1258fdae13460f0c121ce6c4f24fd845fb7e093997bd8954886b99f2434",
+      "manifest_sha256": "2c72f6b6f32f3aa7d622c9c440a431ae08fb077ea6286c0aa82f20d3550c8e03"
     },
     {
       "id": "autocert.netcup",
@@ -97,14 +97,14 @@
       "category": "ch_dach",
       "vendor": "netcup",
       "name": "netcup DNS (CCP API)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Setzt den _acme-challenge-TXT über die netcup CCP DNS API und löscht ihn danach anhand der Record-ID. Hinweis: netcup verteilt Änderungen teils erst nach mehreren Minuten.",
         "en": "Sets the _acme-challenge TXT through the netcup CCP DNS API and deletes it afterwards by record ID. Note: netcup sometimes takes several minutes to publish changes."
       },
       "asset": "autocert.netcup.zip",
-      "asset_sha256": "ed839bdc1236e93d0f027bb7b7ebf69a3478a75b7f6552bbddb8ef70d420d1cc",
-      "manifest_sha256": "a140d55f641cf88600279e0e3279e6dcac8d4be7cc1c6bf7ceb741b6e1490529"
+      "asset_sha256": "e61f4710bdbc7bc605a9a9c92c122bebdda343cdf34a58153e03b3ae678ebd20",
+      "manifest_sha256": "b572e61fa1ebc2ace8ab5cf5c52e16a89ab12682307b7476db73ca739aab8a2d"
     },
     {
       "id": "autocert.route53",
@@ -112,14 +112,14 @@
       "category": "global",
       "vendor": "Amazon Web Services",
       "name": "Amazon Route 53",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Setzt den _acme-challenge-TXT per UPSERT in einer Route-53-Hosted-Zone (mehrere Werte gemeinsam) und entfernt ihn danach. Signiert mit AWS Signature V4.",
         "en": "Sets the _acme-challenge TXT by UPSERT in a Route 53 hosted zone (several values together) and removes it afterwards. Signed with AWS Signature V4."
       },
       "asset": "autocert.route53.zip",
-      "asset_sha256": "4b48ce77cac0e4e0d4da882f6d0b90f261e2854aa5a80ec946629324d6e7d84c",
-      "manifest_sha256": "6e8ea7a251a0fcfc17ea58963ee0f316d1c358b5c40fa96df2ce9e01b21d9010"
+      "asset_sha256": "bb6932aa08b3fa0a3f519ae347c5d08916b27e2b347a5e0642182bdaddc33a53",
+      "manifest_sha256": "736f1cbde7155672ed3135a576e3eb3f3093ce1a2d408e4f9165ebf95d2db14b"
     },
     {
       "id": "autocert.azure-dns",
@@ -127,14 +127,14 @@
       "category": "global",
       "vendor": "Microsoft",
       "name": "Azure DNS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Setzt den _acme-challenge-TXT als Record-Set in Azure DNS (mehrere Werte gemeinsam) und entfernt ihn danach. Anmeldung über eine App-Registrierung (Client Credentials) bei login.microsoftonline.com.",
         "en": "Sets the _acme-challenge TXT as a record set in Azure DNS (several values together) and removes it afterwards. Sign-in uses an app registration (client credentials) at login.microsoftonline.com."
       },
       "asset": "autocert.azure-dns.zip",
-      "asset_sha256": "08e67e049c4109ef2608313dc639a915583981548b2972a812e9da780d93d59d",
-      "manifest_sha256": "dc41c3bf9a31eb50b6d7486280cbdfbd65d9acc17069e269633dcf544a5ae1e6"
+      "asset_sha256": "7e688cf8123c1b9783b69c4e9574575db0b18c55c8c849edaadf6f25e9492ebe",
+      "manifest_sha256": "f221c6a35acb31156b95f27907762ff942eb6f2d3cd119a0ead1fab60e60d484"
     },
     {
       "id": "autocert.cloudflare",
@@ -187,14 +187,14 @@
       "category": "global",
       "vendor": "GoDaddy",
       "name": "GoDaddy DNS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Fügt den _acme-challenge-TXT über die GoDaddy Domains API hinzu und entfernt ihn danach. GoDaddy gibt die API nur für Konten mit vielen Domains frei.",
         "en": "Adds the _acme-challenge TXT through the GoDaddy Domains API and removes it afterwards. GoDaddy only enables the API for accounts with many domains."
       },
       "asset": "autocert.godaddy.zip",
-      "asset_sha256": "ade3ebee624cd9bf70a99f80e978ca38fca536d677490fb3e1d30130fd6de6f1",
-      "manifest_sha256": "8066b7d37cf5dfe96c0569894a833b87b51d98941c34bddeb3d228876ac53f31"
+      "asset_sha256": "f2a5bf657ce874a93ee0c1e75601287959c88fc15db22cfbad99fc3a41036587",
+      "manifest_sha256": "f7788a2a0eb5431b42192c09dd01aa470ceacac6eead7d7c77c71e36ed80969b"
     },
     {
       "id": "autocert.infoblox",
@@ -202,14 +202,14 @@
       "category": "global",
       "vendor": "Infoblox",
       "name": "Infoblox NIOS (WAPI)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Legt den _acme-challenge-TXT über die Infoblox WAPI an und löscht ihn danach anhand der Objekt-Referenz.",
         "en": "Creates the _acme-challenge TXT through the Infoblox WAPI and deletes it afterwards by object reference."
       },
       "asset": "autocert.infoblox.zip",
-      "asset_sha256": "44b4adbbbb1169859c53a8d22024e91a6c49701b3c6e875d0c334f222a3686c2",
-      "manifest_sha256": "0a90736ed4cc3e3716d94cc1b922429c50405c98887e2d2e4bede8608ba6d54b"
+      "asset_sha256": "0ed79e0022e3b51dca80fd09147e6687e838a8bba195036138a507fc69b4636d",
+      "manifest_sha256": "524e9ca06b21f091ee652949934b82240e0b897e35575acda1d84212368ef47d"
     },
     {
       "id": "autocert.porkbun",
@@ -217,14 +217,14 @@
       "category": "global",
       "vendor": "Porkbun",
       "name": "Porkbun DNS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Legt den _acme-challenge-TXT über die Porkbun API (v3) an und löscht ihn danach anhand der Record-ID. API-Zugriff muss pro Domain aktiviert sein.",
         "en": "Creates the _acme-challenge TXT through the Porkbun API (v3) and deletes it afterwards by record ID. API access must be enabled per domain."
       },
       "asset": "autocert.porkbun.zip",
-      "asset_sha256": "d0c3738e4e0c3ac9bcc7b6c8b635e902cd56f8ac6b653cd6fa808a1114dc2198",
-      "manifest_sha256": "5bc048b161776b9efe4d7f82064e24bc7d2c2a413a0f8db50e2f7a7d237ebb29"
+      "asset_sha256": "38039de49c33bf729599457cb42c8439a9c076f857c8eeb39d0a0e2108da5063",
+      "manifest_sha256": "21fb894388ae841b607aa386cdc4576c1897a560a43abfcb1d148fdfd3deaa9e"
     },
     {
       "id": "autocert.powerdns",
@@ -232,14 +232,14 @@
       "category": "global",
       "vendor": "PowerDNS",
       "name": "PowerDNS (Authoritative API)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Setzt den _acme-challenge-TXT als RRset über die PowerDNS HTTP API (mehrere Werte gemeinsam) und entfernt ihn danach. Die API muss per HTTPS erreichbar sein (z. B. hinter einem Reverse Proxy).",
         "en": "Sets the _acme-challenge TXT as an RRset through the PowerDNS HTTP API (several values together) and removes it afterwards. The API must be reachable over HTTPS (e.g. behind a reverse proxy)."
       },
       "asset": "autocert.powerdns.zip",
-      "asset_sha256": "4b81ba38b64a369f873f3188ce3076f4766c51a4a2bee89e97e7f66be85192ed",
-      "manifest_sha256": "8d41382d074549b5d4e13f169481402f0504d570f38fdd652d68802816ec3d61"
+      "asset_sha256": "2fcdd55a0aea0e7dd1de7765c73f1acfa403250056e35b114575b7d3a826a5dd",
+      "manifest_sha256": "7e8be01c47ce71183b421659ea2b2012116bd8e273fbffa5ca70dac63ba2e04b"
     },
     {
       "id": "autocert.aws-acm",
@@ -247,15 +247,15 @@
       "category": "cloud",
       "vendor": "Amazon Web Services",
       "name": "AWS Certificate Manager (ACM)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Importiert das Zertifikat in ACM (z. B. für Load Balancer und CloudFront). Mit ARN wird das bestehende Zertifikat neu importiert, sodass alle Verwendungen es behalten.",
         "en": "Imports the certificate into ACM (e.g. for load balancers and CloudFront). With an ARN the existing certificate is reimported so all its uses keep it."
       },
       "needs_private_key": true,
       "asset": "autocert.aws-acm.zip",
-      "asset_sha256": "e64da9474bc999855fd4ae2223d0cb9d03ddf89545c25000b52e04697e56f925",
-      "manifest_sha256": "caa148563614e39ebcca057364c0ca32c70724275fc31c3a02acd2a17548a076"
+      "asset_sha256": "3daa3382ce923330420e857a08d86625402e56db60385335ae4ff7891b09d150",
+      "manifest_sha256": "3b1ccd7fbbcac9fff37bce3f1439f8e9b88fe0141000658c58bfc96a06f81b8b"
     },
     {
       "id": "autocert.azure-keyvault",
@@ -270,7 +270,7 @@
       },
       "needs_private_key": true,
       "asset": "autocert.azure-keyvault.zip",
-      "asset_sha256": "5dcc86ed35bdbd40bb014459b412bff8a1d4613586b3ede600a6d4d5fc87f0a7",
+      "asset_sha256": "7f0dcf57011b4d3d743d5b4ec7595fa18aafb9bdf47569bcbf9e225f7fd6fb68",
       "manifest_sha256": "44b668376e423167fba734a4aaca621b9cfc5a845cfb1f24f0c45d5f017e1b20"
     },
     {
@@ -295,15 +295,15 @@
       "category": "devops",
       "vendor": "HashiCorp",
       "name": "HashiCorp Vault (KV v2)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Schreibt Zertifikat, Kette, Schlüssel und Metadaten als neue Version eines KV-v2-Secrets. Anwendungen und Vault Agent lesen es von dort.",
         "en": "Writes certificate, chain, key and metadata as a new version of a KV v2 secret. Applications and Vault Agent read it from there."
       },
       "needs_private_key": true,
       "asset": "autocert.hashicorp-vault.zip",
-      "asset_sha256": "b9d78c2676d2b6ca9b55bb78d75d3ecb9195224008946121bbabcfec6ede166b",
-      "manifest_sha256": "ccca557ed72c6082695a6050ff911992bee86725a525d650518b03fae6cefd66"
+      "asset_sha256": "7a55d9f7f68f60fab40eca381a6f0cc2229312707e73c483f86fe22f55aace2a",
+      "manifest_sha256": "5c109c98c8d23108daa8618980217fddb81038e7e02a62689a1937af1afe4b44"
     },
     {
       "id": "autocert.kubernetes-secret",
@@ -311,15 +311,15 @@
       "category": "devops",
       "vendor": "Kubernetes",
       "name": "Kubernetes TLS secret",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
-        "de": "Schreibt Zertifikat und Schlüssel als Secret vom Typ kubernetes.io/tls über die Kubernetes-API (ersetzen, sonst anlegen). Ingress-Controller übernehmen es ohne Neustart.",
-        "en": "Writes certificate and key as a secret of type kubernetes.io/tls through the Kubernetes API (replace, otherwise create). Ingress controllers pick it up without a restart."
+        "de": "Schreibt Zertifikat und Schlüssel als Secret vom Typ kubernetes.io/tls über die Kubernetes-API (Strategic Merge Patch, sonst anlegen). Ingress-Controller übernehmen es ohne Neustart.",
+        "en": "Writes certificate and key as a secret of type kubernetes.io/tls through the Kubernetes API (strategic merge patch, otherwise create). Ingress controllers pick it up without a restart."
       },
       "needs_private_key": true,
       "asset": "autocert.kubernetes-secret.zip",
-      "asset_sha256": "f6e4221a8e658059eafa99b319ef5fa7ae4438adf4457a754f23d9d913bd07c4",
-      "manifest_sha256": "47262f882874fd3670e766e1c68c95540b91109047d9b10267189dd073d58b12"
+      "asset_sha256": "90e6821721d486cccb352f6cbe2ab44f1f637909d95aac7afe1fac78ff5a0b17",
+      "manifest_sha256": "a41e26ef180082d5b8ee01810c6bf08a3b3d4a3dba92617674dd5a6aa5e99bbb"
     },
     {
       "id": "autocert.cisco-fmc",
@@ -327,15 +327,15 @@
       "category": "firewall",
       "vendor": "Cisco",
       "name": "Cisco Secure Firewall Management Center (FMC)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Legt ein internes Zertifikatsobjekt (InternalCertificate) im FMC an oder aktualisiert es, z. B. für Remote-Access-VPN oder SSL-Entschlüsselung auf FTD. Die Änderung musst du danach im FMC deployen.",
         "en": "Creates or updates an internal certificate object (InternalCertificate) in FMC, e.g. for remote access VPN or SSL decryption on FTD. Deploy the change in FMC afterwards."
       },
       "needs_private_key": true,
       "asset": "autocert.cisco-fmc.zip",
-      "asset_sha256": "cdc4da8ad13e72935d0c829a73d143a6d818664703f515360213674d379edebb",
-      "manifest_sha256": "946c195244a99789aef3057f7e665ff3c23859b2bc5a677fd47bcf2f65acefe9"
+      "asset_sha256": "ca1e5f52482475c5670f4ebab81d072d8f72c628cfadaf2f9e14bb7b36873085",
+      "manifest_sha256": "825f5aae50b0fde9b8eaef8ac84088173c3d6b5dfb7c0b35a77c10e2467560e1"
     },
     {
       "id": "autocert.fortigate",
@@ -343,15 +343,15 @@
       "category": "firewall",
       "vendor": "Fortinet",
       "name": "Fortinet FortiGate",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Importiert Zertifikat und Schlüssel über die FortiOS REST API (v2) als neues lokales Zertifikat und bindet es optional an SSL-VPN, Admin-Oberfläche und VIPs.",
         "en": "Imports certificate and key through the FortiOS REST API (v2) as a new local certificate and optionally binds it to SSL VPN, the admin GUI and VIPs."
       },
       "needs_private_key": true,
       "asset": "autocert.fortigate.zip",
-      "asset_sha256": "9cac5a13671487c094777cb16544d1b6981dfea23cca22a62c57d80b5340d71c",
-      "manifest_sha256": "4975dc010dd2590f41cd3ab44bcc08757222778cb422feeafb49571260ce7ecd"
+      "asset_sha256": "a099f0e347b4b7f1c272e510581eae5edc0bf73b1eba8cda23f9e6a2a3dabee5",
+      "manifest_sha256": "ed4ae3e2f6e852e8d4b9053c8fe5b3d5d8b3a4fe3e0bb314ec8f1b67bac01ca8"
     },
     {
       "id": "autocert.fortimail",
@@ -359,15 +359,15 @@
       "category": "firewall",
       "vendor": "Fortinet",
       "name": "Fortinet FortiMail",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Importiert Zertifikat und Schlüssel über die FortiMail REST API und setzt es optional als Standardzertifikat (SMTP/STARTTLS, Webmail, Admin).",
         "en": "Imports certificate and key through the FortiMail REST API and optionally sets it as the default certificate (SMTP/STARTTLS, webmail, admin)."
       },
       "needs_private_key": true,
       "asset": "autocert.fortimail.zip",
-      "asset_sha256": "ae627d186976e5b6da9b746c41c47e7b378a6436eb410a7f85246b6216c62359",
-      "manifest_sha256": "ab8b2940fc723894c5ccbf0f7511f7da4efcdacc052f042064d7ea7236e1393a"
+      "asset_sha256": "3fb7f01ec199f30790165f46065b765fbda931209dd2045e06d401286243adf0",
+      "manifest_sha256": "4f7c36a0dc1993115e3a9b541bdd951cce95287145b5d927e7217d330ff0964a"
     },
     {
       "id": "autocert.fortipam",
@@ -375,15 +375,15 @@
       "category": "firewall",
       "vendor": "Fortinet",
       "name": "Fortinet FortiPAM",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Importiert Zertifikat und Schlüssel über die FortiPAM REST API und bindet es optional an Admin-Oberfläche und PAM-Gateway.",
         "en": "Imports certificate and key through the FortiPAM REST API and optionally binds it to the admin GUI and the PAM gateway."
       },
       "needs_private_key": true,
       "asset": "autocert.fortipam.zip",
-      "asset_sha256": "aa1f2fc5cf78860209b908e15eb87a221b738d68053af72b4f361dfa57ac6732",
-      "manifest_sha256": "e159c9370f9356d6eb0cdd45d6487fb20fd1827010d0a1813703dd85e65aed22"
+      "asset_sha256": "b14645afde917e6b255bf98beb26f76782f63085b26efcbefdefaa4a6394725b",
+      "manifest_sha256": "9ac100d3c69f058f7b9ceb89200fd4ce1fcc04e89153d3d773d58d3eb97bdbcb"
     },
     {
       "id": "autocert.opnsense",
@@ -391,15 +391,15 @@
       "category": "firewall",
       "vendor": "Deciso",
       "name": "OPNsense",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Aktualisiert ein Zertifikat im Trust-Bereich von OPNsense (ab 24.7) über die API: gibt es die Beschreibung schon, wird es überschrieben (Bindungen bleiben), sonst neu importiert.",
         "en": "Updates a certificate in the OPNsense trust store (24.7 or later) through the API: if the description exists it is overwritten (bindings stay), otherwise it is imported."
       },
       "needs_private_key": true,
       "asset": "autocert.opnsense.zip",
-      "asset_sha256": "d9f72cb7e3a282cc8636f7c46f14dbc3648a08e024ccbd94e4c3dc3d319e4941",
-      "manifest_sha256": "4dbcfbaebb27c8dc29012cf245e567cf527a68ee335c29a637db328884cdaa72"
+      "asset_sha256": "98b6665d87539e5eaa0ba3843b48614880e924fef30535818a8f27f955c9347d",
+      "manifest_sha256": "f94f99dc174a602a99d9a58ccb0d0619fbd57312ce1f77bdfab7a75b8416569a"
     },
     {
       "id": "autocert.paloalto-panos",
@@ -407,15 +407,15 @@
       "category": "firewall",
       "vendor": "Palo Alto Networks",
       "name": "Palo Alto Networks (PAN-OS)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Importiert Zertifikat und Schlüssel über die PAN-OS XML-API unter einem festen Namen und committet optional (nur die Änderungen des API-Administrators, wenn angegeben).",
         "en": "Imports certificate and key through the PAN-OS XML API under a fixed name and optionally commits (only the API administrator's changes if given)."
       },
       "needs_private_key": true,
       "asset": "autocert.paloalto-panos.zip",
-      "asset_sha256": "607913de04f2fb297d602afd69da63907d9d2eacb23a7185410c6ba7b1a8cccb",
-      "manifest_sha256": "36e01fae1b8a5e5dad9e97539df5b6e5ecc3d2665106bd5169c32c65c255a16a"
+      "asset_sha256": "64c621c1c7a757ded4e6304c0b5fd7bdb9ae41beaeb97c428641ae610b516d70",
+      "manifest_sha256": "aff6426f0004806823f3b768d912d985527b05b62c40f506de0b050a4b61f84f"
     },
     {
       "id": "autocert.pfsense",
@@ -423,15 +423,15 @@
       "category": "firewall",
       "vendor": "Netgate",
       "name": "pfSense (REST API package)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Aktualisiert ein Zertifikat über die REST API v2 des Pakets pfSense-pkg-RESTAPI: gibt es die Beschreibung schon, wird es überschrieben (Bindungen bleiben), sonst neu angelegt.",
         "en": "Updates a certificate through the REST API v2 of the pfSense-pkg-RESTAPI package: if the description exists it is overwritten (bindings stay), otherwise it is created."
       },
       "needs_private_key": true,
       "asset": "autocert.pfsense.zip",
-      "asset_sha256": "d2bc32bbc14dcfe4dc86e006450ce3c5854b4181c720274cc72d97220075d173",
-      "manifest_sha256": "8d1347093609213880263940e81e9f7da8f2d1bf91afbea287487cf6fc45a312"
+      "asset_sha256": "8685cf7171c2b72f9eadd1d4f6b341a9999d491416cad3a5b8cf81275e57730b",
+      "manifest_sha256": "891a8704fcf77407fcb079589d974db623621cece08accbc2ae69adcbc9f8871"
     },
     {
       "id": "autocert.sophos-sfos",
@@ -471,15 +471,15 @@
       "category": "hypervisor",
       "vendor": "Broadcom VMware",
       "name": "VMware vCenter Server",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Ersetzt das Machine-SSL-Zertifikat des vCenter über die vSphere Automation API (certificate-management/vcenter/tls). Die Dienste des vCenter starten danach neu.",
         "en": "Replaces the vCenter machine SSL certificate through the vSphere Automation API (certificate-management/vcenter/tls). The vCenter services restart afterwards."
       },
       "needs_private_key": true,
       "asset": "autocert.vmware-vcenter.zip",
-      "asset_sha256": "0b0a0ee117123d6e82d41e2cb1019d49d0d1cf4b9c2b76f5c873982e1454af60",
-      "manifest_sha256": "55cdf24fa5ef572556ce057248c0d5e947d80b0871f3b8e80059bd13bd0496b3"
+      "asset_sha256": "50126a745754a605ff519f8e6c88e8283f650f2050eb0326196a354fb17aec57",
+      "manifest_sha256": "3e1e36fef6f5abf3166a8d1b237b8a545dcbd56c562ea64d716a1995ff0099c4"
     },
     {
       "id": "autocert.netscaler",
@@ -487,15 +487,15 @@
       "category": "loadbalancer",
       "vendor": "Citrix",
       "name": "Citrix NetScaler (ADC)",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Lädt Zertifikat und Schlüssel über die NITRO API nach /nsconfig/ssl und aktualisiert das bestehende certkey-Objekt (alle vServer-Bindungen bleiben). Fehlt es, wird es angelegt. Optional wird die Konfiguration gespeichert.",
         "en": "Uploads certificate and key to /nsconfig/ssl through the NITRO API and updates the existing certkey object (all vServer bindings stay). If it does not exist, it is created. Optionally saves the configuration."
       },
       "needs_private_key": true,
       "asset": "autocert.netscaler.zip",
-      "asset_sha256": "a9b036d57ace9dd28f6911ff4e8e59465e12f3fba1fca88de16a6021e3fd9f70",
-      "manifest_sha256": "75f7365d81bc72e83ef3b4b6703ff72f74da1af11aab8a54a3a03ffa695e1728"
+      "asset_sha256": "06f2b57ba783ad97c72df68da5b462b8b6289f7bdefb674bbab54217e67744c4",
+      "manifest_sha256": "5454ff1b4d656af4145606bc96492e4b2ead02509d394647f28b76386104b792"
     },
     {
       "id": "autocert.f5-bigip",
@@ -503,15 +503,15 @@
       "category": "loadbalancer",
       "vendor": "F5",
       "name": "F5 BIG-IP",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Lädt Zertifikat und Schlüssel als Dateien über iControl REST hoch (file-transfer/uploads) und installiert sie unter einem festen Namen (sys crypto cert/key). Das SSL-Profil verweist danach weiter auf diesen Namen.",
         "en": "Uploads certificate and key as files through iControl REST (file-transfer/uploads) and installs them under a fixed name (sys crypto cert/key). The SSL profile keeps referring to that name."
       },
       "needs_private_key": true,
       "asset": "autocert.f5-bigip.zip",
-      "asset_sha256": "e33cbb558310aadfcaeb0ea82aab8b21d62c1cb15e29ebd66bba08f463a0b5e1",
-      "manifest_sha256": "df399099a26fa758754ba4df63e71c72a073f1ece1bc81cda1d6907cc041aae5"
+      "asset_sha256": "a24759f2dd0d4d2ee5629c4cbf29d7c6881ef6c4bb10fc2099a88187a5887734",
+      "manifest_sha256": "210fd57340efe6d0b2c93e6da2187b7ab7911168403a3c012550eb85360562d8"
     },
     {
       "id": "autocert.kemp-loadmaster",
@@ -519,15 +519,15 @@
       "category": "loadbalancer",
       "vendor": "Progress",
       "name": "Progress Kemp LoadMaster",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Lädt Zertifikat, Kette und Schlüssel als eine PEM-Datei über die LoadMaster REST API (addcert) hoch und ersetzt ein bestehendes Zertifikat gleichen Namens.",
         "en": "Uploads certificate, chain and key as one PEM file through the LoadMaster REST API (addcert) and replaces an existing certificate of the same name."
       },
       "needs_private_key": true,
       "asset": "autocert.kemp-loadmaster.zip",
-      "asset_sha256": "69325afc2e31883f9251e302a689dd74ea065d7667626492d7b6e484f5fe0db0",
-      "manifest_sha256": "a0aad55d290a1b1a51506c8ca3f64f7e2541b3593b05aa7f3543fd70c6453b15"
+      "asset_sha256": "657c4afd9a7116a802f3763574a71e493ca8750d682bc677ed2e77e69a6ceb4f",
+      "manifest_sha256": "d8b50d38a4b58c321d5d7e644cc69075333da12c38bd22725efa43310cd61de2"
     },
     {
       "id": "autocert.vmware-nsx",
@@ -535,15 +535,15 @@
       "category": "network",
       "vendor": "Broadcom VMware",
       "name": "VMware NSX Manager",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Importiert das Zertifikat in die Trust-Verwaltung von NSX und wendet es auf die Cluster-VIP und/oder einen Manager-Knoten an (NSX 3.2 oder neuer).",
         "en": "Imports the certificate into NSX trust management and applies it to the cluster VIP and/or a manager node (NSX 3.2 or later)."
       },
       "needs_private_key": true,
       "asset": "autocert.vmware-nsx.zip",
-      "asset_sha256": "16c76c90e8e7ed1fbfbfd64583237c916644c73e06d49abaefe2b26a8a4e2b5d",
-      "manifest_sha256": "a029358a815ed08217038b529f66d5818886a60aa2f74345bc12fc86cc470d0b"
+      "asset_sha256": "46060ecfcb0ce7a0b2c324cd5a4de9e7be6226cdebad65c41aadfb25b50c9f28",
+      "manifest_sha256": "9986f28c3b0c837306523b52f6f4302c15b4660cd15ba4a1d61244aa1ef4896f"
     },
     {
       "id": "autocert.proxmox-pbs",
@@ -567,15 +567,15 @@
       "category": "storage",
       "vendor": "Synology",
       "name": "Synology DSM",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Meldet sich an der DSM WebAPI an und importiert Zertifikat, Kette und Schlüssel (SYNO.Core.Certificate). Ein Zertifikat mit derselben Beschreibung wird ersetzt, sonst neu angelegt; optional als Standard gesetzt.",
         "en": "Signs in to the DSM WebAPI and imports certificate, chain and key (SYNO.Core.Certificate). A certificate with the same description is replaced, otherwise a new one is created; optionally set as default."
       },
       "needs_private_key": true,
       "asset": "autocert.synology-dsm.zip",
-      "asset_sha256": "6f77c9732f77d1df0ffb3c2028c396de0427956d2dc386fbb7c84dd1aa83d558",
-      "manifest_sha256": "094373710804e386e2b956d111722e105376bdc3b9fe6dba515e1cdc900ac9ec"
+      "asset_sha256": "7ed0dc3dd958dec09de8e2296250d82c555851478ac4483f0d82d8b34480ec0c",
+      "manifest_sha256": "f90b9ab802c6fa47941bb68ffdda3ecb2ff9b7ecc276a8c60f205ea08a2cc25e"
     },
     {
       "id": "autocert.truenas",
@@ -583,15 +583,15 @@
       "category": "storage",
       "vendor": "iXsystems",
       "name": "TrueNAS",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": {
         "de": "Importiert Zertifikat und Schlüssel über die TrueNAS REST API (v2.0) und setzt es optional als Zertifikat der Weboberfläche.",
         "en": "Imports certificate and key through the TrueNAS REST API (v2.0) and optionally sets it as the web interface certificate."
       },
       "needs_private_key": true,
       "asset": "autocert.truenas.zip",
-      "asset_sha256": "cce927e21cad4c403433dce5084283a8e50bf96f8b5c1a2ff395a9114fbbe806",
-      "manifest_sha256": "cadfcc1ebc1ce531fca4fee2e6d52d6a3089160d35344a984883709d4adb48fb"
+      "asset_sha256": "446a194d0d1117f17757b414dac1ccdbd46b6ab608e2a6db938086807897f035",
+      "manifest_sha256": "8f51abdc8e87066e8d5fc0c538070713683756f50c0fe9ff77b281f950ce8f80"
     }
   ]
 }
