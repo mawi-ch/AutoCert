@@ -1,11 +1,18 @@
 package api
 
 import (
+	"crypto/sha1"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/revocation"
 )
 
 // handleServeCACert returns the CA certificate for AIA (caIssuers): <slug>.crt as DER, <slug>.pem as PEM.
@@ -66,6 +73,27 @@ func (p *Platform) handleServeCRL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	etag := fmt.Sprintf(`"%s-%d-%s"`, bundle.CASlug, bundle.CRLNumber, ext)
+	if !bundle.ThisUpdate.IsZero() {
+		w.Header().Set("Last-Modified", bundle.ThisUpdate.UTC().Format(http.TimeFormat))
+	}
+	if !bundle.NextUpdate.IsZero() {
+		w.Header().Set("Expires", bundle.NextUpdate.UTC().Format(http.TimeFormat))
+		maxAge := int(time.Until(bundle.NextUpdate).Seconds())
+		if maxAge > 600 {
+			maxAge = 600
+		}
+		if maxAge < 0 {
+			maxAge = 0
+		}
+		w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d, must-revalidate", maxAge))
+	}
+	w.Header().Set("ETag", etag)
+	if match := r.Header.Get("If-None-Match"); match != "" && strings.Contains(match, etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+
 	switch ext {
 	case "pem":
 		w.Header().Set("Content-Type", "application/x-pem-file")
@@ -85,29 +113,73 @@ func (p *Platform) handleServeCRL(w http.ResponseWriter, r *http.Request) {
 func (p *Platform) handleServeOCSPPost(w http.ResponseWriter, r *http.Request) {
 	reqDER, err := io.ReadAll(io.LimitReader(r.Body, 16*1024))
 	if err != nil {
-		http.Error(w, "bad ocsp request", http.StatusBadRequest)
+		writeOCSPDER(w, http.StatusOK, revocation.OCSPResult{DER: revocation.OCSPMalformedRequest})
 		return
 	}
-	respDER, err := p.Revocation.HandleOCSPRequest(r.PathValue("caSlug"), reqDER)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	res, err := p.Revocation.HandleOCSPRequestWithMeta(r.PathValue("caSlug"), reqDER)
+	if err != nil && len(res.DER) == 0 {
+		res.DER = revocation.OCSPInternalError
 	}
-	w.Header().Set("Content-Type", "application/ocsp-response")
-	_, _ = w.Write(respDER)
+	writeOCSPDER(w, http.StatusOK, res)
 }
 
 func (p *Platform) handleServeOCSPGet(w http.ResponseWriter, r *http.Request) {
-	reqDER, err := base64.StdEncoding.DecodeString(r.PathValue("reqB64"))
+	caSlug := r.PathValue("caSlug")
+	// Extract the raw path segment after /ocsp/<caSlug>/ so base64 '/' characters or %2F survive proxy normalization.
+	raw := r.URL.RawPath
+	if raw == "" {
+		raw = r.URL.Path
+	}
+	prefix := "/ocsp/" + url.PathEscape(caSlug) + "/"
+	encoded, found := strings.CutPrefix(raw, prefix)
+	if !found {
+		prefixAlt := "/ocsp/" + caSlug + "/"
+		if encoded, found = strings.CutPrefix(raw, prefixAlt); !found {
+			encoded = r.PathValue("reqB64")
+		}
+	}
+	if unesc, uErr := url.PathUnescape(encoded); uErr == nil {
+		encoded = unesc
+	}
+	encoded = strings.TrimSpace(strings.TrimLeft(encoded, "/"))
+	encoded = strings.NewReplacer(" ", "", "\n", "", "\r", "").Replace(encoded)
+	if rem := len(encoded) % 4; rem != 0 {
+		encoded += strings.Repeat("=", 4-rem)
+	}
+	reqDER, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		http.Error(w, "bad base64 ocsp request", http.StatusBadRequest)
+		writeOCSPDER(w, http.StatusOK, revocation.OCSPResult{DER: revocation.OCSPMalformedRequest})
 		return
 	}
-	respDER, err := p.Revocation.HandleOCSPRequest(r.PathValue("caSlug"), reqDER)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	res, err := p.Revocation.HandleOCSPRequestWithMeta(caSlug, reqDER)
+	if err != nil && len(res.DER) == 0 {
+		res.DER = revocation.OCSPInternalError
 	}
+	writeOCSPDER(w, http.StatusOK, res)
+}
+
+func writeOCSPDER(w http.ResponseWriter, status int, res revocation.OCSPResult) {
 	w.Header().Set("Content-Type", "application/ocsp-response")
-	_, _ = w.Write(respDER)
+	if res.HasNonce || !res.Cacheable {
+		w.Header().Set("Cache-Control", "no-store")
+	} else {
+		sum := sha1.Sum(res.DER)
+		w.Header().Set("ETag", fmt.Sprintf(`"%s"`, hex.EncodeToString(sum[:8])))
+		if !res.ThisUpdate.IsZero() {
+			w.Header().Set("Last-Modified", res.ThisUpdate.UTC().Format(http.TimeFormat))
+		}
+		if !res.NextUpdate.IsZero() {
+			w.Header().Set("Expires", res.NextUpdate.UTC().Format(http.TimeFormat))
+			maxAge := int(time.Until(res.NextUpdate).Seconds())
+			if maxAge > 300 {
+				maxAge = 300
+			}
+			if maxAge < 0 {
+				maxAge = 0
+			}
+			w.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d, no-transform, must-revalidate", maxAge))
+		}
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(res.DER)
 }

@@ -238,7 +238,7 @@ func (p *Platform) BuildPublicPKIHandler() http.Handler {
 	mux.HandleFunc("GET /crl/{file}", p.handleServeCRL)
 	mux.HandleFunc("GET /ca/{file}", p.handleServeCACert)
 	mux.HandleFunc("POST /ocsp/{caSlug}", p.handleServeOCSPPost)
-	mux.HandleFunc("GET /ocsp/{caSlug}/{reqB64}", p.handleServeOCSPGet)
+	mux.HandleFunc("GET /ocsp/{caSlug}/{reqB64...}", p.handleServeOCSPGet)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "crl-ocsp-8080"})
 	})

@@ -11,6 +11,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/deploy/connectors"
 	"github.com/mawi-ch/AutoCert/internal/modules"
+	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 const testDNSModule = `{
@@ -113,5 +114,41 @@ func TestSiteRelayTemplatesKnownToAgent(t *testing.T) {
 		if _, ok := relay[tpl.Type]; tpl.SupportsSiteRelay && !ok {
 			t.Errorf("%s offers site relay but the agent has no such connector", tpl.Type)
 		}
+	}
+}
+
+func TestTargetModuleAllowsSiteRelay(t *testing.T) {
+	e := newRBACEnv(t)
+	t.Cleanup(func() { modules.SetActive(nil) })
+
+	const targetMod = `{
+  "schema": 1, "kind": "target", "id": "test.relay-fw", "version": "1.0.0", "name": "Relay FW", "publisher": "Test",
+  "base_url": "https://fw.example.ch",
+  "fields": [{"key": "token", "label": {"de": "Token"}, "secret": true, "required": true}],
+  "actions": {"deploy": [{"name": "push", "method": "POST", "path": "/cert", "headers": {"X-Auth": "{{cred.token|raw}}"}, "body": "{\"p\":{{cert.pem|json}}}"}]}
+}`
+	if code, body := e.do("super", "POST", "/api/v1/modules/upload", moduleZip(t, targetMod, "")); code != 201 {
+		t.Fatalf("upload: %d %s", code, body)
+	}
+	if code, body := e.do("super", "POST", "/api/v1/modules/test.relay-fw/activate", map[string]any{"confirm_unsigned": true}); code != 200 {
+		t.Fatalf("activate: %d %s", code, body)
+	}
+	super := store.AccessScope{IsSuperAdmin: true, TenantID: e.tenant.ID, Actor: "test"}
+	nonRelay := &store.Agent{TenantID: e.tenant.ID, Name: "dc01", IsSiteRelay: false, Status: "online"}
+	relayAg := &store.Agent{TenantID: e.tenant.ID, Name: "relay01", IsSiteRelay: true, Status: "online"}
+	_ = e.plat.Repo.SaveAgent(super, nonRelay)
+	_ = e.plat.Repo.SaveAgent(super, relayAg)
+
+	if code, body := e.do("super", "POST", "/api/v1/targets", map[string]any{
+		"name": "FW non-relay", "connector_type": "module:test.relay-fw", "execution_mode": "site_relay", "agent_id": nonRelay.ID,
+		"credentials": map[string]string{"token": "sec"},
+	}); code != 400 {
+		t.Fatalf("expected non-site-relay agent to be rejected for site_relay target, got %d %s", code, body)
+	}
+	if code, body := e.do("super", "POST", "/api/v1/targets", map[string]any{
+		"name": "FW relayed", "connector_type": "module:test.relay-fw", "execution_mode": "site_relay", "agent_id": relayAg.ID,
+		"credentials": map[string]string{"token": "sec"},
+	}); code != 201 {
+		t.Fatalf("expected module target in site_relay mode to succeed, got %d %s", code, body)
 	}
 }

@@ -32,13 +32,16 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
+	if strings.TrimSpace(req.ExecutionMode) == "" {
+		req.ExecutionMode = "direct"
+	}
 	if id, ok := modules.IDFromCode(req.ConnectorType); ok {
 		m, active := modules.Lookup(modules.KindTarget, id)
 		if !active {
 			p.fail(w, r, http.StatusBadRequest, "msg.api.module_not_active", id)
 			return
 		}
-		if req.ExecutionMode != "direct" {
+		if req.ExecutionMode != "direct" && req.ExecutionMode != "site_relay" {
 			p.fail(w, r, http.StatusBadRequest, "msg.api.module_direct_only")
 			return
 		}
@@ -52,7 +55,7 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 			p.failErr(w, r, http.StatusBadRequest, err)
 			return
 		}
-	} else if req.ExecutionMode == "direct" && p.Deploy != nil {
+	} else if (req.ExecutionMode == "direct" || req.ExecutionMode == "site_relay") && p.Deploy != nil {
 		if conn, ok := p.Deploy.GetConnector(req.ConnectorType); ok {
 			if err := conn.ValidateConfig(req.Config); err != nil {
 				p.failErr(w, r, http.StatusBadRequest, err)
@@ -71,9 +74,21 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 			return
 		}
 	}
-	if agentID := strings.TrimSpace(req.AgentID); agentID != "" {
-		if _, err := p.Repo.GetAgent(scope, agentID); err != nil {
+	agentID := strings.TrimSpace(req.AgentID)
+	if req.ExecutionMode == "site_relay" || req.ExecutionMode == "agent_local" {
+		if agentID == "" {
+			p.fail(w, r, http.StatusBadRequest, "msg.deploy.agent_required")
+			return
+		}
+	}
+	if agentID != "" {
+		ag, err := p.Repo.GetAgent(scope, agentID)
+		if err != nil {
 			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
+		if req.ExecutionMode == "site_relay" && !ag.IsSiteRelay {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.relay_agent_required")
 			return
 		}
 	}

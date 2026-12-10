@@ -95,4 +95,21 @@ func TestCertLifecycle(t *testing.T) {
 	if got := len(repo.ListIncidents(super)); got != 1 {
 		t.Fatalf("Vorfälle nach zweitem Zyklus: %d", got)
 	}
+
+	// Agent mTLS client certificates must never be renewed/revoked by the generic leaf scheduler.
+	agentCert := &store.Certificate{
+		TenantID: tenant.ID, IssuingCAID: sub.ID, Name: "Agent mTLS: relay-1",
+		SourceType: "internal_ca", ManagedBy: "agent_mtls",
+		PrivateKeySealed: cert.PrivateKeySealed,
+	}
+	if Renewable(agentCert) {
+		t.Fatal("expected Renewable(agent_mtls) to be false")
+	}
+	legacyAgentCert := &store.Certificate{
+		TenantID: tenant.ID, IssuingCAID: sub.ID, Name: "Agent mTLS: legacy-relay",
+		SourceType: "internal_ca", PrivateKeySealed: cert.PrivateKeySealed,
+	}
+	if Renewable(legacyAgentCert) {
+		t.Fatal("expected Renewable(legacy Agent mTLS prefix) to be false")
+	}
 }

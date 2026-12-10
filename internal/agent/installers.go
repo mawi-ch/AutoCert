@@ -464,9 +464,12 @@ func runPowerShell(ctx context.Context, script string, extraEnv ...string) (stri
 	if runtime.GOOS != "windows" {
 		return "", errors.New("Windows connector can only run on Windows")
 	}
+	// Prefer Windows PowerShell 5.1 (required by Exchange snap-in, WebAdministration, RemoteDesktop, DnsServer).
 	shell := "powershell.exe"
-	if _, err := exec.LookPath("pwsh.exe"); err == nil {
-		shell = "pwsh.exe"
+	if _, err := exec.LookPath("powershell.exe"); err != nil {
+		if _, pErr := exec.LookPath("pwsh.exe"); pErr == nil {
+			shell = "pwsh.exe"
+		}
 	}
 	cmd := exec.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-")
 	cmd.Stdin = strings.NewReader(script + "\n")

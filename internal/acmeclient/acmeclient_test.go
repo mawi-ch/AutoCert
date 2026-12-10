@@ -1,9 +1,13 @@
 package acmeclient
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 )
 
@@ -49,5 +53,33 @@ func TestSwissProviderTemplatesAndBuiltinSolvers(t *testing.T) {
 		if _, err := NewSolver(code, []byte(`{"api_token":"x","zone_name":"example.com"}`)); err == nil {
 			t.Fatalf("%s: expected an error without an active module", code)
 		}
+	}
+}
+
+func TestSignedPostRetriesOnBadNonce(t *testing.T) {
+	var attempts atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := attempts.Add(1)
+		w.Header().Set("Replay-Nonce", "fresh-nonce")
+		if n == 1 {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"type":"urn:ietf:params:acme:error:badNonce","detail":"stale"}`))
+			return
+		}
+		w.Header().Set("Location", "https://acme.test/acct/123")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"status":"valid"}`))
+	}))
+	defer ts.Close()
+
+	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	mgr := &Manager{httpClient: ts.Client()}
+	body, loc, nextNonce, err := mgr.signedPost(context.Background(), ts.URL, "stale-nonce", priv, "", map[string]any{"termsOfServiceAgreed": true})
+	if err != nil {
+		t.Fatalf("expected badNonce retry to succeed, got err=%v", err)
+	}
+	if attempts.Load() != 2 || loc != "https://acme.test/acct/123" || nextNonce != "fresh-nonce" || len(body) == 0 {
+		t.Fatalf("unexpected retry result: attempts=%d loc=%q nonce=%q", attempts.Load(), loc, nextNonce)
 	}
 }

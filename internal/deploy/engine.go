@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -140,7 +141,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		ThumbprintSHA1:   cert.ThumbprintSHA1,
 		CertPEM:          cert.CertPEM,
 		ChainPEM:         cert.ChainPEM,
-		FullChainPEM:     cert.CertPEM + cert.ChainPEM,
+		FullChainPEM:     strings.TrimRight(cert.CertPEM, "\r\n") + "\n" + strings.TrimLeft(cert.ChainPEM, "\r\n"),
 		PrivateKeyPEM:    string(privPEM),
 	}
 

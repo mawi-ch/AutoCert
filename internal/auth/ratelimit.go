@@ -111,10 +111,22 @@ func clientKey(r *http.Request) string {
 // RateLimitMiddleware answers violations with HTTP 429. The source address comes exclusively from the
 // TCP connection (no X-Forwarded-For), so it cannot be forged by the client.
 func RateLimitMiddleware(l *RateLimiter, listener string, mult float64, next http.Handler) http.Handler {
+	return RateLimitMiddlewareWithNonce(l, listener, mult, nil, next)
+}
+
+// RateLimitMiddlewareWithNonce answers violations with HTTP 429 and, when nonceFn is provided for /acme/,
+// emits a Replay-Nonce header per RFC 8555 §6.5/§6.7.
+func RateLimitMiddlewareWithNonce(l *RateLimiter, listener string, mult float64, nonceFn func() string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !l.Allow(listener+"|"+clientKey(r), mult) {
 			w.Header().Set("Retry-After", "1")
 			if strings.HasPrefix(r.URL.Path, "/acme/") {
+				if nonceFn != nil {
+					if n := nonceFn(); n != "" {
+						w.Header().Set("Replay-Nonce", n)
+					}
+				}
+				w.Header().Set("Cache-Control", "no-store")
 				// ACME clients expect a problem document and then wait according to Retry-After (RFC 8555 §6.6/§6.7).
 				w.Header().Set("Content-Type", "application/problem+json")
 				w.WriteHeader(http.StatusTooManyRequests)

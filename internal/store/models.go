@@ -65,6 +65,7 @@ type CertificateAuthority struct {
 	CustomOCSPURLs     []string           `json:"custom_ocsp_urls,omitempty"`
 	CustomAIAURLs      []string           `json:"custom_aia_urls,omitempty"`
 	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
+	RootCRLDER         []byte             `json:"root_crl_der,omitempty"` // cached DER CRL signed by the root CA when unlocked
 	ACMEOpenAccess     *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME only with EAB
 	NotBefore          time.Time          `json:"not_before"`
 	NotAfter           time.Time          `json:"not_after"`
@@ -135,6 +136,8 @@ type Certificate struct {
 	// RenewedByID points to the successor certificate; RevokeAt revokes the replaced certificate at that time (superseded).
 	RenewedByID string     `json:"renewed_by_id,omitempty"`
 	RevokeAt    *time.Time `json:"revoke_at,omitempty"`
+	// ManagedBy marks special-purpose certificates (e.g. "agent_mtls") excluded from generic leaf auto-renewal.
+	ManagedBy string `json:"managed_by,omitempty"`
 	// Renewable is not stored but only computed for API responses (scrubCert), because the key is missing there.
 	Renewable bool `json:"renewable,omitempty"`
 }
@@ -142,13 +145,15 @@ type Certificate struct {
 // ACMEServerAccount is a client account at the internal ACME server or public proxy (RFC 8555 §7.3).
 // Only the public key (JWK) is stored; orders and nonces stay in memory.
 type ACMEServerAccount struct {
-	ID         string          `json:"id"`
-	TenantID   string          `json:"tenant_id"`
-	CASlug     string          `json:"ca_slug"` // Directory path: sub-CA slug or public/<dnsProviderID>
-	EABKID     string          `json:"eab_kid,omitempty"`
-	JWK        json.RawMessage `json:"jwk"`
-	Thumbprint string          `json:"thumbprint"`
-	CreatedAt  time.Time       `json:"created_at"`
+	ID          string          `json:"id"`
+	TenantID    string          `json:"tenant_id"`
+	CASlug      string          `json:"ca_slug"` // Directory path: sub-CA slug or public/<dnsProviderID>
+	EABKID      string          `json:"eab_kid,omitempty"`
+	JWK         json.RawMessage `json:"jwk"`
+	Thumbprint  string          `json:"thumbprint"`
+	Contact     []string        `json:"contact,omitempty"`
+	Deactivated bool            `json:"deactivated,omitempty"`
+	CreatedAt   time.Time       `json:"created_at"`
 }
 
 type EABToken struct {

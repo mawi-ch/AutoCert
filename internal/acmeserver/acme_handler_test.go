@@ -218,14 +218,14 @@ func TestACMEServerFlows(t *testing.T) {
 		if code := c.register(c.eab(tok.KID, hmacKey)); code != http.StatusCreated {
 			t.Fatalf("Registrierung mit EAB: %d %s", code, c.last)
 		}
-		if code, _ := c.order("evil.example"); code != http.StatusForbidden {
+		if code, _ := c.order("evil.example"); code != http.StatusBadRequest {
 			t.Fatalf("fremde Domain akzeptiert: %d", code)
 		}
 		code, o := c.order("www.alpha.intern")
 		if code != http.StatusCreated || o["status"] != "ready" {
 			t.Fatalf("Order: %d %v", code, o)
 		}
-		if code, _ := c.finalize(o, "www.alpha.intern", "extra.alpha.intern"); code != http.StatusForbidden {
+		if code, _ := c.finalize(o, "www.alpha.intern", "extra.alpha.intern"); code != http.StatusBadRequest {
 			t.Fatalf("CSR mit Zusatznamen akzeptiert: %d", code)
 		}
 		code, o = c.finalize(o, "www.alpha.intern")
@@ -305,7 +305,7 @@ func TestACMEServerFlows(t *testing.T) {
 		if code := c.register(nil); code != http.StatusCreated {
 			t.Fatalf("Registrierung ohne EAB: %d %s", code, c.last)
 		}
-		if code, _ := c.order("evil.example"); code != http.StatusForbidden {
+		if code, _ := c.order("evil.example"); code != http.StatusBadRequest {
 			t.Fatalf("fremde Domain akzeptiert: %d", code)
 		}
 		// wildcard: dns-01 only; wrong TXT → invalid, correct TXT → valid
@@ -351,12 +351,23 @@ func TestACMEServerFlows(t *testing.T) {
 			t.Fatalf("Finalize vor Challenge erlaubt: %d", code)
 		}
 		_, az := c.post(o["authorizations"].([]any)[0].(string), nil)
+		if _, hasWildcard := az["wildcard"]; hasWildcard {
+			t.Fatalf("RFC 8555 §7.1.4: wildcard field MUST be absent on non-wildcard authz: %v", az)
+		}
 		ch := az["challenges"].([]any)[0].(map[string]any)
+		// POST-as-GET on challenge URL must NOT trigger validation or mark authz invalid!
+		if code, getCh := c.post(ch["url"].(string), nil); code != http.StatusOK || getCh["status"] != "pending" {
+			t.Fatalf("POST-as-GET on pending challenge should stay pending, got %d %v", code, getCh)
+		}
 		thumbJSON, _ := json.Marshal(c.jwk())
 		_, thumb, _ := parseJWK(thumbJSON)
 		challenges[ch["token"].(string)] = ch["token"].(string) + "." + thumb
-		if code, res := c.post(ch["url"].(string), map[string]any{}); code != http.StatusOK || res["status"] != "valid" {
+		if code, res := c.post(ch["url"].(string), map[string]any{}); code != http.StatusOK || res["status"] != "valid" || res["validated"] == nil {
 			t.Fatalf("Challenge: %d %v", code, res)
+		}
+		// /acct/<id>/orders must return an orders array
+		if code, ords := c.post(c.kid+"/orders", nil); code != http.StatusOK || ords["orders"] == nil {
+			t.Fatalf("expected /acct/{id}/orders list, got %d %v", code, ords)
 		}
 		if code, res := c.finalize(o, "app.alpha.intern"); code != http.StatusOK || res["status"] != "valid" {
 			t.Fatalf("Finalize nach Challenge: %d %v", code, res)
@@ -427,8 +438,8 @@ func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
 		Subject:  pkix.Name{CommonName: "weak.alpha.intern"},
 		DNSNames: []string{"weak.alpha.intern"},
 	}, weakKey)
-	if code, _ := c.post(ord["finalize"].(string), map[string]string{"csr": b64.EncodeToString(weakCSR)}); code != http.StatusForbidden {
-		t.Fatalf("expected 403 for 1024-bit RSA CSR, got %d (%s)", code, c.last)
+	if code, _ := c.post(ord["finalize"].(string), map[string]string{"csr": b64.EncodeToString(weakCSR)}); code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for 1024-bit RSA CSR, got %d (%s)", code, c.last)
 	}
 
 	// Valid CSR finalizes cleanly, second finalize returns 403 orderNotReady

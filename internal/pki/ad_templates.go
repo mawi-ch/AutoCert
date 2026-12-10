@@ -1,6 +1,8 @@
 package pki
 
 import (
+	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha1"
@@ -12,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -24,6 +27,9 @@ var (
 	// szOID_NTDS_CA_SECURITY_EXT (Microsoft KB5014754 Strong Certificate Mapping)
 	oidNTDSCASecurityExt = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 25, 2}
 	oidNTDSObjectSID     = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 25, 2, 1}
+	// szOID_NT_PRINCIPAL_NAME (Microsoft Kerberos UPN otherName)
+	oidNTPrincipalName = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 20, 2, 3}
+	oidSubjectAltName  = asn1.ObjectIdentifier{2, 5, 29, 17}
 	// Microsoft Encrypting File System (EFS) EKU
 	oidMicrosoftEFS = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 10, 3, 4}
 	// Microsoft SmartCard Logon EKU
@@ -31,31 +37,36 @@ var (
 )
 
 // BuildNTSecurityExtension creates the X.509 extension 1.3.6.1.4.1.311.25.2 (szOID_NTDS_CA_SECURITY_EXT)
-// per Microsoft KB5014754 for strong certificate mapping in Active Directory.
+// per Microsoft KB5014754 for strong certificate mapping in Active Directory:
+// SEQUENCE { [0] IMPLICIT OtherName { OID 1.3.6.1.4.1.311.25.2.1, [0] EXPLICIT OCTET STRING <SID> } }.
 func BuildNTSecurityExtension(sidString string) (pkix.Extension, error) {
 	sid := strings.TrimSpace(sidString)
 	if !strings.HasPrefix(sid, "S-1-") {
 		return pkix.Extension{}, i18n.New("msg.pki.windows_sid_invalid")
 	}
-	sidOctet, err := asn1.Marshal([]byte(sid))
+	otherNameSeq, err := asn1.Marshal(struct {
+		TypeID asn1.ObjectIdentifier
+		Value  []byte `asn1:"explicit,tag:0"`
+	}{
+		TypeID: oidNTDSObjectSID,
+		Value:  []byte(sid),
+	})
 	if err != nil {
 		return pkix.Extension{}, err
 	}
-	inner := struct {
-		TypeID asn1.ObjectIdentifier
-		Value  asn1.RawValue `asn1:"tag:0,explicit"`
-	}{
-		TypeID: oidNTDSObjectSID,
-		Value:  asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: sidOctet},
-	}
-	innerBytes, err := asn1.Marshal(inner)
-	if err != nil {
+	var rawOtherName asn1.RawValue
+	if _, err := asn1.Unmarshal(otherNameSeq, &rawOtherName); err != nil {
 		return pkix.Extension{}, err
 	}
 	outer := struct {
-		OtherName asn1.RawValue `asn1:"tag:0,explicit"`
+		OtherName asn1.RawValue
 	}{
-		OtherName: asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: innerBytes},
+		OtherName: asn1.RawValue{
+			Class:      asn1.ClassContextSpecific,
+			Tag:        0,
+			IsCompound: true,
+			Bytes:      rawOtherName.Bytes,
+		},
 	}
 	extVal, err := asn1.Marshal(outer)
 	if err != nil {
@@ -101,10 +112,25 @@ func (e *Engine) SignADTemplateCSR(
 	if err := csr.CheckSignature(); err != nil {
 		return nil, nil, fmt.Errorf("CSR signature invalid: %w", err)
 	}
-	if rk, ok := csr.PublicKey.(*rsa.PublicKey); ok && rk.N.BitLen() < 2048 {
-		return nil, nil, errors.New("RSA CSR public key must be at least 2048 bits")
+	switch k := csr.PublicKey.(type) {
+	case *rsa.PublicKey:
+		if k.N.BitLen() < 2048 {
+			return nil, nil, errors.New("RSA CSR public key must be at least 2048 bits")
+		}
+	case *ecdsa.PublicKey:
+		if k.Curve.Params().BitSize < 256 {
+			return nil, nil, errors.New("ECDSA CSR public key must be at least 256 bits (P-256)")
+		}
+	case ed25519.PublicKey:
+		// Allowed
+	default:
+		return nil, nil, errors.New("unsupported CSR public key algorithm")
 	}
 
+	now := time.Now().UTC()
+	if !caCert.NotAfter.After(now) || caCert.NotBefore.After(now) {
+		return nil, nil, i18n.New("msg.pki.ca_expired")
+	}
 	if validityDays <= 0 {
 		validityDays = 365
 	}
@@ -112,10 +138,16 @@ func (e *Engine) SignADTemplateCSR(
 	if err != nil {
 		return nil, nil, err
 	}
-	now := time.Now().UTC()
+	ski, err := computeSubjectKeyID(csr.PublicKey)
+	if err != nil {
+		return nil, nil, err
+	}
 	notAfter := now.AddDate(0, 0, validityDays)
 	if notAfter.After(caCert.NotAfter) {
 		notAfter = caCert.NotAfter
+	}
+	if !notAfter.After(now) {
+		return nil, nil, i18n.New("msg.pki.ca_expired")
 	}
 
 	var ekus []x509.ExtKeyUsage
@@ -135,21 +167,20 @@ func (e *Engine) SignADTemplateCSR(
 
 	var extraExts []pkix.Extension
 	if strings.TrimSpace(objectSID) != "" {
-		if sidExt, sErr := BuildNTSecurityExtension(objectSID); sErr == nil {
-			extraExts = append(extraExts, sidExt)
+		sidExt, sErr := BuildNTSecurityExtension(objectSID)
+		if sErr != nil {
+			return nil, nil, sErr
 		}
+		extraExts = append(extraExts, sidExt)
 	}
 
+	upnTrimmed := strings.TrimSpace(upn)
 	cn := csr.Subject.CommonName
 	if cn == "" && len(csr.DNSNames) > 0 {
 		cn = csr.DNSNames[0]
 	}
-	if cn == "" && upn != "" {
-		cn = upn
-	}
-	emails := csr.EmailAddresses
-	if strings.Contains(upn, "@") && len(emails) == 0 {
-		emails = []string{upn}
+	if cn == "" && upnTrimmed != "" {
+		cn = upnTrimmed
 	}
 
 	crlURLs, ocspURLs, aiaURLs := ResolveRevocationURLs(e.getCRLBaseURL(), ca)
@@ -157,13 +188,12 @@ func (e *Engine) SignADTemplateCSR(
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               csr.Subject,
-		DNSNames:              csr.DNSNames,
-		EmailAddresses:        emails,
-		IPAddresses:           csr.IPAddresses,
 		NotBefore:             now.Add(-2 * time.Minute),
 		NotAfter:              notAfter,
 		BasicConstraintsValid: true,
 		IsCA:                  false,
+		SubjectKeyId:          ski,
+		AuthorityKeyId:        caCert.SubjectKeyId,
 		KeyUsage:              leafKeyUsage(csr.PublicKey),
 		ExtKeyUsage:           ekus,
 		UnknownExtKeyUsage:    unknownEKUs,
@@ -171,6 +201,17 @@ func (e *Engine) SignADTemplateCSR(
 		CRLDistributionPoints: crlURLs,
 		OCSPServer:            ocspURLs,
 		IssuingCertificateURL: aiaURLs,
+	}
+	if upnTrimmed != "" {
+		sanExt, sErr := buildADSANExtension(upnTrimmed, csr.DNSNames, csr.EmailAddresses, csr.IPAddresses)
+		if sErr != nil {
+			return nil, nil, sErr
+		}
+		tmpl.ExtraExtensions = append(tmpl.ExtraExtensions, sanExt)
+	} else {
+		tmpl.DNSNames = csr.DNSNames
+		tmpl.EmailAddresses = csr.EmailAddresses
+		tmpl.IPAddresses = csr.IPAddresses
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, csr.PublicKey, caSigner)
@@ -197,7 +238,7 @@ func (e *Engine) SignADTemplateCSR(
 		ThumbprintSHA256: strings.ToUpper(hex.EncodeToString(sha256Sum[:])),
 		ThumbprintSHA1:   strings.ToUpper(hex.EncodeToString(sha1Sum[:])),
 		CertPEM:          certPEM,
-		ChainPEM:         ca.CertPEM + "\n" + ca.ChainPEM,
+		ChainPEM:         ca.ChainPEM,
 		Status:           "issued",
 		NotBefore:        tmpl.NotBefore,
 		NotAfter:         tmpl.NotAfter,
@@ -209,4 +250,54 @@ func (e *Engine) SignADTemplateCSR(
 		return nil, nil, err
 	}
 	return rec, der, nil
+}
+
+func buildADSANExtension(upn string, dnsNames, emails []string, ips []net.IP) (pkix.Extension, error) {
+	var rawNames []asn1.RawValue
+	if upn != "" {
+		upnSeq, err := asn1.Marshal(struct {
+			TypeID asn1.ObjectIdentifier
+			Value  string `asn1:"explicit,tag:0,utf8"`
+		}{
+			TypeID: oidNTPrincipalName,
+			Value:  upn,
+		})
+		if err != nil {
+			return pkix.Extension{}, err
+		}
+		var unwrapped asn1.RawValue
+		if _, err := asn1.Unmarshal(upnSeq, &unwrapped); err != nil {
+			return pkix.Extension{}, err
+		}
+		rawNames = append(rawNames, asn1.RawValue{
+			Class:      asn1.ClassContextSpecific,
+			Tag:        0,
+			IsCompound: true,
+			Bytes:      unwrapped.Bytes,
+		})
+	}
+	for _, em := range emails {
+		em = strings.TrimSpace(em)
+		if em != "" {
+			rawNames = append(rawNames, asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, Bytes: []byte(em)})
+		}
+	}
+	for _, d := range dnsNames {
+		d = strings.TrimSpace(d)
+		if d != "" {
+			rawNames = append(rawNames, asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 2, Bytes: []byte(d)})
+		}
+	}
+	for _, ip := range ips {
+		if ip4 := ip.To4(); ip4 != nil {
+			rawNames = append(rawNames, asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 7, Bytes: ip4})
+		} else if ip16 := ip.To16(); ip16 != nil {
+			rawNames = append(rawNames, asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 7, Bytes: ip16})
+		}
+	}
+	val, err := asn1.Marshal(rawNames)
+	if err != nil {
+		return pkix.Extension{}, err
+	}
+	return pkix.Extension{Id: oidSubjectAltName, Value: val}, nil
 }

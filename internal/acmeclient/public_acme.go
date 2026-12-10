@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
+	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
 const (
@@ -165,10 +167,16 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, err
 	}
 
-	// Check CAA first: if DNS forbids the CA, abort early with a clear message instead of a CA error.
-	if srv, sErr := dnscheck.Server(m.repo.GetSystemSettings(store.SystemRuntimeSettings{}).DNSServerFor(subject)); sErr == nil {
-		if bad := dnscheck.Forbidden(ctx, srv, dir.caaIssuer(acmeAcc.DirectoryURL), uniqueDomains(commonName, sanDNS)); bad != nil {
-			return nil, i18n.New("msg.dns.caa_forbidden", bad.Args["checked"], bad.Args["name"], dir.caaIssuer(acmeAcc.DirectoryURL))
+	// Check CAA per SAN (respecting split-horizon DNS overrides) before spending rate limits at the CA.
+	sysSettings := m.repo.GetSystemSettings(store.SystemRuntimeSettings{})
+	caaIssuers := dir.caaIssuers(acmeAcc.DirectoryURL)
+	if len(caaIssuers) > 0 {
+		for _, dom := range allDomains {
+			if srv, sErr := dnscheck.Server(sysSettings.DNSServerFor(dom)); sErr == nil {
+				if bad := dnscheck.ForbiddenAny(ctx, srv, caaIssuers, []string{dom}); bad != nil {
+					return nil, i18n.New("msg.dns.caa_forbidden", bad.Args["checked"], bad.Args["name"], strings.Join(caaIssuers, ", "))
+				}
+			}
 		}
 		step(ctx, subject, "caa_ok", map[string]string{"issuer": orDash(dir.caaIssuer(acmeAcc.DirectoryURL))})
 	}
@@ -176,7 +184,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, err
 	}
 
-	// 3. Register/fetch ACME account (incl. EAB if configured)
+	// 3. Register/fetch ACME account (incl. EAB if configured) and persist AccountURL for single-use EAB CAs.
 	kidURL := acmeAcc.AccountURL
 	if kidURL == "" {
 		accPayload := map[string]any{
@@ -201,6 +209,10 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		}
 		nonce = nextNonce
 		kidURL = loc
+		if kidURL != "" {
+			acmeAcc.AccountURL = kidURL
+			_ = m.repo.SaveACMEAccount(scope, acmeAcc)
+		}
 	}
 	step(ctx, subject, "account", map[string]string{"email": acmeAcc.Email})
 
@@ -232,14 +244,20 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	type cleanupTask struct{ rec, val string }
 	var cleanups []cleanupTask
 	defer func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 30*time.Second)
+		if len(cleanups) == 0 {
+			return
+		}
+		cleanupTimeout := time.Duration(len(cleanups)) * 30 * time.Second
+		if cleanupTimeout < 60*time.Second {
+			cleanupTimeout = 60 * time.Second
+		}
+		// Keep context values (progress callback) while decoupling cancellation so TXT cleanup still runs.
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 		defer cleanupCancel()
 		for _, c := range cleanups {
 			_ = solver.CleanUpTXT(cleanupCtx, c.rec, c.val)
 		}
-		if len(cleanups) > 0 {
-			step(cleanupCtx, subject, "cleanup", map[string]string{"count": fmt.Sprint(len(cleanups))})
-		}
+		step(cleanupCtx, subject, "cleanup", map[string]string{"count": fmt.Sprint(len(cleanups))})
 	}()
 
 	// Set all TXT records first, then wait for the name servers together, then trigger all challenges: this way
@@ -313,27 +331,33 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		step(ctx, subject, "challenge_triggered", map[string]string{"name": pc.name})
 	}
 
-	// RFC 8555 §7.5.1: the CA validates asynchronously – only finalize once the order is "ready".
-	if orderResp.Status != "ready" {
+	// RFC 8555 §7.5.1: the CA validates asynchronously – only finalize once the order is "ready" or already "valid".
+	if orderResp.Status != "ready" && orderResp.Status != "valid" {
 		step(ctx, subject, "validating", nil)
 	}
-	for i := 0; orderResp.Status != "ready"; i++ {
+	var pollRetryAfter time.Duration
+	for i := 0; orderResp.Status != "ready" && orderResp.Status != "valid"; i++ {
 		if orderResp.Status == "invalid" {
 			return nil, m.authzFailure(ctx, orderResp.Authorizations, nonce, accPriv, kidURL)
 		}
 		if i >= 30 {
 			return nil, i18n.New("msg.acme.order_not_ready", 60, orderResp.Status)
 		}
+		wait := pollRetryAfter
+		if wait <= 0 {
+			wait = 2 * time.Second
+		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(2 * time.Second):
+		case <-time.After(wait):
 		}
-		pollRaw, _, nNonce, pErr := m.signedPost(ctx, orderURL, nonce, accPriv, kidURL, nil)
+		pollRaw, _, nNonce, ra, pErr := m.signedPostWithRetryAfter(ctx, orderURL, nonce, accPriv, kidURL, nil)
 		if pErr != nil {
 			return nil, pErr
 		}
 		nonce = nNonce
+		pollRetryAfter = ra
 		if err := json.Unmarshal(pollRaw, &orderResp); err != nil {
 			return nil, err
 		}
@@ -345,40 +369,59 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	var certKeyPEM, csrDER []byte
 	if clientCSR != nil {
 		csrDER = clientCSR.Raw
-	} else {
+	} else if orderResp.Status != "valid" || orderResp.Certificate == "" {
 		certPriv, keyPEM, kErr := pki.GenerateKeyPair(keyAlg)
 		if kErr != nil {
 			return nil, kErr
 		}
 		certKeyPEM = keyPEM
 		defer acrypto.ZeroBytes(certKeyPEM)
+		var csrSubj pkix.Name
+		if len(commonName) <= 64 {
+			csrSubj.CommonName = commonName
+		}
 		if csrDER, err = x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
-			Subject:  pkix.Name{CommonName: commonName},
+			Subject:  csrSubj,
 			DNSNames: allDomains,
 		}, certPriv); err != nil {
 			return nil, err
 		}
 	}
 
-	finRaw, _, nextNonce, err := m.signedPost(ctx, orderResp.Finalize, nonce, accPriv, kidURL, map[string]string{
-		"csr": base64.RawURLEncoding.EncodeToString(csrDER),
-	})
-	if err != nil {
-		return nil, err
-	}
-	nonce = nextNonce
-	_ = json.Unmarshal(finRaw, &orderResp)
-	step(ctx, subject, "finalized", nil)
-
-	// Wait for issuance if the status is still processing
-	for i := 0; i < 15 && orderResp.Certificate == ""; i++ {
-		time.Sleep(2 * time.Second)
-		pollRaw, _, nNonce, pErr := m.signedPost(ctx, orderURL, nonce, accPriv, kidURL, nil)
-		if pErr != nil {
-			return nil, pErr
+	if orderResp.Status != "valid" || orderResp.Certificate == "" {
+		finRaw, _, nextNonce, ra, fErr := m.signedPostWithRetryAfter(ctx, orderResp.Finalize, nonce, accPriv, kidURL, map[string]string{
+			"csr": base64.RawURLEncoding.EncodeToString(csrDER),
+		})
+		if fErr != nil {
+			return nil, fErr
 		}
-		nonce = nNonce
-		_ = json.Unmarshal(pollRaw, &orderResp)
+		nonce = nextNonce
+		pollRetryAfter = ra
+		_ = json.Unmarshal(finRaw, &orderResp)
+		step(ctx, subject, "finalized", nil)
+
+		// Wait for issuance if the status is still processing
+		for i := 0; i < 30 && orderResp.Certificate == ""; i++ {
+			if orderResp.Status == "invalid" {
+				return nil, m.authzFailure(ctx, orderResp.Authorizations, nonce, accPriv, kidURL)
+			}
+			wait := pollRetryAfter
+			if wait <= 0 {
+				wait = 2 * time.Second
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(wait):
+			}
+			pollRaw, _, nNonce, raNext, pErr := m.signedPostWithRetryAfter(ctx, orderURL, nonce, accPriv, kidURL, nil)
+			if pErr != nil {
+				return nil, pErr
+			}
+			nonce = nNonce
+			pollRetryAfter = raNext
+			_ = json.Unmarshal(pollRaw, &orderResp)
+		}
 	}
 	if orderResp.Certificate == "" {
 		return nil, errors.New("ACME order returned no certificate URL")
@@ -563,8 +606,10 @@ func (m *Manager) TestDNS01(ctx context.Context, scope store.AccessScope, tenant
 	}
 	step(ctx, domain, "txt_set", map[string]string{"record": rec, "name": domain})
 	defer func() {
-		_ = solver.CleanUpTXT(context.Background(), rec, val)
-		step(ctx, domain, "cleanup", map[string]string{"count": "1"})
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		_ = solver.CleanUpTXT(cleanupCtx, rec, val)
+		step(cleanupCtx, domain, "cleanup", map[string]string{"count": "1"})
 	}()
 	timeout := propagationTimeout(dnsProv)
 	return m.waitTXT(ctx, domain, rec, val, time.Now().Add(timeout), timeout)
@@ -579,12 +624,31 @@ type acmeDirectory struct {
 	} `json:"meta"`
 }
 
-// caaIssuer: the CAA identifier from the directory (RFC 8555 §7.1.1), otherwise from the known list.
-func (d *acmeDirectory) caaIssuer(dirURL string) string {
+// caaIssuers returns all CAA identities from the directory (RFC 8555 §7.1.1), or falls back to the known list.
+func (d *acmeDirectory) caaIssuers(dirURL string) []string {
 	if len(d.Meta.CAAIdentities) > 0 {
-		return strings.ToLower(d.Meta.CAAIdentities[0])
+		out := make([]string, 0, len(d.Meta.CAAIdentities))
+		for _, id := range d.Meta.CAAIdentities {
+			if id = strings.ToLower(strings.TrimSpace(id)); id != "" {
+				out = append(out, id)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
 	}
-	return dnscheck.IssuerForDirectory(dirURL)
+	if known := dnscheck.IssuerForDirectory(dirURL); known != "" {
+		return []string{known}
+	}
+	return nil
+}
+
+// caaIssuer returns the primary CAA identifier from the directory (RFC 8555 §7.1.1) or from the known list.
+func (d *acmeDirectory) caaIssuer(dirURL string) string {
+	if list := d.caaIssuers(dirURL); len(list) > 0 {
+		return list[0]
+	}
+	return ""
 }
 
 // CAAIssuer loads the directory and returns the CA's CAA identifier ("" = unknown).
@@ -596,87 +660,153 @@ func (m *Manager) CAAIssuer(ctx context.Context, dirURL string) string {
 	return dir.caaIssuer(dirURL)
 }
 
+func acmeUserAgent() string {
+	return "AutoCert/" + version.Version
+}
+
 func (m *Manager) fetchDirectory(ctx context.Context, dirURL string) (*acmeDirectory, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dirURL, nil)
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("User-Agent", acmeUserAgent())
 	resp, err := m.httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return nil, fmt.Errorf("ACME directory HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
 	var d acmeDirectory
 	if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
 		return nil, err
+	}
+	if d.NewNonce == "" || d.NewAccount == "" || d.NewOrder == "" {
+		return nil, errors.New("ACME directory missing required endpoints (newNonce/newAccount/newOrder)")
 	}
 	return &d, nil
 }
 
 func (m *Manager) fetchNonce(ctx context.Context, nonceURL string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodHead, nonceURL, nil)
-	if err != nil {
-		return "", err
+	for _, method := range []string{http.MethodHead, http.MethodGet} {
+		req, err := http.NewRequestWithContext(ctx, method, nonceURL, nil)
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("User-Agent", acmeUserAgent())
+		resp, err := m.httpClient.Do(req)
+		if err != nil {
+			if method == http.MethodHead {
+				continue
+			}
+			return "", err
+		}
+		resp.Body.Close()
+		if n := resp.Header.Get("Replay-Nonce"); resp.StatusCode >= 200 && resp.StatusCode < 300 && n != "" {
+			return n, nil
+		}
 	}
-	resp, err := m.httpClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	resp.Body.Close()
-	return resp.Header.Get("Replay-Nonce"), nil
+	return "", errors.New("ACME server returned no Replay-Nonce")
 }
 
 func (m *Manager) signedPost(ctx context.Context, targetURL, nonce string, priv *ecdsa.PrivateKey, kid string, payload any) ([]byte, string, string, error) {
-	hdr := map[string]any{
-		"alg":   "ES256",
-		"nonce": nonce,
-		"url":   targetURL,
-	}
-	if kid != "" {
-		hdr["kid"] = kid
-	} else {
-		hdr["jwk"] = ecdsaPublicJWK(&priv.PublicKey)
-	}
-	protBytes, _ := json.Marshal(hdr)
-	protB64 := base64.RawURLEncoding.EncodeToString(protBytes)
+	body, loc, nextNonce, _, err := m.signedPostWithRetryAfter(ctx, targetURL, nonce, priv, kid, payload)
+	return body, loc, nextNonce, err
+}
 
-	payB64 := ""
-	if payload != nil {
-		payBytes, err := json.Marshal(payload)
-		if err != nil {
-			return nil, "", "", err
+// signedPostWithRetryAfter posts an RFC 8555 JWS and automatically retries up to 3 times on badNonce (§6.5).
+func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce string, priv *ecdsa.PrivateKey, kid string, payload any) ([]byte, string, string, time.Duration, error) {
+	const maxBadNonceRetries = 3
+	curNonce := nonce
+	for attempt := 0; attempt <= maxBadNonceRetries; attempt++ {
+		hdr := map[string]any{
+			"alg":   "ES256",
+			"nonce": curNonce,
+			"url":   targetURL,
 		}
-		payB64 = base64.RawURLEncoding.EncodeToString(payBytes)
-	}
+		if kid != "" {
+			hdr["kid"] = kid
+		} else {
+			hdr["jwk"] = ecdsaPublicJWK(&priv.PublicKey)
+		}
+		protBytes, _ := json.Marshal(hdr)
+		protB64 := base64.RawURLEncoding.EncodeToString(protBytes)
 
-	digest := sha256.Sum256([]byte(protB64 + "." + payB64))
-	rInt, sInt, err := ecdsa.Sign(rand.Reader, priv, digest[:])
-	if err != nil {
-		return nil, "", "", err
-	}
-	rawSig := append(pad32(rInt.Bytes()), pad32(sInt.Bytes())...)
-	jwsBody, _ := json.Marshal(map[string]string{
-		"protected": protB64,
-		"payload":   payB64,
-		"signature": base64.RawURLEncoding.EncodeToString(rawSig),
-	})
+		payB64 := ""
+		if payload != nil {
+			payBytes, err := json.Marshal(payload)
+			if err != nil {
+				return nil, "", "", 0, err
+			}
+			payB64 = base64.RawURLEncoding.EncodeToString(payBytes)
+		}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(jwsBody))
-	if err != nil {
-		return nil, "", "", err
+		digest := sha256.Sum256([]byte(protB64 + "." + payB64))
+		rInt, sInt, err := ecdsa.Sign(rand.Reader, priv, digest[:])
+		if err != nil {
+			return nil, "", "", 0, err
+		}
+		rawSig := append(pad32(rInt.Bytes()), pad32(sInt.Bytes())...)
+		jwsBody, _ := json.Marshal(map[string]string{
+			"protected": protB64,
+			"payload":   payB64,
+			"signature": base64.RawURLEncoding.EncodeToString(rawSig),
+		})
+
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(jwsBody))
+		if err != nil {
+			return nil, "", "", 0, err
+		}
+		req.Header.Set("Content-Type", "application/jose+json")
+		req.Header.Set("User-Agent", acmeUserAgent())
+		resp, err := m.httpClient.Do(req)
+		if err != nil {
+			return nil, "", "", 0, err
+		}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
+		resp.Body.Close()
+
+		nextNonce := resp.Header.Get("Replay-Nonce")
+		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
+		if resp.StatusCode < 400 {
+			return body, resp.Header.Get("Location"), nextNonce, retryAfter, nil
+		}
+
+		var prob struct {
+			Type string `json:"type"`
+		}
+		_ = json.Unmarshal(body, &prob)
+		if prob.Type == "urn:ietf:params:acme:error:badNonce" && attempt < maxBadNonceRetries {
+			curNonce = nextNonce
+			continue
+		}
+		return nil, "", nextNonce, retryAfter, fmt.Errorf("ACME error HTTP %d: %s", resp.StatusCode, string(body))
 	}
-	req.Header.Set("Content-Type", "application/jose+json")
-	resp, err := m.httpClient.Do(req)
-	if err != nil {
-		return nil, "", "", err
+	return nil, "", curNonce, 0, errors.New("ACME badNonce retries exhausted")
+}
+
+func parseRetryAfter(raw string) time.Duration {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
-	nextNonce := resp.Header.Get("Replay-Nonce")
-	if resp.StatusCode >= 400 {
-		return nil, "", nextNonce, fmt.Errorf("ACME error HTTP %d: %s", resp.StatusCode, string(body))
+	var d time.Duration
+	if secs, err := strconv.Atoi(raw); err == nil {
+		d = time.Duration(secs) * time.Second
+	} else if t, err := http.ParseTime(raw); err == nil {
+		d = time.Until(t)
+	} else {
+		return 0
 	}
-	return body, resp.Header.Get("Location"), nextNonce, nil
+	if d < 2*time.Second {
+		return 2 * time.Second
+	}
+	if d > 30*time.Second {
+		return 30 * time.Second
+	}
+	return d
 }
 
 func ecdsaPublicJWK(pub *ecdsa.PublicKey) map[string]string {

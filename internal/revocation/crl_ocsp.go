@@ -3,9 +3,12 @@ package revocation
 import (
 	"bytes"
 	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha1"
 	"crypto/sha256"
+	"crypto/sha512"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -64,8 +67,10 @@ type cachedCRL struct {
 }
 
 type cachedOCSP struct {
-	der []byte
-	at  time.Time
+	der        []byte
+	thisUpdate time.Time
+	nextUpdate time.Time
+	at         time.Time
 }
 
 const (
@@ -75,7 +80,7 @@ const (
 	ocspCacheTTL       = 5 * time.Minute
 	ocspCacheSize      = 4096
 	maxOCSPBatch       = 10
-	maxOCSPNonceBytes  = 32
+	maxOCSPNonceBytes  = 128 // RFC 9654 §2.1
 	maxNonceOCSPPerSec = 20
 )
 
@@ -90,6 +95,7 @@ func NewService(repo *store.Repository, pkiEngine *pki.Engine) *Service {
 }
 
 // GenerateCRL returns the current CRL of the CA (from the cache, at most crlCacheTTL old).
+// For offline root CAs it returns the CRL signed when the root was last unlocked.
 func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlugOrID)
 	if err != nil {
@@ -101,6 +107,16 @@ func (s *Service) GenerateCRL(caSlugOrID string) (*CRLBundle, error) {
 	s.genMu.Lock()
 	defer s.genMu.Unlock()
 	if b := s.cachedCRLFor(ca.ID); b != nil {
+		return b, nil
+	}
+	if ca.CAType == "root" && len(ca.RootCRLDER) > 0 {
+		b, err := buildCRLBundleFromDER(ca, ca.RootCRLDER)
+		if err != nil {
+			return nil, err
+		}
+		s.cacheMu.Lock()
+		s.crlCache[ca.ID] = &cachedCRL{bundle: b, at: time.Now()}
+		s.cacheMu.Unlock()
 		return b, nil
 	}
 	return s.signAndCacheCRL(ca)
@@ -235,16 +251,69 @@ func (s *Service) buildCRL(ca *store.CertificateAuthority) (*CRLBundle, error) {
 	}, nil
 }
 
-// --- Schlanker RFC-6960 ASN.1 DER OCSP-Responder ---
+func buildCRLBundleFromDER(ca *store.CertificateAuthority, derCRL []byte) (*CRLBundle, error) {
+	parsed, err := x509.ParseRevocationList(derCRL)
+	if err != nil {
+		return nil, err
+	}
+	crlNum := ca.CRLNumber
+	if parsed.Number != nil {
+		crlNum = parsed.Number.Int64()
+	}
+	var jsonEntries []jsonCRLEntry
+	var csvBuf bytes.Buffer
+	csvWriter := csv.NewWriter(&csvBuf)
+	_ = csvWriter.Write([]string{"serial_number", "revoked_at_utc", "reason_code"})
+	for _, entry := range parsed.RevokedCertificateEntries {
+		sn := strings.ToUpper(hex.EncodeToString(entry.SerialNumber.Bytes()))
+		revTime := entry.RevocationTime.UTC()
+		jsonEntries = append(jsonEntries, jsonCRLEntry{
+			SerialNumber: sn,
+			RevokedAt:    revTime,
+			ReasonCode:   entry.ReasonCode,
+		})
+		_ = csvWriter.Write([]string{sn, revTime.Format(time.RFC3339), fmt.Sprintf("%d", entry.ReasonCode)})
+	}
+	csvWriter.Flush()
+
+	jsonPayload, err := json.MarshalIndent(map[string]any{
+		"issuer":       ca.CommonName,
+		"ca_slug":      ca.Slug,
+		"crl_number":   crlNum,
+		"this_update":  parsed.ThisUpdate.UTC(),
+		"next_update":  parsed.NextUpdate.UTC(),
+		"revoked_list": jsonEntries,
+	}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	pemCRL := pem.EncodeToMemory(&pem.Block{Type: "X509 CRL", Bytes: derCRL})
+	return &CRLBundle{
+		CASlug:     ca.Slug,
+		CRLNumber:  crlNum,
+		ThisUpdate: parsed.ThisUpdate.UTC(),
+		NextUpdate: parsed.NextUpdate.UTC(),
+		DER:        derCRL,
+		PEM:        pemCRL,
+		JSON:       jsonPayload,
+		CSV:        csvBuf.Bytes(),
+	}, nil
+}
+
+// --- RFC 6960 / RFC 5019 ASN.1 DER OCSP Responder ---
 
 var oidOCSPBasic = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 1}
 var oidSHA256WithECDSA = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 2}
+var oidSHA384WithECDSA = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 3}
 var oidSHA256WithRSA = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 11}
+var oidEd25519 = asn1.ObjectIdentifier{1, 3, 101, 112}
 
 var (
 	oidOCSPNonce = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 2}
 	oidSHA1      = asn1.ObjectIdentifier{1, 3, 14, 3, 2, 26}
 	oidSHA256    = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 1}
+	oidSHA384    = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 2}
+	oidSHA512    = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 3}
 )
 
 type ocspRequestASN1 struct {
@@ -257,6 +326,7 @@ type ocspRequestASN1 struct {
 		}
 		Extensions []pkix.Extension `asn1:"optional,explicit,tag:2"`
 	}
+	OptionalSignature asn1.RawValue `asn1:"optional,explicit,tag:0"`
 }
 
 type ocspCertIDASN1 struct {
@@ -288,13 +358,24 @@ type responseDataASN1 struct {
 	Extensions  []pkix.Extension `asn1:"optional,explicit,tag:1"`
 }
 
-// ocspTryLater: response status 3 (RFC 6960 §2.3) – server overloaded with nonce-signed requests.
-var ocspTryLater = []byte{0x30, 0x03, 0x0a, 0x01, 0x03}
+// Pre-encoded OCSP error responses (RFC 6960 §2.3).
+var (
+	OCSPMalformedRequest = []byte{0x30, 0x03, 0x0a, 0x01, 0x01} // malformedRequest (1)
+	OCSPInternalError    = []byte{0x30, 0x03, 0x0a, 0x01, 0x02} // internalError (2)
+	ocspTryLater         = []byte{0x30, 0x03, 0x0a, 0x01, 0x03} // tryLater (3)
+	ocspUnauthorized     = []byte{0x30, 0x03, 0x0a, 0x01, 0x06} // unauthorized (6)
+)
 
-// ocspUnauthorized: response status 6 (RFC 6960 §2.3) – the request does not concern this CA.
-var ocspUnauthorized = []byte{0x30, 0x03, 0x0a, 0x01, 0x06}
+// OCSPResult carries the DER-encoded RFC 6960 OCSPResponse plus RFC 5019 HTTP caching metadata.
+type OCSPResult struct {
+	DER        []byte
+	HasNonce   bool
+	ThisUpdate time.Time
+	NextUpdate time.Time
+	Cacheable  bool
+}
 
-// issuedBy checks the name and key hash of the CertID against the CA (SHA-1 or SHA-256, RFC 6960 §4.1.1).
+// issuedBy checks the name and key hash of the CertID against the CA (SHA-1/256/384/512, RFC 6960 §4.1.1).
 func issuedBy(id ocspCertIDASN1, caCert *x509.Certificate) bool {
 	var spki struct {
 		Algorithm pkix.AlgorithmIdentifier
@@ -311,6 +392,12 @@ func issuedBy(id ocspCertIDASN1, caCert *x509.Certificate) bool {
 	case id.HashAlgorithm.Algorithm.Equal(oidSHA256):
 		n, k := sha256.Sum256(caCert.RawSubject), sha256.Sum256(spki.PublicKey.RightAlign())
 		name, key = n[:], k[:]
+	case id.HashAlgorithm.Algorithm.Equal(oidSHA384):
+		n, k := sha512.Sum384(caCert.RawSubject), sha512.Sum384(spki.PublicKey.RightAlign())
+		name, key = n[:], k[:]
+	case id.HashAlgorithm.Algorithm.Equal(oidSHA512):
+		n, k := sha512.Sum512(caCert.RawSubject), sha512.Sum512(spki.PublicKey.RightAlign())
+		name, key = n[:], k[:]
 	default:
 		return false
 	}
@@ -325,69 +412,88 @@ type singleResponseASN1 struct {
 }
 
 // HandleOCSPRequest processes an incoming RFC 6960 DER OCSP request and signs the response.
-// Requests without a nonce are cached by canonical cert-ID tuple; nonce requests (RFC 8954, 1–32 bytes)
+// Requests without a nonce are cached by canonical cert-ID tuple; nonce requests (RFC 9654, 1–128 bytes)
 // bypass cache mutation and are rate-limited to mitigate unauthenticated CPU DoS.
 func (s *Service) HandleOCSPRequest(caSlug string, reqDER []byte) ([]byte, error) {
-	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
+	res, err := s.HandleOCSPRequestWithMeta(caSlug, reqDER)
 	if err != nil {
 		return nil, err
+	}
+	return res.DER, nil
+}
+
+// HandleOCSPRequestWithMeta returns a DER OCSPResponse (even on protocol errors) plus HTTP caching metadata.
+func (s *Service) HandleOCSPRequestWithMeta(caSlug string, reqDER []byte) (OCSPResult, error) {
+	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)
+	if err != nil {
+		return OCSPResult{DER: ocspUnauthorized}, err
 	}
 	var parsedReq ocspRequestASN1
 	if _, err := asn1.Unmarshal(reqDER, &parsedReq); err != nil || len(parsedReq.TBSRequest.RequestList) == 0 {
-		return nil, errors.New("invalid RFC 6960 OCSP request")
+		return OCSPResult{DER: OCSPMalformedRequest}, errors.New("invalid RFC 6960 OCSP request")
 	}
 	if len(parsedReq.TBSRequest.RequestList) > maxOCSPBatch {
-		return nil, fmt.Errorf("OCSP batch size %d exceeds limit %d", len(parsedReq.TBSRequest.RequestList), maxOCSPBatch)
+		return OCSPResult{DER: OCSPMalformedRequest}, fmt.Errorf("OCSP batch size %d exceeds limit %d", len(parsedReq.TBSRequest.RequestList), maxOCSPBatch)
 	}
 	nonceExt, err := validateOCSPNonce(parsedReq.TBSRequest.Extensions)
 	if err != nil {
-		return nil, err
+		return OCSPResult{DER: OCSPMalformedRequest}, err
 	}
 
 	if nonceExt == nil {
 		key := ocspCacheKey(ca.ID, &parsedReq)
 		s.cacheMu.Lock()
 		if c, ok := s.ocspCache[key]; ok && time.Since(c.at) < ocspCacheTTL {
-			der := c.der
+			res := OCSPResult{DER: c.der, ThisUpdate: c.thisUpdate, NextUpdate: c.nextUpdate, Cacheable: true}
 			s.cacheMu.Unlock()
-			return der, nil
+			return res, nil
 		}
 		s.cacheMu.Unlock()
 
 		s.acquireOCSPSem()
-		der, err := s.signOCSP(ca, &parsedReq, nil)
+		der, thisUpd, nextUpd, err := s.signOCSP(ca, &parsedReq, nil)
 		s.releaseOCSPSem()
 		if err != nil {
-			return nil, err
+			return OCSPResult{DER: OCSPInternalError}, err
 		}
-		s.cacheMu.Lock()
-		if len(s.ocspCache) >= ocspCacheSize {
-			for k, c := range s.ocspCache {
-				if time.Since(c.at) >= ocspCacheTTL {
-					delete(s.ocspCache, k)
+		cacheable := !bytes.Equal(der, ocspUnauthorized)
+		if cacheable {
+			s.cacheMu.Lock()
+			if len(s.ocspCache) >= ocspCacheSize {
+				for k, c := range s.ocspCache {
+					if time.Since(c.at) >= ocspCacheTTL {
+						delete(s.ocspCache, k)
+					}
+				}
+				if len(s.ocspCache) >= ocspCacheSize {
+					s.ocspCache = make(map[string]*cachedOCSP)
 				}
 			}
-			if len(s.ocspCache) >= ocspCacheSize {
-				s.ocspCache = make(map[string]*cachedOCSP)
-			}
+			s.ocspCache[key] = &cachedOCSP{der: der, thisUpdate: thisUpd, nextUpdate: nextUpd, at: time.Now()}
+			s.cacheMu.Unlock()
 		}
-		s.ocspCache[key] = &cachedOCSP{der: der, at: time.Now()}
-		s.cacheMu.Unlock()
-		return der, nil
+		return OCSPResult{DER: der, ThisUpdate: thisUpd, NextUpdate: nextUpd, Cacheable: cacheable}, nil
 	}
 
 	if !s.allowNonceOCSP() {
-		return ocspTryLater, nil
+		return OCSPResult{DER: ocspTryLater, HasNonce: true}, nil
 	}
 	s.acquireOCSPSem()
 	defer s.releaseOCSPSem()
-	return s.signOCSP(ca, &parsedReq, nonceExt)
+	der, thisUpd, nextUpd, err := s.signOCSP(ca, &parsedReq, nonceExt)
+	if err != nil {
+		return OCSPResult{DER: OCSPInternalError, HasNonce: true}, err
+	}
+	return OCSPResult{DER: der, HasNonce: true, ThisUpdate: thisUpd, NextUpdate: nextUpd}, nil
 }
 
 func validateOCSPNonce(exts []pkix.Extension) (*pkix.Extension, error) {
 	var found *pkix.Extension
 	for i := range exts {
 		if !exts[i].Id.Equal(oidOCSPNonce) {
+			if exts[i].Critical {
+				return nil, fmt.Errorf("unsupported critical OCSP request extension %s", exts[i].Id.String())
+			}
 			continue
 		}
 		if found != nil {
@@ -399,7 +505,7 @@ func validateOCSPNonce(exts []pkix.Extension) (*pkix.Extension, error) {
 			nLen = len(inner)
 		}
 		if nLen < 1 || nLen > maxOCSPNonceBytes {
-			return nil, fmt.Errorf("invalid OCSP nonce length %d (RFC 8954 requires 1..%d bytes)", nLen, maxOCSPNonceBytes)
+			return nil, fmt.Errorf("invalid OCSP nonce length %d (RFC 9654 requires 1..%d bytes)", nLen, maxOCSPNonceBytes)
 		}
 		cp := exts[i]
 		found = &cp
@@ -477,10 +583,10 @@ func (s *Service) ocspStatus(caID string, serial *big.Int, now time.Time) asn1.R
 	return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: info}
 }
 
-func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspRequestASN1, nonceExt *pkix.Extension) ([]byte, error) {
+func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspRequestASN1, nonceExt *pkix.Extension) ([]byte, time.Time, time.Time, error) {
 	signer, caCert, err := s.pki.OpenSubCASigner(ca)
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, time.Time{}, err
 	}
 
 	now := time.Now().UTC()
@@ -489,7 +595,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 	var responses []singleResponseASN1
 	for _, r := range parsedReq.TBSRequest.RequestList {
 		if !issuedBy(r.ReqCert, caCert) {
-			return ocspUnauthorized, nil
+			return ocspUnauthorized, time.Time{}, time.Time{}, nil
 		}
 		responses = append(responses, singleResponseASN1{CertID: r.ReqCert, CertStatus: s.ocspStatus(ca.ID, r.ReqCert.SerialNumber, now), ThisUpdate: now, NextUpdate: next})
 	}
@@ -499,24 +605,41 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 		ProducedAt:  now,
 		Responses:   responses,
 	}
-	// Return the validated nonce unchanged (RFC 8954) so clients can detect replays.
+	// Return the validated nonce unchanged (RFC 9654) so clients can detect replays.
 	if nonceExt != nil {
 		tbs.Extensions = []pkix.Extension{{Id: oidOCSPNonce, Value: nonceExt.Value}}
 	}
 	tbsDER, err := asn1.Marshal(tbs)
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, time.Time{}, err
 	}
 
-	digest := sha256.Sum256(tbsDER)
-	sig, err := signer.Sign(rand.Reader, digest[:], crypto.SHA256)
+	var (
+		sig    []byte
+		sigAlg pkix.AlgorithmIdentifier
+	)
+	switch caCert.PublicKeyAlgorithm {
+	case x509.RSA:
+		digest := sha256.Sum256(tbsDER)
+		sig, err = signer.Sign(rand.Reader, digest[:], crypto.SHA256)
+		// RFC 4055 §5 / RFC 8017 App. A.2.4: RSA AlgorithmIdentifier requires explicit ASN.1 NULL parameters.
+		sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidSHA256WithRSA, Parameters: asn1.NullRawValue}
+	case x509.Ed25519:
+		sig, err = signer.Sign(rand.Reader, tbsDER, crypto.Hash(0))
+		sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidEd25519}
+	default:
+		if ec, ok := caCert.PublicKey.(*ecdsa.PublicKey); ok && ec.Curve == elliptic.P384() {
+			digest := sha512.Sum384(tbsDER)
+			sig, err = signer.Sign(rand.Reader, digest[:], crypto.SHA384)
+			sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidSHA384WithECDSA}
+		} else {
+			digest := sha256.Sum256(tbsDER)
+			sig, err = signer.Sign(rand.Reader, digest[:], crypto.SHA256)
+			sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidSHA256WithECDSA}
+		}
+	}
 	if err != nil {
-		return nil, err
-	}
-
-	sigAlg := pkix.AlgorithmIdentifier{Algorithm: oidSHA256WithECDSA}
-	if caCert.PublicKeyAlgorithm == x509.RSA {
-		sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidSHA256WithRSA}
+		return nil, time.Time{}, time.Time{}, err
 	}
 
 	basic := basicOCSPResponseASN1{
@@ -528,7 +651,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 	}
 	basicDER, err := asn1.Marshal(basic)
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, time.Time{}, err
 	}
 
 	outer := ocspResponseASN1{
@@ -536,5 +659,6 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 	}
 	outer.ResponseBytes.ResponseType = oidOCSPBasic
 	outer.ResponseBytes.Response = basicDER
-	return asn1.Marshal(outer)
+	out, err := asn1.Marshal(outer)
+	return out, now, next, err
 }

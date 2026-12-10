@@ -3,6 +3,7 @@ package scheduler
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
@@ -27,9 +28,12 @@ func liveStatus(c *store.Certificate) bool {
 }
 
 // Renewable: AutoCert owns the key and knows all values for a reissue.
-// ACME clients (certbot, win-acme …) and imported certificates renew themselves or not at all.
+// ACME clients (certbot, win-acme …), imported certificates, and agent mTLS client certs renew themselves or not at all.
 func Renewable(c *store.Certificate) bool {
 	if c.PrivateKeySealed == nil {
+		return false
+	}
+	if c.ManagedBy == "agent_mtls" || strings.HasPrefix(c.Name, "Agent mTLS: ") {
 		return false
 	}
 	switch c.SourceType {

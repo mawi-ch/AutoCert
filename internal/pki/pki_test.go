@@ -305,3 +305,40 @@ func TestActivateExternalSubCAValidation(t *testing.T) {
 		t.Fatalf("expected matching external sub-CA cert activation to succeed, got err=%v", err)
 	}
 }
+
+func TestBuildNTSecurityExtensionAndADUPN(t *testing.T) {
+	sid := "S-1-5-21-100-200-300-1001"
+	ext, err := pki.BuildNTSecurityExtension(sid)
+	if err != nil {
+		t.Fatalf("BuildNTSecurityExtension: %v", err)
+	}
+	// Exact KB5014754 DER layout: SEQUENCE { [0] IMPLICIT OtherName { OID, [0] EXPLICIT OCTET STRING } }
+	var outerSeq asn1.RawValue
+	if rest, err := asn1.Unmarshal(ext.Value, &outerSeq); err != nil || len(rest) != 0 {
+		t.Fatalf("outer SEQUENCE parse failed: err=%v rest=%d", err, len(rest))
+	}
+	if outerSeq.Tag != asn1.TagSequence {
+		t.Fatalf("expected outer SEQUENCE, got tag %d", outerSeq.Tag)
+	}
+	var otherName asn1.RawValue
+	if rest, err := asn1.Unmarshal(outerSeq.Bytes, &otherName); err != nil || len(rest) != 0 {
+		t.Fatalf("OtherName parse failed: %v", err)
+	}
+	if otherName.Class != asn1.ClassContextSpecific || otherName.Tag != 0 || !otherName.IsCompound {
+		t.Fatalf("expected [0] IMPLICIT OtherName, got class=%d tag=%d compound=%v", otherName.Class, otherName.Tag, otherName.IsCompound)
+	}
+	// Inside OtherName must start directly with OID 1.3.6.1.4.1.311.25.2.1 (not another SEQUENCE/tag:0 wrapper)
+	var typeID asn1.ObjectIdentifier
+	rest, err := asn1.Unmarshal(otherName.Bytes, &typeID)
+	if err != nil || !typeID.Equal(asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 25, 2, 1}) {
+		t.Fatalf("expected direct OID inside OtherName, got %v err=%v", typeID, err)
+	}
+	var exp0 asn1.RawValue
+	if _, err := asn1.Unmarshal(rest, &exp0); err != nil || exp0.Class != asn1.ClassContextSpecific || exp0.Tag != 0 {
+		t.Fatalf("expected [0] EXPLICIT SID value, got %+v err=%v", exp0, err)
+	}
+	var gotSID []byte
+	if _, err := asn1.Unmarshal(exp0.Bytes, &gotSID); err != nil || string(gotSID) != sid {
+		t.Fatalf("expected OCTET STRING %q, got %q err=%v", sid, string(gotSID), err)
+	}
+}

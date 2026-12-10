@@ -3,6 +3,7 @@ package revocation
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -115,9 +116,13 @@ func TestHandleOCSPRequestHardening(t *testing.T) {
 		t.Fatal("expected oversized OCSP batch request to be rejected")
 	}
 
-	// 3. Invalid nonce length (> 32 bytes or 0 bytes) must be rejected
-	if _, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, make([]byte, 33))); err == nil {
-		t.Fatal("expected >32-byte OCSP nonce to be rejected")
+	// 3. Invalid nonce length (> maxOCSPNonceBytes bytes or 0 bytes) must be rejected
+	if _, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, make([]byte, maxOCSPNonceBytes+1))); err == nil {
+		t.Fatalf("expected >%d-byte OCSP nonce to be rejected", maxOCSPNonceBytes)
+	}
+	// RFC 9654 allows up to 128-byte nonces
+	if resp128, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, make([]byte, 64))); err != nil || len(resp128) == 0 {
+		t.Fatalf("expected 64-byte RFC 9654 nonce to succeed, got err=%v", err)
 	}
 	if _, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, []byte{})); err == nil {
 		t.Fatal("expected empty OCSP nonce to be rejected")
@@ -153,4 +158,54 @@ func TestHandleOCSPRequestHardening(t *testing.T) {
 	if !gotTryLater {
 		t.Fatal("expected nonce burst to return ocspTryLater")
 	}
+}
+
+func TestOCSPRSASignatureIncludesASN1NullAndRootCRLServed(t *testing.T) {
+	kek := make([]byte, crypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := crypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	ten, _ := repo.CreateTenant(super, "rsa-ocsp", "RSA OCSP", "pki@example.com")
+	scope := store.AccessScope{TenantID: ten.ID, IsSuperAdmin: true, Actor: "test"}
+	engine := pki.NewEngine(repo, vault, "http://crl.test")
+	root, err := engine.CreateRootCA(scope, ten.ID, "rsa-root", "RSA Root", "Test", "RSA-2048", "rootpass-1234", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := engine.CreateIssuingSubCAFromRoot(scope, ten.ID, root.ID, "rootpass-1234", "rsa-sub", "RSA Sub", "Test", "RSA-2048", 2, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := engine.IssueCertificate(scope, ten.ID, sub.ID, "srv", "tls_server", "srv.example.com", []string{"srv.example.com"}, nil, "RSA-2048", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(repo, engine)
+
+	// Root CRL must be served cleanly from the Root CA slug without 404
+	rootCRL, err := svc.GenerateCRL(root.Slug)
+	if err != nil || len(rootCRL.DER) == 0 {
+		t.Fatalf("expected Root CA CRL to be generated/served, err=%v", err)
+	}
+
+	subCert, _ := pki.ParseCertPEM(sub.CertPEM)
+	serial := new(big.Int)
+	serial.SetString(leaf.SerialNumber, 16)
+	res, err := svc.HandleOCSPRequestWithMeta(sub.Slug, buildOCSPReq(t, subCert, []*big.Int{serial}, nil))
+	if err != nil || !res.Cacheable {
+		t.Fatalf("RSA OCSP request failed: err=%v cacheable=%v", err, res.Cacheable)
+	}
+	var outer ocspResponseASN1
+	if _, err := asn1.Unmarshal(res.DER, &outer); err != nil || outer.ResponseStatus != 0 {
+		t.Fatalf("invalid OCSP outer DER: err=%v status=%d", err, outer.ResponseStatus)
+	}
+	var basic basicOCSPResponseASN1
+	if _, err := asn1.Unmarshal(outer.ResponseBytes.Response, &basic); err != nil {
+		t.Fatalf("invalid BasicOCSPResponse: %v", err)
+	}
+	if !bytes.Equal(basic.SignatureAlgorithm.Parameters.FullBytes, asn1.NullBytes) {
+		t.Fatalf("expected RSA OCSP SignatureAlgorithm parameters NULL (05 00), got %x", basic.SignatureAlgorithm.Parameters.FullBytes)
+	}
+	var _ *rsa.PublicKey
 }

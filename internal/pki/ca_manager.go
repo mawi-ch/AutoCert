@@ -158,6 +158,14 @@ func (e *Engine) CreateRootCAWithOptions(scope store.AccessScope, tenantID, slug
 	if err != nil {
 		return nil, err
 	}
+	rootCert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, err
+	}
+	rootCRLDER, err := buildRootCRLDER(rootCert, priv, 1, nil)
+	if err != nil {
+		return nil, err
+	}
 	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 
 	caID := store.NewUUID()
@@ -177,8 +185,9 @@ func (e *Engine) CreateRootCAWithOptions(scope store.AccessScope, tenantID, slug
 		CertPEM:          certPEM,
 		ChainPEM:         certPEM,
 		PrivateKeySealed: sealedRoot,
+		RootCRLDER:       rootCRLDER,
 		CRLNumber:        1,
-		CRLValidityHours: 168,
+		CRLValidityHours: 8760,
 		NotBefore:        now,
 		NotAfter:         notAfter,
 		CreatedAt:        time.Now().UTC(),
@@ -219,6 +228,11 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 	rootCert, err := ParseCertPEM(rootCA.CertPEM)
 	if err != nil {
 		return nil, err
+	}
+
+	rootCheckNow := time.Now().UTC()
+	if !rootCert.NotAfter.After(rootCheckNow) || rootCert.NotBefore.After(rootCheckNow) {
+		return nil, i18n.New("msg.pki.ca_expired")
 	}
 
 	if validityYears <= 0 {
@@ -302,6 +316,18 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 	}
 	if err := e.repo.SaveCA(scope, subCA); err != nil {
 		return nil, err
+	}
+	var revokedSubs []*store.CertificateAuthority
+	for _, existing := range e.repo.ListCAs(scope) {
+		if existing.ParentCAID == rootCA.ID && existing.Status == "revoked" {
+			revokedSubs = append(revokedSubs, existing)
+		}
+	}
+	nextRootCRLNum := rootCA.CRLNumber + 1
+	if rootCRLDER, rErr := buildRootCRLDER(rootCert, rootSigner, nextRootCRLNum, revokedSubs); rErr == nil {
+		rootCA.CRLNumber = nextRootCRLNum
+		rootCA.RootCRLDER = rootCRLDER
+		_ = e.repo.SaveCA(scope, rootCA)
 	}
 	return subCA, nil
 }
@@ -552,7 +578,7 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 		IssuingCAID:      subCA.ID,
 		Profile:          "tls_server",
 		CommonName:       cn,
-		SANDNS:           csr.DNSNames,
+		SANDNS:           nonNilStrings(parsedCert.DNSNames),
 		KeyAlgorithm:     parsedCert.PublicKeyAlgorithm.String(),
 		RenewBeforeDays:  14,
 		SerialNumber:     strings.ToUpper(hex.EncodeToString(parsedCert.SerialNumber.Bytes())),
@@ -573,9 +599,21 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 
 // RevokeCertificate revokes an issued certificate per RFC 5280.
 func (e *Engine) RevokeCertificate(scope store.AccessScope, certID string, reason int) (*store.Certificate, error) {
+	if !((reason >= 0 && reason <= 6) || reason == 9 || reason == 10) {
+		return nil, i18n.New("msg.pki.crl_reason_invalid", reason)
+	}
 	cert, err := e.repo.GetCertificate(scope, certID)
 	if err != nil {
 		return nil, err
+	}
+	if cert.Status == "revoked" && cert.RevokedAt != nil {
+		if cert.RevocationReason == 0 && reason > 0 {
+			cert.RevocationReason = reason
+			if err := e.repo.SaveCertificate(scope, cert); err != nil {
+				return nil, err
+			}
+		}
+		return cert, nil
 	}
 	now := time.Now().UTC()
 	cert.Status = "revoked"
@@ -626,6 +664,10 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 	if err != nil {
 		return nil, nil, err
 	}
+	checkNow := time.Now().UTC()
+	if !caCert.NotAfter.After(checkNow) || caCert.NotBefore.After(checkNow) {
+		return nil, nil, i18n.New("msg.pki.ca_expired")
+	}
 	if validityDays <= 0 {
 		validityDays = 90
 	}
@@ -638,15 +680,19 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		return nil, nil, err
 	}
 
-	// Code signing certificates name a publisher, not a host.
-	if len(sanDNS) == 0 && len(sanIPs) == 0 && cn != "" && profile != "code_signing" {
+	// Code signing and client certificates identify a publisher or user, not a DNS host.
+	if len(sanDNS) == 0 && len(sanIPs) == 0 && len(opts.SANEmails) == 0 && cn != "" &&
+		profile != "code_signing" && profile != "tls_client" && !strings.ContainsAny(cn, "@ \t\r\n") {
 		sanDNS = []string{cn}
 	}
 
-	now := time.Now().UTC().Add(-2 * time.Minute)
+	now := checkNow.Add(-2 * time.Minute)
 	notAfter := now.AddDate(0, 0, validityDays)
 	if notAfter.After(caCert.NotAfter) {
 		notAfter = caCert.NotAfter
+	}
+	if !notAfter.After(now) {
+		return nil, nil, i18n.New("msg.pki.ca_expired")
 	}
 
 	crlURLs, ocspURLs, aiaURLs := ResolveRevocationURLs(e.getCRLBaseURL(), subCA)
@@ -820,11 +866,51 @@ func leafKeyUsage(pub crypto.PublicKey) x509.KeyUsage {
 	return x509.KeyUsageDigitalSignature
 }
 
+// computeSubjectKeyID implements RFC 5280 §4.2.1.2 Method 1 (SHA-1 of the subjectPublicKey BIT STRING).
 func computeSubjectKeyID(pub crypto.PublicKey) ([]byte, error) {
-	spki, err := x509.MarshalPKIXPublicKey(pub)
+	spkiBytes, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
 		return nil, err
 	}
-	sum := sha1.Sum(spki)
+	var spki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	if _, err := asn1.Unmarshal(spkiBytes, &spki); err != nil {
+		return nil, err
+	}
+	sum := sha1.Sum(spki.PublicKey.RightAlign())
 	return sum[:], nil
+}
+
+func nonNilStrings(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+func buildRootCRLDER(rootCert *x509.Certificate, rootSigner crypto.Signer, crlNum int64, revokedSubCAs []*store.CertificateAuthority) ([]byte, error) {
+	now := time.Now().UTC().Add(-1 * time.Minute)
+	next := now.AddDate(1, 0, 0)
+	if next.After(rootCert.NotAfter) {
+		next = rootCert.NotAfter
+	}
+	var entries []x509.RevocationListEntry
+	for _, sub := range revokedSubCAs {
+		subCert, err := ParseCertPEM(sub.CertPEM)
+		if err != nil || subCert.SerialNumber == nil {
+			continue
+		}
+		entries = append(entries, x509.RevocationListEntry{
+			SerialNumber:   subCert.SerialNumber,
+			RevocationTime: time.Now().UTC(),
+		})
+	}
+	return x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
+		Number:                    big.NewInt(crlNum),
+		ThisUpdate:                now,
+		NextUpdate:                next,
+		RevokedCertificateEntries: entries,
+	}, rootCert, rootSigner)
 }

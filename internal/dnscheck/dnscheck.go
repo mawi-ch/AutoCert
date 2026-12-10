@@ -111,13 +111,32 @@ func splitIssue(v string) (string, map[string]string) {
 
 // CheckCAA evaluates whether issuer may issue for name. Wildcards ("*.x") check issuewild, otherwise issue.
 func CheckCAA(ctx context.Context, server, name, issuer string) Result {
+	var issuers []string
+	if strings.TrimSpace(issuer) != "" {
+		issuers = []string{issuer}
+	}
+	return CheckCAAMany(ctx, server, name, issuers)
+}
+
+// CheckCAAMany evaluates whether any of the CA's CAA identities may issue for name.
+func CheckCAAMany(ctx context.Context, server, name string, issuers []string) Result {
 	wildcard := strings.HasPrefix(name, "*.")
 	host := strings.TrimPrefix(strings.ToLower(name), "*.")
 	recs, owner, err := relevantCAA(ctx, server, host)
 	if err != nil {
 		return Result{Check: "caa", Status: Fail, Code: "caa_lookup_failed", Args: map[string]string{"name": host, "error": err.Error()}}
 	}
-	suggest := map[string]string{"name": host, "record": fmt.Sprintf(`%s. CAA 0 issue "%s; validationmethods=dns-01"`, host, orDefault(issuer, "letsencrypt.org"))}
+	var cleanIssuers []string
+	for _, iss := range issuers {
+		if iss = strings.ToLower(strings.TrimSpace(iss)); iss != "" {
+			cleanIssuers = append(cleanIssuers, iss)
+		}
+	}
+	primaryIssuer := ""
+	if len(cleanIssuers) > 0 {
+		primaryIssuer = cleanIssuers[0]
+	}
+	suggest := map[string]string{"name": host, "record": fmt.Sprintf(`%s. CAA 0 issue "%s; validationmethods=dns-01"`, host, orDefault(primaryIssuer, "letsencrypt.org"))}
 	if len(recs) == 0 {
 		return Result{Check: "caa", Status: Warn, Code: "caa_none", Args: suggest}
 	}
@@ -139,20 +158,34 @@ func CheckCAA(ctx context.Context, server, name, issuer string) Result {
 	if len(values) == 0 { // only iodef or similar: no restriction
 		return Result{Check: "caa", Status: Warn, Code: "caa_none", Args: suggest}
 	}
-	if issuer == "" {
+	if len(cleanIssuers) == 0 {
 		return Result{Check: "caa", Status: Warn, Code: "caa_issuer_unknown", Args: map[string]string{"name": owner, "values": strings.Join(values, " | ")}}
 	}
+	methodMismatch := ""
 	for _, v := range values {
 		dom, params := splitIssue(v)
-		if dom != issuer {
+		if !slices.Contains(cleanIssuers, dom) {
 			continue
 		}
-		if m, ok := params["validationmethods"]; ok && !slices.Contains(strings.Split(m, ","), "dns-01") {
-			return Result{Check: "caa", Status: Fail, Code: "caa_method", Args: map[string]string{"name": owner, "methods": m}}
+		if m, ok := params["validationmethods"]; ok {
+			allowed := false
+			for _, tok := range strings.Split(m, ",") {
+				if strings.EqualFold(strings.TrimSpace(tok), "dns-01") {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				methodMismatch = m
+				continue
+			}
 		}
-		return Result{Check: "caa", Status: OK, Code: "caa_allowed", Args: map[string]string{"name": owner, "issuer": issuer, "tag": tag}}
+		return Result{Check: "caa", Status: OK, Code: "caa_allowed", Args: map[string]string{"name": owner, "issuer": dom, "tag": tag}}
 	}
-	return Result{Check: "caa", Status: Fail, Code: "caa_forbidden", Args: map[string]string{"name": owner, "issuer": issuer, "tag": tag, "values": strings.Join(values, " | ")}}
+	if methodMismatch != "" {
+		return Result{Check: "caa", Status: Fail, Code: "caa_method", Args: map[string]string{"name": owner, "methods": methodMismatch}}
+	}
+	return Result{Check: "caa", Status: Fail, Code: "caa_forbidden", Args: map[string]string{"name": owner, "issuer": strings.Join(cleanIssuers, "/"), "tag": tag, "values": strings.Join(values, " | ")}}
 }
 
 func orDefault(s, d string) string {
@@ -348,11 +381,19 @@ func Server(configured string) (string, error) {
 // Forbidden returns the first CAA result that forbids the issuer from issuing for one of the names.
 // Names that cannot be resolved do not block – the CA itself decides then.
 func Forbidden(ctx context.Context, server, issuer string, names []string) *Result {
-	if issuer == "" {
+	if strings.TrimSpace(issuer) == "" {
+		return nil
+	}
+	return ForbiddenAny(ctx, server, []string{issuer}, names)
+}
+
+// ForbiddenAny returns the first CAA result that forbids all of the given CAA identities for any of the names.
+func ForbiddenAny(ctx context.Context, server string, issuers []string, names []string) *Result {
+	if len(issuers) == 0 {
 		return nil
 	}
 	for _, n := range names {
-		if r := CheckCAA(ctx, server, n, issuer); r.Status == Fail && r.Code != "caa_lookup_failed" {
+		if r := CheckCAAMany(ctx, server, n, issuers); r.Status == Fail && r.Code != "caa_lookup_failed" {
 			r.Args["checked"] = n
 			return &r
 		}

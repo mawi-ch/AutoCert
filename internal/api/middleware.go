@@ -43,7 +43,11 @@ func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Ha
 	if listenerKey == "crl" {
 		mult = 4
 	}
-	next = auth.RateLimitMiddleware(p.rateLimiter(), listenerKey, mult, next)
+	var nonceFn func() string
+	if listenerKey == "acme" && p.ACMEServer != nil {
+		nonceFn = p.ACMEServer.IssueNonce
+	}
+	next = auth.RateLimitMiddlewareWithNonce(p.rateLimiter(), listenerKey, mult, nonceFn, next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var nets []*net.IPNet
 		if p.Repo != nil {

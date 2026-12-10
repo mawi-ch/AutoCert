@@ -62,6 +62,8 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 			p.fail(w, r, http.StatusBadRequest, "msg.api.agent_cert_failed", err)
 			return
 		}
+		cert.ManagedBy = "agent_mtls"
+		_ = p.Repo.SaveCertificate(scope, cert)
 		tenant, tErr := p.Repo.GetTenant(scope, scope.TenantID)
 		if tErr == nil && cert.PrivateKeySealed != nil {
 			if rawKey, kErr := p.Vault.OpenTenantSecret(scope.TenantID, tenant.WrappedDEK, "cert_key", cert.ID, cert.PrivateKeySealed); kErr == nil {
