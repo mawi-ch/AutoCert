@@ -59,8 +59,11 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
     <dialog
       ref={ref}
       onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
       aria-labelledby="mod-manual-title"
-      className="w-[min(40rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 backdrop:bg-slate-950/60"
+      className="m-auto w-[min(40rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm"
     >
       <div className="p-5 space-y-5">
         <div className="flex items-start justify-between gap-3">

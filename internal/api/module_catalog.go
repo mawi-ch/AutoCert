@@ -242,6 +242,17 @@ func (p *Platform) handleSetModuleCatalogURL(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (p *Platform) downloadCatalogEntry(ctx context.Context, source string, e modules.CatalogEntry) ([]byte, string, error) {
+	if source == "remote" {
+		dlCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		data, err := modules.FetchCatalogModule(dlCtx, nil, p.catalogURL(), e)
+		return data, "catalog:" + p.catalogURL(), err
+	}
+	data, err := bundledModule(e)
+	return data, "bundled", err
+}
+
 // handleInstallCatalogModule installs a module from the catalog (inactive or as pending update; approval follows).
 func (p *Platform) handleInstallCatalogModule(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
 	if !p.requireSuper(w, r, claims) {
@@ -257,17 +268,7 @@ func (p *Platform) handleInstallCatalogModule(w http.ResponseWriter, r *http.Req
 		if e.ID != id {
 			continue
 		}
-		var data []byte
-		var err error
-		src := "bundled"
-		if source == "remote" {
-			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-			data, err = modules.FetchCatalogModule(ctx, nil, p.catalogURL(), e)
-			cancel()
-			src = "catalog:" + p.catalogURL()
-		} else {
-			data, err = bundledModule(e)
-		}
+		data, src, err := p.downloadCatalogEntry(r.Context(), source, e)
 		if err != nil {
 			p.failErr(w, r, http.StatusBadGateway, err)
 			return
@@ -276,4 +277,43 @@ func (p *Platform) handleInstallCatalogModule(w http.ResponseWriter, r *http.Req
 		return
 	}
 	p.fail(w, r, http.StatusNotFound, "msg.store.module_not_found")
+}
+
+// handleUpdateAllCatalogModules downloads and stages updates for all installed modules that have a newer catalog version.
+func (p *Platform) handleUpdateAllCatalogModules(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	if !p.requireSuper(w, r, claims) {
+		return
+	}
+	cat, source, fetchErr := p.loadCatalog(r.Context())
+	if cat == nil {
+		p.failErr(w, r, http.StatusBadGateway, fetchErr)
+		return
+	}
+	installed := map[string]*store.Module{}
+	for _, m := range p.Repo.ActiveAndInstalledModules() {
+		installed[m.ID] = m
+	}
+	lang := i18n.FromRequest(r)
+	updated := []string{}
+	failed := []bulkModuleFailure{}
+	for _, e := range cat.Modules {
+		old, ok := installed[e.ID]
+		if !ok || !modules.NewerVersion(e.Version, old.Version) {
+			continue
+		}
+		data, src, err := p.downloadCatalogEntry(r.Context(), source, e)
+		if err != nil {
+			failed = append(failed, bulkModuleFailure{ID: e.ID, Error: i18n.Message(lang, err)})
+			continue
+		}
+		if _, _, err := p.saveInstalledModule(r, claims, data, src); err != nil {
+			failed = append(failed, bulkModuleFailure{ID: e.ID, Error: i18n.Message(lang, err)})
+			continue
+		}
+		updated = append(updated, e.ID)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"updated": updated,
+		"failed":  failed,
+	})
 }

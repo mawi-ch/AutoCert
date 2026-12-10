@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Extension modules:** Bulk actions to download all catalog updates (`POST /api/v1/modules/catalog/update-all`) and approve signed pending updates in one batch (`POST /api/v1/modules/activate-pending`).
+
+### Fixed
+- **Extension modules:** Center the "Install manually" dialog in the viewport (`m-auto`) instead of rendering in the top-left corner.
+
 ---
 
 ## [0.9.9-alpha] – 2026-12-10

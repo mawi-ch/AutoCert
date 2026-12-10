@@ -64,6 +64,59 @@ export function useModulesState() {
     if (ok) setSelectedId(id);
   }
 
+  async function updateAllFromCatalog() {
+    setBusy(true);
+    try {
+      const res = await apiRequest<{ updated: string[]; failed: { id: string; error: string }[] }>(
+        "/api/v1/modules/catalog/update-all",
+        { method: "POST" },
+      );
+      const updated = res.updated?.length ?? 0;
+      const failed = res.failed?.length ?? 0;
+      if (failed > 0) {
+        pushToast("err", t("system.modCatalogUpdatedAllPartialToast", { count: updated, failed }));
+      } else if (updated === 0) {
+        pushToast("ok", t("system.modCatalogNoUpdatesToast"));
+      } else {
+        pushToast("ok", t("system.modCatalogUpdatedAllToast", { count: updated }));
+      }
+      await Promise.all([load(), loadCatalog()]);
+    } catch (e) {
+      pushToast("err", (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function activatePendingUpdates() {
+    setBusy(true);
+    try {
+      const res = await apiRequest<{
+        activated: string[];
+        skipped_unsigned: string[];
+        failed: { id: string; error: string }[];
+      }>("/api/v1/modules/activate-pending", { method: "POST" });
+      const activated = res.activated?.length ?? 0;
+      const skipped = res.skipped_unsigned?.length ?? 0;
+      const failed = res.failed?.length ?? 0;
+      if (failed > 0 || skipped > 0) {
+        pushToast(
+          failed > 0 ? "err" : "ok",
+          t("system.modActivatedPendingPartialToast", { count: activated, skipped, failed }),
+        );
+      } else if (activated === 0) {
+        pushToast("ok", t("system.modActivatePendingNoneToast"));
+      } else {
+        pushToast("ok", t("system.modActivatedPendingToast", { count: activated }));
+      }
+      await Promise.all([load(), loadCatalog()]);
+    } catch (e) {
+      pushToast("err", (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveCatalogUrl(url: string) {
     await run(
       () => apiRequest("/api/v1/modules/catalog", { method: "PUT", body: { url } }),
@@ -85,6 +138,8 @@ export function useModulesState() {
     loadCatalog,
     run,
     installFromCatalog,
+    updateAllFromCatalog,
+    activatePendingUpdates,
     saveCatalogUrl,
     catalogVersion,
   };

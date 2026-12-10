@@ -134,24 +134,25 @@ func (p *Platform) handleListModules(w http.ResponseWriter, r *http.Request, cla
 	writeJSON(w, http.StatusOK, map[string]any{"modules": out, "keys": p.moduleKeys()})
 }
 
-// installModule checks a package and stores it inactive; a running version stays active until approval.
-func (p *Platform) installModule(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, zipData []byte, source string) {
+type bulkModuleFailure struct {
+	ID    string `json:"id"`
+	Error string `json:"error"`
+}
+
+func (p *Platform) saveInstalledModule(r *http.Request, claims *auth.SessionClaims, zipData []byte, source string) (*store.Module, int, error) {
 	pkg, err := modules.ReadZip(zipData)
 	if err != nil {
-		p.failErr(w, r, http.StatusBadRequest, err)
-		return
+		return nil, http.StatusBadRequest, err
 	}
 	mf, err := modules.Parse(pkg.Manifest)
 	if err != nil {
-		p.failErr(w, r, http.StatusBadRequest, err)
-		return
+		return nil, http.StatusBadRequest, err
 	}
 	scope := superScope(claims)
 	m := &store.Module{ID: mf.ID}
 	if old, err := p.Repo.GetModule(scope, mf.ID); err == nil {
 		if old.Kind != mf.Kind {
-			p.fail(w, r, http.StatusConflict, "msg.api.module_kind_changed", mf.ID)
-			return
+			return nil, http.StatusConflict, i18n.New("msg.api.module_kind_changed", mf.ID)
 		}
 		m = old
 	}
@@ -159,12 +160,21 @@ func (p *Platform) installModule(w http.ResponseWriter, r *http.Request, claims 
 	m.Manifest, m.Signature, m.Readme, m.Source = pkg.Manifest, pkg.Signature, pkg.Readme, source
 	m.InstalledBy, m.InstalledAt = claims.Username, time.Now().UTC()
 	if err := p.Repo.SaveModule(scope, m); err != nil {
-		p.failErr(w, r, http.StatusInternalServerError, err)
-		return
+		return nil, http.StatusInternalServerError, err
 	}
 	p.Audit.Record("", claims.Username, auth.ExtractRemoteIP(r).String(), "module.installed", "module", m.ID,
 		map[string]string{"version": m.Version, "kind": m.Kind, "sha256": modules.SHA256(m.Manifest), "source": source, "signed_by": p.signer(m.Manifest, m.Signature)})
-	writeJSON(w, http.StatusCreated, p.moduleView(m, string(i18n.FromRequest(r))))
+	return m, http.StatusCreated, nil
+}
+
+// installModule checks a package and stores it inactive; a running version stays active until approval.
+func (p *Platform) installModule(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, zipData []byte, source string) {
+	m, status, err := p.saveInstalledModule(r, claims, zipData, source)
+	if err != nil {
+		p.failErr(w, r, status, err)
+		return
+	}
+	writeJSON(w, status, p.moduleView(m, string(i18n.FromRequest(r))))
 }
 
 func (p *Platform) handleUploadModule(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
@@ -240,6 +250,50 @@ func (p *Platform) handleActivateModule(w http.ResponseWriter, r *http.Request, 
 	p.Audit.Record("", claims.Username, auth.ExtractRemoteIP(r).String(), "module.activated", "module", m.ID,
 		map[string]string{"version": m.Version, "sha256": modules.SHA256(m.Manifest), "signed_by": signedBy, "unsigned_confirmed": boolStr(signedBy == "")})
 	writeJSON(w, http.StatusOK, p.moduleView(m, string(i18n.FromRequest(r))))
+}
+
+// handleActivatePendingModules approves and activates all signed update_pending modules at once.
+// Unsigned updates are never activated in bulk and are returned in skipped_unsigned.
+func (p *Platform) handleActivatePendingModules(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	if !p.requireSuper(w, r, claims) {
+		return
+	}
+	scope := superScope(claims)
+	lang := i18n.FromRequest(r)
+	activated := []string{}
+	skippedUnsigned := []string{}
+	failed := []bulkModuleFailure{}
+	for _, m := range p.Repo.ActiveAndInstalledModules() {
+		if m.ActiveManifest == nil || m.Version == m.ActiveVersion {
+			continue
+		}
+		signedBy := p.signer(m.Manifest, m.Signature)
+		if signedBy == "" {
+			skippedUnsigned = append(skippedUnsigned, m.ID)
+			continue
+		}
+		if _, err := modules.Parse(m.Manifest); err != nil {
+			failed = append(failed, bulkModuleFailure{ID: m.ID, Error: i18n.Message(lang, err)})
+			continue
+		}
+		now := time.Now().UTC()
+		m.ActiveManifest, m.ActiveVersion, m.ActivatedBy, m.ActivatedAt = m.Manifest, m.Version, claims.Username, &now
+		if err := p.Repo.SaveModule(scope, m); err != nil {
+			failed = append(failed, bulkModuleFailure{ID: m.ID, Error: i18n.Message(lang, err)})
+			continue
+		}
+		p.Audit.Record("", claims.Username, auth.ExtractRemoteIP(r).String(), "module.activated", "module", m.ID,
+			map[string]string{"version": m.Version, "sha256": modules.SHA256(m.Manifest), "signed_by": signedBy, "unsigned_confirmed": "false"})
+		activated = append(activated, m.ID)
+	}
+	if len(activated) > 0 {
+		LoadActiveModules(p.Repo)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"activated":        activated,
+		"skipped_unsigned": skippedUnsigned,
+		"failed":           failed,
+	})
 }
 
 func boolStr(b bool) string {

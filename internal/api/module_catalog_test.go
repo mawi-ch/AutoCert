@@ -132,3 +132,84 @@ func TestModuleCatalogFallsBackToBundled(t *testing.T) {
 		t.Errorf("official key missing from the key list: %.300s", body)
 	}
 }
+
+func TestBulkModuleUpdateAndActivatePending(t *testing.T) {
+	e := newRBACEnv(t)
+	t.Cleanup(func() { modules.SetActive(nil) })
+
+	if code, _ := e.do("tadmin", "POST", "/api/v1/modules/catalog/update-all", nil); code != 403 {
+		t.Errorf("bulk update as tenant admin: want 403, got %d", code)
+	}
+	if code, _ := e.do("tadmin", "POST", "/api/v1/modules/activate-pending", nil); code != 403 {
+		t.Errorf("bulk activate as tenant admin: want 403, got %d", code)
+	}
+
+	// Unreachable mirror falls back to bundled catalog.
+	if code, body := e.do("super", "PUT", "/api/v1/modules/catalog", map[string]string{"url": "https://127.0.0.1:1/modules/catalog.json"}); code != 204 {
+		t.Fatalf("set catalog URL: %d %s", code, body)
+	}
+
+	super := systemScope()
+	// Install an older active version of autocert.fortigate (signed via bundled manifest) and an unsigned pending module.
+	cat, err := bundledCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fgEntry modules.CatalogEntry
+	for _, ce := range cat.Modules {
+		if ce.ID == "autocert.fortigate" {
+			fgEntry = ce
+			break
+		}
+	}
+	fgData, err := bundledModule(fgEntry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fgPkg, err := modules.ReadZip(fgData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.plat.Repo.SaveModule(super, &store.Module{
+		ID: "autocert.fortigate", Kind: modules.KindTarget, Version: "0.0.1", Name: "Fortinet FortiGate", Publisher: "AutoCert",
+		Manifest: fgPkg.Manifest, Signature: fgPkg.Signature,
+		ActiveManifest: fgPkg.Manifest, ActiveVersion: "0.0.1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	code, body := e.do("super", "POST", "/api/v1/modules/catalog/update-all", nil)
+	if code != 200 || !strings.Contains(body, `"autocert.fortigate"`) {
+		t.Fatalf("update-all failed: %d %s", code, body)
+	}
+	// Uninstalled modules must stay uninstalled.
+	if _, err := e.plat.Repo.GetModule(super, "autocert.desec"); err == nil {
+		t.Error("update-all should not install previously uninstalled modules")
+	}
+
+	// Stage an unsigned pending update that must be skipped by bulk activation.
+	unsignedManifest := []byte(`{"schema":1,"kind":"dns","id":"test.unsigned","version":"0.2.0","name":"Unsigned","publisher":"Test","base_url":"https://example.com","fields":[{"key":"k","label":{"en":"K"}}],"actions":{"present":[{"name":"p","method":"GET","path":"/"}],"cleanup":[{"name":"c","method":"GET","path":"/"}]}}`)
+	unsignedOld := []byte(`{"schema":1,"kind":"dns","id":"test.unsigned","version":"0.1.0","name":"Unsigned","publisher":"Test","base_url":"https://example.com","fields":[{"key":"k","label":{"en":"K"}}],"actions":{"present":[{"name":"p","method":"GET","path":"/"}],"cleanup":[{"name":"c","method":"GET","path":"/"}]}}`)
+	if err := e.plat.Repo.SaveModule(super, &store.Module{
+		ID: "test.unsigned", Kind: modules.KindDNS, Version: "0.2.0", Name: "Unsigned", Publisher: "Test",
+		Manifest: unsignedManifest, ActiveManifest: unsignedOld, ActiveVersion: "0.1.0",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	code, body = e.do("super", "POST", "/api/v1/modules/activate-pending", nil)
+	if code != 200 {
+		t.Fatalf("activate-pending failed: %d %s", code, body)
+	}
+	if !strings.Contains(body, `"autocert.fortigate"`) || !strings.Contains(body, `"test.unsigned"`) {
+		t.Fatalf("unexpected activate-pending response: %s", body)
+	}
+	fgAfter, _ := e.plat.Repo.GetModule(super, "autocert.fortigate")
+	if fgAfter.ActiveVersion != fgEntry.Version {
+		t.Errorf("fortigate ActiveVersion = %q, want %q", fgAfter.ActiveVersion, fgEntry.Version)
+	}
+	unAfter, _ := e.plat.Repo.GetModule(super, "test.unsigned")
+	if unAfter.ActiveVersion != "0.1.0" {
+		t.Errorf("unsigned module must stay on 0.1.0, got %q", unAfter.ActiveVersion)
+	}
+}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpCircle, CheckCircle2, Download, KeyRound, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { useI18n } from "../../../i18n";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import { Field } from "../../../components/Field";
 import { plainInputProps } from "../../../lib/noAutofill";
 import { useModulesCtx } from "../ModulesContext";
@@ -10,7 +11,9 @@ import type { CatalogEntry, ModuleKind } from "../types";
 /** Official (or mirrored) module catalog, grouped by category. */
 export function CatalogTab() {
   const { t } = useI18n();
-  const { catalog, catalogLoading, loadCatalog, busy, installFromCatalog, saveCatalogUrl } = useModulesCtx();
+  const confirm = useConfirm();
+  const { catalog, catalogLoading, loadCatalog, busy, installFromCatalog, updateAllFromCatalog, saveCatalogUrl } =
+    useModulesCtx();
   const labels = useModuleLabels();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"" | ModuleKind>("");
@@ -18,6 +21,25 @@ export function CatalogTab() {
   useEffect(() => {
     if (catalog) setUrl(catalog.url === catalog.default_url ? "" : catalog.url);
   }, [catalog]);
+  const updatable = useMemo(() => catalog?.modules.filter((m) => m.status === "update_available") ?? [], [catalog]);
+
+  async function handleUpdateAll() {
+    const res = await confirm({
+      title: t("system.modCatalogUpdateAllTitle", { count: updatable.length }),
+      message: (
+        <div className="space-y-2">
+          <p>{t("system.modCatalogUpdateAllMessage", { count: updatable.length })}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+            {updatable.map((m) => `${m.name} (${m.version})`).join(", ")}
+          </p>
+        </div>
+      ),
+      confirmLabel: t("system.modCatalogUpdateAll", { count: updatable.length }),
+      danger: false,
+    });
+    if (!res.ok) return;
+    await updateAllFromCatalog();
+  }
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -49,15 +71,28 @@ export function CatalogTab() {
               ? t("system.modCatalogSourceRemote", { url: catalog.url })
               : t("system.modCatalogIntro")}
           </p>
-          <button
-            type="button"
-            onClick={() => void loadCatalog()}
-            disabled={catalogLoading}
-            className={`${btn} border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? "animate-spin" : ""}`} aria-hidden="true" />{" "}
-            {t("system.modCatalogReload")}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {updatable.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleUpdateAll()}
+                disabled={busy || catalogLoading}
+                className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
+                {t("system.modCatalogUpdateAll", { count: updatable.length })}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void loadCatalog()}
+              disabled={catalogLoading}
+              className={`${btn} border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? "animate-spin" : ""}`} aria-hidden="true" />{" "}
+              {t("system.modCatalogReload")}
+            </button>
+          </div>
         </div>
         {catalog?.source === "bundled" && (
           <p className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300 break-words">

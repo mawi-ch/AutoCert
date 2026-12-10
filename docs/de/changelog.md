@@ -7,6 +7,12 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **Erweiterungsmodule:** Sammelaktionen zum Herunterladen aller Katalog-Updates (`POST /api/v1/modules/catalog/update-all`) sowie zum gemeinsamen Freigeben signierter ausstehender Updates (`POST /api/v1/modules/activate-pending`).
+
+### Behoben
+- **Erweiterungsmodule:** Dialog „Manuell installieren“ wird durch `m-auto` wieder zentriert im Viewport statt oben links dargestellt.
+
 ---
 
 ## [0.9.9-alpha] – 2026-12-10
