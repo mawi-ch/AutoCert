@@ -175,7 +175,7 @@ func (p *Platform) handleDownloadGPOScript(w http.ResponseWriter, r *http.Reques
 
 	script := fmt.Sprintf(`<#
 .SYNOPSIS
-  AutoCert Active Directory GPO Auto-Enrollment Deployment (v0.9.8-alpha)
+  AutoCert Active Directory GPO Auto-Enrollment Deployment (v0.9.9-alpha)
   Replaces a classic Microsoft Windows CA for computer, user & DC certificates.
 #>
 [CmdletBinding()]
