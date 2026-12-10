@@ -131,8 +131,9 @@ func TestSetDatabaseEncryptionModeIncludesTOTPAndAgentJobs(t *testing.T) {
 		t.Fatalf("expected v=1 TOTP blobs after enabling encryption, got global=%d tenant=%d", uG2.TOTPSecretSealed.Version, uT2.TOTPSecretSealed.Version)
 	}
 
-	// Verify decrypted secrets match original values
-	newGDEK, _ := vault.WrapTenantDEK("global-users", gKey)
+	// Verify decrypted secrets match original values (migrated to domain-separated global-secrets DEK)
+	newGKey := vault.DeriveSubkey("autocert-global-secrets-dek-v1")
+	newGDEK, _ := vault.WrapTenantDEK("global-users", newGKey)
 	gotG, err := vault.OpenTenantSecret("global-users", newGDEK, "user_totp", "u-global", uG2.TOTPSecretSealed)
 	if err != nil || string(gotG) != "GLOBAL_SECRET" {
 		t.Fatalf("global TOTP roundtrip failed: err=%v val=%q", err, string(gotG))

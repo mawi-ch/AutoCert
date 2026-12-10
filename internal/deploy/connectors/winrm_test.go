@@ -26,6 +26,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 func testBundle(t *testing.T) deploy.CertBundle {
@@ -125,6 +126,7 @@ func pinOf(srv *httptest.Server) string {
 }
 
 func TestWinRMDeploy(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	var scripts []string
 	srv := httptest.NewTLSServer(fakeWSMan(t, &scripts, 0))
 	defer srv.Close()
@@ -159,6 +161,7 @@ func TestWinRMDeploy(t *testing.T) {
 }
 
 func TestWinRMErrors(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	bundle := testBundle(t)
 	creds := json.RawMessage(`{"username":"svc","password":"pw"}`)
 

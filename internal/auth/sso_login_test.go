@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -74,6 +75,7 @@ func fakeLDAPS(t *testing.T) string {
 }
 
 func TestADLogin(t *testing.T) {
+	netguard.AllowLoopbackForTesting(t)
 	addr := fakeLDAPS(t)
 	m := newSSORepo(t,
 		&store.SSOProviderConfig{ADEnabled: true, ADLDAPSHostPort: addr, ADDomainSuffix: "firma.local", ADInsecureSkipTLS: true},
@@ -132,8 +134,9 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 	t.Cleanup(f.srv.Close)
 	f.claims = func(nonce string) map[string]any {
 		return map[string]any{
-			"iss": f.srv.URL + "/" + f.tenant + "/v2.0", "aud": f.appID, "tid": f.tenant, "nonce": nonce,
-			"exp": time.Now().Add(time.Hour).Unix(), "nbf": time.Now().Add(-time.Minute).Unix(), "preferred_username": "max@firma.ch",
+			"sub": "sub-max-1", "iss": f.srv.URL + "/" + f.tenant + "/v2.0", "aud": f.appID, "tid": f.tenant, "nonce": nonce,
+			"exp": time.Now().Add(time.Hour).Unix(), "nbf": time.Now().Add(-time.Minute).Unix(), "iat": time.Now().Add(-time.Minute).Unix(),
+			"preferred_username": "max@firma.ch",
 		}
 	}
 	f.setNonce = func(n string) { lastNonce = n }
@@ -197,6 +200,12 @@ func TestEntraLogin(t *testing.T) {
 		"fremder Tenant":   func(c map[string]any) { c["tid"] = "99999999-2222-3333-4444-555555555555" },
 		"unbekannter User": func(c map[string]any) { c["preferred_username"] = "niemand@firma.ch" },
 		"lokales Konto":    func(c map[string]any) { c["preferred_username"] = "lokal@firma.ch" },
+		"missing sub":      func(c map[string]any) { delete(c, "sub") },
+		"multi aud no azp": func(c map[string]any) { c["aud"] = []string{idp.appID, "other-app"} },
+		"multi aud bad azp": func(c map[string]any) {
+			c["aud"] = []string{idp.appID, "other-app"}
+			c["azp"] = "other-app"
+		},
 	}
 	for name, mutate := range bad {
 		idp.claims = func(n string) map[string]any { c := orig(n); mutate(c); return c }
@@ -251,5 +260,21 @@ func TestEntraLogin(t *testing.T) {
 	}
 	if _, _, err := m.EntraCallback(ctx, cfg, start(), "good-code"); err == nil {
 		t.Fatal("UPN recycling spoof with different oid must be rejected")
+	}
+
+	// Valid multi-audience with matching azp and uppercase EntraTenantID config
+	idp.claims = func(n string) map[string]any {
+		c := orig(n)
+		c["oid"] = boundOID
+		c["aud"] = []string{idp.appID, "other-app"}
+		c["azp"] = idp.appID
+		return c
+	}
+	upperCfg := *cfg
+	upperCfg.EntraTenantID = strings.ToUpper(cfg.EntraTenantID)
+	if code4, _, err := m.EntraCallback(ctx, &upperCfg, start(), "good-code"); err != nil {
+		t.Fatalf("multi-aud with valid azp and uppercase tenant config rejected: %v", err)
+	} else if _, _, err := m.RedeemSSOCode(code4); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -22,6 +22,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -60,7 +61,11 @@ type Server struct {
 	authzs         map[string]*acmeAuthz
 }
 
-const maxACMENonces = 20000
+const (
+	maxACMENonces = 20000
+	maxACMEOrders = 10000
+	maxACMEIdents = 100
+)
 
 // acmeAccountSession is an account with a parsed key; persisted as store.ACMEServerAccount,
 // s.accounts is only the cache.
@@ -492,11 +497,19 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 		writeACMEError(w, http.StatusBadRequest, "malformed", "no identifiers given in the order")
 		return
 	}
+	if len(body.Identifiers) > maxACMEIdents {
+		writeACMEError(w, http.StatusBadRequest, "malformed", "too many identifiers in order")
+		return
+	}
 	for i, ident := range body.Identifiers {
-		fqdn := strings.ToLower(strings.TrimSpace(ident.Value))
+		fqdn := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(ident.Value)), ".")
 		body.Identifiers[i].Value = fqdn
 		if ident.Type != "dns" {
 			writeACMEError(w, http.StatusBadRequest, "unsupportedIdentifier", "only DNS identifiers are supported")
+			return
+		}
+		if !validACMEDNSIdentifier(fqdn) {
+			writeACMEError(w, http.StatusBadRequest, "rejectedIdentifier", fmt.Sprintf("invalid DNS identifier %q", fqdn))
 			return
 		}
 		if !MatchesDomainPolicy(fqdn, pol.domains) {
@@ -520,6 +533,11 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 	}
 	s.mu.Lock()
 	s.pruneLocked(now)
+	if len(s.orders) >= maxACMEOrders {
+		s.mu.Unlock()
+		writeACMEError(w, http.StatusTooManyRequests, "rateLimited", "too many pending ACME orders")
+		return
+	}
 	for _, ident := range body.Identifiers {
 		a := &acmeAuthz{ID: store.NewUUID(), OrderID: order.ID, Identifier: ident, Token: newToken(), DNSToken: newToken(), Status: authzStatus}
 		s.authzs[a.ID] = a
@@ -700,6 +718,8 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 		case !slices.Contains(txts, want):
 			status, reason = "invalid", "dns-01: no matching TXT record at "+name
 		}
+	} else if strings.HasPrefix(az.Identifier.Value, "*.") {
+		status, reason = "invalid", "http-01 does not support wildcard identifiers"
 	} else {
 		got, err := s.fetchHTTP01(ctx, az.Identifier.Value, az.Token)
 		if err != nil {
@@ -745,8 +765,45 @@ var http01Client = &http.Client{
 	},
 }
 
+func validACMEDNSIdentifier(s string) bool {
+	if s == "" || len(s) > 253 {
+		return false
+	}
+	if strings.HasPrefix(s, "*.") {
+		s = s[2:]
+		if s == "" {
+			return false
+		}
+	}
+	if strings.ContainsAny(s, "*:?/#@ \t\r\n") {
+		return false
+	}
+	labels := strings.Split(s, ".")
+	for _, l := range labels {
+		if len(l) == 0 || len(l) > 63 || strings.HasPrefix(l, "-") || strings.HasSuffix(l, "-") {
+			return false
+		}
+		for i := 0; i < len(l); i++ {
+			c := l[i]
+			if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func fetchHTTP01(ctx context.Context, domain, token string) (string, error) {
-	r, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+domain+"/.well-known/acme-challenge/"+token, nil)
+	if !validACMEDNSIdentifier(domain) || strings.HasPrefix(domain, "*.") {
+		return "", errors.New("http-01: invalid domain identifier")
+	}
+	target := "http://" + domain + "/.well-known/acme-challenge/" + token
+	u, err := url.Parse(target)
+	if err != nil || u.Scheme != "http" || u.Port() != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		u.Path != "/.well-known/acme-challenge/"+token {
+		return "", errors.New("http-01: invalid challenge URL")
+	}
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return "", err
 	}

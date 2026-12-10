@@ -191,6 +191,19 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
               <div className="font-mono [overflow-wrap:anywhere]">
                 {s.method} {s.path}
               </div>
+              {s.auth && (
+                <div className="[overflow-wrap:anywhere]">
+                  <span className="text-slate-500 dark:text-slate-400">{t("system.modStepAuth")}: </span>
+                  <span className="font-mono">{s.auth}</span>
+                  {s.auth_host && (
+                    <>
+                      {" · "}
+                      <span className="text-slate-500 dark:text-slate-400">{t("system.modStepAuthHost")}: </span>
+                      <span className="font-mono">{s.auth_host}</span>
+                    </>
+                  )}
+                </div>
+              )}
               {s.headers && s.headers.length > 0 && (
                 <div className="font-mono text-slate-500 dark:text-slate-400 [overflow-wrap:anywhere]">
                   {s.headers.join(", ")}

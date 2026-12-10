@@ -2,13 +2,12 @@ package main
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/audit"
@@ -17,15 +16,19 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault *acrypto.EnvelopeVault, repo *store.Repository, auditLog *audit.Logger) {
-	if cfg.BackupDir == "" || cfg.BackupScheduleHours <= 0 {
+func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault *acrypto.EnvelopeVault, repo *store.Repository, auditLog *audit.Logger, wg *sync.WaitGroup) {
+	if wg != nil {
+		defer wg.Done()
+	}
+	curHours := cfg.BackupScheduleHours
+	if cfg.BackupDir == "" || curHours <= 0 {
 		return
 	}
 	if err := os.MkdirAll(cfg.BackupDir, 0o700); err != nil {
 		log.Printf("backup: directory %s not usable: %v", cfg.BackupDir, err)
 		return
 	}
-	ticker := time.NewTicker(time.Duration(cfg.BackupScheduleHours) * time.Hour)
+	ticker := time.NewTicker(time.Duration(curHours) * time.Hour)
 	defer ticker.Stop()
 
 	for {
@@ -33,6 +36,14 @@ func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			settings := repo.GetSystemSettings(store.SystemRuntimeSettings{
+				BackupScheduleHours: curHours,
+				BackupRetentionDays: cfg.BackupRetentionDays,
+			})
+			if settings.BackupScheduleHours > 0 && settings.BackupScheduleHours != curHours {
+				curHours = settings.BackupScheduleHours
+				ticker.Reset(time.Duration(curHours) * time.Hour)
+			}
 			fname, err := createBackup(cfg.BackupDir, vault, repo)
 			if err != nil {
 				log.Printf("Backup FAILED: %v", err)
@@ -42,8 +53,8 @@ func runEncryptedBackupLoop(ctx context.Context, cfg *config.ServerConfig, vault
 			}
 			auditLog.Record("", "system-backup", "127.0.0.1", "backup.created", "backup", fname, nil)
 			repo.SyncAudit()
-			if n := pruneBackups(cfg.BackupDir, cfg.BackupRetentionDays, time.Now()); n > 0 {
-				log.Printf("backup: deleted %d expired file(s) (retention %d days)", n, cfg.BackupRetentionDays)
+			if n := pruneBackups(cfg.BackupDir, settings.BackupRetentionDays, time.Now()); n > 0 {
+				log.Printf("backup: deleted %d expired file(s) (retention %d days)", n, settings.BackupRetentionDays)
 			}
 		}
 	}
@@ -70,7 +81,7 @@ func createBackup(dir string, vault *acrypto.EnvelopeVault, repo *store.Reposito
 	}
 	if err != nil {
 		_ = os.Remove(tmp)
-		return "", fmt.Errorf("Verifikation: %w", err)
+		return "", fmt.Errorf("verification: %w", err)
 	}
 	if err := os.Rename(tmp, fname); err != nil {
 		_ = os.Remove(tmp)
@@ -108,7 +119,5 @@ func pruneBackups(dir string, retentionDays int, now time.Time) int {
 
 // deriveAuditMACKey derives the key for the audit HMACs from the master key (own domain, no key reuse).
 func deriveAuditMACKey(masterKEK []byte) []byte {
-	m := hmac.New(sha256.New, masterKEK)
-	m.Write([]byte("autocert-audit-chain-mac:v1"))
-	return m.Sum(nil)
+	return audit.DeriveAuditMACKey(masterKEK)
 }

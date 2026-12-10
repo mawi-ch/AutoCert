@@ -77,7 +77,7 @@ func (h *CEPCESHandler) withModuleEnabled(next http.HandlerFunc) http.HandlerFun
 	}
 }
 
-func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Request, soapUser, soapPass string) (ok bool, isProvisioner bool) {
+func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Request, soapUser, soapPass string) (ok, isProvisioner bool, authUser string, adID *auth.ADIdentity) {
 	user := strings.TrimSpace(soapUser)
 	pass := soapPass
 	if user == "" {
@@ -86,12 +86,12 @@ func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Re
 		}
 	}
 	if user == "" || pass == "" {
-		return false, false
+		return false, false, "", nil
 	}
 
 	ip := auth.ExtractRemoteIP(r).String()
 	if h.bruteforce != nil && h.bruteforce.IsBlocked(ip, user) {
-		return false, false
+		return false, false, user, nil
 	}
 
 	// 1. Check the configured GPO/CEP provisioner
@@ -101,7 +101,7 @@ func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Re
 			if h.bruteforce != nil {
 				h.bruteforce.RecordSuccess(ip, user)
 			}
-			return true, true
+			return true, true, user, nil
 		}
 	}
 
@@ -118,51 +118,63 @@ func (h *CEPCESHandler) authenticateWinCARequest(ctx context.Context, r *http.Re
 			ServerName:         host,
 			InsecureSkipVerify: sso.ADInsecureSkipTLS,
 		}
-		if err := h.auth.AuthenticateADLDAPS(ctx, sso.ADLDAPSHostPort, upn, pass, tlsCfg); err == nil {
+		if identity, err := h.auth.AuthenticateADLDAPSWithIdentity(ctx, sso.ADLDAPSHostPort, upn, pass, tlsCfg); err == nil {
 			if h.bruteforce != nil {
 				h.bruteforce.RecordSuccess(ip, user)
 			}
-			return true, false
+			return true, false, user, identity
 		}
 	}
 	if h.bruteforce != nil {
 		h.bruteforce.RecordFailure(ip, user)
 	}
-	return false, false
+	return false, false, user, nil
 }
 
-func validateWinCATemplateAndExt(adCfg *store.ADEnrollmentConfig, tplName, objectSID, upn string, isProvisioner bool) (string, error) {
+func validateWinCATemplateAndExt(adCfg *store.ADEnrollmentConfig, tplName, objectSID, upn string, isProvisioner bool, adID *auth.ADIdentity) (effSID, effUPN, effMail string, strict bool, err error) {
 	switch strings.ToLower(strings.TrimSpace(tplName)) {
 	case "ad_domain_controller", "autocert-domaincontroller":
 		if !adCfg.AllowDCTemplate || !isProvisioner {
-			return "", errors.New("domain controller template is disabled or requires provisioner credentials")
+			return "", "", "", false, errors.New("domain controller template is disabled or requires provisioner credentials")
 		}
 	case "ad_user", "autocert-user":
 		if !adCfg.AllowUserTemplate {
-			return "", errors.New("user certificate template is disabled")
+			return "", "", "", false, errors.New("user certificate template is disabled")
 		}
 	case "", "ad_computer", "autocert-computer":
-		if !adCfg.AllowComputerTemplate {
-			return "", errors.New("computer certificate template is disabled")
+		if !adCfg.AllowComputerTemplate || !isProvisioner {
+			return "", "", "", false, errors.New("computer certificate template is disabled or requires provisioner credentials")
 		}
 	default:
-		return "", fmt.Errorf("certificate template %q is not allowed", tplName)
+		return "", "", "", false, fmt.Errorf("certificate template %q is not allowed", tplName)
 	}
 
-	if !isProvisioner && (strings.TrimSpace(objectSID) != "" || strings.TrimSpace(upn) != "") {
-		return "", errors.New("caller-supplied ObjectSID or UPN requires provisioner authentication")
+	if !isProvisioner {
+		if strings.TrimSpace(objectSID) != "" || strings.TrimSpace(upn) != "" {
+			return "", "", "", false, errors.New("caller-supplied ObjectSID or UPN requires provisioner authentication")
+		}
+		// ESC1 protection: strictly bind user certificates to the authenticated AD directory identity.
+		if adID != nil {
+			effUPN = adID.UPN
+			effMail = adID.Mail
+			if adCfg.EmbedSIDExtension {
+				effSID = adID.ObjectSID
+			}
+		}
+		return effSID, effUPN, effMail, true, nil
 	}
 	if !adCfg.EmbedSIDExtension {
-		return "", nil
+		return "", upn, "", false, nil
 	}
-	return objectSID, nil
+	return objectSID, upn, "", false, nil
 }
 
 // handleCEP answers MS-XCEP GetPolicies SOAP requests from Windows auto-enrollment clients.
 func (h *CEPCESHandler) handleCEP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 256*1024))
 	user, pass := extractWSSecurityUsernameToken(string(body))
-	if ok, _ := h.authenticateWinCARequest(r.Context(), r, user, pass); !ok {
+	if ok, _, _, _ := h.authenticateWinCARequest(r.Context(), r, user, pass); !ok {
+		w.Header().Set("WWW-Authenticate", `Basic realm="AutoCert"`)
 		http.Error(w, "Unauthorized (WS-Security UsernameToken required)", http.StatusUnauthorized)
 		return
 	}
@@ -242,8 +254,9 @@ func (h *CEPCESHandler) handleCES(w http.ResponseWriter, r *http.Request) {
 	bodyBytes, _ := io.ReadAll(io.LimitReader(r.Body, 512*1024))
 	body := string(bodyBytes)
 	user, pass := extractWSSecurityUsernameToken(body)
-	ok, isProvisioner := h.authenticateWinCARequest(r.Context(), r, user, pass)
+	ok, isProvisioner, authUser, adID := h.authenticateWinCARequest(r.Context(), r, user, pass)
 	if !ok {
+		w.Header().Set("WWW-Authenticate", `Basic realm="AutoCert"`)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -272,20 +285,20 @@ func (h *CEPCESHandler) handleCES(w http.ResponseWriter, r *http.Request) {
 	objectSID := extractXMLTagValue(body, "ObjectSID")
 	upn := extractXMLTagValue(body, "UserPrincipalName")
 
-	effectiveSID, vErr := validateWinCATemplateAndExt(adCfg, tplName, objectSID, upn, isProvisioner)
+	effectiveSID, effUPN, effMail, strict, vErr := validateWinCATemplateAndExt(adCfg, tplName, objectSID, upn, isProvisioner, adID)
 	if vErr != nil {
 		http.Error(w, vErr.Error(), http.StatusForbidden)
 		return
 	}
 
-	scope := store.AccessScope{IsSuperAdmin: true, TenantID: adCfg.TenantID, Actor: "wstep:" + user}
-	certRec, certDER, err := h.pki.SignADTemplateCSR(scope, adCfg.IssuingCAID, tplName, string(csrDER), effectiveSID, upn, adCfg.ValidityDays)
+	scope := store.AccessScope{IsSuperAdmin: true, TenantID: adCfg.TenantID, Actor: "wstep:" + authUser}
+	certRec, certDER, err := h.pki.SignADTemplateCSRStrict(scope, adCfg.IssuingCAID, tplName, string(csrDER), effectiveSID, effUPN, effMail, adCfg.ValidityDays, strict)
 	if err != nil {
 		http.Error(w, "Certificate signing failed: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	h.audit.Record(certRec.TenantID, "wstep:"+user, r.RemoteAddr, "ad.cert_enrolled_wstep", "certificate", certRec.ID, map[string]string{
+	h.audit.Record(certRec.TenantID, "wstep:"+authUser, r.RemoteAddr, "ad.cert_enrolled_wstep", "certificate", certRec.ID, map[string]string{
 		"cn":       certRec.CommonName,
 		"template": tplName,
 	})
@@ -328,8 +341,9 @@ func (h *CEPCESHandler) handleGPOJSONEnroll(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Invalid JSON format", http.StatusBadRequest)
 		return
 	}
-	ok, isProvisioner := h.authenticateWinCARequest(r.Context(), r, req.Username, req.Password)
+	ok, isProvisioner, authUser, adID := h.authenticateWinCARequest(r.Context(), r, req.Username, req.Password)
 	if !ok {
+		w.Header().Set("WWW-Authenticate", `Basic realm="AutoCert"`)
 		http.Error(w, "Authentication failed", http.StatusUnauthorized)
 		return
 	}
@@ -338,18 +352,18 @@ func (h *CEPCESHandler) handleGPOJSONEnroll(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "No issuing sub-CA configured for Windows auto-enrollment", http.StatusServiceUnavailable)
 		return
 	}
-	effectiveSID, vErr := validateWinCATemplateAndExt(adCfg, req.Template, req.ObjectSID, req.UPN, isProvisioner)
+	effectiveSID, effUPN, effMail, strict, vErr := validateWinCATemplateAndExt(adCfg, req.Template, req.ObjectSID, req.UPN, isProvisioner, adID)
 	if vErr != nil {
 		http.Error(w, vErr.Error(), http.StatusForbidden)
 		return
 	}
-	scope := store.AccessScope{IsSuperAdmin: true, TenantID: adCfg.TenantID, Actor: "gpo:" + req.Username}
-	certRec, _, err := h.pki.SignADTemplateCSR(scope, adCfg.IssuingCAID, req.Template, req.CSRPEM, effectiveSID, req.UPN, adCfg.ValidityDays)
+	scope := store.AccessScope{IsSuperAdmin: true, TenantID: adCfg.TenantID, Actor: "gpo:" + authUser}
+	certRec, _, err := h.pki.SignADTemplateCSRStrict(scope, adCfg.IssuingCAID, req.Template, req.CSRPEM, effectiveSID, effUPN, effMail, adCfg.ValidityDays, strict)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.audit.Record(certRec.TenantID, "gpo:"+req.Username, r.RemoteAddr, "ad.cert_enrolled_gpo", "certificate", certRec.ID, map[string]string{
+	h.audit.Record(certRec.TenantID, "gpo:"+authUser, r.RemoteAddr, "ad.cert_enrolled_gpo", "certificate", certRec.ID, map[string]string{
 		"cn":       certRec.CommonName,
 		"template": req.Template,
 	})
@@ -368,8 +382,58 @@ func (h *CEPCESHandler) handleGPOJSONEnroll(w http.ResponseWriter, r *http.Reque
 	})
 }
 
+// extractWSSecurityUsernameToken extracts Username and Password strictly from <Envelope>/<Header>/<Security>/<UsernameToken>.
 func extractWSSecurityUsernameToken(xmlBody string) (string, string) {
-	return extractXMLTagValue(xmlBody, "Username"), extractXMLTagValue(xmlBody, "Password")
+	dec := xml.NewDecoder(strings.NewReader(xmlBody))
+	var stack []string
+	var user, pass string
+	inWSSEPath := func() bool {
+		// Expect at least Header -> Security -> UsernameToken in the ancestor stack.
+		idx := -1
+		for i, el := range stack {
+			if strings.EqualFold(el, "Header") {
+				idx = i
+				break
+			}
+		}
+		if idx < 0 || idx+2 >= len(stack) {
+			return false
+		}
+		for i := idx + 1; i < len(stack)-1; i++ {
+			if strings.EqualFold(stack[i], "Security") && strings.EqualFold(stack[i+1], "UsernameToken") {
+				return true
+			}
+		}
+		return false
+	}
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return user, pass
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			if inWSSEPath() && strings.EqualFold(t.Name.Local, "Username") && user == "" {
+				var v string
+				if dec.DecodeElement(&v, &t) == nil {
+					user = strings.TrimSpace(v)
+				}
+				continue
+			}
+			if inWSSEPath() && strings.EqualFold(t.Name.Local, "Password") && pass == "" {
+				var v string
+				if dec.DecodeElement(&v, &t) == nil {
+					pass = strings.TrimSpace(v)
+				}
+				continue
+			}
+			stack = append(stack, t.Name.Local)
+		case xml.EndElement:
+			if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+		}
+	}
 }
 
 func extractXMLTagValue(xmlBody, localTag string) string {

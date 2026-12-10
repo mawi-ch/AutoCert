@@ -17,6 +17,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/modules"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 // DNSChallengeSolver defines the modular interface for all DNS-01 providers.
@@ -87,7 +88,7 @@ func (r *rfc2136Solver) CleanUpTXT(ctx context.Context, fqdn, txtValue string) e
 
 func (r *rfc2136Solver) sendDNSUpdate(ctx context.Context, fqdn, txtValue string, remove bool) error {
 	pkt := buildRFC2136Packet(r.Zone, fqdn, txtValue, remove, r.TSIGKeyName, r.TSIGSecretHex)
-	dialer := &net.Dialer{Timeout: 10 * time.Second}
+	dialer := netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true})
 	conn, err := dialer.DialContext(ctx, "udp", r.Nameserver)
 	if err != nil {
 		return err
@@ -227,7 +228,15 @@ func (w *webhookDNSSolver) call(ctx context.Context, targetURL, fqdn, txtValue s
 		mac.Write(body)
 		req.Header.Set("X-AutoCert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	}
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	client := &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			Proxy:       http.ProxyFromEnvironment,
+			DialContext: netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+		},
+		CheckRedirect: netguard.NoRedirects,
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}

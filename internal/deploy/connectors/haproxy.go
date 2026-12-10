@@ -95,8 +95,30 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 
 	combined := strings.TrimSpace(bundle.FullChainPEM) + "\n" + strings.TrimSpace(bundle.PrivateKeyPEM) + "\n"
 	b64 := base64.StdEncoding.EncodeToString([]byte(combined))
-	remoteCmd := fmt.Sprintf("echo %s | base64 -d | sudo tee %s >/dev/null && sudo chmod 600 %s && %s && %s",
-		b64, cfg.BundlePath, cfg.BundlePath, cfg.TestCommand, cfg.ReloadCommand)
+	// Execute script via stdin ("sh -s") so the base64 private key never enters remote process command lines.
+	remoteScript := fmt.Sprintf(`set -eu
+umask 077
+cp -pf %q %q.bak 2>/dev/null || true
+cat <<'__AUTOCERT_EOF__' | base64 -d | sudo tee %q.new >/dev/null
+%s
+__AUTOCERT_EOF__
+sudo chmod 600 %q.new
+sudo mv -f %q.new %q
+if ! (%s) || ! (%s); then
+  if [ -f %q.bak ]; then
+    sudo mv -f %q.bak %q 2>/dev/null || true
+  fi
+  exit 42
+fi
+rm -f %q.bak 2>/dev/null || true
+`, cfg.BundlePath, cfg.BundlePath,
+		cfg.BundlePath, b64,
+		cfg.BundlePath,
+		cfg.BundlePath, cfg.BundlePath,
+		cfg.TestCommand, cfg.ReloadCommand,
+		cfg.BundlePath, cfg.BundlePath, cfg.BundlePath,
+		cfg.BundlePath,
+	)
 
 	out, err := sshutil.Run(ctx, sshutil.ClientConfig{
 		User:               cfg.User,
@@ -104,7 +126,7 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 		Port:               cfg.Port,
 		PrivateKeyPEM:      creds.PrivateKeyPEM,
 		HostKeyFingerprint: cfg.HostKeyFingerprint,
-	}, remoteCmd, nil)
+	}, "sh -s", []byte(remoteScript))
 	if err != nil {
 		return nil, fmt.Errorf("haproxy SSH deploy failed (%v): %s", err, strings.TrimSpace(string(out)))
 	}

@@ -25,6 +25,7 @@ import (
 	"github.com/Azure/go-ntlmssp"
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/deploy/winps"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 // =============================================================================
@@ -74,7 +75,7 @@ func parseWinRMConfig(raw json.RawMessage) (winrmConfig, error) {
 		cfg.Role = "store"
 	case "store", "iis", "rdp":
 	default:
-		return cfg, fmt.Errorf("winrm: unbekannte Rolle %q (erlaubt: store, iis, rdp)", cfg.Role)
+		return cfg, fmt.Errorf("winrm: unknown role %q (allowed: store, iis, rdp)", cfg.Role)
 	}
 	return cfg, nil
 }
@@ -116,6 +117,7 @@ func (w *WinRMConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, r
 	for _, part := range chunkString(data, winrmChunk) {
 		script := fmt.Sprintf(`[IO.File]::AppendAllText((Join-Path $env:TEMP %s), %s)`, tmp, winps.Quote(part))
 		if _, err := c.runPowerShell(ctx, shellID, script); err != nil {
+			_, _ = c.runPowerShell(context.WithoutCancel(ctx), shellID, fmt.Sprintf(`Remove-Item -LiteralPath (Join-Path $env:TEMP %s) -Force -ErrorAction SilentlyContinue`, tmp))
 			return nil, err
 		}
 	}
@@ -212,7 +214,7 @@ func newWinRMClient(cfg winrmConfig, user, pass string) *winrmClient {
 	}
 	transport := &http.Transport{
 		TLSClientConfig:     tlsCfg,
-		DialContext:         (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
+		DialContext:         netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
 		TLSHandshakeTimeout: 15 * time.Second,
 		MaxIdleConnsPerHost: 1, // NTLM authenticates the connection; a reused connection saves handshakes
 	}
@@ -221,7 +223,7 @@ func newWinRMClient(cfg winrmConfig, user, pass string) *winrmClient {
 		user: user,
 		pass: pass,
 		// Basic sign-in stays off (negotiator default): NTLM/Negotiate only.
-		http: &http.Client{Timeout: 90 * time.Second, Transport: ntlmssp.Negotiator{RoundTripper: transport}},
+		http: &http.Client{Timeout: 90 * time.Second, Transport: ntlmssp.Negotiator{RoundTripper: transport}, CheckRedirect: netguard.NoRedirects},
 	}
 }
 

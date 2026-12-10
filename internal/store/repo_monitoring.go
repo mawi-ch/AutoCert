@@ -200,6 +200,16 @@ func (r *Repository) GetAlertConfig(scope AccessScope, tenantID string) *AlertCh
 	}
 	if r.vault != nil {
 		if t, ok := r.state.Tenants[tenantID]; ok {
+			if cp.TeamsWebhookSealed != nil {
+				if plain, err := r.vault.OpenTenantSecret(tenantID, t.WrappedDEK, "alert_teams_url", tenantID, cp.TeamsWebhookSealed); err == nil {
+					cp.TeamsWebhookURL = string(plain)
+				}
+			}
+			if cp.TicketHookSealed != nil {
+				if plain, err := r.vault.OpenTenantSecret(tenantID, t.WrappedDEK, "alert_ticket_url", tenantID, cp.TicketHookSealed); err == nil {
+					cp.TicketHookURL = string(plain)
+				}
+			}
 			if cp.TicketHMACKeySealed != nil {
 				if plain, err := r.vault.OpenTenantSecret(tenantID, t.WrappedDEK, "alert_hmac", tenantID, cp.TicketHMACKeySealed); err == nil {
 					cp.TicketHMACKey = string(plain)
@@ -212,6 +222,8 @@ func (r *Repository) GetAlertConfig(scope AccessScope, tenantID string) *AlertCh
 			}
 		}
 	}
+	cp.TeamsWebhookSealed = nil
+	cp.TicketHookSealed = nil
 	cp.TicketHMACKeySealed = nil
 	cp.M365ClientSecretSealed = nil
 	return &cp
@@ -230,6 +242,26 @@ func (r *Repository) SaveAlertConfig(scope AccessScope, cfg *AlertChannelConfig)
 	}
 	if r.vault != nil {
 		if t, ok := r.state.Tenants[cfg.TenantID]; ok {
+			if cp.TeamsWebhookURL != "" {
+				blob, err := r.vault.SealTenantSecret(cfg.TenantID, t.WrappedDEK, "alert_teams_url", cfg.TenantID, []byte(cp.TeamsWebhookURL))
+				if err != nil {
+					return err
+				}
+				cp.TeamsWebhookSealed = blob
+				cp.TeamsWebhookURL = ""
+			} else {
+				cp.TeamsWebhookSealed = nil
+			}
+			if cp.TicketHookURL != "" {
+				blob, err := r.vault.SealTenantSecret(cfg.TenantID, t.WrappedDEK, "alert_ticket_url", cfg.TenantID, []byte(cp.TicketHookURL))
+				if err != nil {
+					return err
+				}
+				cp.TicketHookSealed = blob
+				cp.TicketHookURL = ""
+			} else {
+				cp.TicketHookSealed = nil
+			}
 			if cp.TicketHMACKey != "" {
 				blob, err := r.vault.SealTenantSecret(cfg.TenantID, t.WrappedDEK, "alert_hmac", cfg.TenantID, []byte(cp.TicketHMACKey))
 				if err != nil {

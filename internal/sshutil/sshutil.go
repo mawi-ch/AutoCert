@@ -15,12 +15,12 @@ var (
 	pathRe = regexp.MustCompile(`^[A-Za-z0-9_./@:+,\-]{1,512}$`)
 
 	remoteCmdAllowed = []*regexp.Regexp{
-		regexp.MustCompile(`^(sudo )?nginx -t( -c [A-Za-z0-9_./\-]+)?$`),
+		regexp.MustCompile(`^(sudo )?nginx -t( -c [A-Za-z0-9_/][A-Za-z0-9_./\-]*)?$`),
 		regexp.MustCompile(`^(sudo )?nginx -s reload$`),
 		regexp.MustCompile(`^(sudo )?(apachectl|apache2ctl|httpd) (configtest|-t|graceful)$`),
-		regexp.MustCompile(`^(sudo )?haproxy -c -f [A-Za-z0-9_./\-]+$`),
-		regexp.MustCompile(`^(sudo )?systemctl (reload|restart|reload-or-restart) [A-Za-z0-9@._-]+(\.service)?$`),
-		regexp.MustCompile(`^(sudo )?service [A-Za-z0-9@._-]+ (reload|restart)$`),
+		regexp.MustCompile(`^(sudo )?haproxy -c -f [A-Za-z0-9_/][A-Za-z0-9_./\-]*$`),
+		regexp.MustCompile(`^(sudo )?systemctl (reload|restart|reload-or-restart) [A-Za-z0-9][A-Za-z0-9@._-]*(\.service)?$`),
+		regexp.MustCompile(`^(sudo )?service [A-Za-z0-9][A-Za-z0-9@._-]* (reload|restart)$`),
 	}
 )
 

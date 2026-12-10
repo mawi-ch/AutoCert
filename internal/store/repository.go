@@ -29,6 +29,8 @@ type Repository struct {
 	backend              StateBackend
 	backendType          string
 	auditLog             *audit.Logger
+	auditCorruptErr      string
+	preservedAudit       []audit.Entry
 	lastHeartbeatPersist map[string]time.Time
 	state                persistedState
 }
@@ -177,12 +179,21 @@ func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind str
 			var entries []audit.Entry
 			if json.Unmarshal(rawAudit, &entries) == nil && len(entries) > 0 {
 				if rErr := auditLog.Restore(entries); rErr != nil {
-					log.Printf("WARNING: audit chain not loaded: %v", rErr)
+					log.Printf("ERROR: persisted audit chain failed verification (raw entries preserved): %v", rErr)
+					r.auditCorruptErr = rErr.Error()
+					r.preservedAudit = entries
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// AuditIntegrityError returns a non-empty error string if startup audit restoration detected tampering.
+func (r *Repository) AuditIntegrityError() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.auditCorruptErr
 }
 
 func (r *Repository) StorageBackend() string {
@@ -268,14 +279,15 @@ func (r *Repository) RestoreSnapshot(raw []byte) error {
 func (r *Repository) persistLocked() error {
 	if r.backend != nil {
 		var auditEntries []audit.Entry
-		if r.auditLog != nil {
+		if r.auditCorruptErr != "" && len(r.preservedAudit) > 0 {
+			// Preserve raw tampered evidence rather than overwriting audit_json with a blank chain.
+			auditEntries = r.preservedAudit
+		} else if r.auditLog != nil {
 			auditEntries = r.auditLog.All()
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := r.backend.SaveState(ctx, r.vault.IsEncryptionEnabled(), &r.state, auditEntries); err != nil {
-			return err
-		}
+		return r.backend.SaveState(ctx, r.vault.IsEncryptionEnabled(), &r.state, auditEntries)
 	}
 	if r.dataPath == "" {
 		return nil

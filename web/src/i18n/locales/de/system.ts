@@ -197,6 +197,8 @@ export default {
   modNoMatch: "Kein Modul passt zum Filter.",
   modSelectHint: "Wähle links ein Modul, um Prüfung und Aktionen zu sehen.",
   modCloseDetail: "Details schliessen",
+  modStepAuth: "Authentifizierung",
+  modStepAuthHost: "Token-Host",
   modUpdateAvailable: "Update {version}",
   modVendor: "Hersteller",
   modCatalogIntro: "Offizielle Module für Zielsysteme und DNS-Provider. Nach der Installation prüfst und aktivierst du sie im Tab „Installiert“.",

@@ -26,6 +26,7 @@ import (
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/dnscheck"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/version"
@@ -47,9 +48,16 @@ type Manager struct {
 
 func NewManager(repo *store.Repository, vault *acrypto.EnvelopeVault) *Manager {
 	return &Manager{
-		repo:       repo,
-		vault:      vault,
-		httpClient: &http.Client{Timeout: 30 * time.Second},
+		repo:  repo,
+		vault: vault,
+		httpClient: &http.Client{
+			Timeout: 30 * time.Second,
+			Transport: &http.Transport{
+				Proxy:       http.ProxyFromEnvironment,
+				DialContext: netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			},
+			CheckRedirect: netguard.NoRedirects,
+		},
 	}
 }
 

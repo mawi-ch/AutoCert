@@ -125,25 +125,26 @@ func (s *SSHWebserverConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 		return nil, err
 	}
 
-	// Atomic remote script with backup, file permissions 0600, pre-reload config test and automatic rollback!
+	// Atomic remote script over stdin ("sh -s"): umask 077 before backup, config test + reload rollback, clean .bak/.new.
 	certB64 := base64.StdEncoding.EncodeToString([]byte(bundle.FullChainPEM))
 	privB64 := base64.StdEncoding.EncodeToString([]byte(bundle.PrivateKeyPEM))
 	remoteScript := fmt.Sprintf(`set -eu
-cp -f %q %q.bak 2>/dev/null || true
-cp -f %q %q.bak 2>/dev/null || true
 umask 077
+cp -pf %q %q.bak 2>/dev/null || true
+cp -pf %q %q.bak 2>/dev/null || true
 echo %q | base64 -d > %q.new
 echo %q | base64 -d > %q.new
 chmod 0644 %q.new
 chmod 0600 %q.new
 mv -f %q.new %q
 mv -f %q.new %q
-if ! (%s); then
-  mv -f %q.bak %q 2>/dev/null || true
-  mv -f %q.bak %q 2>/dev/null || true
+if ! (%s) || ! (%s); then
+  if [ -f %q.bak ]; then mv -f %q.bak %q 2>/dev/null || true; else rm -f %q 2>/dev/null || true; fi
+  if [ -f %q.bak ]; then mv -f %q.bak %q 2>/dev/null || true; else rm -f %q 2>/dev/null || true; fi
+  rm -f %q.new %q.new 2>/dev/null || true
   exit 42
 fi
-%s
+rm -f %q.bak %q.bak 2>/dev/null || true
 `, cfg.FullChainPath, cfg.FullChainPath,
 		cfg.PrivKeyPath, cfg.PrivKeyPath,
 		certB64, cfg.FullChainPath,
@@ -151,10 +152,11 @@ fi
 		cfg.FullChainPath, cfg.PrivKeyPath,
 		cfg.FullChainPath, cfg.FullChainPath,
 		cfg.PrivKeyPath, cfg.PrivKeyPath,
-		cfg.TestCommand,
-		cfg.FullChainPath, cfg.FullChainPath,
-		cfg.PrivKeyPath, cfg.PrivKeyPath,
-		cfg.ReloadCommand,
+		cfg.TestCommand, cfg.ReloadCommand,
+		cfg.FullChainPath, cfg.FullChainPath, cfg.FullChainPath, cfg.FullChainPath,
+		cfg.PrivKeyPath, cfg.PrivKeyPath, cfg.PrivKeyPath, cfg.PrivKeyPath,
+		cfg.FullChainPath, cfg.PrivKeyPath,
+		cfg.FullChainPath, cfg.PrivKeyPath,
 	)
 
 	out, err := sshutil.Run(ctx, sshutil.ClientConfig{

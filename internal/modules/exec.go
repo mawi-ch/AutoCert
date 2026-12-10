@@ -3,6 +3,7 @@ package modules
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"maps"
@@ -60,7 +61,11 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 	}
 	bu, err := url.Parse(strings.TrimRight(strings.TrimSpace(base), "/"))
 	if err != nil || bu.Scheme != "https" || bu.Host == "" || bu.User != nil || bu.RawQuery != "" {
-		return nil, i18n.New("msg.module.exec_base_url", m.ID, base)
+		safeBase := base
+		if bu != nil {
+			safeBase = bu.Redacted()
+		}
+		return nil, i18n.New("msg.module.exec_base_url", m.ID, safeBase)
 	}
 	insecure := m.field("insecure_skip_tls") != nil && (vars["cfg"]["insecure_skip_tls"] == "true" || vars["cred"]["insecure_skip_tls"] == "true")
 	transport := &http.Transport{
@@ -356,13 +361,27 @@ func scalar(v any) string {
 	return ""
 }
 
-// secretsOf masks secret fields, the private key, extracted values (often tokens) and OAuth2 tokens in error texts.
+// secretsOf masks secret fields, the private key, extracted values (often tokens) and OAuth2 tokens in error texts,
+// including JSON-escaped, URL-escaped, and base64-encoded encodings.
 func secretsOf(m *Manifest, vars Vars, rs *runState) *strings.Replacer {
 	var pairs []string
-	add := func(s string) {
-		if len(s) >= 4 {
+	seen := map[string]bool{}
+	addVariant := func(s string) {
+		if len(s) >= 4 && !seen[s] {
+			seen[s] = true
 			pairs = append(pairs, s, "***")
 		}
+	}
+	add := func(s string) {
+		if len(s) < 4 {
+			return
+		}
+		addVariant(s)
+		if j, err := json.Marshal(s); err == nil && len(j) > 2 {
+			addVariant(string(j[1 : len(j)-1]))
+		}
+		addVariant(url.QueryEscape(s))
+		addVariant(base64.StdEncoding.EncodeToString([]byte(s)))
 	}
 	for _, f := range m.Fields {
 		if f.Secret {

@@ -70,6 +70,12 @@ func (p *Platform) handleEntraCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/#/sso/error", http.StatusFound)
 		return
 	}
+	if oauthErr := q.Get("error"); oauthErr != "" {
+		p.Audit.Record("", "", ip, "auth.login_failed", "user", "", map[string]string{"source": "entra", "reason": oauthErr})
+		p.Repo.SyncAudit()
+		http.Redirect(w, r, "/#/sso/error", http.StatusFound)
+		return
+	}
 	code, user, err := p.Auth.EntraCallback(r.Context(), p.Repo.GetSSOConfig(), state, q.Get("code"))
 	if err != nil {
 		p.Audit.Record("", user, ip, "auth.login_failed", "user", user, map[string]string{"source": "entra", "reason": err.Error()})

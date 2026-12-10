@@ -198,6 +198,8 @@ const system: Messages["system"] = {
   modNoMatch: "No module matches the filter.",
   modSelectHint: "Select a module to see its review and actions.",
   modCloseDetail: "Close details",
+  modStepAuth: "Authentication",
+  modStepAuthHost: "Token host",
   modUpdateAvailable: "Update {version}",
   modVendor: "Vendor",
   modCatalogIntro: "Official modules for target systems and DNS providers. After installing, review and activate them in the “Installed” tab.",

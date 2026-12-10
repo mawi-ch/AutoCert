@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"math"
 	"net"
 	"net/http"
 	"strings"
@@ -41,15 +42,37 @@ func PasswordConfirmKeys(sourceIP, userID string) []string {
 
 // IsBlockedKeys checks arbitrary counter keys.
 func (g *BruteforceGuard) IsBlockedKeys(keys ...string) bool {
+	return g.RetryAfterKeys(keys...) > 0
+}
+
+// RetryAfterKeys returns remaining lockout seconds across the given counter keys (0 if not blocked).
+func (g *BruteforceGuard) RetryAfterKeys(keys ...string) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := time.Now()
+	maxRem := 0
 	for _, k := range keys {
 		if b, ok := g.buckets[k]; ok && now.Before(b.lockedUntil) {
-			return true
+			secs := int(math.Ceil(b.lockedUntil.Sub(now).Seconds()))
+			if secs < 1 {
+				secs = 1
+			}
+			if secs > maxRem {
+				maxRem = secs
+			}
 		}
 	}
-	return false
+	return maxRem
+}
+
+// RetryAfter returns remaining lockout seconds for a login attempt (0 if not blocked).
+func (g *BruteforceGuard) RetryAfter(sourceIP, username string) int {
+	keys := []string{"ip:" + sourceIP}
+	if username != "" {
+		u := strings.ToLower(username)
+		keys = append(keys, "usr:"+u, "usrip:"+u+"|"+sourceIP)
+	}
+	return g.RetryAfterKeys(keys...)
 }
 
 // RecordFailureKeys counts a failed attempt on all keys and reports whether this caused a block.
@@ -197,7 +220,7 @@ func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 		next.ServeHTTP(w, r)
 	})
 }

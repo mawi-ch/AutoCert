@@ -114,6 +114,7 @@ func (s segment) ref() string {
 }
 
 func (t tmpl) render(v Vars) (string, error) {
+	const maxRenderedBytes = 256 * 1024
 	var b strings.Builder
 	for _, s := range t {
 		if s.each != nil {
@@ -121,7 +122,11 @@ func (t tmpl) render(v Vars) (string, error) {
 			for k, m := range v {
 				inner[k] = m
 			}
-			for i, line := range lines(v[s.each.ns][s.each.name]) {
+			rows := lines(v[s.each.ns][s.each.name])
+			if len(rows) > maxForeach {
+				return "", i18n.New("msg.module.exec_foreach_max", s.each.ns+"."+s.each.name, maxForeach)
+			}
+			for i, line := range rows {
 				if i > 0 {
 					b.WriteString(s.each.sep)
 				}
@@ -131,6 +136,9 @@ func (t tmpl) render(v Vars) (string, error) {
 					return "", err
 				}
 				b.WriteString(part)
+				if b.Len() > maxRenderedBytes {
+					return "", i18n.New("msg.module.exec_foreach_max", s.each.ns+"."+s.each.name, maxForeach)
+				}
 			}
 			continue
 		}
@@ -193,6 +201,9 @@ func (t tmpl) render(v Vars) (string, error) {
 				return "", i18n.New("msg.module.tpl_newline", s.ref())
 			}
 			b.WriteString(val)
+		}
+		if b.Len() > maxRenderedBytes {
+			return "", i18n.New("msg.module.exec_foreach_max", "template", maxForeach)
 		}
 	}
 	return b.String(), nil

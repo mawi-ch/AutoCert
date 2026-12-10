@@ -17,9 +17,10 @@ import (
 // shortcut: in memory only (last 20 per tenant, 24 h) – gone after a restart; the final result is in the audit log.
 
 const (
-	jobsPerTenant = 20
-	jobMaxAge     = 24 * time.Hour
-	jobTimeout    = 15 * time.Minute
+	jobsPerTenant  = 20
+	maxRunningJobs = 10
+	jobMaxAge      = 24 * time.Hour
+	jobTimeout     = 15 * time.Minute
 )
 
 type jobStep struct {
@@ -42,23 +43,49 @@ type acmeJob struct {
 }
 
 type acmeJobs struct {
-	mu   sync.Mutex
-	jobs map[string]*acmeJob
+	mu      sync.Mutex
+	baseCtx context.Context
+	jobs    map[string]*acmeJob
+}
+
+func (s *acmeJobs) setBaseContext(ctx context.Context) {
+	s.mu.Lock()
+	s.baseCtx = ctx
+	s.mu.Unlock()
 }
 
 // start creates a job and runs run in the background – independent of the HTTP request, so reloading
 // the page does not abort the order.
 func (s *acmeJobs) start(tenantID, kind, subject string, run func(ctx context.Context) (string, error)) *acmeJob {
+	j, _ := s.tryStart(tenantID, kind, subject, run)
+	return j
+}
+
+func (s *acmeJobs) tryStart(tenantID, kind, subject string, run func(ctx context.Context) (string, error)) (*acmeJob, bool) {
 	j := &acmeJob{ID: store.NewUUID(), TenantID: tenantID, Kind: kind, Subject: subject, Status: "running", Steps: []jobStep{}, Started: time.Now().UTC()}
 	s.mu.Lock()
 	if s.jobs == nil {
 		s.jobs = map[string]*acmeJob{}
 	}
+	running := 0
+	for _, existing := range s.jobs {
+		if existing.TenantID == tenantID && existing.Status == "running" {
+			running++
+		}
+	}
+	if running >= maxRunningJobs {
+		s.mu.Unlock()
+		return nil, false
+	}
+	parentCtx := s.baseCtx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
 	s.jobs[j.ID] = j
 	s.pruneLocked(tenantID)
 	s.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), jobTimeout)
+	ctx, cancel := context.WithTimeout(parentCtx, jobTimeout)
 	ctx = acmeclient.WithProgress(ctx, func(code string, args map[string]string) {
 		s.mu.Lock()
 		j.Steps = append(j.Steps, jobStep{At: time.Now().UTC(), Code: code, Args: args})
@@ -75,7 +102,7 @@ func (s *acmeJobs) start(tenantID, kind, subject string, run func(ctx context.Co
 		}
 		s.mu.Unlock()
 	}()
-	return j
+	return j, true
 }
 
 // pruneLocked removes jobs older than 24 h and keeps the newest 20 per tenant.

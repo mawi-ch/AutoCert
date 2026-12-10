@@ -32,6 +32,9 @@ func TestValidateRemoteCommand(t *testing.T) {
 		"sudo systemctl reload nginx\nid",
 		"rm -rf /",
 		"sudo nginx -t > /tmp/x",
+		"sudo systemctl reload -evil",
+		"nginx -t -c -evil",
+		"haproxy -c -f -evil",
 	}
 	for _, cmd := range blocked {
 		if err := ValidateRemoteCommand(cmd); err == nil {

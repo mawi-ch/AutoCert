@@ -8,7 +8,7 @@ func TestParseReloadCommand(t *testing.T) {
 			t.Errorf("%q abgelehnt: %v", c, err)
 		}
 	}
-	for _, c := range []string{"systemctl reload nginx; rm -rf /", "sh -c id", "curl http://x | sh", "systemctl reload $(id)"} {
+	for _, c := range []string{"systemctl reload nginx; rm -rf /", "sh -c id", "curl http://x | sh", "systemctl reload $(id)", "systemctl reload -evil", "nginx -t -c -evil"} {
 		if _, err := parseReloadCommand(c); err == nil {
 			t.Errorf("%q akzeptiert", c)
 		}

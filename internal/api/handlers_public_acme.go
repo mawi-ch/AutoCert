@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
@@ -94,6 +95,9 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 	}
 	if req.PropagationTimeoutSeconds <= 0 {
 		req.PropagationTimeoutSeconds = 90
+	}
+	if p.failInvalid(w, r, validateRange("propagation_timeout_seconds", req.PropagationTimeoutSeconds, 10, 600)) {
+		return
 	}
 
 	dp := &store.DNSProvider{
@@ -192,7 +196,7 @@ func (p *Platform) handleTestDNSProvider(w http.ResponseWriter, r *http.Request,
 	}
 	domain := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(req.Domain)), "*.")
 	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
-	job := p.jobs.start(tenantID, "dns_test", domain, func(ctx context.Context) (string, error) {
+	job, ok := p.jobs.tryStart(tenantID, "dns_test", domain, func(ctx context.Context) (string, error) {
 		err := p.ACMEClient.TestDNS01(ctx, scope, tenantID, domain, dp)
 		result := "ok"
 		if err != nil {
@@ -202,6 +206,10 @@ func (p *Platform) handleTestDNSProvider(w http.ResponseWriter, r *http.Request,
 		p.Repo.SyncAudit()
 		return "", err
 	})
+	if !ok {
+		p.fail(w, r, http.StatusTooManyRequests, "msg.api.too_many_jobs")
+		return
+	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": job.ID})
 }
 
@@ -261,6 +269,11 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 	}
 	if req.Name == "" || dirURL == "" || req.Email == "" {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_account_fields_required")
+		return
+	}
+	u, uErr := url.Parse(dirURL)
+	if uErr != nil || !strings.EqualFold(u.Scheme, "https") || u.Host == "" || u.User != nil || u.Fragment != "" {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_directory_url_invalid")
 		return
 	}
 
@@ -358,6 +371,19 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		p.fail(w, r, http.StatusBadRequest, "msg.api.order_fields_required")
 		return
 	}
+	req.CommonName = strings.TrimSpace(req.CommonName)
+	if !validHostname(req.CommonName, true) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.san_invalid", req.CommonName)
+		return
+	}
+	for i, san := range req.SANDNS {
+		san = strings.TrimSpace(san)
+		req.SANDNS[i] = san
+		if !validHostname(san, true) {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.san_invalid", san)
+			return
+		}
+	}
 	if wild, name := redundantWithWildcard(append([]string{req.CommonName}, req.SANDNS...)); wild != "" {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.order_redundant_wildcard", name, wild)
 		return
@@ -375,7 +401,7 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 
 	// In the background: the order takes time (propagation, validation) and must not depend on the browser tab.
 	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
-	job := p.jobs.start(tenantID, "order", req.CommonName, func(ctx context.Context) (string, error) {
+	job, ok := p.jobs.tryStart(tenantID, "order", req.CommonName, func(ctx context.Context) (string, error) {
 		cert, err := p.ACMEClient.RequestOrRenewPublicCert(ctx, scope, tenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp)
 		if err != nil {
 			p.Audit.Record(tenantID, user, remote, "cert.public_acme_failed", "certificate", req.CommonName, map[string]string{"error": err.Error()})
@@ -389,6 +415,10 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		p.Repo.SyncAudit()
 		return cert.ID, nil
 	})
+	if !ok {
+		p.fail(w, r, http.StatusTooManyRequests, "msg.api.too_many_jobs")
+		return
+	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": job.ID})
 }
 

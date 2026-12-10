@@ -51,7 +51,9 @@ func (v *EnvelopeVault) SealPortableBackup(state, auditJSON []byte, version, pas
 	if _, err := rand.Read(kdf.Salt); err != nil {
 		return nil, err
 	}
+	argon2Sem <- struct{}{}
 	key := argon2.IDKey([]byte(password), kdf.Salt, kdf.T, kdf.M, kdf.P, KeySize)
+	<-argon2Sem
 	defer ZeroBytes(key)
 	data, err := sealGCM(key, payload, portableAAD)
 	if err != nil {
@@ -71,7 +73,9 @@ func OpenPortableBackup(file []byte, password string) (*PortableBackup, error) {
 	if f.KDF.T == 0 || f.KDF.T > 10 || f.KDF.M == 0 || f.KDF.M > 1024*1024 || f.KDF.P == 0 || f.KDF.P > 16 {
 		return nil, errors.New("invalid KDF parameters in the backup")
 	}
+	argon2Sem <- struct{}{}
 	key := argon2.IDKey([]byte(password), f.KDF.Salt, f.KDF.T, f.KDF.M, f.KDF.P, KeySize)
+	<-argon2Sem
 	defer ZeroBytes(key)
 	plain, err := openGCM(key, f.Data, portableAAD)
 	if err != nil {

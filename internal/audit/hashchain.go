@@ -150,9 +150,12 @@ func (l *Logger) All() []Entry {
 	return cp
 }
 
-// Restore loads persisted entries at startup and verifies their hash chain immediately.
+// Restore loads persisted entries at startup and verifies their hash chain (and MACs if a MAC key is configured).
 func (l *Logger) Restore(entries []Entry) error {
-	ok, seq, err := VerifyChain(entries)
+	l.mu.Lock()
+	macKey := append([]byte(nil), l.macKey...)
+	l.mu.Unlock()
+	ok, seq, err := VerifyChainKeyed(entries, macKey)
 	if !ok {
 		return fmt.Errorf("audit chain damaged at sequence %d: %w", seq, err)
 	}
@@ -171,8 +174,7 @@ func (l *Logger) Restore(entries []Entry) error {
 // FormatCEF creates a SIEM/FortiAnalyzer compatible Common Event Format (CEF) line.
 func FormatCEF(e Entry) string {
 	clean := func(s string) string {
-		s = strings.ReplaceAll(s, "|", "\\|")
-		s = strings.ReplaceAll(s, "=", "\\=")
+		s = strings.NewReplacer("\r", " ", "\n", " ", `\`, `\\`, "|", `\|`, "=", `\=`).Replace(s)
 		return s
 	}
 	return fmt.Sprintf("CEF:0|AutoCert|PKIPlatform|%s|%s|%s|5|rt=%s src=%s suser=%s cs1Label=TenantID cs1=%s cs2Label=ResourceID cs2=%s cs3Label=Hash cs3=%s",
@@ -226,6 +228,13 @@ func (l *Logger) macFor(entryHash string) string {
 	return computeMAC(l.macKey, entryHash)
 }
 
+// DeriveAuditMACKey derives the domain-separated HMAC key for audit chain entries from the master KEK.
+func DeriveAuditMACKey(masterKEK []byte) []byte {
+	m := hmac.New(sha256.New, masterKEK)
+	m.Write([]byte("autocert-audit-chain-mac:v1"))
+	return m.Sum(nil)
+}
+
 func computeMAC(key []byte, entryHash string) string {
 	m := hmac.New(sha256.New, key)
 	m.Write([]byte(entryHash))
@@ -233,12 +242,13 @@ func computeMAC(key []byte, entryHash string) string {
 }
 
 // VerifyChainKeyed also checks the MACs. Entries from before MACs were introduced (only at the start of the chain)
-// stay valid; as soon as one entry carries a MAC, all following ones must carry a valid one.
+// stay valid; as soon as one entry carries a MAC, all following ones must carry a valid one, and when a MAC key
+// is supplied a non-empty chain cannot consist solely of MAC-stripped entries.
 func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
 	if ok, seq, err := VerifyChain(entries); !ok {
 		return ok, seq, err
 	}
-	if len(key) == 0 {
+	if len(key) == 0 || len(entries) == 0 {
 		return true, int64(len(entries)), nil
 	}
 	seenMAC := false
@@ -253,6 +263,9 @@ func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
 		if !hmac.Equal([]byte(e.MAC), []byte(computeMAC(key, e.EntryHash))) {
 			return false, e.Seq, errors.New("tampering suspected: invalid MAC (chain recomputed without the key?)")
 		}
+	}
+	if !seenMAC {
+		return false, entries[len(entries)-1].Seq, errors.New("tampering suspected: audit chain has no MAC-protected entries")
 	}
 	return true, int64(len(entries)), nil
 }

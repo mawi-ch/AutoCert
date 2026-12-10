@@ -11,15 +11,26 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
+func parseBearerToken(r *http.Request) (string, bool) {
+	hdr := strings.TrimSpace(r.Header.Get("Authorization"))
+	if len(hdr) < 7 || !strings.EqualFold(hdr[:7], "bearer ") {
+		return "", false
+	}
+	tok := strings.TrimSpace(hdr[7:])
+	return tok, tok != ""
+}
+
 func (p *Platform) withAuth(requiredPerm auth.Permission, next func(http.ResponseWriter, *http.Request, *auth.SessionClaims, store.AccessScope)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		hdr := strings.TrimSpace(r.Header.Get("Authorization"))
-		if !strings.HasPrefix(hdr, "Bearer ") {
+		tok, ok := parseBearerToken(r)
+		if !ok {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="AutoCert"`)
 			p.fail(w, r, http.StatusUnauthorized, "msg.api.token_required")
 			return
 		}
-		claims, err := p.Auth.VerifyToken(strings.TrimPrefix(hdr, "Bearer "))
+		claims, err := p.Auth.VerifyToken(tok)
 		if err != nil {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="AutoCert"`)
 			p.failErr(w, r, http.StatusUnauthorized, err)
 			return
 		}
@@ -76,7 +87,11 @@ func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Ha
 			}
 		}
 		if len(nets) == 0 && listenerKey == "admin" {
-			nets = p.Cfg.AdminIPAllowlist
+			p.cfgMu.RLock()
+			if p.Cfg != nil {
+				nets = p.Cfg.AdminIPAllowlist
+			}
+			p.cfgMu.RUnlock()
 		}
 		if len(nets) == 0 {
 			next.ServeHTTP(w, r)
@@ -90,13 +105,15 @@ func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Ha
 // ideal for /api/v1/auth/me, password change, TOTP MFA and global system info.
 func (p *Platform) withSession(next func(http.ResponseWriter, *http.Request, *auth.SessionClaims)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		hdr := strings.TrimSpace(r.Header.Get("Authorization"))
-		if !strings.HasPrefix(hdr, "Bearer ") {
+		tok, ok := parseBearerToken(r)
+		if !ok {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="AutoCert"`)
 			p.fail(w, r, http.StatusUnauthorized, "msg.api.not_signed_in")
 			return
 		}
-		claims, err := p.Auth.VerifyToken(strings.TrimPrefix(hdr, "Bearer "))
+		claims, err := p.Auth.VerifyToken(tok)
 		if err != nil {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="AutoCert"`)
 			p.fail(w, r, http.StatusUnauthorized, "msg.api.session_expired_relogin")
 			return
 		}

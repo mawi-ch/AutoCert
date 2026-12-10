@@ -17,13 +17,18 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 )
 
 // Overridable in tests.
 var (
 	now            = time.Now
 	tokenTransport = func() http.RoundTripper {
-		return &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
+		return &http.Transport{
+			Proxy:           http.ProxyFromEnvironment,
+			DialContext:     netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+		}
 	}
 )
 

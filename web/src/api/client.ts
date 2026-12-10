@@ -86,7 +86,8 @@ export async function apiRequest<T>(
   const isCredentialCheck =
     path === "/api/v1/auth/login" ||
     path === "/api/v1/auth/change-password" ||
-    path === "/api/v1/auth/mfa/disable";
+    path === "/api/v1/auth/mfa/disable" ||
+    path === "/api/v1/auth/mfa/recovery-codes";
   if (res.status === 401 && !isCredentialCheck) {
     if (onUnauthorizedHandler) onUnauthorizedHandler();
     throw new Error(data.error || translate(currentLang(), "common.sessionExpired"));
@@ -109,7 +110,7 @@ export async function downloadAuthorizedFile(path: string, filename: string, bod
   const res = await fetch(path, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) });
   if (res.status === 401) {
     const errData = await res.json().catch(() => ({}));
-    if (onUnauthorizedHandler) onUnauthorizedHandler();
+    if (path !== "/api/v1/system/backup/download" && onUnauthorizedHandler) onUnauthorizedHandler();
     throw new Error(errData.error || translate(currentLang(), "common.sessionExpired"));
   }
   if (!res.ok) {

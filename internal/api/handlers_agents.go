@@ -153,5 +153,6 @@ func (p *Platform) handleDownloadAgentBinary(w http.ResponseWriter, r *http.Requ
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, file))
+	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, fullPath)
 }

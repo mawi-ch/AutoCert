@@ -2,6 +2,9 @@ package auth
 
 import (
 	"encoding/asn1"
+	"encoding/binary"
+	"fmt"
+	"strings"
 )
 
 // berTLV encodes a BER element with correct length encoding (also for lengths > 127).
@@ -30,6 +33,130 @@ func buildLDAPSimpleBindPacket(msgID int, bindDN, password string) []byte {
 	body := append(append(append([]byte{}, verBytes...), dn...), pw...)
 	bindApp := berTLV(0x60, body) // [APPLICATION 0] BindRequest
 	return berTLV(0x30, append(idBytes, bindApp...))
+}
+
+func buildLDAPSearchPacket(msgID int, baseDN string, scope int, filter []byte, attrs []string) []byte {
+	idBytes, _ := asn1.Marshal(msgID)
+	sizeLimit, _ := asn1.Marshal(2)
+	timeLimit, _ := asn1.Marshal(3)
+	var attrContent []byte
+	for _, a := range attrs {
+		attrContent = append(attrContent, berTLV(0x04, []byte(a))...)
+	}
+	var body []byte
+	body = append(body, berTLV(0x04, []byte(baseDN))...)
+	body = append(body, berTLV(0x0a, []byte{byte(scope)})...)
+	body = append(body, berTLV(0x0a, []byte{0})...) // neverDerefAliases
+	body = append(body, sizeLimit...)
+	body = append(body, timeLimit...)
+	body = append(body, 0x01, 0x01, 0x00) // typesOnly=false
+	body = append(body, filter...)
+	body = append(body, berTLV(0x30, attrContent)...)
+	searchApp := berTLV(0x63, body) // [APPLICATION 3] SearchRequest
+	return berTLV(0x30, append(idBytes, searchApp...))
+}
+
+func ldapFilterEquality(attr, val string) []byte {
+	return berTLV(0xa3, append(berTLV(0x04, []byte(attr)), berTLV(0x04, []byte(val))...))
+}
+
+func ldapFilterOR(clauses ...[]byte) []byte {
+	var b []byte
+	for _, c := range clauses {
+		b = append(b, c...)
+	}
+	return berTLV(0xa1, b)
+}
+
+func ldapFilterPresent(attr string) []byte {
+	return berTLV(0x87, []byte(attr))
+}
+
+func parseLDAPSearchMessage(packet []byte, wantMsgID int, attrs map[string][][]byte) (done bool, ok bool) {
+	var msg asn1.RawValue
+	if rest, err := asn1.Unmarshal(packet, &msg); err != nil || len(rest) > 0 || msg.Tag != asn1.TagSequence || !msg.IsCompound {
+		return false, false
+	}
+	var id int
+	rest, err := asn1.Unmarshal(msg.Bytes, &id)
+	if err != nil || id != wantMsgID {
+		return false, false
+	}
+	var op asn1.RawValue
+	if _, err := asn1.Unmarshal(rest, &op); err != nil || op.Class != asn1.ClassApplication || !op.IsCompound {
+		return false, false
+	}
+	switch op.Tag {
+	case 5: // SearchResultDone
+		var code asn1.RawValue
+		if _, err := asn1.Unmarshal(op.Bytes, &code); err == nil && code.Tag == asn1.TagEnum && len(code.Bytes) == 1 && code.Bytes[0] == 0 {
+			return true, true
+		}
+		return true, false
+	case 4: // SearchResultEntry
+		var objName []byte
+		attrSeqBytes, err := asn1.Unmarshal(op.Bytes, &objName)
+		if err != nil {
+			return false, false
+		}
+		var attrList asn1.RawValue
+		if _, err := asn1.Unmarshal(attrSeqBytes, &attrList); err != nil || attrList.Tag != asn1.TagSequence {
+			return false, false
+		}
+		cur := attrList.Bytes
+		for len(cur) > 0 {
+			var pa asn1.RawValue
+			var err error
+			cur, err = asn1.Unmarshal(cur, &pa)
+			if err != nil || pa.Tag != asn1.TagSequence {
+				break
+			}
+			var attrType []byte
+			valSetBytes, err := asn1.Unmarshal(pa.Bytes, &attrType)
+			if err != nil {
+				continue
+			}
+			var vals asn1.RawValue
+			if _, err := asn1.Unmarshal(valSetBytes, &vals); err != nil {
+				continue
+			}
+			key := strings.ToLower(string(attrType))
+			vc := vals.Bytes
+			for len(vc) > 0 {
+				var v []byte
+				var vErr error
+				vc, vErr = asn1.Unmarshal(vc, &v)
+				if vErr != nil {
+					break
+				}
+				attrs[key] = append(attrs[key], v)
+			}
+		}
+		return false, true
+	}
+	return false, false
+}
+
+func formatWindowsSID(raw []byte) string {
+	if len(raw) < 8 {
+		return ""
+	}
+	rev := raw[0]
+	subCount := int(raw[1])
+	if len(raw) != 8+4*subCount {
+		return ""
+	}
+	var authVal uint64
+	for i := 2; i < 8; i++ {
+		authVal = (authVal << 8) | uint64(raw[i])
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "S-%d-%d", rev, authVal)
+	for i := 0; i < subCount; i++ {
+		sub := binary.LittleEndian.Uint32(raw[8+4*i : 12+4*i])
+		fmt.Fprintf(&b, "-%d", sub)
+	}
+	return b.String()
 }
 
 // ldapMessageLen returns the total length of the first LDAPMessage in the buffer; ok=false if it is still incomplete.

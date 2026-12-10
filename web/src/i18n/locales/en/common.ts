@@ -68,6 +68,9 @@ const common: Messages["common"] = {
   stUnknown: "Unknown",
   copied: "Copied",
   loading: "Loading …",
+  unexpectedErrorTitle: "Unexpected UI error",
+  unexpectedErrorHint: "A rendering error occurred. You can safely reload the page.",
+  reloadPage: "Reload page",
 };
 
 export default common;

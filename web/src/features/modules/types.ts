@@ -3,6 +3,8 @@ export interface StepInfo {
   name: string;
   method: string;
   path: string;
+  auth?: string;
+  auth_host?: string;
   headers?: string[];
   has_body: boolean;
   uses: string[];

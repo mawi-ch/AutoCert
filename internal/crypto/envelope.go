@@ -289,6 +289,9 @@ func VerifyPassword(password, encodedHash string) bool {
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &timeCost, &threads); err != nil {
 		return false
 	}
+	if timeCost == 0 || timeCost > 10 || memory == 0 || memory > 1024*1024 || threads == 0 || threads > 16 {
+		return false
+	}
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
 	if err != nil {
 		return false
@@ -348,6 +351,8 @@ func (v *EnvelopeVault) DeriveSubkey(label string) []byte {
 }
 
 func deriveArgon2idKey(passphrase string, salt []byte) []byte {
+	argon2Sem <- struct{}{}
+	defer func() { <-argon2Sem }()
 	return argon2.IDKey([]byte(passphrase), salt, 3, 64*1024, 4, KeySize)
 }
 

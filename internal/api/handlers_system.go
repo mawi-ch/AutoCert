@@ -16,16 +16,20 @@ import (
 
 func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, claims *auth.SessionClaims) {
 	stored := p.Repo.GetSystemSettings(p.defaultSystemSettings())
+	p.cfgMu.RLock()
+	baseDomain := p.Cfg.BaseDomain
+	adminAddr, enrollAddr, crlAddr, winCAAddr, agentAddr := p.Cfg.AdminListenAddr, p.Cfg.EnrollListenAddr, p.Cfg.CRLListenAddr, p.Cfg.WinCAListenAddr, p.Cfg.AgentListenAddr
+	p.cfgMu.RUnlock()
 	// Saved listener ports are only bound at the next start.
-	restartRequired := stored.AdminListenAddr != p.Cfg.AdminListenAddr ||
-		stored.EnrollListenAddr != p.Cfg.EnrollListenAddr ||
-		stored.CRLListenAddr != p.Cfg.CRLListenAddr ||
-		stored.WinCAListenAddr != p.Cfg.WinCAListenAddr ||
+	restartRequired := stored.AdminListenAddr != adminAddr ||
+		stored.EnrollListenAddr != enrollAddr ||
+		stored.CRLListenAddr != crlAddr ||
+		stored.WinCAListenAddr != winCAAddr ||
 		stored.AgentListenAddr != p.defaultSystemSettings().AgentListenAddr ||
-		stored.BaseDomain != p.Cfg.BaseDomain // ACME URLs and the TLS certificate are built at startup
+		stored.BaseDomain != baseDomain // ACME URLs and the TLS certificate are built at startup
 	writeJSON(w, http.StatusOK, map[string]any{
 		"restart_required":      restartRequired,
-		"base_domain":           p.Cfg.BaseDomain,
+		"base_domain":           baseDomain,
 		"version":               version.Version,
 		"stage":                 version.Stage,
 		"db_encryption_enabled": p.Vault.IsEncryptionEnabled(),
@@ -37,16 +41,18 @@ func (p *Platform) handleSystemInfo(w http.ResponseWriter, _ *http.Request, clai
 			"win_ca_enabled":       p.Repo.IsWinCAEnabled(),
 		},
 		"listeners": map[string]string{
-			"admin_https":   p.Cfg.AdminListenAddr,
-			"enroll_acme":   p.Cfg.EnrollListenAddr,
-			"crl_ocsp_http": p.Cfg.CRLListenAddr,
-			"win_ca_https":  p.Cfg.WinCAListenAddr,
-			"agent_mtls":    p.Cfg.AgentListenAddr,
+			"admin_https":   adminAddr,
+			"enroll_acme":   enrollAddr,
+			"crl_ocsp_http": crlAddr,
+			"win_ca_https":  winCAAddr,
+			"agent_mtls":    agentAddr,
 		},
 	})
 }
 
 func (p *Platform) defaultSystemSettings() store.SystemRuntimeSettings {
+	p.cfgMu.RLock()
+	defer p.cfgMu.RUnlock()
 	agentAddr := p.Cfg.AgentListenAddr
 	if agentAddr == "" {
 		agentAddr = ":8446"
@@ -130,7 +136,9 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 			p.fail(w, r, http.StatusConflict, "msg.api.self_lockout", callerIP.String())
 			return
 		}
+		p.cfgMu.Lock()
 		p.Cfg.AdminIPAllowlist = adminNets
+		p.cfgMu.Unlock()
 	}
 	if req.RateLimitRPS < 1 {
 		req.RateLimitRPS = 15
@@ -183,16 +191,19 @@ func (p *Platform) handleUpdateSystemSettings(w http.ResponseWriter, r *http.Req
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
+	p.cfgMu.Lock()
 	p.Cfg.WinCAEnabled = req.WinCAEnabled
 	p.Cfg.PublicCRLBaseURL = strings.TrimSpace(req.PublicCRLBaseURL)
-	if p.PKI != nil {
-		p.PKI.SetPublicCRLBaseURL(p.Cfg.PublicCRLBaseURL)
-	}
+	crlBaseURL := p.Cfg.PublicCRLBaseURL
 	p.Cfg.RateLimitRPS = req.RateLimitRPS
 	p.Cfg.BruteforceMaxAttempts = req.BruteforceMaxAttempts
 	p.Cfg.BruteforceLockoutMinutes = req.BruteforceLockoutMinutes
 	p.Cfg.BackupScheduleHours = req.BackupScheduleHours
 	p.Cfg.BackupRetentionDays = req.BackupRetentionDays
+	p.cfgMu.Unlock()
+	if p.PKI != nil {
+		p.PKI.SetPublicCRLBaseURL(crlBaseURL)
+	}
 	// Rate limit and brute-force protection apply immediately (not only after a restart).
 	p.rateLimiter().SetRate(req.RateLimitRPS)
 	if p.Bruteforce != nil {

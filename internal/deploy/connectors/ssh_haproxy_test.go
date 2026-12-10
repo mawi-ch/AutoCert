@@ -178,8 +178,8 @@ func TestSSHWebserverAndHAProxyDeployNative(t *testing.T) {
 	if seen[0].cmd != "sh -s" || !strings.Contains(seen[0].stdin, "sudo nginx -t") || !strings.Contains(seen[0].stdin, "/etc/nginx/ssl/site.pem") {
 		t.Fatalf("unexpected nginx script: cmd=%q stdin=%q", seen[0].cmd, seen[0].stdin)
 	}
-	if !strings.Contains(seen[1].cmd, "haproxy -c") || !strings.Contains(seen[1].cmd, "/etc/haproxy/ssl/bundle.pem") {
-		t.Fatalf("unexpected haproxy command: %q", seen[1].cmd)
+	if seen[1].cmd != "sh -s" || !strings.Contains(seen[1].stdin, "haproxy -c") || !strings.Contains(seen[1].stdin, "/etc/haproxy/ssl/bundle.pem") {
+		t.Fatalf("unexpected haproxy command: cmd=%q stdin=%q", seen[1].cmd, seen[1].stdin)
 	}
 	exitCode = 42
 	mu.Unlock()

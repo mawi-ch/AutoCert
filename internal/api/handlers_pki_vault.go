@@ -432,13 +432,37 @@ func (p *Platform) handleDeleteCRLPublisher(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
+func resolveExistingAncestor(p string) (string, error) {
+	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+		return resolved, nil
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+	parent := filepath.Dir(p)
+	if parent == p {
+		return p, nil
+	}
+	resolvedParent, err := resolveExistingAncestor(parent)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(resolvedParent, filepath.Base(p)), nil
+}
+
 func isSubpath(baseDir, target string) bool {
 	absBase, err1 := filepath.Abs(filepath.Clean(baseDir))
 	absTarget, err2 := filepath.Abs(filepath.Clean(target))
 	if err1 != nil || err2 != nil || strings.TrimSpace(target) == "" {
 		return false
 	}
-	rel, err := filepath.Rel(absBase, absTarget)
+	if realBase, err := resolveExistingAncestor(absBase); err == nil {
+		absBase = realBase
+	}
+	realTarget, err := resolveExistingAncestor(absTarget)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(absBase, realTarget)
 	if err != nil {
 		return false
 	}

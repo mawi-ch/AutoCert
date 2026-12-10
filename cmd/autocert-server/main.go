@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -220,6 +221,7 @@ func runServer(ctx context.Context) {
 		Alerts:     alerts,
 		Scheduler:  sched,
 	}
+	platform.SetBaseContext(ctx)
 
 	hardenedTLS := &tls.Config{
 		MinVersion: tls.VersionTLS12,
@@ -234,7 +236,8 @@ func runServer(ctx context.Context) {
 		Handler:           http.MaxBytesHandler(platform.BuildAdminHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      3 * time.Minute,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
@@ -243,7 +246,8 @@ func runServer(ctx context.Context) {
 		Handler:           http.MaxBytesHandler(platform.BuildEnrollmentHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      3 * time.Minute,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
@@ -251,7 +255,8 @@ func runServer(ctx context.Context) {
 		Addr:              cfg.CRLListenAddr,
 		Handler:           http.MaxBytesHandler(platform.BuildPublicPKIHandler(), 64<<10),
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
@@ -260,7 +265,8 @@ func runServer(ctx context.Context) {
 		Handler:           http.MaxBytesHandler(platform.BuildWinCAHandler(), maxRequestBody),
 		TLSConfig:         hardenedTLS,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second, // Slowloris protection; no WriteTimeout because issuing/exporting can take longer
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      3 * time.Minute,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
@@ -280,7 +286,9 @@ func runServer(ctx context.Context) {
 		MaxHeaderBytes:    1 << 16,
 	}
 
-	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog)
+	var bgWG sync.WaitGroup
+	bgWG.Add(1)
+	go runEncryptedBackupLoop(ctx, cfg, vault, repo, auditLog, &bgWG)
 	sched.Start(ctx)
 
 	go func() {
@@ -318,9 +326,14 @@ func runServer(ctx context.Context) {
 	log.Println("AutoCert Server shutting down...")
 	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = adminSrv.Shutdown(shutCtx)
-	_ = enrollSrv.Shutdown(shutCtx)
-	_ = crlSrv.Shutdown(shutCtx)
-	_ = winCASrv.Shutdown(shutCtx)
-	_ = agentSrv.Shutdown(shutCtx)
+	var shutWG sync.WaitGroup
+	for _, srv := range []*http.Server{adminSrv, enrollSrv, crlSrv, winCASrv, agentSrv} {
+		shutWG.Add(1)
+		go func(s *http.Server) {
+			defer shutWG.Done()
+			_ = s.Shutdown(shutCtx)
+		}(srv)
+	}
+	shutWG.Wait()
+	bgWG.Wait()
 }

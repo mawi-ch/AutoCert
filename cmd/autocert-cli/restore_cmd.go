@@ -56,6 +56,9 @@ func backupRestore(path, dataDir, password string) error {
 		}
 	}
 	auditLog := audit.NewLogger("", "cef")
+	if len(b.MasterKey) > 0 {
+		auditLog.SetMACKey(audit.DeriveAuditMACKey(b.MasterKey))
+	}
 	if err := auditLog.Restore(entries); err != nil {
 		return err
 	}

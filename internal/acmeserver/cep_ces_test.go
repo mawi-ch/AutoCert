@@ -5,9 +5,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +18,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -156,5 +159,124 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 		if ext.Id.String() == "1.3.6.1.4.1.311.25.2" {
 			t.Fatal("SID extension must not be present when EmbedSIDExtension=false")
 		}
+	}
+
+	// 6. Unauthenticated request returns 401 with WWW-Authenticate: Basic
+	reqUnauth := httptest.NewRequest(http.MethodPost, "/ADPolicyProvider_CEP_UsernamePassword/service.svc/CEP", strings.NewReader("<Envelope/>"))
+	recUnauth := httptest.NewRecorder()
+	h.ServeHTTP(recUnauth, reqUnauth)
+	if recUnauth.Code != http.StatusUnauthorized || !strings.Contains(recUnauth.Header().Get("WWW-Authenticate"), "Basic") {
+		t.Fatalf("expected 401 with Basic WWW-Authenticate, got %d (%q)", recUnauth.Code, recUnauth.Header().Get("WWW-Authenticate"))
+	}
+
+	// 7. Non-provisioner AD user: blocked from computer/DC templates (ESC1), allowed for strict ad_user only
+	netguard.AllowLoopbackForTesting(t)
+	srvLDAPS := httptest.NewUnstartedServer(nil)
+	srvLDAPS.StartTLS()
+	ldapsCert := srvLDAPS.TLS.Certificates
+	srvLDAPS.Close()
+	lnLDAPS, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: ldapsCert})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lnLDAPS.Close() })
+	go func() {
+		for {
+			conn, cErr := lnLDAPS.Accept()
+			if cErr != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				buf := make([]byte, 4096)
+				for {
+					n, rErr := c.Read(buf)
+					if rErr != nil || n == 0 {
+						return
+					}
+					if bytes.Contains(buf[:n], []byte("UserSecret#2026!")) {
+						_, _ = c.Write([]byte{0x30, 0x0c, 0x02, 0x01, 0x01, 0x61, 0x07, 0x0a, 0x01, 0x00, 0x04, 0x00, 0x04, 0x00})
+					} else {
+						_, _ = c.Write([]byte{0x30, 0x0c, 0x02, 0x01, 0x01, 0x61, 0x07, 0x0a, 0x01, 49, 0x04, 0x00, 0x04, 0x00})
+						return
+					}
+				}
+			}(conn)
+		}
+	}()
+	_ = repo.SaveSSOConfig(super, &store.SSOProviderConfig{
+		ADEnabled:         true,
+		ADLDAPSHostPort:   lnLDAPS.Addr().String(),
+		ADDomainSuffix:    "corp.intern",
+		ADInsecureSkipTLS: true,
+	})
+	_ = repo.SaveADEnrollmentConfig(super, &store.ADEnrollmentConfig{
+		TenantID:              ten.ID,
+		IssuingCAID:           subCA.ID,
+		AllowComputerTemplate: true,
+		AllowDCTemplate:       true,
+		AllowUserTemplate:     true,
+		EmbedSIDExtension:     true,
+		ValidityDays:          365,
+		ProvisionerUser:       "autocert-gpo",
+		ProvisionerPassHash:   pwHash,
+	})
+	spoofCSR, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject:        pkix.Name{CommonName: "Administrator"},
+		DNSNames:       []string{"dc01.corp.intern"},
+		EmailAddresses: []string{"admin@corp.intern"},
+	}, key)
+	spoofCSRB64 := base64.StdEncoding.EncodeToString(spoofCSR)
+
+	for _, escTpl := range []string{"AutoCert-Computer", "AutoCert-DomainController"} {
+		body := `<s:Envelope><s:Body><RequestSecurityToken><BinarySecurityToken>` + spoofCSRB64 + `</BinarySecurityToken><CertificateTemplate>` + escTpl + `</CertificateTemplate></RequestSecurityToken></s:Body></s:Envelope>`
+		req := httptest.NewRequest(http.MethodPost, "/ADPolicyProvider_CES_UsernamePassword/service.svc/CES", strings.NewReader(body))
+		req.SetBasicAuth("alice@corp.intern", "UserSecret#2026!")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("non-provisioner must be blocked from %s (ESC1), got %d", escTpl, rec.Code)
+		}
+	}
+
+	// Strict ad_user enrollment ignores spoofed CN/SANs and uses authenticated user identity
+	prevIDs := map[string]bool{}
+	for _, c := range repo.ListCertificates(tScope) {
+		prevIDs[c.ID] = true
+	}
+	userBody := `<s:Envelope><s:Body><RequestSecurityToken><BinarySecurityToken>` + spoofCSRB64 + `</BinarySecurityToken><CertificateTemplate>AutoCert-User</CertificateTemplate></RequestSecurityToken></s:Body></s:Envelope>`
+	reqUser := httptest.NewRequest(http.MethodPost, "/ADPolicyProvider_CES_UsernamePassword/service.svc/CES", strings.NewReader(userBody))
+	reqUser.SetBasicAuth("alice@corp.intern", "UserSecret#2026!")
+	recUser := httptest.NewRecorder()
+	h.ServeHTTP(recUser, reqUser)
+	if recUser.Code != http.StatusOK {
+		t.Fatalf("non-provisioner ad_user enroll failed: %d %s", recUser.Code, recUser.Body.String())
+	}
+	var issuedUserCert *store.Certificate
+	for _, c := range repo.ListCertificates(tScope) {
+		if !prevIDs[c.ID] {
+			issuedUserCert = c
+			break
+		}
+	}
+	if issuedUserCert == nil {
+		t.Fatal("expected newly issued certificate for alice@corp.intern")
+	}
+	parsedUserCert, err := pki.ParseCertPEM(issuedUserCert.CertPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsedUserCert.Subject.CommonName != "alice@corp.intern" || len(parsedUserCert.DNSNames) > 0 || len(parsedUserCert.EmailAddresses) != 1 || parsedUserCert.EmailAddresses[0] != "alice@corp.intern" {
+		t.Fatalf("strict identity binding violated: CN=%q DNS=%v Email=%v", parsedUserCert.Subject.CommonName, parsedUserCert.DNSNames, parsedUserCert.EmailAddresses)
+	}
+	entries := auditLog.List(ten.ID, false, 20)
+	foundActor := false
+	for _, e := range entries {
+		if e.Action == "ad.cert_enrolled_wstep" && e.Actor == "wstep:alice@corp.intern" {
+			foundActor = true
+		}
+	}
+	if !foundActor {
+		t.Fatal("expected ad.cert_enrolled_wstep audit entry with real authenticated actor wstep:alice@corp.intern")
 	}
 }

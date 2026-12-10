@@ -138,7 +138,8 @@ func (m *Manager) EntraLoginURL(cfg *store.SSOProviderConfig) (string, error) {
 	q.Set("nonce", nonce)
 	q.Set("code_challenge", base64.RawURLEncoding.EncodeToString(sum[:]))
 	q.Set("code_challenge_method", "S256")
-	return fmt.Sprintf("%s/%s/oauth2/v2.0/authorize?%s", st.authority, cfg.EntraTenantID, q.Encode()), nil
+	tenantID := strings.ToLower(strings.TrimSpace(cfg.EntraTenantID))
+	return fmt.Sprintf("%s/%s/oauth2/v2.0/authorize?%s", st.authority, tenantID, q.Encode()), nil
 }
 
 // EntraCallback exchanges the code, verifies the ID token (signature, iss, aud, exp/nbf, nonce) and maps it to a
@@ -236,7 +237,8 @@ func (m *Manager) entraExchange(ctx context.Context, cfg *store.SSOProviderConfi
 	if cfg.EntraClientSecret != "" {
 		form.Set("client_secret", cfg.EntraClientSecret)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/%s/oauth2/v2.0/token", st.authority, cfg.EntraTenantID), strings.NewReader(form.Encode()))
+	tenantID := strings.ToLower(strings.TrimSpace(cfg.EntraTenantID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/%s/oauth2/v2.0/token", st.authority, tenantID), strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", err
 	}
@@ -271,7 +273,8 @@ func (m *Manager) verifyEntraIDToken(ctx context.Context, cfg *store.SSOProvider
 	if err1 != nil || err2 != nil || err3 != nil || json.Unmarshal(hb, &hdr) != nil || hdr.Alg != "RS256" {
 		return nil, bad
 	}
-	key, err := m.entraKey(ctx, cfg.EntraTenantID, hdr.Kid)
+	tenantID := strings.ToLower(strings.TrimSpace(cfg.EntraTenantID))
+	key, err := m.entraKey(ctx, tenantID, hdr.Kid)
 	if err != nil {
 		return nil, err
 	}
@@ -286,13 +289,30 @@ func (m *Manager) verifyEntraIDToken(ctx context.Context, cfg *store.SSOProvider
 	now := float64(time.Now().Unix())
 	exp, _ := c["exp"].(float64)
 	nbf, hasNbf := c["nbf"].(float64)
+	iat, hasIat := c["iat"].(float64)
 	iss, _ := c["iss"].(string)
-	aud, _ := c["aud"].(string)
+	sub, _ := c["sub"].(string)
 	tid, _ := c["tid"].(string)
 	gotNonce, _ := c["nonce"].(string)
+	audOK := false
+	switch a := c["aud"].(type) {
+	case string:
+		audOK = a == cfg.EntraClientID
+	case []any:
+		for _, item := range a {
+			if s, ok := item.(string); ok && s == cfg.EntraClientID {
+				audOK = true
+				break
+			}
+		}
+		if audOK && len(a) > 1 {
+			azp, _ := c["azp"].(string)
+			audOK = azp == cfg.EntraClientID
+		}
+	}
 	const skew = 120
-	if iss != m.entra().authority+"/"+cfg.EntraTenantID+"/v2.0" || !strings.EqualFold(tid, cfg.EntraTenantID) || aud != cfg.EntraClientID ||
-		exp+skew < now || (hasNbf && nbf-skew > now) || gotNonce == "" || gotNonce != nonce {
+	if strings.TrimSpace(sub) == "" || iss != m.entra().authority+"/"+tenantID+"/v2.0" || !strings.EqualFold(tid, tenantID) || !audOK ||
+		exp+skew < now || (hasNbf && nbf-skew > now) || (hasIat && iat-skew > now) || gotNonce == "" || gotNonce != nonce {
 		return nil, bad
 	}
 	return c, nil
@@ -319,7 +339,7 @@ func (m *Manager) entraKey(ctx context.Context, tenantID, kid string) (*rsa.Publ
 	defer resp.Body.Close()
 	var set struct {
 		Keys []struct {
-			Kty, Kid, N, E string
+			Kty, Use, Kid, N, E string
 		} `json:"keys"`
 	}
 	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&set) != nil {
@@ -327,12 +347,19 @@ func (m *Manager) entraKey(ctx context.Context, tenantID, kid string) (*rsa.Publ
 	}
 	keys := map[string]*rsa.PublicKey{}
 	for _, j := range set.Keys {
-		n, errN := base64.RawURLEncoding.DecodeString(j.N)
-		e, errE := base64.RawURLEncoding.DecodeString(j.E)
-		if j.Kty != "RSA" || errN != nil || errE != nil || len(e) > 4 || len(n) < 256 {
+		if j.Kty != "RSA" || (j.Use != "" && j.Use != "sig") {
 			continue
 		}
-		keys[j.Kid] = &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}
+		n, errN := base64.RawURLEncoding.DecodeString(j.N)
+		e, errE := base64.RawURLEncoding.DecodeString(j.E)
+		if errN != nil || errE != nil || len(e) > 4 || len(n) < 256 {
+			continue
+		}
+		expInt := int(new(big.Int).SetBytes(e).Int64())
+		if expInt < 3 || expInt%2 == 0 {
+			continue
+		}
+		keys[j.Kid] = &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: expInt}
 	}
 	st.mu.Lock()
 	st.keys, st.keysAt, st.keysFor = keys, time.Now(), tenantID

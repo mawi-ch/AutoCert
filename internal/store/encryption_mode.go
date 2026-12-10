@@ -37,9 +37,15 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		}
 	}()
 
-	globalKey := r.vault.DeriveSubkey("autocert-session-signing-key-v1")
+	globalKey := r.vault.DeriveSubkey("autocert-global-secrets-dek-v1")
 	defer crypto.ZeroBytes(globalKey)
 	oldGlobalDEK, err := r.vault.WrapTenantDEK("global-users", globalKey)
+	if err != nil {
+		return 0, err
+	}
+	legacyGlobalKey := r.vault.DeriveSubkey("autocert-session-signing-key-v1")
+	defer crypto.ZeroBytes(legacyGlobalKey)
+	oldLegacyGlobalDEK, err := r.vault.WrapTenantDEK("global-users", legacyGlobalKey)
 	if err != nil {
 		return 0, err
 	}
@@ -80,6 +86,8 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 	stagedAgentJob := make(map[string]*crypto.SealedBlob)
 	stagedAlertHMAC := make(map[string]*crypto.SealedBlob)
 	stagedAlertM365 := make(map[string]*crypto.SealedBlob)
+	stagedAlertTeams := make(map[string]*crypto.SealedBlob)
+	stagedAlertTicket := make(map[string]*crypto.SealedBlob)
 	var stagedSSOEntra *crypto.SealedBlob
 
 	// 3. Rewrap all secrets into staging maps without mutating live state yet
@@ -181,6 +189,9 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 			)
 			if u.TenantID == "" {
 				b, err = r.vault.RewrapTenantSecret("global-users", oldGlobalDEK, newGlobalDEK, "user_totp", u.ID, u.TOTPSecretSealed)
+				if err != nil {
+					b, err = r.vault.RewrapTenantSecret("global-users", oldLegacyGlobalDEK, newGlobalDEK, "user_totp", u.ID, u.TOTPSecretSealed)
+				}
 			} else {
 				b, err = r.vault.RewrapTenantSecret(u.TenantID, oldDEKs[u.TenantID], newDEKs[u.TenantID], "user_totp", u.ID, u.TOTPSecretSealed)
 			}
@@ -204,6 +215,24 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		}
 	}
 	for tid, cfg := range r.state.AlertConfigs {
+		if cfg.TeamsWebhookSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(tid, oldDEKs[tid], newDEKs[tid], "alert_teams_url", tid, cfg.TeamsWebhookSealed)
+			if err != nil {
+				rollbackVault()
+				return 0, err
+			}
+			stagedAlertTeams[tid] = b
+			migrated++
+		}
+		if cfg.TicketHookSealed != nil {
+			b, err := r.vault.RewrapTenantSecret(tid, oldDEKs[tid], newDEKs[tid], "alert_ticket_url", tid, cfg.TicketHookSealed)
+			if err != nil {
+				rollbackVault()
+				return 0, err
+			}
+			stagedAlertTicket[tid] = b
+			migrated++
+		}
 		if cfg.TicketHMACKeySealed != nil {
 			b, err := r.vault.RewrapTenantSecret(tid, oldDEKs[tid], newDEKs[tid], "alert_hmac", tid, cfg.TicketHMACKeySealed)
 			if err != nil {
@@ -226,6 +255,9 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 	if r.state.SSOConfig != nil && r.state.SSOConfig.EntraClientSecretSealed != nil {
 		b, err := r.vault.RewrapTenantSecret("global-users", oldGlobalDEK, newGlobalDEK, "sso_entra_secret", "global", r.state.SSOConfig.EntraClientSecretSealed)
 		if err != nil {
+			b, err = r.vault.RewrapTenantSecret("global-users", oldLegacyGlobalDEK, newGlobalDEK, "sso_entra_secret", "global", r.state.SSOConfig.EntraClientSecretSealed)
+		}
+		if err != nil {
 			rollbackVault()
 			return 0, err
 		}
@@ -246,6 +278,8 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 	prevAgentJob := make(map[string]*crypto.SealedBlob, len(stagedAgentJob))
 	prevAlertHMAC := make(map[string]*crypto.SealedBlob, len(stagedAlertHMAC))
 	prevAlertM365 := make(map[string]*crypto.SealedBlob, len(stagedAlertM365))
+	prevAlertTeams := make(map[string]*crypto.SealedBlob, len(stagedAlertTeams))
+	prevAlertTicket := make(map[string]*crypto.SealedBlob, len(stagedAlertTicket))
 	var prevSSOEntra *crypto.SealedBlob
 
 	for id, b := range newDEKs {
@@ -299,6 +333,14 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		prevAlertM365[tid] = r.state.AlertConfigs[tid].M365ClientSecretSealed
 		r.state.AlertConfigs[tid].M365ClientSecretSealed = b
 	}
+	for tid, b := range stagedAlertTeams {
+		prevAlertTeams[tid] = r.state.AlertConfigs[tid].TeamsWebhookSealed
+		r.state.AlertConfigs[tid].TeamsWebhookSealed = b
+	}
+	for tid, b := range stagedAlertTicket {
+		prevAlertTicket[tid] = r.state.AlertConfigs[tid].TicketHookSealed
+		r.state.AlertConfigs[tid].TicketHookSealed = b
+	}
 	if stagedSSOEntra != nil {
 		prevSSOEntra = r.state.SSOConfig.EntraClientSecretSealed
 		r.state.SSOConfig.EntraClientSecretSealed = stagedSSOEntra
@@ -344,6 +386,12 @@ func (r *Repository) SetDatabaseEncryptionMode(scope AccessScope, enableEncrypti
 		}
 		for tid, b := range prevAlertM365 {
 			r.state.AlertConfigs[tid].M365ClientSecretSealed = b
+		}
+		for tid, b := range prevAlertTeams {
+			r.state.AlertConfigs[tid].TeamsWebhookSealed = b
+		}
+		for tid, b := range prevAlertTicket {
+			r.state.AlertConfigs[tid].TicketHookSealed = b
 		}
 		if stagedSSOEntra != nil {
 			r.state.SSOConfig.EntraClientSecretSealed = prevSSOEntra

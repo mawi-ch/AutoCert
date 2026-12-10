@@ -11,8 +11,8 @@ import (
 // via AUTOCERT_AGENT_ALLOWED_RELOAD (separated by ';') – the server alone can no longer slip arbitrary
 // commands (which run as a privileged user) to the agent.
 var reloadAllowed = []*regexp.Regexp{
-	regexp.MustCompile(`^systemctl (reload|restart|reload-or-restart) [A-Za-z0-9@._-]+(\.service)?$`),
-	regexp.MustCompile(`^service [A-Za-z0-9@._-]+ (reload|restart)$`),
+	regexp.MustCompile(`^systemctl (reload|restart|reload-or-restart) [A-Za-z0-9][A-Za-z0-9@._-]*(\.service)?$`),
+	regexp.MustCompile(`^service [A-Za-z0-9][A-Za-z0-9@._-]* (reload|restart)$`),
 	regexp.MustCompile(`^nginx -s reload$`),
 	regexp.MustCompile(`^apachectl graceful$`),
 }

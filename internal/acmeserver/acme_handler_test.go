@@ -460,4 +460,11 @@ func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
 	if nLen > maxACMENonces {
 		t.Fatalf("nonce map exceeded cap %d: got %d", maxACMENonces, nLen)
 	}
+
+	// SSRF / malformed DNS identifiers must be rejected with 400
+	for _, badIdent := range []string{"169.254.169.254/latest/meta-data", "http://127.0.0.1:8080", "bad host.alpha.intern"} {
+		if code, body := c.order(badIdent); code != http.StatusBadRequest {
+			t.Fatalf("expected 400 rejectedIdentifier for %q, got %d (%v)", badIdent, code, body)
+		}
+	}
 }

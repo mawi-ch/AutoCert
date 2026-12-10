@@ -1,11 +1,13 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -43,7 +45,19 @@ func (p *Platform) handleInspectCertificate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if r.URL.Query().Get("online") == "1" && claims.HasPermission(scope.TenantID, auth.PermProbe) {
-		res.Checks = append(res.Checks, checkCRLOnline(r.Context(), &http.Client{Timeout: 6 * time.Second}, res))
+		crlClient := &http.Client{
+			Timeout: 6 * time.Second,
+			Transport: &http.Transport{
+				DialContext: netguard.Dialer(5*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			},
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 3 || (req.URL.Scheme != "http" && req.URL.Scheme != "https") {
+					return errors.New("CRL redirect blocked")
+				}
+				return nil
+			},
+		}
+		res.Checks = append(res.Checks, checkCRLOnline(r.Context(), crlClient, res))
 	}
 	writeJSON(w, http.StatusOK, res)
 }

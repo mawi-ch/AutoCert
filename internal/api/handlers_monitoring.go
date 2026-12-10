@@ -54,12 +54,25 @@ func (p *Platform) handleListAudit(w http.ResponseWriter, _ *http.Request, _ *au
 	writeJSON(w, http.StatusOK, p.Audit.List(scope.TenantID, scope.IsSuperAdmin, 200))
 }
 
-func (p *Platform) handleVerifyAudit(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, _ store.AccessScope) {
+func (p *Platform) handleVerifyAudit(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	all := p.Audit.All()
 	ok, count, err := audit.VerifyChainKeyed(all, p.Audit.MACKey())
 	errMsg := ""
 	if err != nil {
 		errMsg = err.Error()
+	}
+	if corruptErr := p.Repo.AuditIntegrityError(); corruptErr != "" {
+		ok = false
+		errMsg = corruptErr
+	}
+	if !scope.IsSuperAdmin {
+		tenantCount := int64(0)
+		for _, e := range all {
+			if e.TenantID == scope.TenantID {
+				tenantCount++
+			}
+		}
+		count = tenantCount
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"valid":            ok,

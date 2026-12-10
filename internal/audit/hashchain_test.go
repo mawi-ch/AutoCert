@@ -44,4 +44,26 @@ func TestKeyedChainDetectsRecomputedChain(t *testing.T) {
 	if ok, _, _ := VerifyChainKeyed(forged, key); ok {
 		t.Fatal("neu berechnete Kette ohne Schlüssel nicht erkannt")
 	}
+	// Stripping all MACs from every entry must also be rejected when a key is supplied.
+	stripped := append([]Entry(nil), forged...)
+	for i := range stripped {
+		stripped[i].MAC = ""
+	}
+	if ok, _, _ := VerifyChainKeyed(stripped, key); ok {
+		t.Fatal("Strippen aller MACs mit neu berechneter Kette nicht erkannt")
+	}
+	// FormatCEF must neutralize CR/LF and backslash to prevent log injection.
+	cef := FormatCEF(Entry{Action: "login", ResourceType: "user", Actor: "alice\r\nevil\\user|bad=1"})
+	if cef == "" || containsControlOrUnescaped(cef) {
+		t.Fatalf("unsafe CEF output: %q", cef)
+	}
+}
+
+func containsControlOrUnescaped(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\r' || s[i] == '\n' {
+			return true
+		}
+	}
+	return false
 }

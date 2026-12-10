@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
@@ -26,6 +27,11 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.Bruteforce.IsBlocked(ip, req.Username) {
 		p.Audit.Record("", req.Username, ip, "auth.blocked_bruteforce", "user", req.Username, nil)
+		secs := p.Bruteforce.RetryAfter(ip, req.Username)
+		if secs <= 0 {
+			secs = 60
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
 		p.fail(w, r, http.StatusTooManyRequests, "msg.api.login_locked")
 		return
 	}
@@ -51,6 +57,11 @@ func (p *Platform) verifyCurrentPassword(w http.ResponseWriter, r *http.Request,
 	keys := auth.PasswordConfirmKeys(ip, u.ID)
 	if p.Bruteforce.IsBlockedKeys(keys...) {
 		p.Audit.Record(u.TenantID, claims.Username, ip, "auth.blocked_bruteforce", "user", u.ID, map[string]string{"scope": "password_confirm"})
+		secs := p.Bruteforce.RetryAfterKeys(keys...)
+		if secs <= 0 {
+			secs = 60
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
 		p.fail(w, r, http.StatusTooManyRequests, "msg.api.action_locked")
 		return false
 	}

@@ -24,6 +24,7 @@ func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := audit.NewLogger("", "cef")
+	src.SetMACKey(audit.DeriveAuditMACKey(kek))
 	src.Record("", "admin", "127.0.0.1", "test.event", "test", "x", nil)
 	state, _ := repo.ExportSnapshot()
 	auditJSON, _ := json.Marshal(src.All())

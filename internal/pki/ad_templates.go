@@ -86,6 +86,17 @@ func (e *Engine) SignADTemplateCSR(
 	issuingCAID, templateName, csrDEROrPEM, objectSID, upn string,
 	validityDays int,
 ) (*store.Certificate, []byte, error) {
+	return e.SignADTemplateCSRStrict(scope, issuingCAID, templateName, csrDEROrPEM, objectSID, upn, "", validityDays, false)
+}
+
+// SignADTemplateCSRStrict signs an incoming PKCS#10 CSR; when strictIdentity is true,
+// all subject/SAN fields from the CSR are ignored and replaced strictly with the authenticated AD identity.
+func (e *Engine) SignADTemplateCSRStrict(
+	scope store.AccessScope,
+	issuingCAID, templateName, csrDEROrPEM, objectSID, upn, mail string,
+	validityDays int,
+	strictIdentity bool,
+) (*store.Certificate, []byte, error) {
 	ca, err := e.repo.GetCA(scope, issuingCAID)
 	if err != nil {
 		return nil, nil, err
@@ -175,9 +186,27 @@ func (e *Engine) SignADTemplateCSR(
 	}
 
 	upnTrimmed := strings.TrimSpace(upn)
-	cn := csr.Subject.CommonName
-	if cn == "" && len(csr.DNSNames) > 0 {
-		cn = csr.DNSNames[0]
+	mailTrimmed := strings.TrimSpace(mail)
+	subject := csr.Subject
+	dnsNames := csr.DNSNames
+	emailAddrs := csr.EmailAddresses
+	ipAddrs := csr.IPAddresses
+	if strictIdentity {
+		// Prevent ESC1 impersonation: discard CSR-supplied Subject and SANs for non-provisioner AD users.
+		subject = pkix.Name{CommonName: upnTrimmed}
+		dnsNames = nil
+		ipAddrs = nil
+		emailAddrs = nil
+		if mailTrimmed != "" {
+			emailAddrs = []string{mailTrimmed}
+		} else if strings.Contains(upnTrimmed, "@") {
+			emailAddrs = []string{upnTrimmed}
+		}
+	}
+
+	cn := subject.CommonName
+	if cn == "" && len(dnsNames) > 0 {
+		cn = dnsNames[0]
 	}
 	if cn == "" && upnTrimmed != "" {
 		cn = upnTrimmed
@@ -187,7 +216,7 @@ func (e *Engine) SignADTemplateCSR(
 
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               csr.Subject,
+		Subject:               subject,
 		NotBefore:             now.Add(-2 * time.Minute),
 		NotAfter:              notAfter,
 		BasicConstraintsValid: true,
@@ -203,15 +232,15 @@ func (e *Engine) SignADTemplateCSR(
 		IssuingCertificateURL: aiaURLs,
 	}
 	if upnTrimmed != "" {
-		sanExt, sErr := buildADSANExtension(upnTrimmed, csr.DNSNames, csr.EmailAddresses, csr.IPAddresses)
+		sanExt, sErr := buildADSANExtension(upnTrimmed, dnsNames, emailAddrs, ipAddrs)
 		if sErr != nil {
 			return nil, nil, sErr
 		}
 		tmpl.ExtraExtensions = append(tmpl.ExtraExtensions, sanExt)
 	} else {
-		tmpl.DNSNames = csr.DNSNames
-		tmpl.EmailAddresses = csr.EmailAddresses
-		tmpl.IPAddresses = csr.IPAddresses
+		tmpl.DNSNames = dnsNames
+		tmpl.EmailAddresses = emailAddrs
+		tmpl.IPAddresses = ipAddrs
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, csr.PublicKey, caSigner)
@@ -230,7 +259,7 @@ func (e *Engine) SignADTemplateCSR(
 		SourceType:       "ad_autoenroll",
 		Profile:          templateName,
 		CommonName:       cn,
-		SANDNS:           csr.DNSNames,
+		SANDNS:           nonNilStrings(dnsNames),
 		SANIPs:           []string{},
 		KeyAlgorithm:     "CSR",
 		RenewBeforeDays:  30,

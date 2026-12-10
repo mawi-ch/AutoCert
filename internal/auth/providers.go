@@ -17,6 +17,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/i18n"
 
 	"github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
@@ -279,13 +280,27 @@ func (m *Manager) restrictionFor(u *store.User) string {
 	return ""
 }
 
+// ADIdentity carries the authenticated Active Directory account attributes retrieved over LDAPS.
+type ADIdentity struct {
+	UPN       string
+	Mail      string
+	ObjectSID string
+}
+
 // AuthenticateADLDAPS performs a direct TLS 1.2/1.3 protected LDAP simple bind against a
 // Windows Active Directory domain controller (port 636).
 func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUPN, password string, tlsCfg *tls.Config) error {
+	_, err := m.AuthenticateADLDAPSWithIdentity(ctx, ldapsHostPort, userUPN, password, tlsCfg)
+	return err
+}
+
+// AuthenticateADLDAPSWithIdentity performs LDAPS simple bind and queries the authenticated user's
+// directory identity (UPN, mail, objectSid) for strict certificate binding.
+func (m *Manager) AuthenticateADLDAPSWithIdentity(ctx context.Context, ldapsHostPort, userUPN, password string, tlsCfg *tls.Config) (*ADIdentity, error) {
 	if userUPN == "" || password == "" {
-		return i18n.New("msg.auth.ad_empty_credentials")
+		return nil, i18n.New("msg.auth.ad_empty_credentials")
 	}
-	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	dialer := netguard.Dialer(5*time.Second, netguard.Options{BlockLoopback: true})
 	if d, ok := ctx.Deadline(); ok {
 		dialer.Deadline = d
 	}
@@ -295,24 +310,68 @@ func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUP
 	}
 	conn, err := tls.DialWithDialer(dialer, "tcp", ldapsHostPort, tlsCfg)
 	if err != nil {
-		return fmt.Errorf("LDAPS connection to %s failed: %w", ldapsHostPort, err)
+		return nil, fmt.Errorf("LDAPS connection to %s failed: %w", ldapsHostPort, err)
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 
 	bindReq := buildLDAPSimpleBindPacket(1, userUPN, password)
 	if _, err := conn.Write(bindReq); err != nil {
-		return err
+		return nil, err
 	}
+	resp, err := readLDAPMessage(conn)
+	if err != nil {
+		return nil, err
+	}
+	if !isLDAPBindSuccess(resp, 1) {
+		return nil, i18n.New("msg.auth.ad_rejected")
+	}
+
+	id := &ADIdentity{UPN: userUPN}
+	// Best-effort lookup of defaultNamingContext and user attributes (fall back cleanly to authenticated UPN).
+	rootPkt := buildLDAPSearchPacket(2, "", 0, ldapFilterPresent("objectClass"), []string{"defaultNamingContext"})
+	if _, wErr := conn.Write(rootPkt); wErr == nil {
+		if rootAttrs, rErr := readLDAPSearchResponse(conn, 2); rErr == nil {
+			if dncs := rootAttrs["defaultnamingcontext"]; len(dncs) > 0 {
+				baseDN := string(dncs[0])
+				sam := userUPN
+				if idx := strings.Index(sam, `\`); idx >= 0 {
+					sam = sam[idx+1:]
+				} else if at := strings.Index(sam, "@"); at >= 0 {
+					sam = sam[:at]
+				}
+				userFilter := ldapFilterOR(ldapFilterEquality("userPrincipalName", userUPN), ldapFilterEquality("sAMAccountName", sam))
+				userPkt := buildLDAPSearchPacket(3, baseDN, 2, userFilter, []string{"userPrincipalName", "mail", "objectSid"})
+				if _, wErr := conn.Write(userPkt); wErr == nil {
+					if uAttrs, uErr := readLDAPSearchResponse(conn, 3); uErr == nil {
+						if v := uAttrs["userprincipalname"]; len(v) > 0 && string(v[0]) != "" {
+							id.UPN = string(v[0])
+						}
+						if v := uAttrs["mail"]; len(v) > 0 && string(v[0]) != "" {
+							id.Mail = string(v[0])
+						}
+						if v := uAttrs["objectsid"]; len(v) > 0 {
+							if sid := formatWindowsSID(v[0]); sid != "" {
+								id.ObjectSID = sid
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return id, nil
+}
+
+func readLDAPMessage(conn net.Conn) ([]byte, error) {
 	var resp []byte
 	buf := make([]byte, 1024)
 	for {
 		if n, ok := ldapMessageLen(resp); ok {
-			resp = resp[:n]
-			break
+			return resp[:n], nil
 		}
 		if len(resp) > 64*1024 {
-			return i18n.New("msg.auth.ad_rejected")
+			return nil, i18n.New("msg.auth.ad_rejected")
 		}
 		n, err := conn.Read(buf)
 		if n > 0 {
@@ -322,13 +381,27 @@ func (m *Manager) AuthenticateADLDAPS(ctx context.Context, ldapsHostPort, userUP
 			if _, ok := ldapMessageLen(resp); ok {
 				continue
 			}
-			return err
+			return nil, err
 		}
 	}
-	if !isLDAPBindSuccess(resp, 1) {
-		return i18n.New("msg.auth.ad_rejected")
+}
+
+func readLDAPSearchResponse(conn net.Conn, msgID int) (map[string][][]byte, error) {
+	attrs := map[string][][]byte{}
+	for i := 0; i < 8; i++ {
+		pkt, err := readLDAPMessage(conn)
+		if err != nil {
+			return nil, err
+		}
+		done, ok := parseLDAPSearchMessage(pkt, msgID, attrs)
+		if done {
+			if !ok {
+				return nil, i18n.New("msg.auth.ad_rejected")
+			}
+			return attrs, nil
+		}
 	}
-	return nil
+	return attrs, nil
 }
 
 // SignToken signs SessionClaims as a compact HMAC-SHA256 token.
@@ -415,10 +488,21 @@ func (m *Manager) issueSessionUntil(u *store.User, sessionExp int64) (*SessionCl
 	return claims, tok, err
 }
 
+func (m *Manager) globalTOTPKey() []byte {
+	if m.vault != nil {
+		return m.vault.DeriveSubkey("autocert-global-secrets-dek-v1")
+	}
+	return m.signingSecret
+}
+
 // SealUserTOTPSecret stores the TOTP secret of a user (global or tenant-bound) in the vault.
 func (m *Manager) SealUserTOTPSecret(u *store.User, rawSecret string) (*crypto.SealedBlob, error) {
 	if u.TenantID == "" {
-		gDEK, err := m.vault.WrapTenantDEK("global-users", m.signingSecret)
+		gKey := m.globalTOTPKey()
+		if m.vault != nil {
+			defer crypto.ZeroBytes(gKey)
+		}
+		gDEK, err := m.vault.WrapTenantDEK("global-users", gKey)
 		if err != nil {
 			return nil, err
 		}
@@ -433,11 +517,23 @@ func (m *Manager) SealUserTOTPSecret(u *store.User, rawSecret string) (*crypto.S
 
 func (m *Manager) openUserTOTPSecret(u *store.User) (string, error) {
 	if u.TenantID == "" {
-		gDEK, err := m.vault.WrapTenantDEK("global-users", m.signingSecret)
+		gKey := m.globalTOTPKey()
+		if m.vault != nil {
+			defer crypto.ZeroBytes(gKey)
+		}
+		gDEK, err := m.vault.WrapTenantDEK("global-users", gKey)
 		if err != nil {
 			return "", err
 		}
 		plain, err := m.vault.OpenTenantSecret("global-users", gDEK, "user_totp", u.ID, u.TOTPSecretSealed)
+		if err != nil {
+			// Legacy fallback: TOTP secrets sealed before domain separation used the session signing key.
+			if lDEK, lErr := m.vault.WrapTenantDEK("global-users", m.signingSecret); lErr == nil {
+				if legacyPlain, loErr := m.vault.OpenTenantSecret("global-users", lDEK, "user_totp", u.ID, u.TOTPSecretSealed); loErr == nil {
+					plain, err = legacyPlain, nil
+				}
+			}
+		}
 		if err != nil {
 			return "", err
 		}

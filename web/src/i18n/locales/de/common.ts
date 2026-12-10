@@ -66,4 +66,7 @@ export default {
   stUnknown: "Unbekannt",
   copied: "Kopiert",
   loading: "Wird geladen …",
+  unexpectedErrorTitle: "Unerwarteter Fehler in der Oberfläche",
+  unexpectedErrorHint: "Ein Anzeigefehler ist aufgetreten. Die Seite kann sicher neu geladen werden.",
+  reloadPage: "Seite neu laden",
 } as const;

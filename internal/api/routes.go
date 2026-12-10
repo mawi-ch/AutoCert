@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"sync"
 
@@ -43,9 +44,15 @@ type Platform struct {
 	Alerts     *monitor.AlertDispatcher
 	Scheduler  *scheduler.Service
 
+	cfgMu       sync.RWMutex
 	jobs        acmeJobs // public ACME orders and DNS-01 tests in the background
 	limiterOnce sync.Once
 	limiter     *auth.RateLimiter
+}
+
+// SetBaseContext sets the parent context for background ACME jobs so server shutdown cancels in-flight work.
+func (p *Platform) SetBaseContext(ctx context.Context) {
+	p.jobs.setBaseContext(ctx)
 }
 
 // rateLimiter returns the limiter shared by all listeners (rate from the system setting, changeable at runtime).

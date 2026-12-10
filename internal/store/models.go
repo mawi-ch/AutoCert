@@ -65,7 +65,7 @@ type CertificateAuthority struct {
 	CustomOCSPURLs     []string           `json:"custom_ocsp_urls,omitempty"`
 	CustomAIAURLs      []string           `json:"custom_aia_urls,omitempty"`
 	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
-	RootCRLDER         []byte             `json:"root_crl_der,omitempty"` // cached DER CRL signed by the root CA when unlocked
+	RootCRLDER         []byte             `json:"root_crl_der,omitempty"`     // cached DER CRL signed by the root CA when unlocked
 	ACMEOpenAccess     *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME only with EAB
 	NotBefore          time.Time          `json:"not_before"`
 	NotAfter           time.Time          `json:"not_after"`
@@ -277,8 +277,10 @@ type Incident struct {
 
 type AlertChannelConfig struct {
 	TenantID               string             `json:"tenant_id"`
-	TeamsWebhookURL        string             `json:"teams_webhook_url"`
-	TicketHookURL          string             `json:"ticket_hook_url"`
+	TeamsWebhookURL        string             `json:"teams_webhook_url,omitempty"`
+	TeamsWebhookSealed     *crypto.SealedBlob `json:"teams_webhook_sealed,omitempty"`
+	TicketHookURL          string             `json:"ticket_hook_url,omitempty"`
+	TicketHookSealed       *crypto.SealedBlob `json:"ticket_hook_sealed,omitempty"`
 	TicketHMACKey          string             `json:"ticket_hmac_key,omitempty"`
 	TicketHMACKeySealed    *crypto.SealedBlob `json:"ticket_hmac_key_sealed,omitempty"`
 	SMTPHostPort           string             `json:"smtp_host_port"`
