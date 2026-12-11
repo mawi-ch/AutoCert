@@ -1,4 +1,4 @@
-# AutoCert (`v0.9.9-alpha`)
+# AutoCert (`v0.9.10-alpha`)
 
 [Deutsch](./README.de.md) · [English](./README.md)
 

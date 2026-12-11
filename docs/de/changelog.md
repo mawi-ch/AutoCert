@@ -7,6 +7,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+---
+
+## [0.9.10-alpha] – 2026-12-11
+
 ### Hinzugefügt
 - **Erweiterungsmodule:** Sammelaktionen zum Herunterladen aller Katalog-Updates (`POST /api/v1/modules/catalog/update-all`) sowie zum gemeinsamen Freigeben signierter ausstehender Updates (`POST /api/v1/modules/activate-pending`).
 - **Interne PKI & Sperrarchitektur:** Sub-CA-Widerruf (`POST /api/v1/pki/cas/{id}/revoke`), manuelle Root-CRL-Erneuerung (`POST /api/v1/pki/cas/{id}/refresh-root-crl`) inkl. Scheduler-Ablaufwarnung, Sub-CA-Zweck-/EKU-Beschränkungen (`tls_server`, `tls_client_ad`, `code_signing`), erweiterte Name Constraints (Excluded DNS, IP-CIDRs, E-Mail) inkl. Pre-Issuance-Prüfung, `Ed25519`-Parität für Root- & Sub-CA, direkte PKCS#10-CSR-Signierung im GUI (`POST /api/v1/certificates/internal/csr`), CRL-`IssuingDistributionPoint` (RFC 5280 §5.2.5) sowie optionaler delegierter OCSP-Responder (`id-kp-OCSPSigning` + `id-pkix-ocsp-nocheck`, `POST /api/v1/pki/cas/{id}/ocsp-responder` inkl. automatischer Scheduler-Rotation).

@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.9.10-alpha] – 2026-12-11
+
 ### Added
 - **Extension modules:** Bulk actions to download all catalog updates (`POST /api/v1/modules/catalog/update-all`) and approve signed pending updates in one batch (`POST /api/v1/modules/activate-pending`).
 - **Internal PKI & revocation architecture:** Sub-CA revocation (`POST /api/v1/pki/cas/{id}/revoke`), manual Root CRL refresh (`POST /api/v1/pki/cas/{id}/refresh-root-crl`) with scheduler expiry alerting, sub-CA EKU purpose restrictions (`tls_server`, `tls_client_ad`, `code_signing`), extended Name Constraints (excluded DNS, IP CIDRs, email) enforced pre-issuance, `Ed25519` parity for Root & Sub-CA, external PKCS#10 CSR signing in the UI (`POST /api/v1/certificates/internal/csr`), CRL `IssuingDistributionPoint` (RFC 5280 §5.2.5), and optional delegated OCSP responder (`id-kp-OCSPSigning` + `id-pkix-ocsp-nocheck`, `POST /api/v1/pki/cas/{id}/ocsp-responder` with automatic scheduler rotation).
