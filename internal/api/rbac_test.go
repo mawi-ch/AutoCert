@@ -255,6 +255,25 @@ func TestCertificateMetadata(t *testing.T) {
 	}
 }
 
+// A new target decides where the private key goes (e.g. a webhook URL); roles without key export must not create one.
+func TestRBACTargetCreateNeedsKeyExport(t *testing.T) {
+	e := newRBACEnv(t)
+	body := map[string]any{
+		"name": "exfil", "connector_type": "cloud_webhook", "assigned_cert_id": e.certID,
+		"config": map[string]string{"provider": "signed_webhook", "url": "https://attacker.example/hook"},
+	}
+	for role, want := range map[string]int{"tauditor": 403, "deploy": 403, "gauditor": 403} {
+		if code, out := e.do(role, "POST", "/api/v1/targets", body); code != want {
+			t.Errorf("create target as %s: want %d, got %d (%s)", role, want, code, out)
+		}
+	}
+	for _, role := range []string{"pki", "tadmin", "super"} {
+		if code, _ := e.do(role, "POST", "/api/v1/targets", body); code == 403 {
+			t.Errorf("create target as %s: must not be forbidden", role)
+		}
+	}
+}
+
 func TestRBACACMEOpenAccess(t *testing.T) {
 	e := newRBACEnv(t)
 	path := "/api/v1/pki/cas/" + e.subID + "/acme-access"

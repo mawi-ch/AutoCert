@@ -194,7 +194,8 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/targets/templates", p.withSession(p.handleListTargetTemplates))
 	mux.HandleFunc("GET /api/v1/targets", p.withAuth(auth.PermReadTenant, p.handleListTargets))
-	mux.HandleFunc("POST /api/v1/targets", p.withAuth(auth.PermDeployTarget, p.handleCreateTarget))
+	// Creating a target decides where private keys are sent: requires the key export permission.
+	mux.HandleFunc("POST /api/v1/targets", p.withAuth(auth.PermExportKey, p.handleCreateTarget))
 	mux.HandleFunc("PUT /api/v1/targets/{id}/assign", p.withAuth(auth.PermDeployTarget, p.handleAssignTargetCert))
 	mux.HandleFunc("POST /api/v1/targets/{id}/deploy", p.withAuth(auth.PermDeployTarget, p.handleDeployTarget))
 	mux.HandleFunc("DELETE /api/v1/targets/{id}", p.withAuth(auth.PermDeployTarget, p.handleDeleteTarget))

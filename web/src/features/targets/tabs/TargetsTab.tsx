@@ -90,7 +90,7 @@ export function TargetsTab() {
           currentTpl?.type === "agent_linux" ? "linux" : "windows",
         ),
   );
-  const formOpen = showForm || targets.length === 0;
+  const formOpen = can("export_key") && (showForm || targets.length === 0);
   async function handleCreateTarget(e: React.FormEvent) {
     e.preventDefault();
     if (!currentTpl) return;
@@ -492,7 +492,7 @@ export function TargetsTab() {
             <h3 className="text-base font-bold">
               {t("targets.configuredTargetSystems")} ({targets.length})
             </h3>
-            {targets.length > 0 && can("deploy_target") && (
+            {targets.length > 0 && can("export_key") && (
               <button
                 type="button"
                 onClick={() => setShowForm(!showForm)}
