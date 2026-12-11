@@ -28,7 +28,9 @@ func (p *Platform) withAgentMTLS(next http.HandlerFunc) http.HandlerFunc {
 		ip := auth.ExtractRemoteIP(r).String()
 		tenantForAudit := ""
 		deny := func(reason string) {
-			p.Audit.Record(tenantForAudit, "agent:"+agentID, ip, "agent.auth_failed", "agent", agentID, map[string]string{"reason": reason})
+			if p.auditUnauthAllowed("agent", ip) {
+				p.Audit.Record(tenantForAudit, "agent:"+agentID, ip, "agent.auth_failed", "agent", agentID, map[string]string{"reason": reason})
+			}
 			// Deliberately generic response: no oracle about whether an agent ID exists.
 			p.fail(w, r, http.StatusForbidden, "msg.api.agent_auth_failed")
 		}

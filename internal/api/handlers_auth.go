@@ -26,7 +26,7 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p.Bruteforce.IsBlocked(ip, req.Username) {
-		p.Audit.Record("", req.Username, ip, "auth.blocked_bruteforce", "user", req.Username, nil)
+		// Not audited per request: unauthenticated clients could otherwise grow the audit log without limit.
 		secs := p.Bruteforce.RetryAfter(ip, req.Username)
 		if secs <= 0 {
 			secs = 60
@@ -38,8 +38,11 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	claims, token, err := p.Auth.AuthenticatePassword(r.Context(), req.Username, req.Password, req.TOTPCode)
 	if err != nil {
-		p.Bruteforce.RecordFailure(ip, req.Username)
+		locked := p.Bruteforce.RecordFailure(ip, req.Username)
 		p.Audit.Record("", req.Username, ip, "auth.login_failed", "user", req.Username, map[string]string{"reason": err.Error()})
+		if locked {
+			p.Audit.Record("", req.Username, ip, "auth.blocked_bruteforce", "user", req.Username, nil)
+		}
 		p.failErr(w, r, http.StatusUnauthorized, err)
 		return
 	}
@@ -49,6 +52,18 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "claims": claims})
 }
 
+// auditUnauthAllowed limits audit entries for failures that unauthenticated clients can trigger at will:
+// per source address and kind only the first few per lockout window are recorded, so the audit log
+// (kept in memory and rewritten on every save) cannot be grown without limit.
+func (p *Platform) auditUnauthAllowed(kind, ip string) bool {
+	key := "audit-" + kind + ":" + ip
+	if p.Bruteforce.IsBlockedKeys(key) {
+		return false
+	}
+	p.Bruteforce.RecordFailureKeys(key)
+	return true
+}
+
 // verifyCurrentPassword checks the password for sensitive actions in an existing session and protects them against
 // guessing (e.g. with a stolen token): after too many failed attempts the action is blocked
 // (HTTP 429) without blocking the account's normal login. On false the function has already responded.
@@ -56,7 +71,7 @@ func (p *Platform) verifyCurrentPassword(w http.ResponseWriter, r *http.Request,
 	ip := auth.ExtractRemoteIP(r).String()
 	keys := auth.PasswordConfirmKeys(ip, u.ID)
 	if p.Bruteforce.IsBlockedKeys(keys...) {
-		p.Audit.Record(u.TenantID, claims.Username, ip, "auth.blocked_bruteforce", "user", u.ID, map[string]string{"scope": "password_confirm"})
+		// Not audited per request; the failure that starts the lock is audited below with locked=true.
 		secs := p.Bruteforce.RetryAfterKeys(keys...)
 		if secs <= 0 {
 			secs = 60

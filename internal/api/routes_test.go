@@ -125,3 +125,31 @@ func TestFirewallRuleGeneration(t *testing.T) {
 		t.Fatal("Port 9444 fehlt in der Matrix")
 	}
 }
+
+// Unauthenticated clients must not be able to grow the audit log without limit.
+func TestUnauthenticatedFailuresDoNotFloodAudit(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	auditLog := audit.NewLogger("", "cef")
+	plat := &Platform{Cfg: &config.ServerConfig{}, Vault: vault, Repo: repo, Audit: auditLog,
+		Auth: auth.NewManager(kek, repo, vault), Bruteforce: auth.NewBruteforceGuard(5, 15)}
+
+	agentAuth := plat.withAgentMTLS(func(http.ResponseWriter, *http.Request) { t.Fatal("must not pass") })
+	for range 50 {
+		req := httptest.NewRequest(http.MethodGet, "/agent/v1/x/ping", nil)
+		req.RemoteAddr = "203.0.113.9:1"
+		req.SetPathValue("agentID", "x")
+		agentAuth(httptest.NewRecorder(), req)
+	}
+	for range 50 {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"username":"nobody","password":"wrong-password"}`))
+		req.RemoteAddr = "203.0.113.9:1"
+		plat.handleLogin(httptest.NewRecorder(), req)
+	}
+	// 5 agent failures + 5 failed logins + 1 lock event.
+	if n := len(auditLog.All()); n > 11 {
+		t.Fatalf("audit log grew to %d entries from unauthenticated requests", n)
+	}
+}
