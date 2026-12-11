@@ -131,5 +131,21 @@
   "• Firewalls, Proxmox, vCenter, NGINX",
   "• FortiGate / Sophos / NetScaler",
   "• NTAuthCertificates + Root CA",
-  "• Synology / Proxmox / ESXi / SSH"
+  "• Synology / Proxmox / ESXi / SSH",
+  "*.firma.ch, example.org",
+  "+ DNS:",
+  "- DNS:",
+  "+ IP:",
+  "- IP:",
+  "+ E-Mail:",
+  "- E-Mail:",
+  "AKI",
+  "Chain (.pem)",
+  "DANE TLSA (3 1 1)",
+  "DER (.cer)",
+  "PKCS#7 (.p7b)",
+  "SHA-1 Thumbprint",
+  "SKI",
+  "SPKI SHA-256 Pin",
+  "UPN / AD-SID"
 ]

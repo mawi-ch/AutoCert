@@ -370,4 +370,8 @@ var en = map[string]string{
 	"msg.pki.subca_name_constraint_denied":      "SAN %s violates the sub-CA name constraints",
 	"msg.alert.root_crl_expiring":               "Root CA CRL expiring soon: %s",
 	"msg.alert.root_crl_expiring_details":       "Root CRL expires on %s (%s days remaining) – please re-sign using the root passphrase",
+	"msg.api.eab_hmac_invalid":                  "EAB HMAC key must be valid Base64 or Base64url",
+	"msg.api.acme_profile_invalid":              "invalid ACME profile %q",
+	"msg.api.too_many_sans":                     "at most %d SANs allowed per certificate",
+	"msg.api.dns_provider_domain_forbidden":     "domain %q is not allowed for this DNS provider",
 }

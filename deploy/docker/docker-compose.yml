@@ -17,21 +17,29 @@ services:
       - autocert_master_key
     ports:
       # Strict separation of the 5 listener ports (NO port needs to be opened from the internet!)
-      - "8443:8443" # admin web UI & CLI API (HTTPS + IP allowlist + MFA)
-      - "8444:8444" # internal & public proxy ACME server (HTTPS)
-      - "8445:8445" # optional/modular: Windows CA / AD auto-enrollment (CEP/CES & GPO)
-      - "8446:8446" # AutoCert agent & site relay mTLS polling (HTTPS/mTLS)
-      - "8080:8080" # Read-Only RFC-5280 CRL & OCSP-Responder (Plain HTTP)
+      - "${AUTOCERT_BIND_IP:-0.0.0.0}:8443:8443" # admin web UI & CLI API (HTTPS + IP allowlist + MFA)
+      - "${AUTOCERT_BIND_IP:-0.0.0.0}:8444:8444" # internal & public proxy ACME server (HTTPS)
+      - "${AUTOCERT_BIND_IP:-0.0.0.0}:8445:8445" # optional/modular: Windows CA / AD auto-enrollment (CEP/CES & GPO)
+      - "${AUTOCERT_BIND_IP:-0.0.0.0}:8446:8446" # AutoCert agent & site relay mTLS polling (HTTPS/mTLS)
+      - "${AUTOCERT_BIND_IP:-0.0.0.0}:8080:8080" # Read-Only RFC-5280 CRL & OCSP-Responder (Plain HTTP)
     volumes:
       - autocert_data:/data
       - autocert_backups:/backups
     read_only: true
+    mem_limit: 512m
+    pids_limit: 256
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/autocert-server", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     networks:
       - egress_net
 

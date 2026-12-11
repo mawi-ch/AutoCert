@@ -270,6 +270,9 @@ const system: Messages["system"] = {
   crlChangeTitle: "The revocation list URL is changing",
   restartRequiredTitle: "Restart required",
   plaintextConfirmWord: "PLAINTEXT",
+  hstsIncludeSubdomains: "Enable HSTS for subdomains (includeSubDomains)",
+  hstsIncludeSubdomainsHelp:
+    "Disable if CRL/OCSP is served over plain HTTP on port 8080 under a subdomain of your base domain.",
 };
 
 export default system;

@@ -2,12 +2,16 @@ package scheduler
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -59,6 +63,43 @@ func renewThreshold(c *store.Certificate) time.Duration {
 	return th
 }
 
+func renewalBackoff(failCount int, err error) time.Duration {
+	var backoff time.Duration
+	switch {
+	case failCount <= 1:
+		backoff = 15 * time.Minute
+	case failCount == 2:
+		backoff = time.Hour
+	case failCount == 3:
+		backoff = 4 * time.Hour
+	default:
+		backoff = 12 * time.Hour
+	}
+	var rl *acmeclient.RateLimitError
+	if errors.As(err, &rl) && rl.RetryAfter > backoff {
+		backoff = min(rl.RetryAfter, 24*time.Hour)
+	}
+	return backoff
+}
+
+// ariShouldRenew evaluates an RFC 9773 suggested renewal window using deterministic per-certificate jitter.
+func ariShouldRenew(certID string, start, end, now time.Time) bool {
+	if !now.Before(end) {
+		return true
+	}
+	if now.Before(start) {
+		return false
+	}
+	span := end.Sub(start)
+	if span <= 0 {
+		return true
+	}
+	h := sha256.Sum256([]byte(certID))
+	frac := float64(binary.BigEndian.Uint64(h[:8])) / float64(^uint64(0))
+	jitter := time.Duration(float64(span) * frac)
+	return !now.Before(start.Add(jitter))
+}
+
 func (s *Service) tryLockRenew(certID string) bool {
 	s.renewMu.Lock()
 	defer s.renewMu.Unlock()
@@ -108,7 +149,14 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 		if dErr != nil {
 			return nil, dErr
 		}
-		next, err = s.acme.RequestOrRenewPublicCert(ctx, scope, old.TenantID, old.Name, old.CommonName, old.SANDNS, old.KeyAlgorithm, acc, dp)
+		var replacesCertID string
+		if leaf, pErr := pki.ParseCertPEM(old.CertPEM); pErr == nil {
+			replacesCertID, _ = acmeclient.ComputeARICertID(leaf)
+		}
+		next, err = s.acme.RequestOrRenewPublicCertWithOptions(ctx, scope, old.TenantID, old.Name, old.CommonName, old.SANDNS, old.KeyAlgorithm, acc, dp, acmeclient.OrderOptions{
+			Profile:        old.ACMEProfile,
+			ReplacesCertID: replacesCertID,
+		})
 	default:
 		if s.pki == nil || !s.repo.IsInternalPKIEnabled() {
 			return nil, i18n.New("msg.api.pki_module_disabled")
@@ -129,6 +177,8 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 	}
 	// Carry over metadata that the issuance does not know.
 	next.Owner, next.Notes = old.Owner, old.Notes
+	next.ReplacesCertID = old.ID
+	next.ACMEProfile = old.ACMEProfile
 	if old.RenewBeforeDays > 0 {
 		next.RenewBeforeDays = old.RenewBeforeDays
 	}
@@ -217,13 +267,41 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 			}
 			continue
 		}
+		if c.SourceType == "public_acme" && s.acme != nil && s.repo.IsPublicACMEEnabled() && (c.ARINextPollAt == nil || !now.Before(*c.ARINextPollAt)) {
+			if acc, aErr := s.repo.GetACMEAccount(super, c.ACMEAccountID); aErr == nil {
+				if leaf, pErr := pki.ParseCertPEM(c.CertPEM); pErr == nil {
+					if ari, ariErr := s.acme.FetchRenewalInfo(ctx, acc.DirectoryURL, leaf); ariErr == nil && ari != nil {
+						ws, we := ari.WindowStart, ari.WindowEnd
+						nextPoll := now.Add(ari.RetryAfter)
+						c.ARIWindowStart = &ws
+						c.ARIWindowEnd = &we
+						c.ARIExplanationURL = ari.ExplanationURL
+						c.ARINextPollAt = &nextPoll
+						_ = s.repo.SaveCertificate(super, c)
+					} else {
+						nextPoll := now.Add(6 * time.Hour)
+						c.ARINextPollAt = &nextPoll
+						_ = s.repo.SaveCertificate(super, c)
+					}
+				}
+			}
+		}
 		remaining := c.NotAfter.Sub(now)
-		if remaining > renewThreshold(c) {
+		ariDue := c.ARIWindowStart != nil && c.ARIWindowEnd != nil && ariShouldRenew(c.ID, *c.ARIWindowStart, *c.ARIWindowEnd, now)
+		if remaining > renewThreshold(c) && !ariDue {
 			s.resolve(ctx, super, c.TenantID, expiryKey, renewKey)
 			continue
 		}
 		if Renewable(c) && s.moduleEnabled(c) {
+			if c.NextRenewalAttemptAt != nil && now.Before(*c.NextRenewalAttemptAt) {
+				continue
+			}
 			if _, err := s.RenewCertificate(ctx, super, c.ID, revokeAfter); err != nil {
+				c.RenewalFailCount++
+				nextAttempt := now.Add(renewalBackoff(c.RenewalFailCount, err))
+				c.NextRenewalAttemptAt = &nextAttempt
+				c.LastError = err.Error()
+				_ = s.repo.SaveCertificate(super, c)
 				s.problem(ctx, super, c, renewKey, "critical", store.Text("msg.alert.renew_failed", c.CommonName),
 					store.Text("msg.alert.renew_failed_details", strconv.Itoa(int(remaining.Hours()/24)), err.Error()))
 				continue
@@ -235,7 +313,11 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 			continue // expired: an open alert remains, a new one is no longer created
 		}
 		severity := "warning"
-		if remaining <= 3*24*time.Hour {
+		_, critDur := monitor.ExpiryThresholds(c.NotBefore, c.NotAfter)
+		if critDur > 3*24*time.Hour {
+			critDur = 3 * 24 * time.Hour
+		}
+		if remaining <= critDur {
 			severity = "critical"
 		}
 		s.problem(ctx, super, c, expiryKey, severity, store.Text("msg.alert.cert_expiring", c.CommonName),

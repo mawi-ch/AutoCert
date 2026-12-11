@@ -187,4 +187,6 @@ export default {
   localityShort: "Ort (L)",
   caActionSubmit: "Mit Root-Passphrase ausführen",
   revokeReasonLabel: "Sperrgrund (RFC 5280)",
+  inspectCaButton: "Inspizieren",
+  caInspectClose: "CA-Inspektion schliessen",
 } as const;

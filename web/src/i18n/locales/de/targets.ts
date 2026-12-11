@@ -101,4 +101,9 @@ export default {
     "Für Site-Relay oder Dateiablage in eingebundene Ordner. Programmdatei und docker-compose.yml in einen Ordner legen und starten:",
   dockerLimits:
     "Im Container wirken Reload-Befehle nicht auf den Host, Windows-Rollen gehen nicht, und Updates erfolgen über eine neue Programmdatei. Details im Handbuch, Kapitel 5.",
+  probeChainOk: "Kette gültig",
+  probeChainFail: "Kette ungültig",
+  probeHostOk: "Hostname passt",
+  probeHostFail: "Hostname ungültig",
+  pqcKex: "PQC: {kex}",
 } as const;

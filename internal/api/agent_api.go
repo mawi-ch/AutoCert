@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -12,6 +13,13 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
+
+func (p *Platform) handleAgentPing(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{
+		"status":   "ok",
+		"agent_id": r.PathValue("agentID"),
+	})
+}
 
 func (p *Platform) handleAgentLeaseJobs(w http.ResponseWriter, r *http.Request) {
 	agentID := r.PathValue("agentID")
@@ -96,24 +104,43 @@ func (p *Platform) handleAgentRenewMTLS(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	cn := ag.Hostname
-	if cn == "" {
-		cn = store.NormalizeSlug(ag.Name) + ".agent.intern"
+	var csrReq struct {
+		CSRPEM string `json:"csr_pem"`
 	}
-	cert, err := p.PKI.IssueCertificate(super, ag.TenantID, ag.IssuingCAID, "Agent mTLS: "+ag.Name, "tls_client", cn, []string{cn}, nil, "ECDSA-P256", 365)
-	if err != nil {
-		p.fail(w, r, http.StatusBadRequest, "msg.api.agent_cert_failed", err)
+	if dErr := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&csrReq); dErr != nil && !errors.Is(dErr, io.EOF) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
 		return
 	}
-	cert.ManagedBy = "agent_mtls"
-	_ = p.Repo.SaveCertificate(super, cert)
 
+	var cert *store.Certificate
 	var keyPEM string
-	tenant, tErr := p.Repo.GetTenant(super, ag.TenantID)
-	if tErr == nil && cert.PrivateKeySealed != nil {
-		if rawKey, kErr := p.Vault.OpenTenantSecret(ag.TenantID, tenant.WrappedDEK, "cert_key", cert.ID, cert.PrivateKeySealed); kErr == nil {
-			keyPEM = string(rawKey)
-			acrypto.ZeroBytes(rawKey)
+	if strings.TrimSpace(csrReq.CSRPEM) != "" {
+		cert, err = p.PKI.SignExternalCSR(super, ag.TenantID, ag.IssuingCAID, "Agent mTLS: "+ag.Name, "tls_client", csrReq.CSRPEM, "", "", 365)
+		if err != nil {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.agent_cert_failed", err)
+			return
+		}
+		cert.ManagedBy = "agent_mtls"
+		_ = p.Repo.SaveCertificate(super, cert)
+	} else {
+		cn := ag.Hostname
+		if cn == "" {
+			cn = store.NormalizeSlug(ag.Name) + ".agent.intern"
+		}
+		cert, err = p.PKI.IssueCertificate(super, ag.TenantID, ag.IssuingCAID, "Agent mTLS: "+ag.Name, "tls_client", cn, []string{cn}, nil, "ECDSA-P256", 365)
+		if err != nil {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.agent_cert_failed", err)
+			return
+		}
+		cert.ManagedBy = "agent_mtls"
+		_ = p.Repo.SaveCertificate(super, cert)
+
+		tenant, tErr := p.Repo.GetTenant(super, ag.TenantID)
+		if tErr == nil && cert.PrivateKeySealed != nil {
+			if rawKey, kErr := p.Vault.OpenTenantSecret(ag.TenantID, tenant.WrappedDEK, "cert_key", cert.ID, cert.PrivateKeySealed); kErr == nil {
+				keyPEM = string(rawKey)
+				acrypto.ZeroBytes(rawKey)
+			}
 		}
 	}
 	caChainPEM := cert.ChainPEM

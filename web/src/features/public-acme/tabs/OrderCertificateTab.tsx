@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
@@ -19,8 +19,30 @@ export function OrderCertificateTab() {
   const [ordCN, setOrdCN] = useState("");
   const [ordSANs, setOrdSANs] = useState("");
   const [ordKeyAlg, setOrdKeyAlg] = useState("ECDSA-P256");
+  const [ordProfile, setOrdProfile] = useState("");
+  const [profilesMap, setProfilesMap] = useState<Record<string, string>>({});
   const [jobId, setJobId] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
+
+  useEffect(() => {
+    if (!ordAccId) {
+      setProfilesMap({});
+      setOrdProfile("");
+      return;
+    }
+    let live = true;
+    setOrdProfile("");
+    apiRequest<{ profiles: Record<string, string> }>(`/api/v1/acme/accounts/${ordAccId}/profiles`)
+      .then((res) => {
+        if (live) setProfilesMap(res.profiles ?? {});
+      })
+      .catch(() => {
+        if (live) setProfilesMap({});
+      });
+    return () => {
+      live = false;
+    };
+  }, [ordAccId]);
   // The order runs in the background; the history is shown live, and even a reload does not abort it.
   const job = useAcmeJob(jobId, (j: AcmeJob) => {
     setHistoryKey((k) => k + 1);
@@ -52,6 +74,7 @@ export function OrderCertificateTab() {
           common_name: ordCN,
           san_dns: sans,
           key_algorithm: ordKeyAlg,
+          acme_profile: ordProfile,
           acme_account_id: ordAccId,
           dns_provider_id: ordDnsId,
         },
@@ -175,6 +198,26 @@ export function OrderCertificateTab() {
                 <KeyAlgorithmHint alg={ordKeyAlg} />
               </div>
             </div>
+
+            {Object.keys(profilesMap).length > 0 && (
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {t("publicAcme.acmeProfileLabel")} <span className="text-slate-500">{t("publicAcme.optional")}</span>
+                </label>
+                <select
+                  value={ordProfile}
+                  onChange={(e) => setOrdProfile(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="">{t("publicAcme.acmeProfileDefault")}</option>
+                  {Object.entries(profilesMap).map(([k, desc]) => (
+                    <option key={k} value={k}>
+                      {k}{desc ? ` — ${desc}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium mb-1">

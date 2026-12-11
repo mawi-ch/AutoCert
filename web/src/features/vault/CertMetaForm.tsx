@@ -6,13 +6,14 @@ import { useCan } from "../../lib/permissions";
 
 const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs";
 
-/** Owner + note of a certificate; editable with issue_cert, otherwise display only. */
+/** Owner, notes and renew-before threshold of a certificate; editable with issue_cert, otherwise display only. */
 export function CertMetaForm({ cert, onSaved }: { cert: CertItem; onSaved: (c: CertItem) => void }) {
   const { t } = useI18n();
   const can = useCan();
   const { busy, setBusy, pushToast, loadTenantScopedData, selectedTenantId, token } = useApp();
   const [owner, setOwner] = useState(cert.owner ?? "");
   const [notes, setNotes] = useState(cert.notes ?? "");
+  const [renewBeforeDays, setRenewBeforeDays] = useState(String(cert.renew_before_days ?? 0));
 
   if (!can("issue_cert")) {
     if (!cert.owner && !cert.notes) return null;
@@ -28,8 +29,12 @@ export function CertMetaForm({ cert, onSaved }: { cert: CertItem; onSaved: (c: C
     e.preventDefault();
     setBusy(true);
     try {
-      const out = await apiRequest<CertItem>(`/api/v1/certificates/${cert.id}`, { method: "PATCH", body: { owner, notes } });
-      onSaved({ ...cert, owner: out.owner, notes: out.notes });
+      const rbd = Math.max(0, Math.min(90, Number(renewBeforeDays) || 0));
+      const out = await apiRequest<CertItem>(`/api/v1/certificates/${cert.id}`, {
+        method: "PATCH",
+        body: { owner, notes, renew_before_days: rbd },
+      });
+      onSaved({ ...cert, owner: out.owner, notes: out.notes, renew_before_days: out.renew_before_days ?? rbd });
       pushToast("ok", t("vault.metaSaved"));
       void loadTenantScopedData(selectedTenantId, token);
     } catch (err) {
@@ -41,10 +46,23 @@ export function CertMetaForm({ cert, onSaved }: { cert: CertItem; onSaved: (c: C
 
   return (
     <form onSubmit={save} className="space-y-2">
-      <label className="block text-xs">
-        <span className="text-slate-500">{t("vault.owner")}</span>
-        <input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={200} className={input} />
-      </label>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <label className="sm:col-span-2 block text-xs">
+          <span className="text-slate-500">{t("vault.owner")}</span>
+          <input value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={200} className={input} />
+        </label>
+        <label className="block text-xs">
+          <span className="text-slate-500">{t("vault.renewBeforeDaysLabel")}</span>
+          <input
+            type="number"
+            min={0}
+            max={90}
+            value={renewBeforeDays}
+            onChange={(e) => setRenewBeforeDays(e.target.value)}
+            className={input}
+          />
+        </label>
+      </div>
       <label className="block text-xs">
         <span className="text-slate-500">{t("vault.notes")}</span>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} className={input} />

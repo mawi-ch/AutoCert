@@ -74,12 +74,67 @@ export function ProbeTab() {
           </form>
         </div>
 
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <h3 className="text-lg font-bold mb-3">{t("targets.liveMeasurementResult")}</h3>
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+          <h3 className="text-lg font-bold">{t("targets.liveMeasurementResult")}</h3>
           {probeOut ? (
-            <pre className="p-4 rounded-xl bg-slate-950 text-xs text-emerald-300 overflow-x-auto">
-              {JSON.stringify(probeOut, null, 2)}
-            </pre>
+            <>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {typeof probeOut.health_state === "string" && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full font-semibold ${
+                      probeOut.health_state === "healthy"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : probeOut.health_state === "warning"
+                          ? "bg-amber-500/20 text-amber-800 dark:text-amber-200"
+                          : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                    }`}
+                  >
+                    {probeOut.health_state}
+                  </span>
+                )}
+                {typeof probeOut.chain_valid === "boolean" && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-semibold ${
+                      probeOut.chain_valid
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                    }`}
+                  >
+                    {probeOut.chain_valid ? t("targets.probeChainOk") : t("targets.probeChainFail")}
+                  </span>
+                )}
+                {typeof probeOut.hostname_valid === "boolean" && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-semibold ${
+                      probeOut.hostname_valid
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                    }`}
+                  >
+                    {probeOut.hostname_valid ? t("targets.probeHostOk") : t("targets.probeHostFail")}
+                  </span>
+                )}
+                {typeof probeOut.tls_version === "string" && (
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono">
+                    {probeOut.tls_version}
+                  </span>
+                )}
+                {typeof probeOut.key_exchange === "string" && probeOut.key_exchange && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-mono font-semibold ${
+                      probeOut.key_exchange.includes("MLKEM")
+                        ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
+                        : "bg-slate-100 dark:bg-slate-800"
+                    }`}
+                  >
+                    {probeOut.key_exchange.includes("MLKEM") ? t("targets.pqcKex", { kex: probeOut.key_exchange }) : probeOut.key_exchange}
+                  </span>
+                )}
+              </div>
+              <pre className="p-4 rounded-xl bg-slate-950 text-xs text-emerald-300 overflow-x-auto">
+                {JSON.stringify(probeOut, null, 2)}
+              </pre>
+            </>
           ) : (
             <p className="text-sm text-slate-500">
               {t("targets.clickCheckEndpointLive")} <code>github.com:443</code>).

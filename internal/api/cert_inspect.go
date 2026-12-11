@@ -1,13 +1,18 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
+	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/asn1"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
@@ -19,7 +24,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/pki"
+	"golang.org/x/crypto/ocsp"
 )
 
 // Result of a certificate check. The UI translates ID + status via vault.check_<id>_<status>.
@@ -30,30 +37,56 @@ type certCheck struct {
 }
 
 type certSummary struct {
-	Subject    string    `json:"subject"`
-	Issuer     string    `json:"issuer"`
-	NotBefore  time.Time `json:"not_before"`
-	NotAfter   time.Time `json:"not_after"`
-	Serial     string    `json:"serial"`
-	SHA256     string    `json:"sha256"`
-	Key        string    `json:"key"`
-	Signature  string    `json:"signature"`
-	IsCA       bool      `json:"is_ca"`
-	SelfSigned bool      `json:"self_signed"`
+	Subject        string    `json:"subject"`
+	Issuer         string    `json:"issuer"`
+	NotBefore      time.Time `json:"not_before"`
+	NotAfter       time.Time `json:"not_after"`
+	Serial         string    `json:"serial"`
+	SHA256         string    `json:"sha256"`
+	SHA1           string    `json:"sha1"`
+	SPKISHA256B64  string    `json:"spki_sha256_b64"`
+	SPKISHA256Hex  string    `json:"spki_sha256_hex"`
+	SKI            string    `json:"ski,omitempty"`
+	AKI            string    `json:"aki,omitempty"`
+	Key            string    `json:"key"`
+	Signature      string    `json:"signature"`
+	IsCA           bool      `json:"is_ca"`
+	MaxPathLen     int       `json:"max_path_len,omitempty"`
+	MaxPathLenZero bool      `json:"max_path_len_zero,omitempty"`
+	SelfSigned     bool      `json:"self_signed"`
+}
+
+type certNameConstraints struct {
+	PermittedDNS    []string `json:"permitted_dns,omitempty"`
+	ExcludedDNS     []string `json:"excluded_dns,omitempty"`
+	PermittedIPs    []string `json:"permitted_ips,omitempty"`
+	ExcludedIPs     []string `json:"excluded_ips,omitempty"`
+	PermittedEmails []string `json:"permitted_emails,omitempty"`
+	ExcludedEmails  []string `json:"excluded_emails,omitempty"`
 }
 
 type certInspection struct {
-	Leaf        certSummary   `json:"leaf"`
-	SANDNS      []string      `json:"san_dns,omitempty"`
-	SANIPs      []string      `json:"san_ips,omitempty"`
-	SANEmails   []string      `json:"san_emails,omitempty"`
-	KeyUsage    []string      `json:"key_usage,omitempty"`
-	ExtKeyUsage []string      `json:"ext_key_usage,omitempty"`
-	CRLURLs     []string      `json:"crl_urls,omitempty"`
-	OCSPURLs    []string      `json:"ocsp_urls,omitempty"`
-	AIAURLs     []string      `json:"aia_urls,omitempty"`
-	Chain       []certSummary `json:"chain"`
-	Checks      []certCheck   `json:"checks"`
+	Leaf               certSummary          `json:"leaf"`
+	SANDNS             []string             `json:"san_dns,omitempty"`
+	SANIPs             []string             `json:"san_ips,omitempty"`
+	SANEmails          []string             `json:"san_emails,omitempty"`
+	SANURIs            []string             `json:"san_uris,omitempty"`
+	SANOtherNames      []string             `json:"san_other_names,omitempty"`
+	KeyUsage           []string             `json:"key_usage,omitempty"`
+	ExtKeyUsage        []string             `json:"ext_key_usage,omitempty"`
+	UnknownExtKeyUsage []string             `json:"unknown_ext_key_usage,omitempty"`
+	BasicConstraints   string               `json:"basic_constraints"`
+	NameConstraints    *certNameConstraints `json:"name_constraints,omitempty"`
+	CriticalExtensions []string             `json:"critical_extensions,omitempty"`
+	CTSCTCount         int                  `json:"ct_sct_count,omitempty"`
+	PQCReadiness       string               `json:"pqc_readiness"`
+	CertPEM            string               `json:"cert_pem,omitempty"`
+	ChainPEM           string               `json:"chain_pem,omitempty"`
+	CRLURLs            []string             `json:"crl_urls,omitempty"`
+	OCSPURLs           []string             `json:"ocsp_urls,omitempty"`
+	AIAURLs            []string             `json:"aia_urls,omitempty"`
+	Chain              []certSummary        `json:"chain"`
+	Checks             []certCheck          `json:"checks"`
 
 	leaf   *x509.Certificate
 	issuer *x509.Certificate
@@ -100,14 +133,25 @@ func keyDescription(pub any) (string, int) {
 }
 
 func summarize(c *x509.Certificate) certSummary {
-	sum := sha256.Sum256(c.Raw)
+	sum256 := sha256.Sum256(c.Raw)
+	sum1 := sha1.Sum(c.Raw)
+	spkiSum := sha256.Sum256(c.RawSubjectPublicKeyInfo)
 	key, _ := keyDescription(c.PublicKey)
 	return certSummary{
 		Subject: c.Subject.String(), Issuer: c.Issuer.String(),
 		NotBefore: c.NotBefore, NotAfter: c.NotAfter,
-		Serial: strings.ToUpper(c.SerialNumber.Text(16)), SHA256: strings.ToUpper(hex.EncodeToString(sum[:])),
-		Key: key, Signature: c.SignatureAlgorithm.String(), IsCA: c.IsCA,
-		SelfSigned: c.CheckSignatureFrom(c) == nil && c.Subject.String() == c.Issuer.String(),
+		Serial: strings.ToUpper(c.SerialNumber.Text(16)), SHA256: strings.ToUpper(hex.EncodeToString(sum256[:])),
+		SHA1:           strings.ToUpper(hex.EncodeToString(sum1[:])),
+		SPKISHA256B64:  base64.StdEncoding.EncodeToString(spkiSum[:]),
+		SPKISHA256Hex:  strings.ToUpper(hex.EncodeToString(spkiSum[:])),
+		SKI:            strings.ToUpper(hex.EncodeToString(c.SubjectKeyId)),
+		AKI:            strings.ToUpper(hex.EncodeToString(c.AuthorityKeyId)),
+		Key:            key,
+		Signature:      c.SignatureAlgorithm.String(),
+		IsCA:           c.IsCA,
+		MaxPathLen:     c.MaxPathLen,
+		MaxPathLenZero: c.MaxPathLenZero,
+		SelfSigned:     c.CheckSignatureFrom(c) == nil && c.Subject.String() == c.Issuer.String(),
 	}
 }
 
@@ -124,6 +168,121 @@ var extKeyUsageNames = map[x509.ExtKeyUsage]string{
 	x509.ExtKeyUsageAny: "any", x509.ExtKeyUsageServerAuth: "serverAuth", x509.ExtKeyUsageClientAuth: "clientAuth",
 	x509.ExtKeyUsageCodeSigning: "codeSigning", x509.ExtKeyUsageEmailProtection: "emailProtection",
 	x509.ExtKeyUsageTimeStamping: "timeStamping", x509.ExtKeyUsageOCSPSigning: "OCSPSigning",
+}
+
+var unknownOIDLabels = map[string]string{
+	"1.3.6.1.5.2.3.5":        "PKINIT KDC (1.3.6.1.5.2.3.5)",
+	"1.3.6.1.4.1.311.20.2.2": "Smartcard Logon (1.3.6.1.4.1.311.20.2.2)",
+	"1.3.6.1.4.1.311.20.2.1": "Certificate Request Agent (1.3.6.1.4.1.311.20.2.1)",
+}
+
+var extensionOIDNames = map[string]string{
+	"2.5.29.15":               "Key Usage",
+	"2.5.29.17":               "Subject Alternative Name",
+	"2.5.29.19":               "Basic Constraints",
+	"2.5.29.30":               "Name Constraints",
+	"2.5.29.32":               "Certificate Policies",
+	"2.5.29.37":               "Extended Key Usage",
+	"1.3.6.1.5.5.7.1.1":       "Authority Information Access",
+	"1.3.6.1.4.1.11129.2.4.2": "Signed Certificate Timestamp List",
+}
+
+func formatBasicConstraints(c *x509.Certificate) string {
+	if !c.BasicConstraintsValid {
+		return "none"
+	}
+	if !c.IsCA {
+		return "CA:FALSE"
+	}
+	if c.MaxPathLen > 0 || c.MaxPathLenZero {
+		return fmt.Sprintf("CA:TRUE, pathlen:%d", c.MaxPathLen)
+	}
+	return "CA:TRUE"
+}
+
+func extractSANOtherNames(c *x509.Certificate) []string {
+	var out []string
+	for _, ext := range c.Extensions {
+		switch ext.Id.String() {
+		case "2.5.29.17": // SubjectAltName SEQUENCE of GeneralName
+			var seq asn1.RawValue
+			if _, err := asn1.Unmarshal(ext.Value, &seq); err != nil {
+				continue
+			}
+			rest := seq.Bytes
+			for len(rest) > 0 {
+				var gn asn1.RawValue
+				var err error
+				rest, err = asn1.Unmarshal(rest, &gn)
+				if err != nil {
+					break
+				}
+				if gn.Class == asn1.ClassContextSpecific && gn.Tag == 0 {
+					var oid asn1.ObjectIdentifier
+					valRest, oErr := asn1.Unmarshal(gn.Bytes, &oid)
+					if oErr == nil && oid.String() == "1.3.6.1.4.1.311.20.2.3" {
+						var wrap asn1.RawValue
+						if _, wErr := asn1.Unmarshal(valRest, &wrap); wErr == nil {
+							var upn string
+							if _, uErr := asn1.Unmarshal(wrap.Bytes, &upn); uErr == nil && strings.TrimSpace(upn) != "" {
+								out = append(out, "UPN: "+strings.TrimSpace(upn))
+							}
+						}
+					} else if oErr == nil {
+						out = append(out, "otherName: "+oid.String())
+					}
+				}
+			}
+		case "1.3.6.1.4.1.311.25.2": // Microsoft szOID_DS_CA_SECURITY_EXT
+			var seq asn1.RawValue
+			if _, err := asn1.Unmarshal(ext.Value, &seq); err == nil {
+				var on asn1.RawValue
+				if _, err := asn1.Unmarshal(seq.Bytes, &on); err == nil {
+					var oid asn1.ObjectIdentifier
+					valRest, oErr := asn1.Unmarshal(on.Bytes, &oid)
+					if oErr == nil && oid.String() == "1.3.6.1.4.1.311.25.2.1" {
+						var wrap asn1.RawValue
+						if _, wErr := asn1.Unmarshal(valRest, &wrap); wErr == nil {
+							var sidBytes []byte
+							if _, sErr := asn1.Unmarshal(wrap.Bytes, &sidBytes); sErr == nil && len(sidBytes) > 0 {
+								out = append(out, "AD-SID: "+string(sidBytes))
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+func extractCTSCTCount(c *x509.Certificate) int {
+	for _, ext := range c.Extensions {
+		if ext.Id.String() != "1.3.6.1.4.1.11129.2.4.2" {
+			continue
+		}
+		var listBytes []byte
+		if _, err := asn1.Unmarshal(ext.Value, &listBytes); err != nil || len(listBytes) < 4 {
+			continue
+		}
+		totalLen := int(binary.BigEndian.Uint16(listBytes[:2]))
+		if 2+totalLen > len(listBytes) {
+			totalLen = len(listBytes) - 2
+		}
+		off := 2
+		count := 0
+		for off+2 <= 2+totalLen {
+			sctLen := int(binary.BigEndian.Uint16(listBytes[off : off+2]))
+			off += 2
+			if sctLen <= 0 || off+sctLen > 2+totalLen {
+				break
+			}
+			count++
+			off += sctLen
+		}
+		return count
+	}
+	return 0
 }
 
 func isLoopbackURL(u string) bool {
@@ -147,9 +306,23 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 	}
 	leaf := certs[0]
 	res := &certInspection{
-		Leaf: summarize(leaf), SANDNS: leaf.DNSNames, SANEmails: leaf.EmailAddresses,
-		CRLURLs: leaf.CRLDistributionPoints, OCSPURLs: leaf.OCSPServer, AIAURLs: leaf.IssuingCertificateURL,
-		leaf: leaf,
+		Leaf:             summarize(leaf),
+		SANDNS:           leaf.DNSNames,
+		SANEmails:        leaf.EmailAddresses,
+		SANOtherNames:    extractSANOtherNames(leaf),
+		BasicConstraints: formatBasicConstraints(leaf),
+		CTSCTCount:       extractCTSCTCount(leaf),
+		CertPEM:          in.CertPEM,
+		ChainPEM:         in.ChainPEM,
+		CRLURLs:          leaf.CRLDistributionPoints,
+		OCSPURLs:         leaf.OCSPServer,
+		AIAURLs:          leaf.IssuingCertificateURL,
+		leaf:             leaf,
+	}
+	for _, u := range leaf.URIs {
+		if u != nil {
+			res.SANURIs = append(res.SANURIs, u.String())
+		}
 	}
 	for _, ip := range leaf.IPAddresses {
 		res.SANIPs = append(res.SANIPs, ip.String())
@@ -162,6 +335,46 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 	for _, eku := range leaf.ExtKeyUsage {
 		if n, ok := extKeyUsageNames[eku]; ok {
 			res.ExtKeyUsage = append(res.ExtKeyUsage, n)
+		}
+	}
+	for _, oid := range leaf.UnknownExtKeyUsage {
+		s := oid.String()
+		if label, ok := unknownOIDLabels[s]; ok {
+			s = label
+		}
+		res.UnknownExtKeyUsage = append(res.UnknownExtKeyUsage, s)
+		res.ExtKeyUsage = append(res.ExtKeyUsage, s)
+	}
+	if len(leaf.PermittedDNSDomains) > 0 || len(leaf.ExcludedDNSDomains) > 0 ||
+		len(leaf.PermittedIPRanges) > 0 || len(leaf.ExcludedIPRanges) > 0 ||
+		len(leaf.PermittedEmailAddresses) > 0 || len(leaf.ExcludedEmailAddresses) > 0 {
+		nc := &certNameConstraints{
+			PermittedDNS:    leaf.PermittedDNSDomains,
+			ExcludedDNS:     leaf.ExcludedDNSDomains,
+			PermittedEmails: leaf.PermittedEmailAddresses,
+			ExcludedEmails:  leaf.ExcludedEmailAddresses,
+		}
+		for _, ipn := range leaf.PermittedIPRanges {
+			if ipn != nil {
+				nc.PermittedIPs = append(nc.PermittedIPs, ipn.String())
+			}
+		}
+		for _, ipn := range leaf.ExcludedIPRanges {
+			if ipn != nil {
+				nc.ExcludedIPs = append(nc.ExcludedIPs, ipn.String())
+			}
+		}
+		res.NameConstraints = nc
+	}
+	for _, ext := range leaf.Extensions {
+		if !ext.Critical {
+			continue
+		}
+		oid := ext.Id.String()
+		if friendly, ok := extensionOIDNames[oid]; ok {
+			res.CriticalExtensions = append(res.CriticalExtensions, friendly+" ("+oid+")")
+		} else {
+			res.CriticalExtensions = append(res.CriticalExtensions, oid)
 		}
 	}
 	add := func(id, status string, args map[string]string) {
@@ -222,14 +435,16 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		add("chain", "fail", map[string]string{"error": msg})
 	}
 
-	// 2. Validity.
+	// 2. Validity (proportional thresholds so 47d/6d certs are evaluated accurately).
 	days := int(leaf.NotAfter.Sub(in.Now).Hours() / 24)
+	warnDur, _ := monitor.ExpiryThresholds(leaf.NotBefore, leaf.NotAfter)
+	warnDays := int(warnDur.Hours() / 24)
 	switch {
 	case in.Now.Before(leaf.NotBefore):
 		add("not_yet_valid", "fail", map[string]string{"date": leaf.NotBefore.Format("2006-01-02")})
 	case in.Now.After(leaf.NotAfter):
 		add("validity", "fail", map[string]string{"date": leaf.NotAfter.Format("2006-01-02")})
-	case days <= 21:
+	case days <= warnDays:
 		add("validity", "warn", map[string]string{"days": strconv.Itoa(days)})
 	default:
 		add("validity", "ok", map[string]string{"days": strconv.Itoa(days)})
@@ -251,10 +466,16 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 	switch {
 	case leaf.SignatureAlgorithm == x509.SHA1WithRSA || leaf.SignatureAlgorithm == x509.ECDSAWithSHA1 || leaf.SignatureAlgorithm == x509.MD5WithRSA:
 		add("strength", "fail", map[string]string{"key": key, "sig": leaf.SignatureAlgorithm.String()})
+		res.PQCReadiness = "weak"
 	case strings.HasPrefix(key, "RSA") && bits < 2048:
 		add("strength", "fail", map[string]string{"key": key, "sig": leaf.SignatureAlgorithm.String()})
+		res.PQCReadiness = "weak"
+	case strings.HasPrefix(key, "RSA") && bits < 3072:
+		add("strength", "ok", map[string]string{"key": key, "sig": leaf.SignatureAlgorithm.String()})
+		res.PQCReadiness = "classical_rsa2048"
 	default:
 		add("strength", "ok", map[string]string{"key": key, "sig": leaf.SignatureAlgorithm.String()})
+		res.PQCReadiness = "classical_strong"
 	}
 
 	// 5. Revocation URLs: localhost is unreachable for clients; internal certificates need a CDP.
@@ -329,4 +550,54 @@ func checkCRLOnline(ctx context.Context, client *http.Client, res *certInspectio
 		}
 	}
 	return certCheck{ID: "crl_online", Status: "ok", Args: map[string]string{"url": src, "next": crl.NextUpdate.Format("2006-01-02 15:04")}}
+}
+
+// checkOCSPOnline sends an RFC 6960 OCSP request to the first HTTP(S) AIA OCSP responder. Only with monitoring:probe.
+func checkOCSPOnline(ctx context.Context, client *http.Client, res *certInspection) certCheck {
+	var src string
+	for _, u := range res.leaf.OCSPServer {
+		if strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
+			src = u
+			break
+		}
+	}
+	if src == "" || res.issuer == nil {
+		return certCheck{ID: "ocsp_online", Status: "info"}
+	}
+	ocspReqBytes, err := ocsp.CreateRequest(res.leaf, res.issuer, nil)
+	if err != nil {
+		return certCheck{ID: "ocsp_online", Status: "warn", Args: map[string]string{"url": src, "error": err.Error()}}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, src, bytes.NewReader(ocspReqBytes))
+	if err != nil {
+		return certCheck{ID: "ocsp_online", Status: "warn", Args: map[string]string{"url": src, "error": err.Error()}}
+	}
+	req.Header.Set("Content-Type", "application/ocsp-request")
+	req.Header.Set("Accept", "application/ocsp-response")
+	resp, err := client.Do(req)
+	if err != nil {
+		return certCheck{ID: "ocsp_online", Status: "warn", Args: map[string]string{"url": src, "error": err.Error()}}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return certCheck{ID: "ocsp_online", Status: "warn", Args: map[string]string{"url": src, "error": resp.Status}}
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return certCheck{ID: "ocsp_online", Status: "warn", Args: map[string]string{"url": src, "error": err.Error()}}
+	}
+	parsed, err := ocsp.ParseResponseForCert(body, res.leaf, res.issuer)
+	if err != nil {
+		return certCheck{ID: "ocsp_online", Status: "warn", Args: map[string]string{"url": src, "error": err.Error()}}
+	}
+	switch parsed.Status {
+	case ocsp.Good:
+		return certCheck{ID: "ocsp_online", Status: "ok", Args: map[string]string{"url": src, "next": parsed.NextUpdate.Format("2006-01-02 15:04")}}
+	case ocsp.Revoked:
+		return certCheck{ID: "ocsp_online", Status: "fail", Args: map[string]string{"url": src}}
+	default:
+		return certCheck{ID: "ocsp_online", Status: "warn", Args: map[string]string{"url": src, "error": "unknown"}}
+	}
 }

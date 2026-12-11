@@ -171,6 +171,10 @@ func (p *Platform) applyEndpointProbeResult(ctx context.Context, scope store.Acc
 		ep.DaysRemaining = res.DaysRemaining
 		ep.ThumbprintMatches = res.ThumbprintMatches
 		ep.ChainValid = res.ChainValid && res.HostnameValid
+		ep.HostnameValid = res.HostnameValid
+		ep.TLSVersion = res.TLSVersion
+		ep.CipherSuite = res.CipherSuite
+		ep.KeyExchange = res.KeyExchange
 		ep.HealthState = res.HealthState
 		ep.LastError = res.VerifyError
 		if p.Alerts != nil {

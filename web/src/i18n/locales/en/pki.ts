@@ -188,6 +188,8 @@ const pki: Messages["pki"] = {
   localityShort: "Locality (L)",
   caActionSubmit: "Execute with root passphrase",
   revokeReasonLabel: "Revocation reason (RFC 5280)",
+  inspectCaButton: "Inspect",
+  caInspectClose: "Close CA inspection",
 };
 
 export default pki;

@@ -172,6 +172,15 @@ const publicAcme: Messages["publicAcme"] = {
     "Real, trusted certificates. Let's Encrypt limits e.g. to 50 certificates per domain and week – test with staging first.",
   helpEab:
     "This CA requires External Account Binding (EAB): key ID and HMAC key come from your account with the CA (ZeroSSL: Dashboard › Developer; Google: gcloud publicca external-account-keys create).",
+  dnsCaaAccountUri:
+    "CAA at {name} restricts issuance to another ACME account ({account}) – ordering with this account would fail.",
+  acmeProfileLabel: "ACME certificate profile (CA meta)",
+  acmeProfileDefault: "CA default profile",
+  allowedDomainsCol: "Allowed domains",
+  allDomainsAllowed: "All domains allowed",
+  allowedDomainsLabel: "Allowed domains for DNS-01 (comma-separated)",
+  allowedDomainsHint:
+    "Optional: restricts orders and proxy requests through this DNS provider to matching domains/wildcards.",
 };
 
 export default publicAcme;

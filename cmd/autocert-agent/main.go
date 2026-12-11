@@ -3,13 +3,17 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
@@ -173,7 +177,7 @@ func runSelfTest(certFile, keyFile string) error {
 }
 
 func checkServerConnectivity(ctx context.Context, client *http.Client, baseURL, agentID string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/healthz", baseURL), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/agent/v1/%s/ping", baseURL, url.PathEscape(agentID)), nil)
 	if err != nil {
 		return err
 	}
@@ -183,11 +187,8 @@ func checkServerConnectivity(ctx context.Context, client *http.Client, baseURL, 
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("healthz returned HTTP %s", resp.Status)
+		return fmt.Errorf("agent mTLS ping returned HTTP %s", resp.Status)
 	}
-	// Also test authenticated agent endpoint with empty job poll? Use HEAD/POST only if non-destructive?
-	// Checking TLS handshake + /healthz proves mTLS trust + route reachability without claiming jobs.
-	_ = agentID
 	return nil
 }
 
@@ -272,12 +273,36 @@ func renewMTLSClientCert(ctx context.Context, client *http.Client, cfg agentRunC
 	if cfg.mtls == nil || cfg.mtls.certFile == "" || cfg.mtls.keyFile == "" {
 		return errors.New("no writable cert/key path configured")
 	}
-	rCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(rCtx, http.MethodPost, fmt.Sprintf("%s/agent/v1/%s/renew", cfg.serverURL, cfg.agentID), nil)
+	host, _ := os.Hostname()
+	if strings.TrimSpace(host) == "" {
+		host = cfg.agentID
+	}
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return err
 	}
+	csrDER, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject:  pkix.Name{CommonName: host},
+		DNSNames: []string{host},
+	}, priv)
+	if err != nil {
+		return err
+	}
+	csrPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrDER})
+	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
+	if err != nil {
+		return err
+	}
+	localKeyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
+
+	reqBody, _ := json.Marshal(map[string]string{"csr_pem": string(csrPEM)})
+	rCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(rCtx, http.MethodPost, fmt.Sprintf("%s/agent/v1/%s/renew", cfg.serverURL, cfg.agentID), bytes.NewReader(reqBody))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -294,21 +319,27 @@ func renewMTLSClientCert(ctx context.Context, client *http.Client, cfg agentRunC
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1*1024*1024)).Decode(&out); err != nil {
 		return err
 	}
-	if strings.TrimSpace(out.CertPEM) == "" || strings.TrimSpace(out.KeyPEM) == "" {
+	keyPEMToUse := localKeyPEM
+	if strings.TrimSpace(out.KeyPEM) != "" {
+		keyPEMToUse = []byte(out.KeyPEM)
+	}
+	if strings.TrimSpace(out.CertPEM) == "" || len(keyPEMToUse) == 0 {
 		return errors.New("server response missing renewed certificate or key")
 	}
-	pair, err := tls.X509KeyPair([]byte(out.CertPEM), []byte(out.KeyPEM))
+	pair, err := tls.X509KeyPair([]byte(out.CertPEM), keyPEMToUse)
 	if err != nil {
 		return fmt.Errorf("renewed keypair invalid: %w", err)
 	}
 	if err := writeAtomicFile(cfg.mtls.certFile, []byte(out.CertPEM), 0o644); err != nil {
 		return err
 	}
-	if err := writeAtomicFile(cfg.mtls.keyFile, []byte(out.KeyPEM), 0o600); err != nil {
+	if err := writeAtomicFile(cfg.mtls.keyFile, keyPEMToUse, 0o600); err != nil {
 		return err
 	}
 	if cfg.caFile != "" && strings.TrimSpace(out.CAChainPEM) != "" {
-		_ = writeAtomicFile(cfg.caFile, []byte(out.CAChainPEM), 0o644)
+		if err := writeAtomicFile(cfg.caFile, []byte(out.CAChainPEM), 0o644); err == nil {
+			cfg.mtls.reloadCA([]byte(out.CAChainPEM))
+		}
 	}
 	cfg.mtls.swap(&pair)
 	return nil
@@ -746,11 +777,13 @@ func hasFlag(args []string, name string) bool {
 }
 
 type agentMTLSState struct {
-	mu       sync.RWMutex
-	cert     *tls.Certificate
-	expiry   time.Time
-	certFile string
-	keyFile  string
+	mu        sync.RWMutex
+	cert      *tls.Certificate
+	expiry    time.Time
+	rootCAs   *x509.CertPool
+	transport *http.Transport
+	certFile  string
+	keyFile   string
 }
 
 func (s *agentMTLSState) getClientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
@@ -772,7 +805,25 @@ func (s *agentMTLSState) swap(pair *tls.Certificate) {
 	s.mu.Lock()
 	s.cert = pair
 	s.expiry = exp
+	tr := s.transport
 	s.mu.Unlock()
+	if tr != nil {
+		tr.CloseIdleConnections()
+	}
+}
+
+func (s *agentMTLSState) reloadCA(pemBytes []byte) {
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pemBytes) {
+		return
+	}
+	s.mu.Lock()
+	s.rootCAs = pool
+	tr := s.transport
+	s.mu.Unlock()
+	if tr != nil {
+		tr.CloseIdleConnections()
+	}
 }
 
 func (s *agentMTLSState) notAfter() time.Time {
@@ -789,10 +840,6 @@ func (s *agentMTLSState) needsRenewal(threshold time.Duration) bool {
 
 func buildMTLSClient(certFile, keyFile, caFile string) (*agentMTLSState, *http.Client, error) {
 	state := &agentMTLSState{certFile: certFile, keyFile: keyFile}
-	tlsCfg := &tls.Config{
-		MinVersion:           tls.VersionTLS13,
-		GetClientCertificate: state.getClientCertificate,
-	}
 	if certFile != "" && keyFile != "" {
 		pair, err := tls.LoadX509KeyPair(certFile, keyFile)
 		if err != nil {
@@ -807,14 +854,31 @@ func buildMTLSClient(certFile, keyFile, caFile string) (*agentMTLSState, *http.C
 		}
 		pool := x509.NewCertPool()
 		pool.AppendCertsFromPEM(pemBytes)
-		tlsCfg.RootCAs = pool
+		state.rootCAs = pool
 	}
-	return state, &http.Client{
-		Timeout: 30 * time.Second,
-		Transport: &http.Transport{
-			Proxy:           http.ProxyFromEnvironment,
-			TLSClientConfig: tlsCfg,
+	netDialer := &net.Dialer{Timeout: 15 * time.Second}
+	tr := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialTLSContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			state.mu.RLock()
+			roots := state.rootCAs
+			state.mu.RUnlock()
+			host, _, _ := net.SplitHostPort(addr)
+			tlsCfg := &tls.Config{
+				MinVersion:           tls.VersionTLS13,
+				ServerName:           host,
+				RootCAs:              roots,
+				GetClientCertificate: state.getClientCertificate,
+			}
+			d := &tls.Dialer{NetDialer: netDialer, Config: tlsCfg}
+			return d.DialContext(ctx, network, addr)
 		},
+	}
+	state.transport = tr
+	return state, &http.Client{
+		Timeout:       30 * time.Second,
+		Transport:     tr,
+		CheckRedirect: netguard.NoRedirects,
 	}, nil
 }
 

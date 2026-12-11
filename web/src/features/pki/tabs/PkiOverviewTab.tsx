@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { X } from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { apiRequest, type CAItem } from "../../../api";
@@ -13,6 +14,14 @@ import { secretInputProps } from "../../../lib/noAutofill";
 import { pkiInput, countryPattern } from "./PkiRootTab";
 import { statusLabel } from "../../../lib/labels";
 import { triggerTextDownload } from "../../../lib/download";
+import {
+  CertChainSection,
+  CertChecksSection,
+  CertDetailsSection,
+  CertPemViewer,
+  PqcBadge,
+  type CertInspection,
+} from "../../vault/CertInspectPanel";
 
 function caStatusBadgeClass(status: string): string {
   switch (status) {
@@ -56,6 +65,20 @@ export function PkiOverviewTab() {
   const [caAction, setCaAction] = useState<{ kind: "revoke_sub" | "refresh_root_crl"; ca: CAItem } | null>(null);
   const [caRootPass, setCaRootPass] = useState("");
   const [caRevokeReason, setCaRevokeReason] = useState(1);
+  const [inspectCA, setInspectCA] = useState<CAItem | null>(null);
+  const [caInspection, setCaInspection] = useState<CertInspection | null>(null);
+
+  async function openCAInspect(ca: CAItem) {
+    setInspectCA(ca);
+    setCaInspection(null);
+    try {
+      const res = await apiRequest<CertInspection>(`/api/v1/pki/cas/${ca.id}/inspect`);
+      setCaInspection(res);
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+      setInspectCA(null);
+    }
+  }
 
   const selectedSub = subCAs.find((s) => s.id === certSubCA);
   const maxLeafDays = selectedSub?.max_leaf_validity_days && selectedSub.max_leaf_validity_days > 0 ? selectedSub.max_leaf_validity_days : 397;
@@ -232,13 +255,22 @@ export function PkiOverviewTab() {
                     <td className="py-3">
                       <div className="flex flex-wrap gap-1.5">
                         {ca.cert_pem && (
-                          <button
-                            type="button"
-                            onClick={() => downloadPEMFile(`${ca.slug}.crt`, ca.cert_pem || "")}
-                            className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
-                          >
-                            {t("pki.publicCrt")}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => downloadPEMFile(`${ca.slug}.crt`, ca.cert_pem || "")}
+                              className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              {t("pki.publicCrt")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void openCAInspect(ca)}
+                              className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
+                            >
+                              {t("pki.inspectCaButton")}
+                            </button>
+                          </>
                         )}
                         {ca.chain_pem && ca.ca_type !== "root" && (
                           <button
@@ -497,6 +529,73 @@ export function PkiOverviewTab() {
           {t("pki.openInInventory")}
         </button>
       </div>
+
+      {inspectCA && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-bold break-words">{inspectCA.common_name}</h3>
+                  {caInspection && <PqcBadge readiness={caInspection.pqc_readiness} />}
+                </div>
+                <p className="text-xs font-mono text-sky-600 dark:text-sky-400">{inspectCA.slug}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setInspectCA(null);
+                  setCaInspection(null);
+                }}
+                aria-label={t("pki.caInspectClose")}
+                className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {!caInspection ? (
+              <p className="text-xs text-slate-500">{t("vault.chkLoading")}</p>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <div>
+                    <span className="text-slate-500 block">{t("vault.serialNumber")}</span>
+                    <div className="flex items-center gap-1.5">
+                      <code className="break-all text-[11px]">{caInspection.leaf.serial}</code>
+                      <CopyButton text={caInspection.leaf.serial} />
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">SHA-256 Thumbprint</span>
+                    <div className="flex items-center gap-1.5">
+                      <code className="break-all text-[11px]">{caInspection.leaf.sha256}</code>
+                      <CopyButton text={caInspection.leaf.sha256} />
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">SHA-1 Thumbprint</span>
+                    <div className="flex items-center gap-1.5">
+                      <code className="break-all text-[11px]">{caInspection.leaf.sha1}</code>
+                      <CopyButton text={caInspection.leaf.sha1} />
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">SPKI SHA-256 Pin</span>
+                    <div className="flex items-center gap-1.5">
+                      <code className="break-all text-[11px]">{caInspection.leaf.spki_sha256_b64}</code>
+                      <CopyButton text={caInspection.leaf.spki_sha256_b64} />
+                    </div>
+                  </div>
+                </div>
+                <CertChecksSection checks={caInspection.checks} />
+                <CertDetailsSection data={caInspection} />
+                <CertChainSection data={caInspection} />
+                <CertPemViewer certPem={caInspection.cert_pem} chainPem={caInspection.chain_pem} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

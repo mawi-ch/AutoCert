@@ -60,6 +60,22 @@ func TenantRootPool(cas []*store.CertificateAuthority) *x509.CertPool {
 	return pool
 }
 
+// ExpiryThresholds returns proportional warning/critical remaining-lifetime durations:
+// warning <= min(21d, lifetime/3) and critical <= min(7d, lifetime/6), so 47-day and 6-day certs do not false-alert.
+func ExpiryThresholds(notBefore, notAfter time.Time) (warnDur, critDur time.Duration) {
+	warnDur = 21 * 24 * time.Hour
+	critDur = 7 * 24 * time.Hour
+	if life := notAfter.Sub(notBefore); life > 0 {
+		if third := life / 3; third < warnDur {
+			warnDur = third
+		}
+		if sixth := life / 6; sixth < critDur {
+			critDur = sixth
+		}
+	}
+	return warnDur, critDur
+}
+
 // ProbeEndpoint actively checks the X.509 certificate served live on HTTPS, LDAPS (636),
 // SMTPS (465), SMTP+STARTTLS (25/587), IMAPS (993), IMAP+STARTTLS (143) and RDP TLS (3389).
 func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, expectedThumbprintSHA256 string) (*ProbeResult, error) {
@@ -189,10 +205,12 @@ func ProbeEndpointWithRoots(ctx context.Context, host string, port int, protocol
 		matches = strings.EqualFold(observedThumb, strings.TrimSpace(expectedThumbprintSHA256))
 	}
 
+	warnDur, critDur := ExpiryThresholds(leaf.NotBefore, leaf.NotAfter)
+	rem := time.Until(leaf.NotAfter)
 	health := "healthy"
-	if !matches || daysLeft <= 7 || !hostnameValid {
+	if !matches || rem <= critDur || !hostnameValid {
 		health = "critical"
-	} else if !chainValid || daysLeft <= 21 {
+	} else if !chainValid || rem <= warnDur {
 		health = "warning"
 	}
 

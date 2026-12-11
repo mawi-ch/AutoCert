@@ -120,6 +120,11 @@ func CheckCAA(ctx context.Context, server, name, issuer string) Result {
 
 // CheckCAAMany evaluates whether any of the CA's CAA identities may issue for name.
 func CheckCAAMany(ctx context.Context, server, name string, issuers []string) Result {
+	return CheckCAAManyWithAccount(ctx, server, name, issuers, "")
+}
+
+// CheckCAAManyWithAccount evaluates CAA records including optional RFC 8657 accounturi restriction.
+func CheckCAAManyWithAccount(ctx context.Context, server, name string, issuers []string, accountURI string) Result {
 	wildcard := strings.HasPrefix(name, "*.")
 	host := strings.TrimPrefix(strings.ToLower(name), "*.")
 	recs, owner, err := relevantCAA(ctx, server, host)
@@ -162,6 +167,8 @@ func CheckCAAMany(ctx context.Context, server, name string, issuers []string) Re
 		return Result{Check: "caa", Status: Warn, Code: "caa_issuer_unknown", Args: map[string]string{"name": owner, "values": strings.Join(values, " | ")}}
 	}
 	methodMismatch := ""
+	accountMismatch := ""
+	cleanAccountURI := strings.TrimSpace(accountURI)
 	for _, v := range values {
 		dom, params := splitIssue(v)
 		if !slices.Contains(cleanIssuers, dom) {
@@ -180,7 +187,14 @@ func CheckCAAMany(ctx context.Context, server, name string, issuers []string) Re
 				continue
 			}
 		}
+		if acc, ok := params["accounturi"]; ok && cleanAccountURI != "" && !strings.EqualFold(acc, cleanAccountURI) {
+			accountMismatch = acc
+			continue
+		}
 		return Result{Check: "caa", Status: OK, Code: "caa_allowed", Args: map[string]string{"name": owner, "issuer": dom, "tag": tag}}
+	}
+	if accountMismatch != "" {
+		return Result{Check: "caa", Status: Fail, Code: "caa_accounturi", Args: map[string]string{"name": owner, "account": accountMismatch}}
 	}
 	if methodMismatch != "" {
 		return Result{Check: "caa", Status: Fail, Code: "caa_method", Args: map[string]string{"name": owner, "methods": methodMismatch}}
@@ -458,11 +472,20 @@ func Forbidden(ctx context.Context, server, issuer string, names []string) *Resu
 
 // ForbiddenAny returns the first CAA result that forbids all of the given CAA identities for any of the names.
 func ForbiddenAny(ctx context.Context, server string, issuers []string, names []string) *Result {
+	return ForbiddenAnyWithAccount(ctx, server, issuers, names, "")
+}
+
+// ForbiddenAnyWithAccount returns the first CAA result that forbids issuance for any name, enforcing RFC 8657 accounturi and treating DNSSEC SERVFAIL as blocking.
+func ForbiddenAnyWithAccount(ctx context.Context, server string, issuers []string, names []string, accountURI string) *Result {
 	if len(issuers) == 0 {
 		return nil
 	}
 	for _, n := range names {
-		if r := CheckCAAMany(ctx, server, n, issuers); r.Status == Fail && r.Code != "caa_lookup_failed" {
+		r := CheckCAAManyWithAccount(ctx, server, n, issuers, accountURI)
+		if r.Status == Fail && (r.Code != "caa_lookup_failed" || strings.Contains(r.Args["error"], "SERVFAIL")) {
+			if r.Args == nil {
+				r.Args = map[string]string{}
+			}
 			r.Args["checked"] = n
 			return &r
 		}

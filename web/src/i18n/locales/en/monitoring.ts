@@ -108,6 +108,7 @@ const monitoring: Messages["monitoring"] = {
   entraClientIdLabel: "Application (Client) ID",
   entraRedirectUrlLabel: "Redirect URL",
   adTestUserLabel: "Test user (UPN)",
+  epHostMismatch: "Hostname mismatch",
 };
 
 export default monitoring;

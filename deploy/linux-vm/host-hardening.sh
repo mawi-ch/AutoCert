@@ -7,6 +7,7 @@ set -euo pipefail
 
 ADMIN_MGMT_CIDR="${1:-10.0.0.0/8}"
 SERVER_LAN_CIDR="${2:-10.0.0.0/8}"
+CRL_CLIENT_CIDR="${3:-${SERVER_LAN_CIDR}}"
 
 echo "[1/4] Updating system packages & enabling unattended security upgrades..."
 apt-get update
@@ -28,11 +29,14 @@ ufw default allow outgoing
 ufw allow from "${ADMIN_MGMT_CIDR}" to any port 22 proto tcp comment 'SSH Admin Mgmt'
 ufw allow from "${ADMIN_MGMT_CIDR}" to any port 8443 proto tcp comment 'AutoCert Admin UI & CLI'
 
-# Internal ACME & agent/site relay port (8444) from the server/agent network
-ufw allow from "${SERVER_LAN_CIDR}" to any port 8444 proto tcp comment 'AutoCert Internal ACME & Agent mTLS'
+# Internal ACME & agent/site relay ports from the server/agent network
+ufw allow from "${SERVER_LAN_CIDR}" to any port 8444 proto tcp comment 'AutoCert Internal ACME'
+ufw allow from "${SERVER_LAN_CIDR}" to any port 8446 proto tcp comment 'AutoCert Agent mTLS'
+# Optional Windows CA / AD auto-enrollment (uncomment when WinCA module is enabled):
+# ufw allow from "${SERVER_LAN_CIDR}" to any port 8445 proto tcp comment 'AutoCert WinCA CEP/CES'
 
-# RFC 5280 CRL & OCSP (8080 HTTP read-only) for internal clients checking revocation
-ufw allow to any port 8080 proto tcp comment 'AutoCert Read-Only CRL & OCSP'
+# RFC 5280 CRL & OCSP (8080 HTTP read-only) restricted to internal client CIDR
+ufw allow from "${CRL_CLIENT_CIDR}" to any port 8080 proto tcp comment 'AutoCert Read-Only CRL & OCSP'
 
 ufw --force enable
 

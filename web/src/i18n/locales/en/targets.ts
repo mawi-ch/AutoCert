@@ -99,6 +99,11 @@ const targets: Messages["targets"] = {
     "For a site relay or a file drop into mounted folders. Put the program file and docker-compose.yml into one folder and start:",
   dockerLimits:
     "In a container, reload commands do not reach the host, Windows roles do not work, and updates come with a new program file. Details in manual chapter 5.",
+  probeChainOk: "Chain valid",
+  probeChainFail: "Chain invalid",
+  probeHostOk: "Hostname valid",
+  probeHostFail: "Hostname mismatch",
+  pqcKex: "PQC: {kex}",
 };
 
 export default targets;

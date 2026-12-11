@@ -15,10 +15,17 @@ RestartSec=5s
 
 # Hardening
 NoNewPrivileges=true
+UMask=0077
 PrivateTmp=true
+PrivateDevices=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/autocert/data /opt/autocert/backups /opt/autocert/secrets
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadOnlyPaths=/opt/autocert/secrets
+ReadWritePaths=/opt/autocert/data /opt/autocert/backups
 
 [Install]
 WantedBy=multi-user.target

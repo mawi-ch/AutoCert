@@ -172,4 +172,13 @@ export default {
     "Echte, vertrauenswürdige Zertifikate. Let's Encrypt begrenzt u. a. auf 50 Zertifikate pro Domain und Woche – zuerst mit Staging testen.",
   helpEab:
     "Diese CA verlangt External Account Binding (EAB): Key-ID und HMAC-Schlüssel stammen aus deinem Konto bei der CA (ZeroSSL: Dashboard › Developer; Google: gcloud publicca external-account-keys create).",
+  dnsCaaAccountUri:
+    "CAA bei {name} beschränkt auf ein anderes ACME-Konto ({account}) – Bestellung über dieses Konto würde fehlschlagen.",
+  acmeProfileLabel: "ACME-Zertifikatsprofil (CA Meta)",
+  acmeProfileDefault: "Standardprofil der CA",
+  allowedDomainsCol: "Erlaubte Domains",
+  allDomainsAllowed: "Alle Domains erlaubt",
+  allowedDomainsLabel: "Erlaubte Domains für DNS-01 (kommagetrennt)",
+  allowedDomainsHint:
+    "Optional: schränkt Bestellungen und Proxy-Requests über diesen DNS-Provider auf bestimmte Domains/Wildcards ein.",
 } as const;

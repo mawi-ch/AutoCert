@@ -92,6 +92,7 @@ export interface SystemSettingsItem {
   backup_schedule_hours: number;
   backup_retention_days: number;
   revoke_replaced_after_days?: number;
+  hsts_include_subdomains?: boolean;
   acme_dns_resolver?: string;
   dns_zone_servers?: { zone: string; server: string }[];
 }
@@ -128,8 +129,17 @@ export interface CertItem {
   id: string;
   name: string;
   source_type?: string;
+  issuing_ca_id?: string;
+  acme_account_id?: string;
+  dns_provider_id?: string;
+  acme_profile?: string;
   common_name: string;
   san_dns?: string[];
+  san_ips?: string[];
+  san_emails?: string[];
+  key_algorithm?: string;
+  renew_before_days?: number;
+  replaces_cert_id?: string;
   profile: string;
   serial_number: string;
   thumbprint_sha256: string;
@@ -137,6 +147,8 @@ export interface CertItem {
   status: string;
   not_before?: string;
   not_after: string;
+  revoked_at?: string;
+  revocation_reason?: number;
   cert_pem?: string;
   chain_pem?: string;
   has_private_key?: boolean;
@@ -145,6 +157,12 @@ export interface CertItem {
   renewable?: boolean;
   renewed_by_id?: string;
   revoke_at?: string;
+  ari_window_start?: string;
+  ari_window_end?: string;
+  ari_explanation_url?: string;
+  renewal_fail_count?: number;
+  next_renewal_attempt_at?: string;
+  last_error?: string;
 }
 
 export interface EABTokenItem {
@@ -229,6 +247,10 @@ export interface MonitoredEndpointItem {
   days_remaining: number;
   thumbprint_matches: boolean;
   chain_valid: boolean;
+  hostname_valid?: boolean;
+  tls_version?: string;
+  cipher_suite?: string;
+  key_exchange?: string;
   health_state: string;
   last_checked_at?: string;
   last_error?: string;
@@ -361,6 +383,7 @@ export interface DNSProviderItem {
   name: string;
   provider_code: string;
   challenge_alias_domain?: string;
+  allowed_domains?: string[];
   propagation_timeout_seconds: number;
   storage_mode: string;
   acme_account_id?: string;

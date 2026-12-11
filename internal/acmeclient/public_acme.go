@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -116,9 +117,39 @@ func BuildEABJWS(eabKID string, eabHMAC []byte, accountPub *ecdsa.PublicKey, new
 	}, nil
 }
 
+// RateLimitError is returned when the ACME CA responds with HTTP 429 or urn:ietf:params:acme:error:rateLimited.
+type RateLimitError struct {
+	StatusCode int
+	RetryAfter time.Duration
+	Body       string
+}
+
+func (e *RateLimitError) Error() string {
+	return fmt.Sprintf("ACME rate limited HTTP %d: %s", e.StatusCode, e.Body)
+}
+
+// OrderOptions carries optional RFC 8555 / draft-ietf-acme-profiles / RFC 9773 order parameters.
+type OrderOptions struct {
+	Profile        string
+	ReplacesCertID string
+}
+
+// ARIInfo holds an ACME Renewal Information (RFC 9773) suggested renewal window.
+type ARIInfo struct {
+	WindowStart    time.Time
+	WindowEnd      time.Time
+	ExplanationURL string
+	RetryAfter     time.Duration
+}
+
 // RequestOrRenewPublicCert runs the complete outbound ACME DNS-01 flow (including CNAME delegation).
 func (m *Manager) RequestOrRenewPublicCert(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider) (*store.Certificate, error) {
-	return m.order(ctx, scope, tenantID, name, commonName, sanDNS, keyAlg, acmeAcc, dnsProv, nil)
+	return m.order(ctx, scope, tenantID, name, commonName, sanDNS, keyAlg, acmeAcc, dnsProv, nil, OrderOptions{})
+}
+
+// RequestOrRenewPublicCertWithOptions runs outbound ACME DNS-01 with optional ACME profile and ARI replaces CertID.
+func (m *Manager) RequestOrRenewPublicCertWithOptions(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider, opts OrderOptions) (*store.Certificate, error) {
+	return m.order(ctx, scope, tenantID, name, commonName, sanDNS, keyAlg, acmeAcc, dnsProv, nil, opts)
 }
 
 // RequestPublicCertForCSR orders for a client's CSR (public ACME proxy): the key stays with the client,
@@ -128,10 +159,10 @@ func (m *Manager) RequestPublicCertForCSR(ctx context.Context, scope store.Acces
 	if cn == "" && len(csr.DNSNames) > 0 {
 		cn = csr.DNSNames[0]
 	}
-	return m.order(ctx, scope, tenantID, name, cn, csr.DNSNames, "", acmeAcc, dnsProv, csr)
+	return m.order(ctx, scope, tenantID, name, cn, csr.DNSNames, "", acmeAcc, dnsProv, csr, OrderOptions{})
 }
 
-func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider, clientCSR *x509.CertificateRequest) (*store.Certificate, error) {
+func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider, clientCSR *x509.CertificateRequest, opts OrderOptions) (*store.Certificate, error) {
 	tenant, err := m.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, err
@@ -175,20 +206,20 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, err
 	}
 
-	// Check CAA per SAN (respecting split-horizon DNS overrides) before spending rate limits at the CA.
+	// Check CAA per SAN (respecting split-horizon DNS overrides and RFC 8657 accounturi) before spending rate limits at the CA.
 	sysSettings := m.repo.GetSystemSettings(store.SystemRuntimeSettings{})
 	caaIssuers := dir.caaIssuers(acmeAcc.DirectoryURL)
 	if len(caaIssuers) > 0 {
 		for _, dom := range allDomains {
 			if srv, sErr := dnscheck.Server(sysSettings.DNSServerFor(dom)); sErr == nil {
-				if bad := dnscheck.ForbiddenAny(ctx, srv, caaIssuers, []string{dom}); bad != nil {
+				if bad := dnscheck.ForbiddenAnyWithAccount(ctx, srv, caaIssuers, []string{dom}, acmeAcc.AccountURL); bad != nil {
 					return nil, i18n.New("msg.dns.caa_forbidden", bad.Args["checked"], bad.Args["name"], strings.Join(caaIssuers, ", "))
 				}
 			}
 		}
 		step(ctx, subject, "caa_ok", map[string]string{"issuer": orDash(dir.caaIssuer(acmeAcc.DirectoryURL))})
 	}
-	if err := checkAlias(ctx, subject, allDomains, dnsProv.ChallengeAliasDomain); err != nil {
+	if err := checkAlias(ctx, sysSettings, subject, allDomains, dnsProv.ChallengeAliasDomain); err != nil {
 		return nil, err
 	}
 
@@ -219,6 +250,8 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		kidURL = loc
 		if kidURL != "" {
 			acmeAcc.AccountURL = kidURL
+			// EAB credentials are single-use for account registration; scrub the HMAC secret once registered.
+			acmeAcc.EABHMACSealed = nil
 			_ = m.repo.SaveACMEAccount(scope, acmeAcc)
 		}
 	}
@@ -229,9 +262,16 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	for _, d := range allDomains {
 		identifiers = append(identifiers, map[string]string{"type": "dns", "value": d})
 	}
-	orderBody, orderURL, nextNonce, err := m.signedPost(ctx, dir.NewOrder, nonce, accPriv, kidURL, map[string]any{
+	orderPayload := map[string]any{
 		"identifiers": identifiers,
-	})
+	}
+	if strings.TrimSpace(opts.Profile) != "" {
+		orderPayload["profile"] = strings.TrimSpace(opts.Profile)
+	}
+	if strings.TrimSpace(opts.ReplacesCertID) != "" {
+		orderPayload["replaces"] = strings.TrimSpace(opts.ReplacesCertID)
+	}
+	orderBody, orderURL, nextNonce, err := m.signedPost(ctx, dir.NewOrder, nonce, accPriv, kidURL, orderPayload)
 	if err != nil {
 		return nil, err
 	}
@@ -466,6 +506,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		SourceType:       "public_acme",
 		ACMEAccountID:    acmeAcc.ID,
 		DNSProviderID:    dnsProv.ID,
+		ACMEProfile:      strings.TrimSpace(opts.Profile),
 		Profile:          "tls_server",
 		CommonName:       commonName,
 		SANDNS:           allDomains,
@@ -517,14 +558,17 @@ func orDash(s string) string {
 	return s
 }
 
-// checkAlias checks, when a challenge zone is set, whether _acme-challenge.<name> points there via CNAME – otherwise
-// the CA does not find the TXT although AutoCert set it successfully.
-func checkAlias(ctx context.Context, subject string, names []string, alias string) error {
+// checkAlias checks, when a challenge zone is set, whether _acme-challenge.<name> points there via CNAME using configured split-horizon DNS servers.
+func checkAlias(ctx context.Context, sys store.SystemRuntimeSettings, subject string, names []string, alias string) error {
 	if alias == "" {
 		return nil
 	}
 	for _, d := range names {
-		if diag := CheckCNAMEDelegation(ctx, d, alias, i18n.Default); !diag.DelegationReady {
+		srv := ""
+		if resolved, err := dnscheck.Server(sys.DNSServerFor(d)); err == nil {
+			srv = resolved
+		}
+		if diag := CheckCNAMEDelegationVia(ctx, srv, d, alias, i18n.Default); !diag.DelegationReady {
 			return i18n.New("msg.dns.alias_cname_missing", diag.AcmeRecordFQDN, diag.ExpectedTargetFQDN)
 		}
 	}
@@ -602,7 +646,8 @@ func (m *Manager) TestDNS01(ctx context.Context, scope store.AccessScope, tenant
 	if err != nil {
 		return err
 	}
-	if err := checkAlias(ctx, domain, []string{domain}, dnsProv.ChallengeAliasDomain); err != nil {
+	sysSettings := m.repo.GetSystemSettings(store.SystemRuntimeSettings{})
+	if err := checkAlias(ctx, sysSettings, domain, []string{domain}, dnsProv.ChallengeAliasDomain); err != nil {
 		return err
 	}
 	raw := make([]byte, 24)
@@ -624,13 +669,110 @@ func (m *Manager) TestDNS01(ctx context.Context, scope store.AccessScope, tenant
 }
 
 type acmeDirectory struct {
-	NewNonce   string `json:"newNonce"`
-	NewAccount string `json:"newAccount"`
-	NewOrder   string `json:"newOrder"`
-	RevokeCert string `json:"revokeCert"`
-	Meta       struct {
-		CAAIdentities []string `json:"caaIdentities"`
+	NewNonce    string `json:"newNonce"`
+	NewAccount  string `json:"newAccount"`
+	NewOrder    string `json:"newOrder"`
+	RevokeCert  string `json:"revokeCert"`
+	RenewalInfo string `json:"renewalInfo"`
+	Meta        struct {
+		CAAIdentities []string          `json:"caaIdentities"`
+		Profiles      map[string]string `json:"profiles"`
 	} `json:"meta"`
+}
+
+// ComputeARICertID computes the RFC 9773 §4.1 ACME Renewal Information certificate identifier:
+// base64url(AKI) + "." + base64url(DER Integer value bytes of SerialNumber).
+func ComputeARICertID(cert *x509.Certificate) (string, error) {
+	if cert == nil || len(cert.AuthorityKeyId) == 0 || cert.SerialNumber == nil {
+		return "", errors.New("certificate missing AuthorityKeyId or SerialNumber for ARI")
+	}
+	derSerial, err := asn1.Marshal(cert.SerialNumber)
+	if err != nil || len(derSerial) < 3 || derSerial[0] != 0x02 {
+		return "", errors.New("failed to ASN.1 encode certificate serial number")
+	}
+	off := 2
+	if derSerial[1]&0x80 != 0 {
+		nb := int(derSerial[1] & 0x7f)
+		if nb == 0 || 2+nb >= len(derSerial) {
+			return "", errors.New("malformed DER serial length")
+		}
+		off += nb
+	}
+	serialVal := derSerial[off:]
+	return base64.RawURLEncoding.EncodeToString(cert.AuthorityKeyId) + "." + base64.RawURLEncoding.EncodeToString(serialVal), nil
+}
+
+// FetchRenewalInfo queries the CA's RFC 9773 renewalInfo endpoint for the suggested replacement window.
+// Returns nil, nil when the ACME directory does not advertise a renewalInfo endpoint.
+func (m *Manager) FetchRenewalInfo(ctx context.Context, dirURL string, cert *x509.Certificate) (*ARIInfo, error) {
+	dir, err := m.fetchDirectory(ctx, dirURL)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(dir.RenewalInfo) == "" {
+		return nil, nil
+	}
+	certID, err := ComputeARICertID(cert)
+	if err != nil {
+		return nil, err
+	}
+	ariURL := strings.TrimRight(strings.TrimSpace(dir.RenewalInfo), "/") + "/" + certID
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ariURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", acmeUserAgent())
+	resp, err := m.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return nil, fmt.Errorf("ACME ARI HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+	var payload struct {
+		SuggestedWindow struct {
+			Start string `json:"start"`
+			End   string `json:"end"`
+		} `json:"suggestedWindow"`
+		ExplanationURL string `json:"explanationURL"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&payload); err != nil {
+		return nil, err
+	}
+	start, err := time.Parse(time.RFC3339, payload.SuggestedWindow.Start)
+	if err != nil {
+		return nil, fmt.Errorf("invalid ARI window start: %w", err)
+	}
+	end, err := time.Parse(time.RFC3339, payload.SuggestedWindow.End)
+	if err != nil {
+		return nil, fmt.Errorf("invalid ARI window end: %w", err)
+	}
+	retry := parseRetryAfterUncapped(resp.Header.Get("Retry-After"), 24*time.Hour)
+	if retry == 0 {
+		retry = 6 * time.Hour
+	} else if retry < 5*time.Minute {
+		retry = 5 * time.Minute
+	}
+	return &ARIInfo{
+		WindowStart:    start.UTC(),
+		WindowEnd:      end.UTC(),
+		ExplanationURL: strings.TrimSpace(payload.ExplanationURL),
+		RetryAfter:     retry,
+	}, nil
+}
+
+// FetchDirectoryProfiles returns available ACME profiles advertised in meta.profiles (draft-ietf-acme-profiles).
+func (m *Manager) FetchDirectoryProfiles(ctx context.Context, dirURL string) (map[string]string, error) {
+	dir, err := m.fetchDirectory(ctx, dirURL)
+	if err != nil {
+		return nil, err
+	}
+	if dir.Meta.Profiles == nil {
+		return map[string]string{}, nil
+	}
+	return dir.Meta.Profiles, nil
 }
 
 // RevokePublicCert sends an RFC 8555 §7.6 revokeCert request signed by the tenant's ACME account key.
@@ -740,6 +882,18 @@ func (m *Manager) CAAIssuer(ctx context.Context, dirURL string) string {
 		return dnscheck.IssuerForDirectory(dirURL)
 	}
 	return dir.caaIssuer(dirURL)
+}
+
+// CAAIssuers loads the directory and returns all CAA identifiers for the CA.
+func (m *Manager) CAAIssuers(ctx context.Context, dirURL string) []string {
+	dir, err := m.fetchDirectory(ctx, dirURL)
+	if err != nil {
+		if known := dnscheck.IssuerForDirectory(dirURL); known != "" {
+			return []string{known}
+		}
+		return nil
+	}
+	return dir.caaIssuers(dirURL)
 }
 
 func acmeUserAgent() string {
@@ -864,9 +1018,39 @@ func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce
 			curNonce = nextNonce
 			continue
 		}
+		if resp.StatusCode == http.StatusTooManyRequests || prob.Type == "urn:ietf:params:acme:error:rateLimited" {
+			raUncapped := parseRetryAfterUncapped(resp.Header.Get("Retry-After"), 24*time.Hour)
+			return nil, "", nextNonce, raUncapped, &RateLimitError{
+				StatusCode: resp.StatusCode,
+				RetryAfter: raUncapped,
+				Body:       string(body),
+			}
+		}
 		return nil, "", nextNonce, retryAfter, fmt.Errorf("ACME error HTTP %d: %s", resp.StatusCode, string(body))
 	}
 	return nil, "", curNonce, 0, errors.New("ACME badNonce retries exhausted")
+}
+
+func parseRetryAfterUncapped(raw string, maxDur time.Duration) time.Duration {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	var d time.Duration
+	if secs, err := strconv.Atoi(raw); err == nil {
+		d = time.Duration(secs) * time.Second
+	} else if t, err := http.ParseTime(raw); err == nil {
+		d = time.Until(t)
+	} else {
+		return 0
+	}
+	if d < 0 {
+		return 0
+	}
+	if maxDur > 0 && d > maxDur {
+		return maxDur
+	}
+	return d
 }
 
 func parseRetryAfter(raw string) time.Duration {

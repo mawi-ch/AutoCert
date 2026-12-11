@@ -139,6 +139,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	}))
 
 	mux.HandleFunc("GET /api/v1/pki/cas", p.withAuth(auth.PermReadTenant, p.handleListCAs))
+	mux.HandleFunc("GET /api/v1/pki/cas/{id}/inspect", p.withAuth(auth.PermReadTenant, p.handleInspectCA))
 	mux.HandleFunc("POST /api/v1/pki/root-ca", p.withAuth(auth.PermManagePKI, p.handleCreateRootCA))
 	mux.HandleFunc("POST /api/v1/pki/sub-ca", p.withAuth(auth.PermManagePKI, p.handleCreateSubCA))
 	mux.HandleFunc("PUT /api/v1/pki/cas/{id}/crl-urls", p.withAuth(auth.PermManagePKI, p.handleUpdateCACRLURLs))
@@ -162,6 +163,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/acme/accounts", p.withAuth(auth.PermReadTenant, p.handleListACMEAccounts))
 	mux.HandleFunc("POST /api/v1/acme/accounts", p.withAuth(auth.PermManagePKI, p.handleCreateACMEAccount))
+	mux.HandleFunc("GET /api/v1/acme/accounts/{id}/profiles", p.withAuth(auth.PermReadTenant, p.handleListACMEAccountProfiles))
 	mux.HandleFunc("DELETE /api/v1/acme/accounts/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteACMEAccount))
 
 	mux.HandleFunc("GET /api/v1/certificates", p.withAuth(auth.PermReadTenant, p.handleListCerts))
@@ -218,7 +220,13 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	// Eingebettetes Web-UI (React/SPA via embed.FS)
 	mux.Handle("/", ui.Handler())
 
-	secured := auth.SecurityHeadersMiddleware(mux)
+	secured := auth.SecurityHeadersMiddlewareWithOptions(func() bool {
+		if p.Repo == nil {
+			return true
+		}
+		v := p.Repo.GetSystemSettings(p.defaultSystemSettings()).HSTSIncludeSubDomains
+		return v == nil || *v
+	}, mux)
 	return p.dynamicIPAllowlistMiddleware("admin", secured)
 }
 
@@ -229,20 +237,21 @@ func (p *Platform) BuildEnrollmentHandler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "acme-8444"})
 	})
-	return p.dynamicIPAllowlistMiddleware("acme", mux)
+	return p.dynamicIPAllowlistMiddleware("acme", nosniffMiddleware(mux))
 }
 
 // BuildAgentHandler creates the strictly separate 5th listener exclusively for port 8446 (AutoCert agent & site relay mTLS).
 func (p *Platform) BuildAgentHandler() http.Handler {
 	mux := http.NewServeMux()
 	// All agent routes require a valid mTLS client certificate bound to the agentID.
+	mux.HandleFunc("GET /agent/v1/{agentID}/ping", p.withAgentMTLS(p.handleAgentPing))
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs", p.withAgentMTLS(p.handleAgentLeaseJobs))
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.withAgentMTLS(p.handleAgentAckJob))
 	mux.HandleFunc("POST /agent/v1/{agentID}/renew", p.withAgentMTLS(p.handleAgentRenewMTLS))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "agent-8446"})
 	})
-	return p.dynamicIPAllowlistMiddleware("agent", mux)
+	return p.dynamicIPAllowlistMiddleware("agent", nosniffMiddleware(mux))
 }
 
 // BuildPublicPKIHandler creates the read-only plain HTTP handler for port 8080 (RFC 5280 CRL & RFC 6960 OCSP).
@@ -255,16 +264,16 @@ func (p *Platform) BuildPublicPKIHandler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "crl-ocsp-8080"})
 	})
-	return p.dynamicIPAllowlistMiddleware("crl", mux)
+	return p.dynamicIPAllowlistMiddleware("crl", nosniffMiddleware(mux))
 }
 
 // BuildWinCAHandler creates the modular 4th listener exclusively for port 8445
 // (Windows CA / AD auto-enrollment: MS-XCEP, MS-WSTEP & GPO enrollment).
 func (p *Platform) BuildWinCAHandler() http.Handler {
 	if p.CEPCES == nil {
-		return http.NotFoundHandler()
+		return nosniffMiddleware(http.NotFoundHandler())
 	}
-	return p.dynamicIPAllowlistMiddleware("winca", p.CEPCES.Handler())
+	return p.dynamicIPAllowlistMiddleware("winca", nosniffMiddleware(p.CEPCES.Handler()))
 }
 
 // --- Admin Handlers ---

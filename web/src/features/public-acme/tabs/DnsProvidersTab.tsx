@@ -33,6 +33,7 @@ export function DnsProvidersTab() {
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [provName, setProvName] = useState<string>("");
   const [aliasDomain, setAliasDomain] = useState<string>("");
+  const [allowedDomains, setAllowedDomains] = useState<string>("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   // Live CNAME Calculator & Checker
   const [testDomain, setTestDomain] = useState<string>("kunde.ch");
@@ -77,11 +78,16 @@ export function DnsProvidersTab() {
           name: provName,
           provider_code: activeTemplate?.code ?? "",
           challenge_alias_domain: aliasDomain,
+          allowed_domains: allowedDomains
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
           propagation_timeout_seconds: 90,
           credentials: fieldValues,
         },
       });
       setProvName("");
+      setAllowedDomains("");
       setFieldValues({});
       setShowForm(false);
       pushToast("ok", t("publicAcme.dns01ProviderSaved", { provName }));
@@ -163,6 +169,7 @@ export function DnsProvidersTab() {
                     <th className="py-2">{t("common.name")}</th>
                     <th className="py-2">{t("publicAcme.driver")}</th>
                     <th className="py-2">{t("publicAcme.cnameAliasZone")}</th>
+                    <th className="py-2">{t("publicAcme.allowedDomainsCol")}</th>
                     <th className="py-2">
                       {t("publicAcme.publicAcmeProxySynology")}
                     </th>
@@ -184,6 +191,13 @@ export function DnsProvidersTab() {
                             <span className="text-slate-500">
                               {t("publicAcme.directMode")}
                             </span>
+                          )}
+                        </td>
+                        <td className="py-3 font-mono text-xs">
+                          {p.allowed_domains && p.allowed_domains.length > 0 ? (
+                            p.allowed_domains.join(", ")
+                          ) : (
+                            <span className="text-slate-500">{t("publicAcme.allDomainsAllowed")}</span>
                           )}
                         </td>
                         <td className="py-3">
@@ -381,6 +395,22 @@ export function DnsProvidersTab() {
                             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
                           />
                         </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium mb-1">
+                          {t("publicAcme.allowedDomainsLabel")}{" "}
+                          <span className="text-slate-500">{t("publicAcme.optional")}</span>
+                        </label>
+                        <input
+                          value={allowedDomains}
+                          onChange={(e) => setAllowedDomains(e.target.value)}
+                          {...plainInputProps}
+                          placeholder="*.firma.ch, example.org"
+                          className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                        />
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                          {t("publicAcme.allowedDomainsHint")}
+                        </p>
                       </div>
 
                       {activeTemplate.fields.map((f) => (

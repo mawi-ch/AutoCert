@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
@@ -47,6 +48,40 @@ func (p *Platform) withAuth(requiredPerm auth.Permission, next func(http.Respons
 	}
 }
 
+type cidrCache struct {
+	mu       sync.RWMutex
+	hasValue bool
+	lastCSV  string
+	lastNets []*net.IPNet
+	lastErr  error
+}
+
+func (c *cidrCache) parse(csv string) ([]*net.IPNet, error) {
+	c.mu.RLock()
+	if c.hasValue && c.lastCSV == csv {
+		nets, err := c.lastNets, c.lastErr
+		c.mu.RUnlock()
+		return nets, err
+	}
+	c.mu.RUnlock()
+
+	parsed, err := config.ParseCIDRList(csv)
+	c.mu.Lock()
+	c.hasValue = true
+	c.lastCSV = csv
+	c.lastNets = parsed
+	c.lastErr = err
+	c.mu.Unlock()
+	return parsed, err
+}
+
+func nosniffMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Handler) http.Handler {
 	// Rate limit per source address and listener. It applies AFTER the IP ACL (blocked addresses use no token).
 	// CRL/OCSP is often queried by a few proxy/NAT addresses for many clients and gets a higher quota.
@@ -59,6 +94,7 @@ func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Ha
 		nonceFn = p.ACMEServer.IssueNonce
 	}
 	next = auth.RateLimitMiddlewareWithNonce(p.rateLimiter(), listenerKey, mult, nonceFn, next)
+	cache := &cidrCache{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var nets []*net.IPNet
 		if p.Repo != nil {
@@ -77,7 +113,7 @@ func (p *Platform) dynamicIPAllowlistMiddleware(listenerKey string, next http.Ha
 				csv = s.CRLIPAllowlistCSV
 			}
 			if strings.TrimSpace(csv) != "" {
-				parsed, err := config.ParseCIDRList(csv)
+				parsed, err := cache.parse(csv)
 				if err != nil {
 					log.Printf("[ACL] invalid IP allowlist for listener %s (fail-closed): %v", listenerKey, err)
 					http.Error(w, "access denied by invalid IP allowlist", http.StatusForbidden)

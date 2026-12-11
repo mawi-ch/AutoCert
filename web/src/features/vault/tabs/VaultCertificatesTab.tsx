@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, RefreshCw, Search } from "lucide-react";
 import { NewCertificateMenu } from "../../../components/NewCertificateMenu";
 import { useApp } from "../../../app/AppContext";
-import { apiRequest } from "../../../api";
+import { apiRequest, asArray } from "../../../api";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useI18n } from "../../../i18n";
 import { useVaultCtx } from "../VaultContext";
@@ -28,6 +28,7 @@ export function VaultCertificatesTab() {
   const isActive = (c: { status: string }) =>
     c.status !== "revoked" && c.status !== "renewed";
   const [search, setSearch] = useState("");
+  const [hideInactive, setHideInactive] = useState(false);
   // #/vault/import (e.g. from the dashboard) opens the import directly.
   useEffect(() => {
     if (subTab !== "import") return;
@@ -41,8 +42,9 @@ export function VaultCertificatesTab() {
       : "";
   const filteredCerts = certs
     .filter((c) => {
+      if (hideInactive && !isActive(c)) return false;
       if (source === EXPIRING) {
-        if (!isActive(c) || expiry(c.not_after).level === "ok") return false;
+        if (!isActive(c) || expiry(c.not_after, Date.now(), c.not_before).level === "ok") return false;
       } else if (source && (c.source_type || "internal_ca") !== source)
         return false;
       const q = search.toLowerCase().trim();
@@ -51,6 +53,10 @@ export function VaultCertificatesTab() {
         c.name.toLowerCase().includes(q) ||
         c.common_name.toLowerCase().includes(q) ||
         (c.serial_number || "").toLowerCase().includes(q) ||
+        (c.thumbprint_sha256 || "").toLowerCase().includes(q) ||
+        (c.key_algorithm || "").toLowerCase().includes(q) ||
+        asArray(c.san_dns).some((s) => s.toLowerCase().includes(q)) ||
+        asArray(c.san_ips).some((s) => s.toLowerCase().includes(q)) ||
         c.profile.toLowerCase().includes(q) ||
         (c.owner || "").toLowerCase().includes(q) ||
         (c.notes || "").toLowerCase().includes(q)
@@ -118,6 +124,15 @@ export function VaultCertificatesTab() {
             <option value="imported">{t("vault.sourceImported")}</option>
             <option value={EXPIRING}>{t("vault.filterExpiring")}</option>
           </select>
+          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={hideInactive}
+              onChange={(e) => setHideInactive(e.target.checked)}
+              className="rounded"
+            />
+            <span>{t("vault.hideInactive")}</span>
+          </label>
           {renewable.length > 0 && can("issue_cert") && (
             <button
               type="button"
@@ -167,7 +182,15 @@ export function VaultCertificatesTab() {
                       )}
                     </td>
                     <td className="block sm:table-cell sm:py-3 font-mono text-xs text-sky-600 dark:text-sky-400 [overflow-wrap:anywhere]">
-                      {c.common_name}
+                      <div>{c.common_name}</div>
+                      {(c.key_algorithm || asArray(c.san_dns).length + asArray(c.san_ips).length > 1) && (
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-sans mt-0.5 flex flex-wrap gap-1.5">
+                          {c.key_algorithm && <span className="font-mono">{c.key_algorithm}</span>}
+                          {asArray(c.san_dns).length + asArray(c.san_ips).length > 1 && (
+                            <span>· {t("vault.sanCount", { count: asArray(c.san_dns).length + asArray(c.san_ips).length })}</span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="block sm:table-cell sm:py-3 text-xs">
                       {statusLabel(t, c.source_type || "internal_ca")} ·{" "}
@@ -179,9 +202,9 @@ export function VaultCertificatesTab() {
                       </span>
                       {isActive(c) && (
                         <span
-                          className={`ml-2 sm:ml-0 sm:block ${expiryClass[expiry(c.not_after).level]}`}
+                          className={`ml-2 sm:ml-0 sm:block ${expiryClass[expiry(c.not_after, Date.now(), c.not_before).level]}`}
                         >
-                          {expiryText(t, expiry(c.not_after).days)}
+                          {expiryText(t, expiry(c.not_after, Date.now(), c.not_before).days)}
                         </span>
                       )}
                     </td>
@@ -211,7 +234,7 @@ export function VaultCertificatesTab() {
                       {/* Renewal runs via the detail view (delay until the old certificate is revoked). */}
                       {c.renewable &&
                         isActive(c) &&
-                        expiry(c.not_after).level !== "ok" &&
+                        expiry(c.not_after, Date.now(), c.not_before).level !== "ok" &&
                         can("issue_cert") && (
                           <button
                             onClick={() => openCertDetails(c.id)}

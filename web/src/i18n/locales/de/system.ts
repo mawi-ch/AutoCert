@@ -269,4 +269,7 @@ export default {
   crlChangeTitle: "Sperrlisten-URL wird geändert",
   restartRequiredTitle: "Neustart nötig",
   plaintextConfirmWord: "KLARTEXT",
+  hstsIncludeSubdomains: "HSTS für Subdomains aktivieren (includeSubDomains)",
+  hstsIncludeSubdomainsHelp:
+    "Deaktivieren, falls CRL/OCSP auf Port 8080 über eine unverschlüsselte HTTP-Subdomain unterhalb der Basis-Domain ausgeliefert wird.",
 } as const;

@@ -109,4 +109,5 @@ export default {
   entraClientIdLabel: "Application (Client) ID",
   entraRedirectUrlLabel: "Redirect URL",
   adTestUserLabel: "Test-Benutzer (UPN)",
+  epHostMismatch: "Hostname ungültig",
 } as const;

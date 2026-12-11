@@ -8,9 +8,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
+	"github.com/mawi-ch/AutoCert/internal/acmeserver"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/dnscheck"
@@ -39,6 +41,7 @@ func (p *Platform) handleListDNSProviders(w http.ResponseWriter, _ *http.Request
 			"name":                        item.Name,
 			"provider_code":               item.ProviderCode,
 			"challenge_alias_domain":      item.ChallengeAliasDomain,
+			"allowed_domains":             item.AllowedDomains,
 			"propagation_timeout_seconds": item.PropagationTimeoutSeconds,
 			"storage_mode":                encMode,
 			"acme_account_id":             item.ACMEAccountID,
@@ -54,6 +57,7 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		Name                      string          `json:"name"`
 		ProviderCode              string          `json:"provider_code"`
 		ChallengeAliasDomain      string          `json:"challenge_alias_domain"`
+		AllowedDomains            []string        `json:"allowed_domains"`
 		PropagationTimeoutSeconds int             `json:"propagation_timeout_seconds"`
 		Credentials               json.RawMessage `json:"credentials"`
 	}
@@ -70,6 +74,13 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 	if !validAliasDomain(req.ChallengeAliasDomain) {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.alias_domain_invalid", req.ChallengeAliasDomain)
 		return
+	}
+	req.AllowedDomains = trimNonEmpty(req.AllowedDomains)
+	for _, d := range req.AllowedDomains {
+		if !acmeserver.ValidDomainPattern(d) {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.domain_pattern_invalid", d)
+			return
+		}
 	}
 
 	// Validate all required fields of the selected DNS-01 driver up front!
@@ -107,6 +118,7 @@ func (p *Platform) handleCreateDNSProvider(w http.ResponseWriter, r *http.Reques
 		Name:                      req.Name,
 		ProviderCode:              strings.ToLower(strings.TrimSpace(req.ProviderCode)),
 		ChallengeAliasDomain:      req.ChallengeAliasDomain,
+		AllowedDomains:            req.AllowedDomains,
 		CredentialsSealed:         sealedCreds,
 		PropagationTimeoutSeconds: req.PropagationTimeoutSeconds,
 	}
@@ -140,12 +152,13 @@ func (p *Platform) handleDeleteDNSProvider(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
-// handleUpdateDNSProvider changes name, challenge zone and propagation time; credentials stay unchanged.
+// handleUpdateDNSProvider changes name, challenge zone, allowed domains and propagation time; credentials stay unchanged.
 func (p *Platform) handleUpdateDNSProvider(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
-		Name                      string `json:"name"`
-		ChallengeAliasDomain      string `json:"challenge_alias_domain"`
-		PropagationTimeoutSeconds int    `json:"propagation_timeout_seconds"`
+		Name                      string   `json:"name"`
+		ChallengeAliasDomain      string   `json:"challenge_alias_domain"`
+		AllowedDomains            []string `json:"allowed_domains"`
+		PropagationTimeoutSeconds int      `json:"propagation_timeout_seconds"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -166,6 +179,16 @@ func (p *Platform) handleUpdateDNSProvider(w http.ResponseWriter, r *http.Reques
 		p.fail(w, r, http.StatusBadRequest, "msg.api.alias_domain_invalid", req.ChallengeAliasDomain)
 		return
 	}
+	if req.AllowedDomains != nil {
+		req.AllowedDomains = trimNonEmpty(req.AllowedDomains)
+		for _, d := range req.AllowedDomains {
+			if !acmeserver.ValidDomainPattern(d) {
+				p.fail(w, r, http.StatusBadRequest, "msg.api.domain_pattern_invalid", d)
+				return
+			}
+		}
+		dp.AllowedDomains = req.AllowedDomains
+	}
 	if p.failInvalid(w, r, validateRange("propagation_timeout_seconds", req.PropagationTimeoutSeconds, 10, 600)) {
 		return
 	}
@@ -178,7 +201,7 @@ func (p *Platform) handleUpdateDNSProvider(w http.ResponseWriter, r *http.Reques
 		"name": dp.Name, "alias": dp.ChallengeAliasDomain, "propagation": fmt.Sprint(dp.PropagationTimeoutSeconds),
 	})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, map[string]any{"id": dp.ID, "name": dp.Name, "challenge_alias_domain": dp.ChallengeAliasDomain, "propagation_timeout_seconds": dp.PropagationTimeoutSeconds})
+	writeJSON(w, http.StatusOK, map[string]any{"id": dp.ID, "name": dp.Name, "challenge_alias_domain": dp.ChallengeAliasDomain, "allowed_domains": dp.AllowedDomains, "propagation_timeout_seconds": dp.PropagationTimeoutSeconds})
 }
 
 // handleTestDNSProvider starts a DNS-01 test without a CA (set a test TXT, check propagation, delete) as a job.
@@ -196,6 +219,10 @@ func (p *Platform) handleTestDNSProvider(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	domain := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(req.Domain)), "*.")
+	if len(dp.AllowedDomains) > 0 && !acmeserver.MatchesDomainPolicy(domain, dp.AllowedDomains) {
+		p.fail(w, r, http.StatusForbidden, "msg.api.dns_provider_domain_forbidden", domain)
+		return
+	}
 	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
 	job, ok := p.jobs.tryStart(tenantID, "dns_test", domain, func(ctx context.Context) (string, error) {
 		err := p.ACMEClient.TestDNS01(ctx, scope, tenantID, domain, dp)
@@ -304,9 +331,14 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 
 	var sealedEAB *acrypto.SealedBlob
 	if strings.TrimSpace(req.EABKID) != "" && strings.TrimSpace(req.EABHMACKey) != "" {
-		rawHMAC, decErr := base64.RawURLEncoding.DecodeString(strings.TrimRight(strings.TrimSpace(req.EABHMACKey), "="))
+		cleaned := strings.TrimRight(strings.TrimSpace(req.EABHMACKey), "=")
+		rawHMAC, decErr := base64.RawURLEncoding.DecodeString(cleaned)
 		if decErr != nil {
-			rawHMAC = []byte(strings.TrimSpace(req.EABHMACKey))
+			rawHMAC, decErr = base64.RawStdEncoding.DecodeString(cleaned)
+		}
+		if decErr != nil || len(rawHMAC) == 0 {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.eab_hmac_invalid")
+			return
 		}
 		sealedEAB, err = p.Vault.SealTenantSecret(scope.TenantID, tenant.WrappedDEK, "acme_eab_hmac", accID, rawHMAC)
 		acrypto.ZeroBytes(rawHMAC)
@@ -355,6 +387,26 @@ func (p *Platform) handleDeleteACMEAccount(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
+var acmeProfileRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+func (p *Platform) handleListACMEAccountProfiles(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	acc, err := p.Repo.GetACMEAccount(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	if p.ACMEClient == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"profiles": map[string]string{}})
+		return
+	}
+	profiles, pErr := p.ACMEClient.FetchDirectoryProfiles(r.Context(), acc.DirectoryURL)
+	if pErr != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"profiles": map[string]string{}, "error": pErr.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"profiles": profiles})
+}
+
 func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	if !p.Repo.IsPublicACMEEnabled() {
 		p.fail(w, r, http.StatusServiceUnavailable, "msg.api.acme_module_disabled")
@@ -365,6 +417,7 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		CommonName    string   `json:"common_name"`
 		SANDNS        []string `json:"san_dns"`
 		KeyAlgorithm  string   `json:"key_algorithm"`
+		ACMEProfile   string   `json:"acme_profile"`
 		ACMEAccountID string   `json:"acme_account_id"`
 		DNSProviderID string   `json:"dns_provider_id"`
 	}
@@ -376,15 +429,33 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		p.fail(w, r, http.StatusBadRequest, "msg.api.order_fields_required")
 		return
 	}
+	req.KeyAlgorithm = strings.TrimSpace(req.KeyAlgorithm)
+	if req.KeyAlgorithm == "" {
+		req.KeyAlgorithm = "ECDSA-P256"
+	}
+	if !keyAlgs[req.KeyAlgorithm] {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.key_algorithm_invalid", req.KeyAlgorithm)
+		return
+	}
+	req.ACMEProfile = strings.TrimSpace(req.ACMEProfile)
+	if req.ACMEProfile != "" && !acmeProfileRe.MatchString(req.ACMEProfile) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_profile_invalid", req.ACMEProfile)
+		return
+	}
 	req.CommonName = strings.TrimSpace(req.CommonName)
-	if !validHostname(req.CommonName, true) {
+	allNames := append([]string{req.CommonName}, req.SANDNS...)
+	if len(allNames) > 100 {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.too_many_sans", 100)
+		return
+	}
+	if !validHostname(req.CommonName, true) || !strings.Contains(strings.TrimPrefix(req.CommonName, "*."), ".") {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.san_invalid", req.CommonName)
 		return
 	}
 	for i, san := range req.SANDNS {
 		san = strings.TrimSpace(san)
 		req.SANDNS[i] = san
-		if !validHostname(san, true) {
+		if !validHostname(san, true) || !strings.Contains(strings.TrimPrefix(san, "*."), ".") {
 			p.fail(w, r, http.StatusBadRequest, "msg.api.san_invalid", san)
 			return
 		}
@@ -403,11 +474,21 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
+	if len(dp.AllowedDomains) > 0 {
+		for _, dom := range append([]string{req.CommonName}, req.SANDNS...) {
+			if !acmeserver.MatchesDomainPolicy(dom, dp.AllowedDomains) {
+				p.fail(w, r, http.StatusForbidden, "msg.api.dns_provider_domain_forbidden", dom)
+				return
+			}
+		}
+	}
 
 	// In the background: the order takes time (propagation, validation) and must not depend on the browser tab.
 	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
 	job, ok := p.jobs.tryStart(tenantID, "order", req.CommonName, func(ctx context.Context) (string, error) {
-		cert, err := p.ACMEClient.RequestOrRenewPublicCert(ctx, scope, tenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp)
+		cert, err := p.ACMEClient.RequestOrRenewPublicCertWithOptions(ctx, scope, tenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp, acmeclient.OrderOptions{
+			Profile: req.ACMEProfile,
+		})
 		if err != nil {
 			p.Audit.Record(tenantID, user, remote, "cert.public_acme_failed", "certificate", req.CommonName, map[string]string{"error": err.Error()})
 			p.Repo.SyncAudit()
@@ -416,6 +497,7 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		p.Audit.Record(tenantID, user, remote, "cert.public_acme_issued", "certificate", cert.ID, map[string]string{
 			"cn":       cert.CommonName,
 			"provider": dp.ProviderCode,
+			"profile":  req.ACMEProfile,
 		})
 		p.Repo.SyncAudit()
 		return cert.ID, nil

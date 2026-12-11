@@ -521,6 +521,23 @@ export function SystemAccessTab() {
               />
             </div>
           </div>
+          <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={sysSettings.hsts_include_subdomains ?? true}
+              onChange={(e) =>
+                setSysSettings({
+                  ...sysSettings,
+                  hsts_include_subdomains: e.target.checked,
+                })
+              }
+              className="mt-0.5 rounded"
+            />
+            <span>
+              <span className="font-medium block">{t("system.hstsIncludeSubdomains")}</span>
+              <span className="text-[11px] text-slate-500">{t("system.hstsIncludeSubdomainsHelp")}</span>
+            </span>
+          </label>
           <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 pt-2 border-t border-slate-200 dark:border-slate-800">
             {t("system.secOperations")}
           </h4>

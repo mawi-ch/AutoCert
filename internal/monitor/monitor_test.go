@@ -124,3 +124,35 @@ func TestBuildMonitoringSummarySkipsRenewedCertificates(t *testing.T) {
 		t.Fatalf("renewed certificate polluted monitoring summary: %+v", sum)
 	}
 }
+
+func TestExpiryThresholdsShortLived(t *testing.T) {
+	now := time.Now()
+	w90, c90 := ExpiryThresholds(now, now.Add(90*24*time.Hour))
+	if w90 != 21*24*time.Hour || c90 != 7*24*time.Hour {
+		t.Fatalf("90d thresholds unexpected: warn=%v crit=%v", w90, c90)
+	}
+	w47, c47 := ExpiryThresholds(now, now.Add(47*24*time.Hour))
+	if w47 >= 16*24*time.Hour || w47 < 15*24*time.Hour || c47 != 7*24*time.Hour {
+		t.Fatalf("47d thresholds unexpected: warn=%v crit=%v", w47, c47)
+	}
+	w6, c6 := ExpiryThresholds(now, now.Add(6*24*time.Hour))
+	if w6 != 2*24*time.Hour || c6 != 24*time.Hour {
+		t.Fatalf("6d thresholds unexpected: warn=%v crit=%v", w6, c6)
+	}
+
+	vault, _ := acrypto.NewEnvelopeVault(make([]byte, acrypto.KeySize))
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	ten, _ := repo.CreateTenant(super, "short", "Short AG", "ops@short.test")
+	_ = repo.SaveCertificate(super, &store.Certificate{
+		ID:        "short-6d",
+		TenantID:  ten.ID,
+		Status:    "issued",
+		NotBefore: now.Add(-12 * time.Hour),
+		NotAfter:  now.Add(5*24*time.Hour + 12*time.Hour),
+	})
+	sum := BuildMonitoringSummary(repo, super)
+	if sum.ValidCertificates != 1 || sum.ExpiringWarning != 0 || sum.ExpiringCritical != 0 {
+		t.Fatalf("fresh 6d certificate should be valid under proportional thresholds, got %+v", sum)
+	}
+}

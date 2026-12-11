@@ -86,6 +86,7 @@ type DNSProvider struct {
 	Name                      string             `json:"name"`
 	ProviderCode              string             `json:"provider_code"` // cloudflare, azure, route53, hetzner, rfc2136, infoblox, powerdns, webhook
 	ChallengeAliasDomain      string             `json:"challenge_alias_domain,omitempty"`
+	AllowedDomains            []string           `json:"allowed_domains,omitempty"`
 	CredentialsSealed         *crypto.SealedBlob `json:"credentials_sealed"`
 	PropagationTimeoutSeconds int                `json:"propagation_timeout_seconds"`
 	ACMEAccountID             string             `json:"acme_account_id,omitempty"`  // public account for the ACME proxy
@@ -142,8 +143,16 @@ type Certificate struct {
 	LastError        string             `json:"last_error,omitempty"`
 	CreatedAt        time.Time          `json:"created_at"`
 	// RenewedByID points to the successor certificate; RevokeAt revokes the replaced certificate at that time (superseded).
-	RenewedByID string     `json:"renewed_by_id,omitempty"`
-	RevokeAt    *time.Time `json:"revoke_at,omitempty"`
+	RenewedByID          string     `json:"renewed_by_id,omitempty"`
+	ReplacesCertID       string     `json:"replaces_cert_id,omitempty"`
+	ACMEProfile          string     `json:"acme_profile,omitempty"`
+	RevokeAt             *time.Time `json:"revoke_at,omitempty"`
+	RenewalFailCount     int        `json:"renewal_fail_count,omitempty"`
+	NextRenewalAttemptAt *time.Time `json:"next_renewal_attempt_at,omitempty"`
+	ARIWindowStart       *time.Time `json:"ari_window_start,omitempty"`
+	ARIWindowEnd         *time.Time `json:"ari_window_end,omitempty"`
+	ARINextPollAt        *time.Time `json:"ari_next_poll_at,omitempty"`
+	ARIExplanationURL    string     `json:"ari_explanation_url,omitempty"`
 	// ManagedBy marks special-purpose certificates (e.g. "agent_mtls") excluded from generic leaf auto-renewal.
 	ManagedBy string `json:"managed_by,omitempty"`
 	// Renewable is not stored but only computed for API responses (scrubCert), because the key is missing there.
@@ -267,6 +276,10 @@ type MonitoredEndpoint struct {
 	DaysRemaining      int        `json:"days_remaining"`
 	ThumbprintMatches  bool       `json:"thumbprint_matches"`
 	ChainValid         bool       `json:"chain_valid"`
+	HostnameValid      bool       `json:"hostname_valid"`
+	TLSVersion         string     `json:"tls_version,omitempty"`
+	CipherSuite        string     `json:"cipher_suite,omitempty"`
+	KeyExchange        string     `json:"key_exchange,omitempty"`
 	LastCheckedAt      *time.Time `json:"last_checked_at,omitempty"`
 	HealthState        string     `json:"health_state"` // unknown, healthy, warning, critical, unreachable
 	LastError          string     `json:"last_error,omitempty"`
@@ -368,8 +381,10 @@ type SystemRuntimeSettings struct {
 	// DNSZoneServers: own DNS server per zone (split DNS); applies to the zone and all names below it.
 	DNSZoneServers []DNSZoneServer `json:"dns_zone_servers,omitempty"`
 	// RevokeReplacedAfterDays: revoke automatically replaced certificates after this many days (0 = do not revoke).
-	RevokeReplacedAfterDays int       `json:"revoke_replaced_after_days"`
-	UpdatedAt               time.Time `json:"updated_at"`
+	RevokeReplacedAfterDays int `json:"revoke_replaced_after_days"`
+	// HSTSIncludeSubDomains controls "; includeSubDomains" on the admin HSTS header (nil defaults to true).
+	HSTSIncludeSubDomains *bool     `json:"hsts_include_subdomains,omitempty"`
+	UpdatedAt             time.Time `json:"updated_at"`
 }
 
 // DNSZoneServer maps a DNS zone to a DNS server (host[:port]).

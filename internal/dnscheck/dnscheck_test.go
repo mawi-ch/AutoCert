@@ -217,3 +217,43 @@ func TestDNSWireAndServfailAndCNAME(t *testing.T) {
 		t.Fatalf("expected CNAME chain TXT to resolve, missing=%v", missing)
 	}
 }
+
+func TestCAAAccountURIAndServfailBlocking(t *testing.T) {
+	srv := fakeDNS(t, map[string][]string{
+		"acct.test": {`0 issue letsencrypt.org; accounturi=https://acme.example/acct/123`},
+	}, nil, true)
+	ctx := context.Background()
+	if r := CheckCAAManyWithAccount(ctx, srv, "www.acct.test", []string{"letsencrypt.org"}, "https://acme.example/acct/123"); r.Status != OK {
+		t.Fatalf("expected matching accounturi to pass, got %+v", r)
+	}
+	if r := CheckCAAManyWithAccount(ctx, srv, "www.acct.test", []string{"letsencrypt.org"}, "https://acme.example/acct/other"); r.Status != Fail || r.Code != "caa_accounturi" {
+		t.Fatalf("expected mismatched accounturi to fail with caa_accounturi, got %+v", r)
+	}
+
+	// SERVFAIL on CAA lookup must block issuance via ForbiddenAnyWithAccount
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pc.Close() })
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, addr, rErr := pc.ReadFrom(buf)
+			if rErr != nil {
+				return
+			}
+			_, off, nErr := readName(buf[:n], 12)
+			if nErr != nil {
+				continue
+			}
+			resp := append([]byte(nil), buf[:off+4]...)
+			binary.BigEndian.PutUint16(resp[2:4], 0x8182)
+			binary.BigEndian.PutUint16(resp[10:12], 0)
+			_, _ = pc.WriteTo(resp, addr)
+		}
+	}()
+	if bad := ForbiddenAnyWithAccount(ctx, pc.LocalAddr().String(), []string{"letsencrypt.org"}, []string{"broken.example"}, ""); bad == nil || bad.Code != "caa_lookup_failed" {
+		t.Fatalf("expected CAA SERVFAIL to block issuance, got %+v", bad)
+	}
+}

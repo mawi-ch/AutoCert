@@ -5,8 +5,11 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -179,4 +182,54 @@ func (e *Engine) ImportCertificate(
 
 func publicKeysMatch(a, b crypto.PublicKey) bool {
 	return publicKeysEqual(a, b)
+}
+
+// BuildPKCS7DegenerateDER builds an RFC 2315 degenerate PKCS#7 SignedData (.p7b) bundle containing leaf and chain certificates.
+func BuildPKCS7DegenerateDER(certPEM, chainPEM string) ([]byte, error) {
+	var rawCerts []byte
+	for _, pemSrc := range []string{certPEM, chainPEM} {
+		rest := []byte(pemSrc)
+		for {
+			var b *pem.Block
+			b, rest = pem.Decode(rest)
+			if b == nil {
+				break
+			}
+			if b.Type == "CERTIFICATE" {
+				rawCerts = append(rawCerts, b.Bytes...)
+			}
+		}
+	}
+	if len(rawCerts) == 0 {
+		return nil, errors.New("no certificates available for PKCS#7 bundle")
+	}
+	type contentInfo struct {
+		ContentType asn1.ObjectIdentifier
+	}
+	type signedData struct {
+		Version          int
+		DigestAlgorithms []pkix.AlgorithmIdentifier `asn1:"set"`
+		ContentInfo      contentInfo
+		Certificates     asn1.RawValue `asn1:"optional,tag:0"`
+		SignerInfos      []int         `asn1:"set"`
+	}
+	type outerContentInfo struct {
+		ContentType asn1.ObjectIdentifier
+		Content     signedData `asn1:"explicit,tag:0"`
+	}
+	return asn1.Marshal(outerContentInfo{
+		ContentType: asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 2}, // signedData
+		Content: signedData{
+			Version:          1,
+			DigestAlgorithms: []pkix.AlgorithmIdentifier{},
+			ContentInfo:      contentInfo{ContentType: asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}}, // data
+			Certificates: asn1.RawValue{
+				Class:      asn1.ClassContextSpecific,
+				Tag:        0,
+				IsCompound: true,
+				Bytes:      rawCerts,
+			},
+			SignerInfos: []int{},
+		},
+	})
 }

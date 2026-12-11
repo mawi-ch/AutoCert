@@ -370,4 +370,8 @@ var de = map[string]string{
 	"msg.pki.subca_name_constraint_denied":      "SAN %s verletzt die Namensbeschränkungen (Name Constraints) der Sub-CA",
 	"msg.alert.root_crl_expiring":               "Root-CA-Sperrliste läuft bald ab: %s",
 	"msg.alert.root_crl_expiring_details":       "Root-CRL läuft am %s ab (noch %s Tage) – bitte mit Root-Passphrase neu signieren",
+	"msg.api.eab_hmac_invalid":                  "EAB-HMAC-Schlüssel muss gültiges Base64 oder Base64url sein",
+	"msg.api.acme_profile_invalid":              "ungültiges ACME-Profil %q",
+	"msg.api.too_many_sans":                     "höchstens %d SANs pro Zertifikat erlaubt",
+	"msg.api.dns_provider_domain_forbidden":     "Domain %q ist für diesen DNS-Provider nicht freigegeben",
 }

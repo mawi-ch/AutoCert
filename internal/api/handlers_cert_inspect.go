@@ -57,7 +57,36 @@ func (p *Platform) handleInspectCertificate(w http.ResponseWriter, r *http.Reque
 				return nil
 			},
 		}
-		res.Checks = append(res.Checks, checkCRLOnline(r.Context(), crlClient, res))
+		res.Checks = append(res.Checks, checkCRLOnline(r.Context(), crlClient, res), checkOCSPOnline(r.Context(), crlClient, res))
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+// handleInspectCA returns full X.509 details, chain and checks of an internal or external CA certificate.
+func (p *Platform) handleInspectCA(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	ca, err := p.Repo.GetCA(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	if ca.CertPEM == "" {
+		p.fail(w, r, http.StatusUnprocessableEntity, "msg.api.csr_required")
+		return
+	}
+	in := inspectInput{
+		CertPEM:  ca.CertPEM,
+		ChainPEM: ca.ChainPEM,
+		Internal: true,
+		Revoked:  ca.Status == "revoked",
+		Now:      time.Now().UTC(),
+	}
+	for _, other := range p.Repo.ListCAs(scope) {
+		in.TenantCAPEMs = append(in.TenantCAPEMs, other.CertPEM, other.ChainPEM)
+	}
+	res, err := inspectCertificate(in)
+	if err != nil {
+		p.failErr(w, r, http.StatusUnprocessableEntity, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, res)
 }

@@ -5,7 +5,7 @@
 # Stage 3: distroless non-root runtime (no Node.js, no shell in operation!)
 # ==============================================================================
 
-FROM node:22-alpine AS ui-builder
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS ui-builder
 
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
@@ -13,7 +13,7 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN mkdir -p /internal/ui/dist && npm run check:i18n && npm run build
 
-FROM golang:1.26-alpine AS builder
+FROM golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
 
 RUN apk add --no-cache ca-certificates tzdata git
 
@@ -27,10 +27,12 @@ COPY --from=ui-builder /internal/ui/dist ./internal/ui/dist
 # Enforce all unit & security tests during the image build
 RUN CGO_ENABLED=0 go test -v ./...
 
+ARG TARGETARCH=amd64
+
 # Compile static binaries without debug symbols
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-server ./cmd/autocert-server && \
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/autocert-server ./cmd/autocert-server && \
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-server-windows-amd64.exe ./cmd/autocert-server && \
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-cli ./cmd/autocert-cli && \
+    CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/autocert-cli ./cmd/autocert-cli && \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-agent-linux-amd64 ./cmd/autocert-agent && \
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o /out/autocert-agent-linux-arm64 ./cmd/autocert-agent && \
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/autocert-agent-windows-amd64.exe ./cmd/autocert-agent && \
@@ -38,9 +40,10 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o
 
 # Optional: agent as a container (site relay / file drop). Build with --target agent;
 # the default build (last stage) remains the server.
-FROM gcr.io/distroless/static-debian12:nonroot AS agent
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS agent
+ARG TARGETARCH=amd64
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-COPY --from=builder /out/autocert-agent-linux-amd64 /autocert-agent
+COPY --from=builder /out/autocert-agent-linux-${TARGETARCH} /autocert-agent
 ENV AUTOCERT_AGENT_CONTAINER=1 \
     AUTOCERT_AGENT_CERT=/run/autocert/agent.crt \
     AUTOCERT_AGENT_KEY=/run/autocert/agent.key \
@@ -49,7 +52,7 @@ USER 65532:65532
 ENTRYPOINT ["/autocert-agent"]
 
 # Minimal, hardened non-root runtime (no shell, no package manager in the container!)
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/

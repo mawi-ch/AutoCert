@@ -214,9 +214,18 @@ func IPAllowlistMiddleware(allowed []*net.IPNet, next http.Handler) http.Handler
 
 // SecurityHeadersMiddleware sets strict browser security headers (HSTS, CSP, frame protection).
 func SecurityHeadersMiddleware(next http.Handler) http.Handler {
+	return SecurityHeadersMiddlewareWithOptions(nil, next)
+}
+
+// SecurityHeadersMiddlewareWithOptions sets browser security headers with optional dynamic HSTS includeSubDomains control.
+func SecurityHeadersMiddlewareWithOptions(includeSubDomains func() bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+		hsts := "max-age=63072000"
+		if includeSubDomains == nil || includeSubDomains() {
+			hsts += "; includeSubDomains"
+		}
+		h.Set("Strict-Transport-Security", hsts)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")

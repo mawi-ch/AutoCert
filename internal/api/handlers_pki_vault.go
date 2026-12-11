@@ -52,30 +52,43 @@ func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Req
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"id":                cert.ID,
-		"name":              cert.Name,
-		"source_type":       cert.SourceType,
-		"profile":           cert.Profile,
-		"common_name":       cert.CommonName,
-		"san_dns":           cert.SANDNS,
-		"san_ips":           cert.SANIPs,
-		"key_algorithm":     cert.KeyAlgorithm,
-		"serial_number":     cert.SerialNumber,
-		"thumbprint_sha256": cert.ThumbprintSHA256,
-		"thumbprint_sha1":   cert.ThumbprintSHA1,
-		"status":            cert.Status,
-		"not_before":        cert.NotBefore,
-		"not_after":         cert.NotAfter,
-		"revoked_at":        cert.RevokedAt,
-		"revocation_reason": cert.RevocationReason,
-		"cert_pem":          cert.CertPEM,
-		"chain_pem":         cert.ChainPEM,
-		"has_private_key":   cert.PrivateKeySealed != nil,
-		"owner":             cert.Owner,
-		"notes":             cert.Notes,
-		"renewable":         scheduler.Renewable(cert),
-		"renewed_by_id":     cert.RenewedByID,
-		"revoke_at":         cert.RevokeAt,
+		"id":                      cert.ID,
+		"name":                    cert.Name,
+		"source_type":             cert.SourceType,
+		"issuing_ca_id":           cert.IssuingCAID,
+		"acme_account_id":         cert.ACMEAccountID,
+		"dns_provider_id":         cert.DNSProviderID,
+		"acme_profile":            cert.ACMEProfile,
+		"profile":                 cert.Profile,
+		"common_name":             cert.CommonName,
+		"san_dns":                 cert.SANDNS,
+		"san_ips":                 cert.SANIPs,
+		"san_emails":              cert.SANEmails,
+		"key_algorithm":           cert.KeyAlgorithm,
+		"renew_before_days":       cert.RenewBeforeDays,
+		"replaces_cert_id":        cert.ReplacesCertID,
+		"serial_number":           cert.SerialNumber,
+		"thumbprint_sha256":       cert.ThumbprintSHA256,
+		"thumbprint_sha1":         cert.ThumbprintSHA1,
+		"status":                  cert.Status,
+		"not_before":              cert.NotBefore,
+		"not_after":               cert.NotAfter,
+		"revoked_at":              cert.RevokedAt,
+		"revocation_reason":       cert.RevocationReason,
+		"cert_pem":                cert.CertPEM,
+		"chain_pem":               cert.ChainPEM,
+		"has_private_key":         cert.PrivateKeySealed != nil,
+		"owner":                   cert.Owner,
+		"notes":                   cert.Notes,
+		"renewable":               scheduler.Renewable(cert),
+		"renewed_by_id":           cert.RenewedByID,
+		"revoke_at":               cert.RevokeAt,
+		"ari_window_start":        cert.ARIWindowStart,
+		"ari_window_end":          cert.ARIWindowEnd,
+		"ari_explanation_url":     cert.ARIExplanationURL,
+		"renewal_fail_count":      cert.RenewalFailCount,
+		"next_renewal_attempt_at": cert.NextRenewalAttemptAt,
+		"last_error":              cert.LastError,
 	})
 }
 
@@ -107,11 +120,16 @@ func (p *Platform) handleRenewCertificate(w http.ResponseWriter, r *http.Request
 
 func (p *Platform) handleUpdateCertificateMetadata(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
-		Owner string `json:"owner"`
-		Notes string `json:"notes"`
+		Owner           string `json:"owner"`
+		Notes           string `json:"notes"`
+		RenewBeforeDays *int   `json:"renew_before_days"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
+		return
+	}
+	if req.RenewBeforeDays != nil && (*req.RenewBeforeDays < 0 || *req.RenewBeforeDays > 90) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.range_invalid", "renew_before_days", 0, 90)
 		return
 	}
 	req.Owner, req.Notes = strings.TrimSpace(req.Owner), strings.TrimSpace(req.Notes)
@@ -119,7 +137,7 @@ func (p *Platform) handleUpdateCertificateMetadata(w http.ResponseWriter, r *htt
 		p.fail(w, r, http.StatusBadRequest, "msg.api.cert_metadata_too_long")
 		return
 	}
-	cert, err := p.Repo.UpdateCertificateMetadata(scope, r.PathValue("id"), req.Owner, req.Notes)
+	cert, err := p.Repo.UpdateCertificateMetadata(scope, r.PathValue("id"), req.Owner, req.Notes, req.RenewBeforeDays)
 	if err != nil {
 		p.failErr(w, r, http.StatusNotFound, err)
 		return
@@ -155,6 +173,40 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 			"filename": safeName + ".crt",
 			"mime":     "application/x-pem-file",
 			"data_b64": base64.StdEncoding.EncodeToString([]byte(cert.CertPEM)),
+		})
+		return
+
+	case "der_cert":
+		leaf, lErr := pki.ParseCertPEM(cert.CertPEM)
+		if lErr != nil {
+			p.failErr(w, r, http.StatusBadRequest, lErr)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{
+			"filename": safeName + ".cer",
+			"mime":     "application/pkix-cert",
+			"data_b64": base64.StdEncoding.EncodeToString(leaf.Raw),
+		})
+		return
+
+	case "pem_chain":
+		writeJSON(w, http.StatusOK, map[string]string{
+			"filename": safeName + ".chain.pem",
+			"mime":     "application/x-pem-file",
+			"data_b64": base64.StdEncoding.EncodeToString([]byte(cert.ChainPEM)),
+		})
+		return
+
+	case "pkcs7":
+		p7b, pErr := pki.BuildPKCS7DegenerateDER(cert.CertPEM, cert.ChainPEM)
+		if pErr != nil {
+			p.failErr(w, r, http.StatusBadRequest, pErr)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{
+			"filename": safeName + ".p7b",
+			"mime":     "application/pkcs7-mime",
+			"data_b64": base64.StdEncoding.EncodeToString(p7b),
 		})
 		return
 

@@ -28,11 +28,23 @@ export function statusLabel(t: TFunction, value: string): string {
   return labels[value] ?? value;
 }
 
-/** Remaining lifetime in whole days (negative = expired) and the matching warning level (like the dashboard: ≤21 days). */
-export function expiry(notAfter: string | undefined, now = Date.now()) {
+/** Remaining lifetime in whole days (negative = expired) and proportional warning level (<= min(21d, life/3), critical <= min(7d, life/6)). */
+export function expiry(notAfter: string | undefined, now = Date.now(), notBefore?: string) {
   if (!notAfter) return { days: Infinity, level: "ok" as const };
-  const days = Math.floor((Date.parse(notAfter) - now) / 86_400_000);
-  const level = days < 0 ? "expired" : days <= 7 ? "critical" : days <= 21 ? "warn" : "ok";
+  const endMs = Date.parse(notAfter);
+  const remMs = endMs - now;
+  const days = Math.floor(remMs / 86_400_000);
+  let warnMs = 21 * 86_400_000;
+  let critMs = 7 * 86_400_000;
+  if (notBefore) {
+    const startMs = Date.parse(notBefore);
+    const lifeMs = endMs - startMs;
+    if (Number.isFinite(lifeMs) && lifeMs > 0) {
+      warnMs = Math.min(warnMs, lifeMs / 3);
+      critMs = Math.min(critMs, lifeMs / 6);
+    }
+  }
+  const level = remMs < 0 ? "expired" : remMs <= critMs ? "critical" : remMs <= warnMs ? "warn" : "ok";
   return { days, level } as const;
 }
 

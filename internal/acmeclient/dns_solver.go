@@ -15,6 +15,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,7 +57,12 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 		if _, _, err := net.SplitHostPort(r.Nameserver); err != nil {
 			r.Nameserver = net.JoinHostPort(strings.Trim(r.Nameserver, "[]"), "53")
 		}
-		if strings.TrimSpace(r.TSIGSecretHex) != "" {
+		hasKey := strings.TrimSpace(r.TSIGKeyName) != ""
+		hasSec := strings.TrimSpace(r.TSIGSecretHex) != ""
+		if (!hasKey || !hasSec) && !r.AllowUnsigned {
+			return nil, errors.New("rfc2136 requires TSIG key/secret unless allow_unsigned is explicitly enabled")
+		}
+		if hasSec {
 			if _, err := decodeTSIGSecret(r.TSIGSecretHex); err != nil {
 				return nil, fmt.Errorf("rfc2136 TSIG secret invalid: %w", err)
 			}
@@ -72,6 +79,12 @@ func NewSolver(providerCode string, credentialsJSON []byte) (DNSChallengeSolver,
 		if err := json.Unmarshal(credentialsJSON, &w); err != nil || w.PresentURL == "" || w.CleanupURL == "" {
 			return nil, errors.New("webhook requires present_url and cleanup_url")
 		}
+		for _, rawURL := range []string{w.PresentURL, w.CleanupURL} {
+			u, uErr := url.Parse(strings.TrimSpace(rawURL))
+			if uErr != nil || !strings.EqualFold(u.Scheme, "https") || u.Host == "" {
+				return nil, errors.New("webhook present_url and cleanup_url must use https://")
+			}
+		}
 		return &w, nil
 	default:
 		if id, ok := modules.IDFromCode(strings.TrimSpace(providerCode)); ok {
@@ -87,6 +100,7 @@ type rfc2136Solver struct {
 	Zone          string `json:"zone"`
 	TSIGKeyName   string `json:"tsig_key_name"`
 	TSIGSecretHex string `json:"tsig_secret_hex"`
+	AllowUnsigned bool   `json:"allow_unsigned,omitempty"`
 }
 
 func (r *rfc2136Solver) PresentTXT(ctx context.Context, fqdn, txtValue string) error {
@@ -396,6 +410,9 @@ func verifyTSIGResponse(resp, reqMAC []byte, keyName, secretRaw string, origID [
 	timeSigned := uint64(rdata[algEnd])<<40 | uint64(rdata[algEnd+1])<<32 | uint64(rdata[algEnd+2])<<24 |
 		uint64(rdata[algEnd+3])<<16 | uint64(rdata[algEnd+4])<<8 | uint64(rdata[algEnd+5])
 	fudge := int64(binary.BigEndian.Uint16(rdata[algEnd+6 : algEnd+8]))
+	if fudge > 300 {
+		fudge = 300
+	}
 	diff := now.Unix() - int64(timeSigned)
 	if diff < 0 {
 		diff = -diff
@@ -484,10 +501,17 @@ func (w *webhookDNSSolver) call(ctx context.Context, targetURL, fqdn, txtValue s
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	req.Header.Set("X-AutoCert-Timestamp", ts)
 	if w.HMACSecret != "" {
 		mac := hmac.New(sha256.New, []byte(w.HMACSecret))
 		mac.Write(body)
 		req.Header.Set("X-AutoCert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		macV2 := hmac.New(sha256.New, []byte(w.HMACSecret))
+		macV2.Write([]byte(ts))
+		macV2.Write([]byte("."))
+		macV2.Write(body)
+		req.Header.Set("X-AutoCert-Signature-V2", "sha256="+hex.EncodeToString(macV2.Sum(nil)))
 	}
 	client := &http.Client{
 		Timeout: 15 * time.Second,

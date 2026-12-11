@@ -226,9 +226,30 @@ export function EndpointsTab() {
                           {statusLabel(t, ep.health_state)}
                         </span>
                       </div>
-                      <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-0.5">
-                        {ep.protocol}://{ep.host}:{ep.port} {t("monitoring.remainingLifetime")} {ep.days_remaining}{" "}
-                        {t("monitoring.days")}
+                      <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span>
+                          {ep.protocol}://{ep.host}:{ep.port} {t("monitoring.remainingLifetime")} {ep.days_remaining}{" "}
+                          {t("monitoring.days")}
+                        </span>
+                        {ep.tls_version && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px]">{ep.tls_version}</span>
+                        )}
+                        {ep.key_exchange && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                              ep.key_exchange.includes("MLKEM")
+                                ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
+                                : "bg-slate-200 dark:bg-slate-800"
+                            }`}
+                          >
+                            {ep.key_exchange.includes("MLKEM") ? t("targets.pqcKex", { kex: ep.key_exchange }) : ep.key_exchange}
+                          </span>
+                        )}
+                        {ep.hostname_valid === false && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-sans font-semibold">
+                            {t("monitoring.epHostMismatch")}
+                          </span>
+                        )}
                       </div>
                       {ep.last_error && (
                         <div className="text-xs text-rose-600 dark:text-rose-400 mt-1">{ep.last_error}</div>

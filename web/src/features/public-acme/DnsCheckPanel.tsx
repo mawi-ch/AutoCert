@@ -15,6 +15,7 @@ const texts: Record<string, MessageKey> = {
   caa_allowed: "publicAcme.dnsCaaAllowed",
   caa_forbidden: "publicAcme.dnsCaaForbidden",
   caa_method: "publicAcme.dnsCaaMethod",
+  caa_accounturi: "publicAcme.dnsCaaAccountUri",
   caa_critical: "publicAcme.dnsCaaCritical",
   caa_none: "publicAcme.dnsCaaNone",
   caa_issuer_unknown: "publicAcme.dnsCaaIssuerUnknown",

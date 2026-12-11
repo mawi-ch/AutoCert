@@ -24,6 +24,7 @@ export function DnsProviderTools({
   const { t } = useI18n();
   const [name, setName] = useState(provider.name);
   const [alias, setAlias] = useState(provider.challenge_alias_domain ?? "");
+  const [allowedDomains, setAllowedDomains] = useState((provider.allowed_domains ?? []).join(", "));
   const [timeout, setTimeoutSecs] = useState(provider.propagation_timeout_seconds || 90);
   const [saving, setSaving] = useState(false);
   const [domain, setDomain] = useState("");
@@ -37,7 +38,15 @@ export function DnsProviderTools({
     try {
       await apiRequest(`/api/v1/dns-providers/${provider.id}`, {
         method: "PUT",
-        body: { name, challenge_alias_domain: alias, propagation_timeout_seconds: timeout },
+        body: {
+          name,
+          challenge_alias_domain: alias,
+          allowed_domains: allowedDomains
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          propagation_timeout_seconds: timeout,
+        },
       });
       pushToast("ok", t("publicAcme.providerUpdated", { name }));
       await onSaved();
@@ -87,6 +96,15 @@ export function DnsProviderTools({
             onChange={(e) => setAlias(e.target.value)}
             {...plainInputProps}
             placeholder="acme-auth.example.com"
+            className={`${input} font-mono`}
+          />
+        </Field>
+        <Field label={t("publicAcme.allowedDomainsLabel")} hint={t("publicAcme.allowedDomainsHint")}>
+          <input
+            value={allowedDomains}
+            onChange={(e) => setAllowedDomains(e.target.value)}
+            {...plainInputProps}
+            placeholder="*.firma.ch, example.org"
             className={`${input} font-mono`}
           />
         </Field>

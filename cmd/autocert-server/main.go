@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -36,6 +37,9 @@ import (
 const maxRequestBody = 8 << 20
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "--healthcheck" {
+		os.Exit(runHealthcheck())
+	}
 	if len(os.Args) >= 3 && os.Args[1] == "--service" {
 		if err := handleServiceCommand(os.Args[2]); err != nil {
 			log.Fatalf("service command failed: %v", err)
@@ -51,6 +55,27 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	runServer(ctx)
+}
+
+func runHealthcheck() int {
+	addr := os.Getenv("AUTOCERT_CRL_LISTEN_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil || port == "" {
+		port = "8080"
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return 1
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }
 
 func runServer(ctx context.Context) {
@@ -223,9 +248,15 @@ func runServer(ctx context.Context) {
 	}
 	platform.SetBaseContext(ctx)
 
+	reloader, err := newTLSCertReloader(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.BaseDomain)
+	if err != nil {
+		log.Fatalf("server TLS certificate error: %v", err)
+	}
+
 	// Leave CurvePreferences nil so Go 1.26 negotiates hybrid PQ key exchange (X25519MLKEM768) by default.
 	hardenedTLS := &tls.Config{
-		MinVersion: tls.VersionTLS12,
+		MinVersion:     tls.VersionTLS12,
+		GetCertificate: reloader.GetCertificate,
 	}
 
 	adminSrv := &http.Server{
@@ -290,13 +321,13 @@ func runServer(ctx context.Context) {
 
 	go func() {
 		log.Printf("[Admin web UI & CLI %s] HTTPS active on %s", version.Version, cfg.AdminListenAddr)
-		if sErr := adminSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+		if sErr := adminSrv.ListenAndServeTLS("", ""); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("admin listener error: %v", sErr)
 		}
 	}()
 	go func() {
 		log.Printf("[Internal ACME & public proxy %s] HTTPS active on %s", version.Version, cfg.EnrollListenAddr)
-		if sErr := enrollSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+		if sErr := enrollSrv.ListenAndServeTLS("", ""); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("enrollment listener error: %v", sErr)
 		}
 	}()
@@ -308,13 +339,13 @@ func runServer(ctx context.Context) {
 	}()
 	go func() {
 		log.Printf("[Windows CA / AD auto-enrollment %s] HTTPS active on %s (module active=%v)", version.Version, cfg.WinCAListenAddr, repo.IsWinCAEnabled())
-		if sErr := winCASrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+		if sErr := winCASrv.ListenAndServeTLS("", ""); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("Windows CA listener error: %v", sErr)
 		}
 	}()
 	go func() {
 		log.Printf("[Agent & site relay mTLS %s] HTTPS active on %s", version.Version, cfg.AgentListenAddr)
-		if sErr := agentSrv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
+		if sErr := agentSrv.ListenAndServeTLS("", ""); sErr != nil && !errors.Is(sErr, http.ErrServerClosed) {
 			log.Fatalf("agent listener error: %v", sErr)
 		}
 	}()

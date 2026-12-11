@@ -112,8 +112,8 @@ func (r *Repository) SaveCertificate(scope AccessScope, cert *Certificate) error
 	return r.persistLocked()
 }
 
-// UpdateCertificateMetadata only changes owners and note – under the lock so parallel renewals are not overwritten.
-func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner, notes string) (*Certificate, error) {
+// UpdateCertificateMetadata changes owner, notes, and optionally renewBeforeDays under the lock so parallel renewals are not overwritten.
+func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner, notes string, renewBeforeDays ...*int) (*Certificate, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, ok := r.state.Certificates[certID]
@@ -124,6 +124,9 @@ func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner,
 		return nil, err
 	}
 	c.Owner, c.Notes = owner, notes
+	if len(renewBeforeDays) > 0 && renewBeforeDays[0] != nil {
+		c.RenewBeforeDays = *renewBeforeDays[0]
+	}
 	if err := r.persistLocked(); err != nil {
 		return nil, err
 	}

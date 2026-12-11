@@ -228,7 +228,14 @@ func sendM365GraphMail(ctx context.Context, tenantID, clientID, clientSecret, se
 		return err
 	}
 	tReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	client := &http.Client{Timeout: 12 * time.Second}
+	client := &http.Client{
+		Timeout: 12 * time.Second,
+		Transport: &http.Transport{
+			Proxy:       http.ProxyFromEnvironment,
+			DialContext: netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+		},
+		CheckRedirect: netguard.NoRedirects,
+	}
 	tResp, err := client.Do(tReq)
 	if err != nil {
 		return err
@@ -314,13 +321,15 @@ func BuildMonitoringSummary(repo *store.Repository, scope store.AccessScope) Mon
 		if c.Status == "renewed" || c.RenewedByID != "" {
 			continue
 		}
-		days := int(time.Until(c.NotAfter).Hours() / 24)
+		rem := time.Until(c.NotAfter)
+		days := int(rem.Hours() / 24)
 		if days < sum.MinDaysRemaining {
 			sum.MinDaysRemaining = days
 		}
-		if days <= 7 {
+		warnDur, critDur := ExpiryThresholds(c.NotBefore, c.NotAfter)
+		if rem <= critDur {
 			sum.ExpiringCritical++
-		} else if days <= 21 {
+		} else if rem <= warnDur {
 			sum.ExpiringWarning++
 		} else {
 			sum.ValidCertificates++
