@@ -30,7 +30,8 @@ type Repository struct {
 	backendType          string
 	auditLog             *audit.Logger
 	auditCorruptErr      string
-	preservedAudit       []audit.Entry
+	auditSynced          int64 // highest audit sequence number stored in the backend
+	auditRewrite         bool  // next save replaces all stored audit entries (MAC rekey, restore)
 	lastHeartbeatPersist map[string]time.Time
 	serialIndex          map[string]string // caID + "|" + serialHex -> certID for O(1) OCSP lookup
 	state                persistedState
@@ -191,9 +192,11 @@ func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind str
 			var entries []audit.Entry
 			if json.Unmarshal(rawAudit, &entries) == nil && len(entries) > 0 {
 				if rErr := auditLog.Restore(entries); rErr != nil {
+					// The stored entries stay untouched as evidence: persistLocked writes no audit while this is set.
 					log.Printf("ERROR: persisted audit chain failed verification (raw entries preserved): %v", rErr)
 					r.auditCorruptErr = rErr.Error()
-					r.preservedAudit = entries
+				} else {
+					r.auditSynced = entries[len(entries)-1].Seq
 				}
 			}
 		}
@@ -286,21 +289,13 @@ func (r *Repository) RestoreSnapshot(raw []byte) error {
 	defer r.mu.Unlock()
 	r.state = loaded
 	r.rebuildSerialIndexLocked()
+	r.auditRewrite = true // the logger holds the restored chain
 	return r.persistLocked()
 }
 
 func (r *Repository) persistLocked() error {
 	if r.backend != nil {
-		var auditEntries []audit.Entry
-		if r.auditCorruptErr != "" && len(r.preservedAudit) > 0 {
-			// Preserve raw tampered evidence rather than overwriting audit_json with a blank chain.
-			auditEntries = r.preservedAudit
-		} else if r.auditLog != nil {
-			auditEntries = r.auditLog.All()
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return r.backend.SaveState(ctx, r.vault.IsEncryptionEnabled(), &r.state, auditEntries)
+		return r.saveToBackendLocked()
 	}
 	if r.dataPath == "" {
 		return nil
@@ -329,5 +324,32 @@ func (r *Repository) loadFromDisk() error {
 	}
 	r.state.ensureMaps()
 	r.rebuildSerialIndexLocked()
+	return nil
+}
+
+// saveToBackendLocked writes the state and only the audit entries added since the last save.
+func (r *Repository) saveToBackendLocked() error {
+	var newAudit []audit.Entry
+	replace := false
+	if r.auditCorruptErr == "" && r.auditLog != nil {
+		var ok bool
+		if !r.auditRewrite {
+			newAudit, ok = r.auditLog.Since(r.auditSynced)
+		}
+		if replace = r.auditRewrite || !ok; replace {
+			newAudit = r.auditLog.All()
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := r.backend.SaveState(ctx, r.vault.IsEncryptionEnabled(), &r.state, newAudit, replace); err != nil {
+		return err
+	}
+	r.auditRewrite = false
+	if n := len(newAudit); n > 0 {
+		r.auditSynced = newAudit[n-1].Seq
+	} else if replace {
+		r.auditSynced = 0
+	}
 	return nil
 }

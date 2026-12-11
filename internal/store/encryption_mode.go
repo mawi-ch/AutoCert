@@ -536,6 +536,7 @@ func (r *Repository) RotateMasterKEK(scope AccessScope, newMasterKEK []byte, aud
 		if err := auditLog.RekeyMAC(oldAuditMAC, newAuditMAC); err != nil {
 			return 0, fmt.Errorf("audit chain rekey failed: %w", err)
 		}
+		r.auditRewrite = true // every stored entry has a new MAC
 	}
 
 	// Apply staged changes with full rollback if persistLocked fails

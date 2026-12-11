@@ -150,6 +150,17 @@ func (l *Logger) All() []Entry {
 	return cp
 }
 
+// Since returns a copy of the entries after sequence number seq. ok is false if seq does not match
+// this chain (e.g. after a reset), in which case the caller must persist the whole chain again.
+func (l *Logger) Since(seq int64) (newer []Entry, ok bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if seq < 0 || seq > int64(len(l.entries)) || (seq > 0 && l.entries[seq-1].Seq != seq) {
+		return nil, false
+	}
+	return append([]Entry(nil), l.entries[seq:]...), true
+}
+
 // Restore loads persisted entries at startup and verifies their hash chain (and MACs if a MAC key is configured).
 func (l *Logger) Restore(entries []Entry) error {
 	l.mu.Lock()

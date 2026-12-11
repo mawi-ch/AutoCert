@@ -249,3 +249,67 @@ func TestStoreIsolationHeartbeatThrottlingAndPruning(t *testing.T) {
 		t.Fatalf("expected old finished records to be pruned: jobExists=%v incExists=%v", jobExists, incExists)
 	}
 }
+
+// The audit chain lives in its own table: saves append only new rows, and a chain from the former
+// audit_json column is moved there once on load.
+func TestSQLiteAuditAppendOnlyAndLegacyMigration(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "autocert.db")
+	vault, _ := crypto.NewConfigurableEnvelopeVault(make([]byte, 32), false)
+	super := AccessScope{IsSuperAdmin: true, Actor: "test"}
+
+	// Legacy layout: chain stored as one JSON blob in audit_json.
+	legacy := audit.NewLogger("", "")
+	legacy.Record("", "test", "127.0.0.1", "legacy.one", "x", "1", nil)
+	legacy.Record("", "test", "127.0.0.1", "legacy.two", "x", "2", nil)
+	sq, err := NewSQLiteBackend(ctx, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob, _ := json.Marshal(legacy.All())
+	if _, err := sq.db.ExecContext(ctx, `INSERT INTO autocert_system_store (store_key, state_json, audit_json, updated_at) VALUES ('primary', '{}', ?, 'now')`, string(blob)); err != nil {
+		t.Fatal(err)
+	}
+
+	repo, _ := NewRepository(vault, "")
+	log1 := audit.NewLogger("", "")
+	if err := repo.AttachBackend(ctx, sq, "sqlite", log1); err != nil {
+		t.Fatal(err)
+	}
+	var col string
+	var rows int
+	_ = sq.db.QueryRowContext(ctx, `SELECT audit_json FROM autocert_system_store`).Scan(&col)
+	_ = sq.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM autocert_audit`).Scan(&rows)
+	if col != "[]" || rows != 2 || len(log1.All()) != 2 {
+		t.Fatalf("legacy migration: column=%q rows=%d loaded=%d", col, rows, len(log1.All()))
+	}
+
+	// New entries are appended; the stored rows are not rewritten.
+	// Marker (trailing space keeps the JSON valid): a full rewrite would remove it.
+	_, _ = sq.db.ExecContext(ctx, `UPDATE autocert_audit SET entry_json = entry_json || ' ' WHERE seq = 1`)
+	log1.Record("", "test", "127.0.0.1", "new.three", "x", "3", nil)
+	if _, err := repo.CreateTenant(super, "append-test", "Append Test", "a@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	_ = sq.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM autocert_audit`).Scan(&rows)
+	var first string
+	_ = sq.db.QueryRowContext(ctx, `SELECT entry_json FROM autocert_audit WHERE seq = 1`).Scan(&first)
+	if rows != 3 || !strings.HasSuffix(first, " ") {
+		t.Fatalf("expected 3 audit rows and untouched old rows, got %d rows (first rewritten: %v)", rows, !strings.HasSuffix(first, " "))
+	}
+	sq.Close()
+
+	sq2, err := NewSQLiteBackend(ctx, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sq2.Close()
+	repo2, _ := NewRepository(vault, "")
+	log2 := audit.NewLogger("", "")
+	if err := repo2.AttachBackend(ctx, sq2, "sqlite", log2); err != nil {
+		t.Fatal(err)
+	}
+	if ok, cnt, vErr := audit.VerifyChain(log2.All()); !ok || cnt != 3 || vErr != nil || repo2.AuditIntegrityError() != "" {
+		t.Fatalf("chain after reload: ok=%v cnt=%d err=%v integrity=%q", ok, cnt, vErr, repo2.AuditIntegrityError())
+	}
+}
