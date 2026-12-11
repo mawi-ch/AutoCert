@@ -790,7 +790,7 @@ func (s *agentMTLSState) needsRenewal(threshold time.Duration) bool {
 func buildMTLSClient(certFile, keyFile, caFile string) (*agentMTLSState, *http.Client, error) {
 	state := &agentMTLSState{certFile: certFile, keyFile: keyFile}
 	tlsCfg := &tls.Config{
-		MinVersion:           tls.VersionTLS12,
+		MinVersion:           tls.VersionTLS13,
 		GetClientCertificate: state.getClientCertificate,
 	}
 	if certFile != "" && keyFile != "" {

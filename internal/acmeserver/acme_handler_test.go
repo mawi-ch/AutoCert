@@ -301,7 +301,7 @@ func TestACMEServerFlows(t *testing.T) {
 		if code := c.register(nil); code != http.StatusForbidden {
 			t.Fatalf("Quell-IP ausserhalb CIDR akzeptiert: %d", code)
 		}
-		setOpen(&store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"127.0.0.0/8", "::1/128"}})
+		setOpen(&store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"127.0.0.0/8", "::1/128"}, AllowWildcards: true})
 		if code := c.register(nil); code != http.StatusCreated {
 			t.Fatalf("Registrierung ohne EAB: %d %s", code, c.last)
 		}
@@ -466,5 +466,44 @@ func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
 		if code, body := c.order(badIdent); code != http.StatusBadRequest {
 			t.Fatalf("expected 400 rejectedIdentifier for %q, got %d (%v)", badIdent, code, body)
 		}
+	}
+
+	// Wildcard order MUST be rejected when AllowWildcards is false
+	subA.ACMEOpenAccess.AllowWildcards = false
+	_ = repo.SaveCA(ts0, subA)
+	if code, body := c.order("*.alpha.intern"); code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for wildcard when AllowWildcards=false, got %d (%v)", code, body)
+	}
+
+	// BoundAccountThumbprint MUST reject a second key using the same EAB token
+	tokBind, keyBind, err := s.CreateEABProvisionerTokenWithOptions(ts0, tenant.ID, subA.ID, "", "single-acct", []string{"*.alpha.intern"}, nil, false, EABTokenOptions{AllowWildcards: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eabClient1 := newClient(t, ts, "alpha-subca")
+	if code := eabClient1.register(eabClient1.eab(tokBind.KID, keyBind)); code != http.StatusCreated {
+		t.Fatalf("first EAB register failed: %d", code)
+	}
+	eabClient2 := newClient(t, ts, "alpha-subca")
+	if code := eabClient2.register(eabClient2.eab(tokBind.KID, keyBind)); code != http.StatusUnauthorized {
+		t.Fatalf("second key using bound EAB token must be rejected with 401, got %d", code)
+	}
+
+	// Revoked EAB token MUST be rejected on challenge/order endpoints (handleResource policy check)
+	code2, ord2 := eabClient1.order("host1.alpha.intern")
+	if code2 != http.StatusCreated {
+		t.Fatalf("eabClient1 order failed: %d", code2)
+	}
+	_ = repo.RevokeEABToken(ts0, tokBind.ID)
+	_, az2 := eabClient1.post(ord2["authorizations"].([]any)[0].(string), nil)
+	if az2["type"] == nil {
+		t.Fatalf("expected error on authz after EAB revocation, got %v", az2)
+	}
+
+	// HTTP-01 redirect outside allowed policy domains must be rejected
+	cli := newHTTP01Client([]string{"*.alpha.intern"})
+	badReq, _ := http.NewRequest(http.MethodGet, "http://evil.outside.test/.well-known/acme-challenge/tok", nil)
+	if err := cli.CheckRedirect(badReq, []*http.Request{badReq}); err == nil {
+		t.Fatal("expected http-01 redirect to non-policy host to be rejected")
 	}
 }

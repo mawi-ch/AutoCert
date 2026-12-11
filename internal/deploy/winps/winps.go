@@ -29,10 +29,13 @@ func Quote(s string) string {
 	return "'" + r.Replace(s) + "'"
 }
 
-// PFX packs certificate, chain and key with a random one-time password.
-// 3DES/SHA1 instead of AES because Windows Server 2016 and older cannot import AES-protected PFX;
-// the password only protects the file in transit and lives only for this import.
+// PFX packs certificate, chain and key with a 192-bit random one-time password using modern AES-256/SHA-256 encryption.
 func PFX(certPEM, chainPEM, keyPEM string) (pfx []byte, password string, err error) {
+	return PFXWithOptions(certPEM, chainPEM, keyPEM, false)
+}
+
+// PFXWithOptions packs certificate, chain and key, optionally using LegacyDES (3DES/RC2/SHA-1) for Windows Server 2016 and older.
+func PFXWithOptions(certPEM, chainPEM, keyPEM string, legacy bool) (pfx []byte, password string, err error) {
 	leaf, err := pki.ParseCertPEM(certPEM)
 	if err != nil {
 		return nil, "", fmt.Errorf("invalid certificate: %w", err)
@@ -57,7 +60,11 @@ func PFX(certPEM, chainPEM, keyPEM string) (pfx []byte, password string, err err
 		return nil, "", err
 	}
 	password = hex.EncodeToString(buf)
-	pfx, err = pkcs12.LegacyDES.Encode(key, leaf, cas, password)
+	enc := pkcs12.Modern
+	if legacy {
+		enc = pkcs12.LegacyDES
+	}
+	pfx, err = enc.Encode(key, leaf, cas, password)
 	if err != nil {
 		return nil, "", fmt.Errorf("PFX creation failed: %w", err)
 	}

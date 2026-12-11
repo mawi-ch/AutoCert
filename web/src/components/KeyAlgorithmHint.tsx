@@ -12,7 +12,7 @@ export function KeyAlgorithmHint({ alg, profile, ca = false }: { alg: string; pr
     "RSA-2048": t("common.algHintRsa2048"),
     "RSA-4096": t("common.algHintRsa4096"),
   };
-  const ecdsaOnRsaProfile = alg.startsWith("ECDSA") && profile !== undefined && RSA_PROFILES.includes(profile);
+  const ecdsaOnRsaProfile = (alg.startsWith("ECDSA") || alg === "Ed25519") && profile !== undefined && RSA_PROFILES.includes(profile);
   return (
     <div role="note" className="col-span-full text-[11px] leading-snug text-slate-500 dark:text-slate-400 space-y-1">
       {text[alg] && <p>{text[alg]}</p>}

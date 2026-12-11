@@ -81,7 +81,7 @@ export default {
   certificateCrtPem: "Zertifikat (.crt PEM)",
   auditedPkcs12Pfx:
     "Auditierter PKCS#12 (.pfx) & Private-Key-Export (wird im SHA-256 Audit-Log festgehalten)",
-  pfxProtectionPasswordMin: "PFX-Schutzpasswort (min. 6 Zeichen)",
+  pfxProtectionPasswordMin: "PFX-Schutzpasswort (min. 12 Zeichen)",
   downloadPfx: "Als .pfx herunterladen",
   reasonUnspecified0: "Grund: nicht angegeben",
   reasonKeyCompromise1: "Grund: Schlüssel kompromittiert",
@@ -214,4 +214,11 @@ export default {
   hmacSecretLabel: "HMAC-SHA256-Signatur-Secret",
   relayAgentOptional: "Site-Relay-Agent (optional, für isolierte Netze)",
   relayAgentDirect: "Direkt vom AutoCert-Server",
+  pfxLegacyOption: "Legacy-PFX (3DES / SHA-1 für Windows Server 2016 & Altgeräte)",
+  reasonRevokedPublicCa:
+    "„{common_name}“ (Grund {revokeReason}) wird bei der öffentlichen CA widerrufen (RFC 8555) und lokal als gesperrt markiert.",
+  reasonRevokedLocalOnly:
+    "„{common_name}“ wird nur lokal in AutoCert als gesperrt markiert – die externe ausstellende CA wird für importierte Zertifikate nicht benachrichtigt.",
+  certificateRevokedPublic: "Zertifikat bei der öffentlichen CA widerrufen & lokal gesperrt.",
+  certificateRevokedLocal: "Importiertes Zertifikat lokal als gesperrt markiert.",
 } as const;

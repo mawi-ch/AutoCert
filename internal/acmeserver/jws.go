@@ -234,8 +234,8 @@ func parseJWK(raw json.RawMessage) (crypto.PublicKey, string, error) {
 			return nil, "", errors.New("invalid RSA key")
 		}
 		rk := &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}
-		if rk.N.BitLen() < 2048 || rk.E < 3 {
-			return nil, "", errors.New("RSA key too weak (at least 2048 bits)")
+		if rk.N.BitLen() < 2048 || rk.N.BitLen() > 8192 || rk.E < 3 || rk.E%2 == 0 {
+			return nil, "", errors.New("RSA key must be 2048..8192 bits with an odd exponent >= 3")
 		}
 		pub = rk
 		canon = fmt.Sprintf(`{"e":%q,"kty":"RSA","n":%q}`, k.E, k.N)
@@ -282,6 +282,7 @@ func verifyJWS(alg string, key crypto.PublicKey, input, sig []byte) error {
 		var (
 			hashAlg crypto.Hash
 			digest  []byte
+			pss     bool
 		)
 		switch alg {
 		case "RS256":
@@ -293,10 +294,23 @@ func verifyJWS(alg string, key crypto.PublicKey, input, sig []byte) error {
 		case "RS512":
 			d := sha512.Sum512(input)
 			hashAlg, digest = crypto.SHA512, d[:]
+		case "PS256":
+			d := sha256.Sum256(input)
+			hashAlg, digest, pss = crypto.SHA256, d[:], true
+		case "PS384":
+			d := sha512.Sum384(input)
+			hashAlg, digest, pss = crypto.SHA384, d[:], true
+		case "PS512":
+			d := sha512.Sum512(input)
+			hashAlg, digest, pss = crypto.SHA512, d[:], true
 		default:
 			return badAlgErr{fmt.Sprintf("algorithm %q does not match the key", alg)}
 		}
-		if rsa.VerifyPKCS1v15(k, hashAlg, digest, sig) != nil {
+		if pss {
+			if rsa.VerifyPSS(k, hashAlg, digest, sig, &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash}) != nil {
+				return bad
+			}
+		} else if rsa.VerifyPKCS1v15(k, hashAlg, digest, sig) != nil {
 			return bad
 		}
 	default:

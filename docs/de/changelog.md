@@ -9,9 +9,15 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ### Hinzugefügt
 - **Erweiterungsmodule:** Sammelaktionen zum Herunterladen aller Katalog-Updates (`POST /api/v1/modules/catalog/update-all`) sowie zum gemeinsamen Freigeben signierter ausstehender Updates (`POST /api/v1/modules/activate-pending`).
+- **Interne PKI & Sperrarchitektur:** Sub-CA-Widerruf (`POST /api/v1/pki/cas/{id}/revoke`), manuelle Root-CRL-Erneuerung (`POST /api/v1/pki/cas/{id}/refresh-root-crl`) inkl. Scheduler-Ablaufwarnung, Sub-CA-Zweck-/EKU-Beschränkungen (`tls_server`, `tls_client_ad`, `code_signing`), erweiterte Name Constraints (Excluded DNS, IP-CIDRs, E-Mail) inkl. Pre-Issuance-Prüfung, `Ed25519`-Parität sowie direkte PKCS#10-CSR-Signierung im GUI (`POST /api/v1/certificates/internal/csr`).
+- **Öffentlicher ACME-Widerruf:** Echter Widerruf öffentlicher ACME-Zertifikate bei der CA nach RFC 8555 §7.6 (`revokeCert`, Fail-Closed).
 
-### Behoben
-- **Erweiterungsmodule:** Dialog „Manuell installieren“ wird durch `m-auto` wieder zentriert im Viewport statt oben links dargestellt.
+### Behoben & Gehärtet
+- **TLS & PQC (Go 1.26):** Restriktives `CurvePreferences`-Override entfernt, damit `X25519MLKEM768` auf allen HTTPS-Listenern aktiv bleibt; `hardenedTLS.Clone()` pro Server; Agent-mTLS erzwingt TLS 1.3; Bootstrap-Serverzertifikat mit 159-Bit-Serial, korrektem IP-SAN, 365-Tage-Laufzeit und automatischer Erneuerung vor Ablauf.
+- **Kryptografie & Vault:** `EnvelopeVault` blockiert `v=0`-Klartext-Downgrades bei aktiver DB-Verschlüsselung; PFX-Exports verlangen min. 12 Zeichen und nutzen 100'000 PBKDF2-Iterationen; `winps` nutzt standardmässig FIPS-kompatibles `pkcs12.Modern` (mit optionalem Legacy-PFX-Schalter).
+- **AD Auto-Enrollment & interner ACME-Server:** Gemeinsamer GPO-Provisioner von `ad_user` ausgeschlossen (ESC1-Schutz), LDAPS-SID-Suche Fail-Closed und eindeutig (`entryCount == 1`), GPO-Skript publiziert nur noch selbstsignierte Roots in `RootCA`; EAB-Tokens binden sich an den Account-Thumbprint und unterstützen `allow_wildcards`, Laufzeit & Stunden-Quota; HTTP-01-Redirects bleiben auf Policy-Domains begrenzt; SHA-1-CSRs und RSA > 8192 Bit werden abgelehnt.
+- **Monitoring, CRL & OCSP:** TLS-Probes prüfen echte Zertifikatskette (`ChainValid`) und Hostname; ersetzte (`renewed`) Zertifikate verzerren keine Ablauf-Metriken mehr; O(1)-Serial-Index für OCSP, CRL-Pruning (>30 Tage abgelaufen), Bedarfserkennung statt ständiger 15-Min.-Neusignatur und OCSP-Unknown-Serial-Rate-Limit.
+- **Erweiterungsmodule & UI:** Dialog „Manuell installieren“ wird durch `m-auto` wieder zentriert im Viewport statt oben links dargestellt; aktive Sub-CA-Filterung, Copy/Download für ausstehende Sub-CA-CSRs und farbige CA-Status-Badges.
 
 ---
 

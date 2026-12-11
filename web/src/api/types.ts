@@ -98,6 +98,8 @@ export interface SystemSettingsItem {
 
 export interface CAItem {
   id: string;
+  tenant_id?: string;
+  parent_ca_id?: string;
   slug: string;
   common_name: string;
   ca_type: string;
@@ -107,6 +109,15 @@ export interface CAItem {
   chain_pem?: string;
   csr_pem?: string;
   not_after?: string;
+  purpose?: string;
+  max_leaf_validity_days?: number;
+  name_constraints_dns?: string[];
+  name_constraints_excluded_dns?: string[];
+  name_constraints_ips?: string[];
+  name_constraints_excluded_ips?: string[];
+  name_constraints_emails?: string[];
+  revoked_at?: string;
+  revocation_reason?: number;
   custom_crl_urls?: string[];
   custom_ocsp_urls?: string[];
   custom_aia_urls?: string[];

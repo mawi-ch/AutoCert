@@ -23,7 +23,7 @@ export function usePkiState() {
       setEabSubCA((prev) => prev || activeSub.id);
     }
   }, [cas]);
-  const subCAs = cas.filter((c) => c.ca_type !== "root");
+  const subCAs = cas.filter((c) => c.ca_type !== "root" && c.status === "active");
   return {
     rootBackupCard,
     setRootBackupCard,

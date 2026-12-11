@@ -627,9 +627,83 @@ type acmeDirectory struct {
 	NewNonce   string `json:"newNonce"`
 	NewAccount string `json:"newAccount"`
 	NewOrder   string `json:"newOrder"`
+	RevokeCert string `json:"revokeCert"`
 	Meta       struct {
 		CAAIdentities []string `json:"caaIdentities"`
 	} `json:"meta"`
+}
+
+// RevokePublicCert sends an RFC 8555 §7.6 revokeCert request signed by the tenant's ACME account key.
+func (m *Manager) RevokePublicCert(ctx context.Context, scope store.AccessScope, cert *store.Certificate, acmeAcc *store.ACMEAccount, reason int) error {
+	if cert == nil || strings.TrimSpace(cert.CertPEM) == "" {
+		return errors.New("certificate PEM missing for public ACME revocation")
+	}
+	if acmeAcc == nil {
+		return errors.New("ACME account missing for public ACME revocation")
+	}
+	tenant, err := m.repo.GetTenant(scope, cert.TenantID)
+	if err != nil {
+		return err
+	}
+	accKeyPEM, err := m.vault.OpenTenantSecret(cert.TenantID, tenant.WrappedDEK, "acme_acc_key", acmeAcc.ID, acmeAcc.AccountKeySealed)
+	if err != nil {
+		return err
+	}
+	defer acrypto.ZeroBytes(accKeyPEM)
+
+	signerAny, err := pki.ParsePrivateKeyPEM(accKeyPEM)
+	if err != nil {
+		return err
+	}
+	accPriv, ok := signerAny.(*ecdsa.PrivateKey)
+	if !ok {
+		return errors.New("ACME account key must be ECDSA P-256")
+	}
+
+	leaf, err := pki.ParseCertPEM(cert.CertPEM)
+	if err != nil {
+		return fmt.Errorf("invalid certificate PEM: %w", err)
+	}
+	dir, err := m.fetchDirectory(ctx, acmeAcc.DirectoryURL)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(dir.RevokeCert) == "" {
+		return errors.New("ACME directory does not expose a revokeCert endpoint")
+	}
+	nonce, err := m.fetchNonce(ctx, dir.NewNonce)
+	if err != nil {
+		return err
+	}
+
+	kidURL := acmeAcc.AccountURL
+	if kidURL == "" {
+		_, loc, nextNonce, aErr := m.signedPost(ctx, dir.NewAccount, nonce, accPriv, "", map[string]any{
+			"onlyReturnExisting": true,
+		})
+		if aErr != nil {
+			return fmt.Errorf("ACME account lookup failed: %w", aErr)
+		}
+		if nextNonce != "" {
+			nonce = nextNonce
+		}
+		kidURL = loc
+	}
+
+	payload := map[string]any{
+		"certificate": base64.RawURLEncoding.EncodeToString(leaf.Raw),
+	}
+	if reason > 0 {
+		payload["reason"] = reason
+	}
+	_, _, _, rErr := m.signedPost(ctx, dir.RevokeCert, nonce, accPriv, kidURL, payload)
+	if rErr != nil {
+		if strings.Contains(rErr.Error(), "urn:ietf:params:acme:error:alreadyRevoked") {
+			return nil
+		}
+		return rErr
+	}
+	return nil
 }
 
 // caaIssuers returns all CAA identities from the directory (RFC 8555 §7.1.1), or falls back to the known list.

@@ -2,6 +2,7 @@ package pki_test
 
 import (
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
@@ -340,5 +341,93 @@ func TestBuildNTSecurityExtensionAndADUPN(t *testing.T) {
 	var gotSID []byte
 	if _, err := asn1.Unmarshal(exp0.Bytes, &gotSID); err != nil || string(gotSID) != sid {
 		t.Fatalf("expected OCTET STRING %q, got %q err=%v", sid, string(gotSID), err)
+	}
+}
+
+func TestSubCAConstraintsRevocationExternalCSRAndEd25519(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	tenant, _ := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "sub-cons", "Cons AG", "pki@cons.ch")
+	scope := store.AccessScope{TenantID: tenant.ID, IsSuperAdmin: true, Actor: "test"}
+	engine := pki.NewEngine(repo, vault, "http://crl.test")
+
+	root, err := engine.CreateRootCA(scope, tenant.ID, "cons-root", "Cons Root", "Cons", "ECDSA-P384", "RootOfflinePass#2026!", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := engine.CreateIssuingSubCAWithOptions(scope, tenant.ID, root.ID, "RootOfflinePass#2026!", "cons-sub", "Cons Sub", "Cons", "ECDSA-P256", 5,
+		[]string{"corp.intern"},
+		pki.CASubjectOptions{
+			Purpose:             "tls_server",
+			ExcludedDomains:     []string{"forbidden.corp.intern"},
+			PermittedIPRanges:   []string{"10.0.0.0/8"},
+			ExcludedIPRanges:    []string{"10.255.0.0/16"},
+			MaxLeafValidityDays: 180,
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Purpose mismatch (code_signing on tls_server sub-CA) must fail
+	if _, err := engine.IssueCertificate(scope, tenant.ID, sub.ID, "cs", "code_signing", "Signer", nil, nil, "ECDSA-P256", 30); err == nil {
+		t.Fatal("expected code_signing on tls_server sub-CA to fail")
+	}
+	// MaxLeafValidityDays exceeded
+	if _, err := engine.IssueCertificate(scope, tenant.ID, sub.ID, "long", "tls_server", "a.corp.intern", []string{"a.corp.intern"}, nil, "ECDSA-P256", 200); err == nil {
+		t.Fatal("expected validity > MaxLeafValidityDays to fail")
+	}
+	// Excluded DNS domain, disallowed public IP, excluded IP must all fail pre-issuance check
+	if _, err := engine.IssueCertificate(scope, tenant.ID, sub.ID, "exdns", "tls_server", "forbidden.corp.intern", []string{"forbidden.corp.intern"}, nil, "ECDSA-P256", 30); err == nil {
+		t.Fatal("expected excluded DNS domain to fail")
+	}
+	if _, err := engine.IssueCertificate(scope, tenant.ID, sub.ID, "pubip", "tls_server", "1.1.1.1", nil, []string{"1.1.1.1"}, "ECDSA-P256", 30); err == nil {
+		t.Fatal("expected IP outside PermittedIPRanges to fail")
+	}
+	if _, err := engine.IssueCertificate(scope, tenant.ID, sub.ID, "exip", "tls_server", "10.255.1.1", nil, []string{"10.255.1.1"}, "ECDSA-P256", 30); err == nil {
+		t.Fatal("expected IP inside ExcludedIPRanges to fail")
+	}
+
+	// Ed25519 issuance + PEM re-import roundtrip + SignExternalCSR
+	edCert, err := engine.IssueCertificate(scope, tenant.ID, sub.ID, "ed", "tls_server", "10.1.2.3", nil, nil, "Ed25519", 90)
+	if err != nil {
+		t.Fatalf("Ed25519 issuance with IP CN failed: %v", err)
+	}
+	parsedEd, _ := pki.ParseCertPEM(edCert.CertPEM)
+	if len(parsedEd.IPAddresses) != 1 || parsedEd.IPAddresses[0].String() != "10.1.2.3" || len(parsedEd.DNSNames) != 0 {
+		t.Fatalf("expected IP CN to populate SAN IPAddresses instead of DNSNames: dns=%v ips=%v", parsedEd.DNSNames, parsedEd.IPAddresses)
+	}
+	edPriv, _ := vault.OpenTenantSecret(tenant.ID, tenant.WrappedDEK, "cert_key", edCert.ID, edCert.PrivateKeySealed)
+	if _, err := engine.ImportCertificate(scope, tenant.ID, "reimport-ed", nil, "", edCert.CertPEM, edCert.ChainPEM, string(edPriv)); err != nil {
+		t.Fatalf("Ed25519 PEM import failed: %v", err)
+	}
+	if _, err := pki.ExportPKCS12(edCert.CertPEM, edCert.ChainPEM, string(edPriv), "short"); err == nil {
+		t.Fatal("expected PFX password < 12 chars to fail")
+	}
+
+	_, csrPriv, _ := ed25519.GenerateKey(rand.Reader)
+	csrDER, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject:  pkix.Name{CommonName: "web.corp.intern"},
+		DNSNames: []string{"web.corp.intern"},
+	}, csrPriv)
+	csrPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrDER}))
+	csrCert, err := engine.SignExternalCSR(scope, tenant.ID, sub.ID, "External CSR Web", "tls_server", csrPEM, "ops", "ticket-1", 60)
+	if err != nil || csrCert.KeyAlgorithm != "Ed25519" || csrCert.PrivateKeySealed != nil {
+		t.Fatalf("SignExternalCSR failed: err=%v cert=%+v", err, csrCert)
+	}
+
+	// Revoke Sub-CA and verify Root CRL contains its serial, then RefreshRootCRL increments CRLNumber
+	revSub, err := engine.RevokeSubCA(scope, sub.ID, "RootOfflinePass#2026!", 1)
+	if err != nil || revSub.Status != "revoked" {
+		t.Fatalf("RevokeSubCA failed: err=%v sub=%+v", err, revSub)
+	}
+	rootUpdated, err := engine.RefreshRootCRL(scope, root.ID, "RootOfflinePass#2026!")
+	if err != nil || rootUpdated.CRLNumber < 3 {
+		t.Fatalf("RefreshRootCRL failed: err=%v root=%+v", err, rootUpdated)
+	}
+	crlList, err := x509.ParseRevocationList(rootUpdated.RootCRLDER)
+	if err != nil || len(crlList.RevokedCertificateEntries) != 1 {
+		t.Fatalf("expected 1 revoked sub-CA entry on root CRL: err=%v entries=%v", err, crlList)
 	}
 }

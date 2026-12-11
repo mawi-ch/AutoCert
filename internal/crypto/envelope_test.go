@@ -112,6 +112,14 @@ func TestToggleableDBEncryptionAndLosslessRewrap(t *testing.T) {
 	if err != nil || blobReV1.Version != BlobVersionAES256GCM || blobReV1.Ciphertext == string(origSecret) {
 		t.Fatalf("re-wrap nach v=1 fehlgeschlagen: %+v err=%v", blobReV1, err)
 	}
+	// Reject forged plaintext v=0 blobs while encryption is enabled!
+	if _, err := vault.OpenTenantSecret(tenantID, dekReEnc, "dns_creds", "dns-1", blobV0); err == nil {
+		t.Fatal("forged v=0 secret must be rejected when encryption is enabled")
+	}
+	if _, err := vault.UnwrapTenantDEK(tenantID, dekPlain); err == nil {
+		t.Fatal("forged v=0 DEK must be rejected when encryption is enabled")
+	}
+
 	recovered, err := vault.OpenTenantSecret(tenantID, dekReEnc, "dns_creds", "dns-1", blobReV1)
 	if err != nil || !bytes.Equal(recovered, origSecret) {
 		t.Fatalf("wiederhergestelltes Geheimnis stimmt nicht überein: %v", err)

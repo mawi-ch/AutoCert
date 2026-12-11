@@ -18,9 +18,11 @@ import (
 var (
 	slugRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 	countryRe  = regexp.MustCompile(`^[A-Z]{2}$`)
-	keyAlgs    = map[string]bool{"ECDSA-P256": true, "ECDSA-P384": true, "RSA-2048": true, "RSA-4096": true}
+	keyAlgs    = map[string]bool{"ECDSA-P256": true, "ECDSA-P384": true, "Ed25519": true, "RSA-2048": true, "RSA-4096": true}
+	caKeyAlgs  = map[string]bool{"ECDSA-P256": true, "ECDSA-P384": true, "Ed25519": true, "RSA-4096": true}
+	caPurposes = map[string]bool{"": true, "general": true, "tls_server": true, "tls_client_ad": true, "code_signing": true}
 	hostLabel  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
-	maxLeafDay = 825 // Apple limit for TLS server certificates, also from private CAs
+	maxLeafDay = 397
 )
 
 type invalid struct {
@@ -114,7 +116,7 @@ func (p *Platform) validateCASubject(slug, cn, org, ou, country, locality, keyAl
 		return bad("msg.api.field_length", "Locality", 0, 128)
 	case country != "" && !countryRe.MatchString(country):
 		return bad("msg.api.country_invalid", country)
-	case !keyAlgs[keyAlg]:
+	case !caKeyAlgs[keyAlg]:
 		return bad("msg.api.key_algorithm_invalid", keyAlg)
 	}
 	if _, err := p.Repo.GetCABySlugUnauthenticated(slug); err == nil {
@@ -157,6 +159,59 @@ func validatePermittedDomains(in []string) *invalid {
 		if !validHostname(strings.TrimPrefix(strings.TrimSpace(d), "."), false) {
 			return bad("msg.api.san_invalid", d)
 		}
+	}
+	return nil
+}
+
+func validateCIDRsList(in []string) *invalid {
+	for _, c := range in {
+		if _, _, err := net.ParseCIDR(strings.TrimSpace(c)); err != nil {
+			return bad("msg.api.san_invalid", c)
+		}
+	}
+	return nil
+}
+
+func validatePermittedEmails(in []string) *invalid {
+	for _, em := range in {
+		s := strings.TrimSpace(em)
+		if s == "" {
+			continue
+		}
+		if strings.Contains(s, "@") {
+			a, err := mail.ParseAddress(s)
+			if err != nil || a.Address != s || !validHostname(s[strings.LastIndex(s, "@")+1:], false) {
+				return bad("msg.api.san_invalid", em)
+			}
+		} else if !validHostname(strings.TrimPrefix(s, "."), false) {
+			return bad("msg.api.san_invalid", em)
+		}
+	}
+	return nil
+}
+
+func validateSubCAPurpose(purpose string) *invalid {
+	p := strings.ToLower(strings.TrimSpace(purpose))
+	if !caPurposes[p] {
+		return bad("msg.api.subca_purpose_invalid", purpose)
+	}
+	return nil
+}
+
+func validateLeafSubject(name, org, ou, country, locality, owner, notes string) *invalid {
+	switch {
+	case utf8.RuneCountInString(name) > 128:
+		return bad("msg.api.field_length", "Name", 1, 128)
+	case utf8.RuneCountInString(org) > 64:
+		return bad("msg.api.field_length", "Organisation", 0, 64)
+	case utf8.RuneCountInString(ou) > 64:
+		return bad("msg.api.field_length", "OU", 0, 64)
+	case country != "" && !countryRe.MatchString(country):
+		return bad("msg.api.country_invalid", country)
+	case utf8.RuneCountInString(locality) > 128:
+		return bad("msg.api.field_length", "Locality", 0, 128)
+	case utf8.RuneCountInString(owner) > 200 || utf8.RuneCountInString(notes) > 2000:
+		return bad("msg.api.cert_metadata_too_long")
 	}
 	return nil
 }

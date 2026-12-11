@@ -72,36 +72,36 @@ func ldapFilterPresent(attr string) []byte {
 	return berTLV(0x87, []byte(attr))
 }
 
-func parseLDAPSearchMessage(packet []byte, wantMsgID int, attrs map[string][][]byte) (done bool, ok bool) {
+func parseLDAPSearchMessage(packet []byte, wantMsgID int, attrs map[string][][]byte) (done bool, ok bool, isEntry bool) {
 	var msg asn1.RawValue
 	if rest, err := asn1.Unmarshal(packet, &msg); err != nil || len(rest) > 0 || msg.Tag != asn1.TagSequence || !msg.IsCompound {
-		return false, false
+		return false, false, false
 	}
 	var id int
 	rest, err := asn1.Unmarshal(msg.Bytes, &id)
 	if err != nil || id != wantMsgID {
-		return false, false
+		return false, false, false
 	}
 	var op asn1.RawValue
 	if _, err := asn1.Unmarshal(rest, &op); err != nil || op.Class != asn1.ClassApplication || !op.IsCompound {
-		return false, false
+		return false, false, false
 	}
 	switch op.Tag {
 	case 5: // SearchResultDone
 		var code asn1.RawValue
 		if _, err := asn1.Unmarshal(op.Bytes, &code); err == nil && code.Tag == asn1.TagEnum && len(code.Bytes) == 1 && code.Bytes[0] == 0 {
-			return true, true
+			return true, true, false
 		}
-		return true, false
+		return true, false, false
 	case 4: // SearchResultEntry
 		var objName []byte
 		attrSeqBytes, err := asn1.Unmarshal(op.Bytes, &objName)
 		if err != nil {
-			return false, false
+			return false, false, false
 		}
 		var attrList asn1.RawValue
 		if _, err := asn1.Unmarshal(attrSeqBytes, &attrList); err != nil || attrList.Tag != asn1.TagSequence {
-			return false, false
+			return false, false, false
 		}
 		cur := attrList.Bytes
 		for len(cur) > 0 {
@@ -132,9 +132,9 @@ func parseLDAPSearchMessage(packet []byte, wantMsgID int, attrs map[string][][]b
 				attrs[key] = append(attrs[key], v)
 			}
 		}
-		return false, true
+		return false, true, true
 	}
-	return false, false
+	return false, false, false
 }
 
 func formatWindowsSID(raw []byte) string {

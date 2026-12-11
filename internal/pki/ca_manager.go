@@ -3,6 +3,7 @@ package pki
 import (
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
@@ -13,6 +14,7 @@ import (
 	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"net"
@@ -84,12 +86,18 @@ func ResolveRevocationURLs(baseCSV string, ca *store.CertificateAuthority) (crlU
 	return pick(ca.CustomCRLURLs, defCRL), pick(ca.CustomOCSPURLs, defOCSP), pick(ca.CustomAIAURLs, defAIA)
 }
 
-// CASubjectOptions extends root and sub-CA certificates with optional subject and CRL fields.
+// CASubjectOptions extends root and sub-CA certificates with optional subject, purpose, constraint and CRL fields.
 type CASubjectOptions struct {
-	Country       string
-	OrgUnit       string
-	Locality      string
-	CustomCRLURLs []string
+	Country             string
+	OrgUnit             string
+	Locality            string
+	CustomCRLURLs       []string
+	Purpose             string
+	ExcludedDomains     []string
+	PermittedIPRanges   []string
+	ExcludedIPRanges    []string
+	PermittedEmails     []string
+	MaxLeafValidityDays int
 }
 
 func buildCASubject(commonName, org string, opts CASubjectOptions) pkix.Name {
@@ -152,6 +160,9 @@ func (e *Engine) CreateRootCAWithOptions(scope store.AccessScope, tenantID, slug
 		IsCA:                  true,
 		MaxPathLen:            1,
 		SubjectKeyId:          ski,
+	}
+	if strings.EqualFold(strings.TrimSpace(keyAlg), "RSA-4096") {
+		tmpl.SignatureAlgorithm = x509.SHA384WithRSA
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, priv.Public(), priv)
@@ -261,6 +272,14 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 	// The revocation/AIA information in the sub-CA certificate comes from the root. OCSP only with the root's own URLs:
 	// the built-in responder cannot sign for the passphrase-protected root.
 	crlURLs, _, aiaURLs := ResolveRevocationURLs(e.getCRLBaseURL(), rootCA)
+	permIPs, err := parseIPNets(opts.PermittedIPRanges)
+	if err != nil {
+		return nil, err
+	}
+	exclIPs, err := parseIPNets(opts.ExcludedIPRanges)
+	if err != nil {
+		return nil, err
+	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               buildCASubject(commonName, org, opts),
@@ -277,9 +296,25 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 		OCSPServer:            rootCA.CustomOCSPURLs,
 		IssuingCertificateURL: aiaURLs,
 	}
-	if len(permittedDomains) > 0 {
+	if strings.EqualFold(strings.TrimSpace(rootCA.KeyAlgorithm), "RSA-4096") {
+		tmpl.SignatureAlgorithm = x509.SHA384WithRSA
+	}
+	switch strings.ToLower(strings.TrimSpace(opts.Purpose)) {
+	case "tls_server":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+	case "tls_client_ad":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageServerAuth}
+		tmpl.UnknownExtKeyUsage = []asn1.ObjectIdentifier{oidPKInitKDC, oidSmartCardLogon}
+	case "code_signing":
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning}
+	}
+	if len(permittedDomains) > 0 || len(opts.ExcludedDomains) > 0 || len(permIPs) > 0 || len(exclIPs) > 0 || len(opts.PermittedEmails) > 0 {
 		tmpl.PermittedDNSDomainsCritical = true
 		tmpl.PermittedDNSDomains = permittedDomains
+		tmpl.ExcludedDNSDomains = opts.ExcludedDomains
+		tmpl.PermittedIPRanges = permIPs
+		tmpl.ExcludedIPRanges = exclIPs
+		tmpl.PermittedEmailAddresses = opts.PermittedEmails
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, rootCert, subPriv.Public(), rootSigner)
@@ -295,24 +330,30 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 	}
 
 	subCA := &store.CertificateAuthority{
-		ID:                 subID,
-		TenantID:           tenantID,
-		ParentCAID:         rootCA.ID,
-		Slug:               slug,
-		CommonName:         commonName,
-		CAType:             "issuing_subca",
-		KeyAlgorithm:       keyAlg,
-		Status:             "active",
-		CertPEM:            subCertPEM,
-		ChainPEM:           subCertPEM + rootCA.CertPEM,
-		PrivateKeySealed:   sealedSubKey,
-		CRLNumber:          1,
-		CRLValidityHours:   24,
-		CustomCRLURLs:      opts.CustomCRLURLs,
-		NameConstraintsDNS: permittedDomains,
-		NotBefore:          now,
-		NotAfter:           notAfter,
-		CreatedAt:          time.Now().UTC(),
+		ID:                         subID,
+		TenantID:                   tenantID,
+		ParentCAID:                 rootCA.ID,
+		Slug:                       slug,
+		CommonName:                 commonName,
+		CAType:                     "issuing_subca",
+		KeyAlgorithm:               keyAlg,
+		Status:                     "active",
+		CertPEM:                    subCertPEM,
+		ChainPEM:                   subCertPEM + rootCA.CertPEM,
+		PrivateKeySealed:           sealedSubKey,
+		CRLNumber:                  1,
+		CRLValidityHours:           24,
+		CustomCRLURLs:              opts.CustomCRLURLs,
+		NameConstraintsDNS:         permittedDomains,
+		NameConstraintsExcludedDNS: opts.ExcludedDomains,
+		NameConstraintsIPs:         opts.PermittedIPRanges,
+		NameConstraintsExcludedIPs: opts.ExcludedIPRanges,
+		NameConstraintsEmails:      opts.PermittedEmails,
+		Purpose:                    strings.ToLower(strings.TrimSpace(opts.Purpose)),
+		MaxLeafValidityDays:        opts.MaxLeafValidityDays,
+		NotBefore:                  now,
+		NotAfter:                   notAfter,
+		CreatedAt:                  time.Now().UTC(),
 	}
 	if err := e.repo.SaveCA(scope, subCA); err != nil {
 		return nil, err
@@ -376,6 +417,7 @@ func (e *Engine) CreateExternalSubCACSRWithOptions(scope store.AccessScope, tena
 		PrivateKeySealed: sealedKey,
 		CRLNumber:        1,
 		CRLValidityHours: 24,
+		CustomCRLURLs:    opts.CustomCRLURLs,
 		CreatedAt:        time.Now().UTC(),
 	}
 	if err := e.repo.SaveCA(scope, ca); err != nil {
@@ -397,8 +439,11 @@ func (e *Engine) ActivateExternalSubCA(scope store.AccessScope, caID, certPEM, c
 	if err != nil {
 		return nil, fmt.Errorf("invalid sub-CA certificate: %w", err)
 	}
-	if !cert.IsCA {
+	if !cert.IsCA || (cert.KeyUsage != 0 && cert.KeyUsage&x509.KeyUsageCertSign == 0) {
 		return nil, i18n.New("msg.pki.imported_not_ca")
+	}
+	if cert.NotAfter.Before(time.Now().UTC()) {
+		return nil, i18n.New("msg.pki.ca_expired")
 	}
 	tenant, err := e.repo.GetTenant(scope, ca.TenantID)
 	if err != nil {
@@ -549,8 +594,8 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 	if err != nil {
 		return nil, err
 	}
-	if err := csr.CheckSignature(); err != nil {
-		return nil, fmt.Errorf("invalid CSR signature: %w", err)
+	if err := ValidateCSRPublicKey(csr); err != nil {
+		return nil, err
 	}
 	cn := csr.Subject.CommonName
 	if cn == "" && len(csr.DNSNames) > 0 {
@@ -570,6 +615,11 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 	sha1Sum := sha1.Sum(certDER)
 	now := time.Now().UTC()
 
+	var ipStrs []string
+	for _, ip := range parsedCert.IPAddresses {
+		ipStrs = append(ipStrs, ip.String())
+	}
+
 	record := &store.Certificate{
 		ID:               store.NewUUID(),
 		TenantID:         tenantID,
@@ -579,7 +629,8 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 		Profile:          "tls_server",
 		CommonName:       cn,
 		SANDNS:           nonNilStrings(parsedCert.DNSNames),
-		KeyAlgorithm:     parsedCert.PublicKeyAlgorithm.String(),
+		SANIPs:           ipStrs,
+		KeyAlgorithm:     KeyAlgorithmOf(parsedCert.PublicKey),
 		RenewBeforeDays:  14,
 		SerialNumber:     strings.ToUpper(hex.EncodeToString(parsedCert.SerialNumber.Bytes())),
 		ThumbprintSHA256: strings.ToUpper(hex.EncodeToString(sha256Sum[:])),
@@ -595,6 +646,194 @@ func (e *Engine) SignACMECSR(tenantID, subCAID string, csr *x509.CertificateRequ
 		return nil, err
 	}
 	return record, nil
+}
+
+// SignExternalCSR signs a user-supplied PKCS#10 CSR PEM via an active issuing sub-CA and stores the issued leaf certificate.
+func (e *Engine) SignExternalCSR(scope store.AccessScope, tenantID, subCAID, name, profile, csrPEM, owner, notes string, validityDays int) (*store.Certificate, error) {
+	tenant, err := e.repo.GetTenant(scope, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	blk, _ := pem.Decode([]byte(csrPEM))
+	if blk == nil {
+		return nil, i18n.New("msg.pki.csr_pem_invalid")
+	}
+	csr, err := x509.ParseCertificateRequest(blk.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("invalid CSR: %w", err)
+	}
+	if err := ValidateCSRPublicKey(csr); err != nil {
+		return nil, err
+	}
+	cn := strings.TrimSpace(csr.Subject.CommonName)
+	if cn == "" && len(csr.DNSNames) > 0 {
+		cn = csr.DNSNames[0]
+	}
+	if strings.TrimSpace(name) == "" {
+		name = cn
+	}
+	opts := IssueCertOptions{
+		Name:            strings.TrimSpace(name),
+		Profile:         profile,
+		CommonName:      cn,
+		SANDNS:          csr.DNSNames,
+		SANEmails:       csr.EmailAddresses,
+		SubjectOrg:      firstOrEmpty(csr.Subject.Organization),
+		SubjectOU:       firstOrEmpty(csr.Subject.OrganizationalUnit),
+		SubjectCountry:  firstOrEmpty(csr.Subject.Country),
+		SubjectLocality: firstOrEmpty(csr.Subject.Locality),
+		Owner:           strings.TrimSpace(owner),
+		Notes:           strings.TrimSpace(notes),
+		ValidityDays:    validityDays,
+	}
+	certDER, subCA, err := e.signEndEntityWithOptions(scope, tenant, subCAID, profile, cn, csr.DNSNames, csr.IPAddresses, opts, csr.PublicKey, validityDays)
+	if err != nil {
+		return nil, err
+	}
+	parsedCert, err := x509.ParseCertificate(certDER)
+	if err != nil {
+		return nil, err
+	}
+	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}))
+	sha256Sum := sha256.Sum256(certDER)
+	sha1Sum := sha1.Sum(certDER)
+	now := time.Now().UTC()
+	var ipStrs []string
+	for _, ip := range parsedCert.IPAddresses {
+		ipStrs = append(ipStrs, ip.String())
+	}
+	record := &store.Certificate{
+		ID:               store.NewUUID(),
+		TenantID:         tenantID,
+		Name:             opts.Name,
+		SourceType:       "internal_ca",
+		IssuingCAID:      subCA.ID,
+		Profile:          profile,
+		CommonName:       cn,
+		SANDNS:           nonNilStrings(parsedCert.DNSNames),
+		SANIPs:           ipStrs,
+		SANEmails:        parsedCert.EmailAddresses,
+		SubjectOrg:       opts.SubjectOrg,
+		SubjectOU:        opts.SubjectOU,
+		SubjectCountry:   opts.SubjectCountry,
+		SubjectLocality:  opts.SubjectLocality,
+		Owner:            opts.Owner,
+		Notes:            opts.Notes,
+		KeyAlgorithm:     KeyAlgorithmOf(parsedCert.PublicKey),
+		RenewBeforeDays:  14,
+		SerialNumber:     strings.ToUpper(hex.EncodeToString(parsedCert.SerialNumber.Bytes())),
+		ThumbprintSHA256: strings.ToUpper(hex.EncodeToString(sha256Sum[:])),
+		ThumbprintSHA1:   strings.ToUpper(hex.EncodeToString(sha1Sum[:])),
+		CertPEM:          certPEM,
+		ChainPEM:         subCA.ChainPEM,
+		Status:           "issued",
+		NotBefore:        parsedCert.NotBefore,
+		NotAfter:         parsedCert.NotAfter,
+		LastRenewedAt:    &now,
+	}
+	if err := e.repo.SaveCertificate(scope, record); err != nil {
+		return nil, err
+	}
+	return record, nil
+}
+
+// RevokeSubCA unlocks the parent root CA using rootPassphrase, marks the issuing sub-CA as revoked
+// and rebuilds & persists the root CA's CRL containing the revoked sub-CA certificate.
+func (e *Engine) RevokeSubCA(scope store.AccessScope, subCAID, rootPassphrase string, reason int) (*store.CertificateAuthority, error) {
+	if !((reason >= 0 && reason <= 6) || reason == 9 || reason == 10) {
+		return nil, i18n.New("msg.pki.crl_reason_invalid", reason)
+	}
+	subCA, err := e.repo.GetCA(scope, subCAID)
+	if err != nil {
+		return nil, err
+	}
+	if subCA.CAType != "issuing_subca" || subCA.ParentCAID == "" {
+		return nil, i18n.New("msg.pki.subca_not_own_issuing")
+	}
+	rootCA, err := e.repo.GetCA(scope, subCA.ParentCAID)
+	if err != nil {
+		return nil, i18n.New("msg.pki.root_ca_not_found")
+	}
+	tenant, err := e.repo.GetTenant(scope, rootCA.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	rootKeyPEM, err := e.vault.OpenRootCAKey(tenant.ID, tenant.WrappedDEK, rootCA.ID, rootCA.PrivateKeySealed, rootPassphrase)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(rootKeyPEM)
+
+	rootSigner, err := ParsePrivateKeyPEM(rootKeyPEM)
+	if err != nil {
+		return nil, err
+	}
+	rootCert, err := ParseCertPEM(rootCA.CertPEM)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	if subCA.Status != "revoked" {
+		subCA.Status = "revoked"
+		subCA.RevokedAt = &now
+		subCA.RevocationReason = reason
+		if err := e.repo.SaveCA(scope, subCA); err != nil {
+			return nil, err
+		}
+	}
+
+	if _, rErr := e.rebuildAndStoreRootCRL(scope, rootCA, rootCert, rootSigner); rErr != nil {
+		return nil, rErr
+	}
+	return subCA, nil
+}
+
+// RefreshRootCRL unlocks a root CA briefly in RAM to re-sign its 1-year CA CRL with an incremented CRLNumber.
+func (e *Engine) RefreshRootCRL(scope store.AccessScope, rootCAID, rootPassphrase string) (*store.CertificateAuthority, error) {
+	rootCA, err := e.repo.GetCA(scope, rootCAID)
+	if err != nil || rootCA.CAType != "root" {
+		return nil, i18n.New("msg.pki.root_ca_not_found")
+	}
+	tenant, err := e.repo.GetTenant(scope, rootCA.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	rootKeyPEM, err := e.vault.OpenRootCAKey(tenant.ID, tenant.WrappedDEK, rootCA.ID, rootCA.PrivateKeySealed, rootPassphrase)
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(rootKeyPEM)
+
+	rootSigner, err := ParsePrivateKeyPEM(rootKeyPEM)
+	if err != nil {
+		return nil, err
+	}
+	rootCert, err := ParseCertPEM(rootCA.CertPEM)
+	if err != nil {
+		return nil, err
+	}
+	return e.rebuildAndStoreRootCRL(scope, rootCA, rootCert, rootSigner)
+}
+
+func (e *Engine) rebuildAndStoreRootCRL(scope store.AccessScope, rootCA *store.CertificateAuthority, rootCert *x509.Certificate, rootSigner crypto.Signer) (*store.CertificateAuthority, error) {
+	var revokedSubs []*store.CertificateAuthority
+	for _, existing := range e.repo.ListCAs(scope) {
+		if existing.ParentCAID == rootCA.ID && existing.Status == "revoked" {
+			revokedSubs = append(revokedSubs, existing)
+		}
+	}
+	nextRootCRLNum := rootCA.CRLNumber + 1
+	rootCRLDER, err := buildRootCRLDER(rootCert, rootSigner, nextRootCRLNum, revokedSubs)
+	if err != nil {
+		return nil, err
+	}
+	rootCA.CRLNumber = nextRootCRLNum
+	rootCA.RootCRLDER = rootCRLDER
+	if err := e.repo.SaveCA(scope, rootCA); err != nil {
+		return nil, err
+	}
+	return rootCA, nil
 }
 
 // RevokeCertificate revokes an issued certificate per RFC 5280.
@@ -680,10 +919,14 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		return nil, nil, err
 	}
 
-	// Code signing and client certificates identify a publisher or user, not a DNS host.
+	// Code signing and client certificates identify a publisher or user, not a DNS host or IP.
 	if len(sanDNS) == 0 && len(sanIPs) == 0 && len(opts.SANEmails) == 0 && cn != "" &&
 		profile != "code_signing" && profile != "tls_client" && !strings.ContainsAny(cn, "@ \t\r\n") {
-		sanDNS = []string{cn}
+		if ip := net.ParseIP(cn); ip != nil {
+			sanIPs = []net.IP{ip}
+		} else {
+			sanDNS = []string{cn}
+		}
 	}
 
 	now := checkNow.Add(-2 * time.Minute)
@@ -719,6 +962,10 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		}
 	}
 
+	if err := validateLeafAgainstSubCA(subCA, caCert, profile, sanDNS, sanIPs, emails, validityDays); err != nil {
+		return nil, nil, err
+	}
+
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               subj,
@@ -742,6 +989,7 @@ func (e *Engine) signEndEntityWithOptions(scope store.AccessScope, tenant *store
 		tmpl.KeyUsage = x509.KeyUsageDigitalSignature
 		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning}
 	case "tls_client":
+		tmpl.KeyUsage = x509.KeyUsageDigitalSignature
 		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
 	case "tls_server_client":
 		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
@@ -797,6 +1045,16 @@ func GenerateKeyPair(alg string) (crypto.Signer, []byte, error) {
 			return nil, nil, err
 		}
 		return k, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
+	case "ED25519":
+		_, k, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, nil, err
+		}
+		der, err := x509.MarshalPKCS8PrivateKey(k)
+		if err != nil {
+			return nil, nil, err
+		}
+		return k, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
 	default: // ECDSA-P256
 		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		if err != nil {
@@ -817,6 +1075,8 @@ func KeyAlgorithmOf(pub any) string {
 		return fmt.Sprintf("RSA-%d", k.N.BitLen())
 	case *ecdsa.PublicKey:
 		return "ECDSA-" + strings.ReplaceAll(k.Curve.Params().Name, "-", "")
+	case ed25519.PublicKey:
+		return "Ed25519"
 	}
 	return "unknown"
 }
@@ -902,9 +1162,14 @@ func buildRootCRLDER(rootCert *x509.Certificate, rootSigner crypto.Signer, crlNu
 		if err != nil || subCert.SerialNumber == nil {
 			continue
 		}
+		revAt := now
+		if sub.RevokedAt != nil {
+			revAt = sub.RevokedAt.UTC()
+		}
 		entries = append(entries, x509.RevocationListEntry{
 			SerialNumber:   subCert.SerialNumber,
-			RevocationTime: time.Now().UTC(),
+			RevocationTime: revAt,
+			ReasonCode:     sub.RevocationReason,
 		})
 	}
 	return x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
@@ -913,4 +1178,155 @@ func buildRootCRLDER(rootCert *x509.Certificate, rootSigner crypto.Signer, crlNu
 		NextUpdate:                next,
 		RevokedCertificateEntries: entries,
 	}, rootCert, rootSigner)
+}
+
+// ValidateCSRPublicKey checks CSR proof-of-possession signature and key strength (rejects SHA-1 and weak/oversized RSA).
+func ValidateCSRPublicKey(csr *x509.CertificateRequest) error {
+	if csr == nil {
+		return errors.New("CSR is nil")
+	}
+	if err := csr.CheckSignature(); err != nil {
+		return fmt.Errorf("invalid CSR signature: %w", err)
+	}
+	switch csr.SignatureAlgorithm {
+	case x509.SHA1WithRSA, x509.DSAWithSHA1, x509.ECDSAWithSHA1:
+		return errors.New("SHA-1 CSR signatures are not allowed")
+	}
+	switch k := csr.PublicKey.(type) {
+	case *rsa.PublicKey:
+		if k.N.BitLen() < 2048 || k.N.BitLen() > 8192 || k.E < 3 || k.E%2 == 0 {
+			return errors.New("RSA CSR public key must be 2048..8192 bits with odd exponent >= 3")
+		}
+	case *ecdsa.PublicKey:
+		if k.Curve.Params().BitSize < 256 {
+			return errors.New("ECDSA CSR public key must be at least 256 bits (P-256)")
+		}
+	case ed25519.PublicKey:
+		// Allowed
+	default:
+		return errors.New("unsupported CSR public key algorithm")
+	}
+	return nil
+}
+
+func parseIPNets(cidrs []string) ([]*net.IPNet, error) {
+	var out []*net.IPNet
+	for _, raw := range cidrs {
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			continue
+		}
+		_, n, err := net.ParseCIDR(s)
+		if err != nil {
+			return nil, fmt.Errorf("invalid IP CIDR %q: %w", s, err)
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+func firstOrEmpty(s []string) string {
+	if len(s) > 0 {
+		return strings.TrimSpace(s[0])
+	}
+	return ""
+}
+
+// validateLeafAgainstSubCA enforces Sub-CA purpose (EKU restriction), max leaf validity, and X.509 Name Constraints prior to signing.
+func validateLeafAgainstSubCA(subCA *store.CertificateAuthority, caCert *x509.Certificate, profile string, sanDNS []string, sanIPs []net.IP, sanEmails []string, validityDays int) error {
+	purpose := strings.ToLower(strings.TrimSpace(subCA.Purpose))
+	switch purpose {
+	case "tls_server":
+		switch profile {
+		case "", "tls_server", "tls_server_client", "nps_radius", "exchange_mail":
+		default:
+			return i18n.New("msg.pki.subca_purpose_mismatch", profile, purpose)
+		}
+	case "tls_client_ad":
+		switch profile {
+		case "tls_client", "tls_server_client", "domain_controller", "ad_computer", "ad_user", "ad_domain_controller", "autocert-computer", "autocert-user", "autocert-domaincontroller":
+		default:
+			return i18n.New("msg.pki.subca_purpose_mismatch", profile, purpose)
+		}
+	case "code_signing":
+		if profile != "code_signing" {
+			return i18n.New("msg.pki.subca_purpose_mismatch", profile, purpose)
+		}
+	}
+	if subCA.MaxLeafValidityDays > 0 && validityDays > subCA.MaxLeafValidityDays {
+		return i18n.New("msg.pki.subca_max_validity_exceeded", validityDays, subCA.MaxLeafValidityDays)
+	}
+	if caCert == nil {
+		return nil
+	}
+	for _, dns := range sanDNS {
+		if len(caCert.ExcludedDNSDomains) > 0 && matchesAnyDNSConstraint(dns, caCert.ExcludedDNSDomains) {
+			return i18n.New("msg.pki.subca_name_constraint_denied", dns)
+		}
+		if len(caCert.PermittedDNSDomains) > 0 && !matchesAnyDNSConstraint(dns, caCert.PermittedDNSDomains) {
+			return i18n.New("msg.pki.subca_name_constraint_denied", dns)
+		}
+	}
+	for _, ip := range sanIPs {
+		for _, ex := range caCert.ExcludedIPRanges {
+			if ex != nil && ex.Contains(ip) {
+				return i18n.New("msg.pki.subca_name_constraint_denied", ip.String())
+			}
+		}
+		if len(caCert.PermittedIPRanges) > 0 {
+			ok := false
+			for _, perm := range caCert.PermittedIPRanges {
+				if perm != nil && perm.Contains(ip) {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				return i18n.New("msg.pki.subca_name_constraint_denied", ip.String())
+			}
+		}
+	}
+	for _, em := range sanEmails {
+		if len(caCert.PermittedEmailAddresses) > 0 && !matchesAnyEmailConstraint(em, caCert.PermittedEmailAddresses) {
+			return i18n.New("msg.pki.subca_name_constraint_denied", em)
+		}
+	}
+	return nil
+}
+
+func matchesAnyDNSConstraint(name string, constraints []string) bool {
+	n := strings.TrimPrefix(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), "."), "*.")
+	if n == "" {
+		return false
+	}
+	for _, c := range constraints {
+		c = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(c)), ".")
+		if c == "" {
+			continue
+		}
+		if strings.HasPrefix(c, ".") {
+			if strings.HasSuffix(n, c) || n == strings.TrimPrefix(c, ".") {
+				return true
+			}
+		} else if n == c || strings.HasSuffix(n, "."+c) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesAnyEmailConstraint(email string, constraints []string) bool {
+	em := strings.ToLower(strings.TrimSpace(email))
+	_, host, hasAt := strings.Cut(em, "@")
+	for _, c := range constraints {
+		c = strings.ToLower(strings.TrimSpace(c))
+		if strings.Contains(c, "@") {
+			if em == c {
+				return true
+			}
+		} else if hasAt && (host == c || strings.HasSuffix(host, "."+strings.TrimPrefix(c, ".")) || strings.HasPrefix(c, ".") && strings.HasSuffix(host, c)) {
+			return true
+		}
+	}
+	return false
 }

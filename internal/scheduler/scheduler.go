@@ -2,9 +2,11 @@ package scheduler
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"strconv"
 	"sync"
 	"time"
@@ -218,11 +220,13 @@ func (s *Service) runEndpointProbes(ctx context.Context, super store.AccessScope
 			count++
 			continue
 		}
-		res, pErr := monitor.ProbeEndpoint(ctx, ep.Host, ep.Port, ep.Protocol, ep.SNI, expectedThumb)
+		roots := monitor.TenantRootPool(s.repo.ListCAs(store.AccessScope{TenantID: ep.TenantID}))
+		res, pErr := monitor.ProbeEndpointWithRoots(ctx, ep.Host, ep.Port, ep.Protocol, ep.SNI, expectedThumb, roots)
 		now := time.Now().UTC()
 		ep.LastCheckedAt = &now
 		if pErr != nil || res == nil {
 			ep.HealthState = "unreachable"
+			ep.ChainValid = false
 			if pErr != nil {
 				ep.LastError = pErr.Error()
 			}
@@ -231,9 +235,9 @@ func (s *Service) runEndpointProbes(ctx context.Context, super store.AccessScope
 			ep.ObservedNotAfter = &res.NotAfter
 			ep.DaysRemaining = res.DaysRemaining
 			ep.ThumbprintMatches = res.ThumbprintMatches
-			ep.ChainValid = res.ChainLength > 0
+			ep.ChainValid = res.ChainValid && res.HostnameValid
 			ep.HealthState = res.HealthState
-			ep.LastError = ""
+			ep.LastError = res.VerifyError
 		}
 		_ = s.repo.SaveEndpoint(super, ep)
 		count++
@@ -259,7 +263,28 @@ func (s *Service) runCRLRefresh(ctx context.Context, super store.AccessScope) (i
 	cas := s.repo.ListCAs(super)
 	count := 0
 	for _, ca := range cas {
-		if ca.CAType == "root" || ca.Status != "active" {
+		if ca.CAType == "root" {
+			if len(ca.RootCRLDER) > 0 && s.alerts != nil {
+				if crl, err := x509.ParseRevocationList(ca.RootCRLDER); err == nil {
+					dedup := fmt.Sprintf("root_crl:%s", ca.ID)
+					rem := time.Until(crl.NextUpdate)
+					if rem < 30*24*time.Hour {
+						sev := "warning"
+						if rem < 7*24*time.Hour {
+							sev = "critical"
+						}
+						days := int(math.Ceil(rem.Hours() / 24))
+						_, _ = s.alerts.ReportProblem(ctx, super, ca.TenantID, dedup, sev,
+							store.Text("msg.alert.root_crl_expiring", ca.CommonName),
+							store.Text("msg.alert.root_crl_expiring_details", crl.NextUpdate.UTC().Format("2006-01-02"), strconv.Itoa(days)))
+					} else {
+						s.alerts.ReportRecovery(ctx, super, ca.TenantID, dedup)
+					}
+				}
+			}
+			continue
+		}
+		if ca.Status != "active" || !s.rev.NeedsCRLRefresh(ca) {
 			continue
 		}
 		bundle, err := s.rev.RefreshCRL(ca.ID)

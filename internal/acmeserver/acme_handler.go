@@ -59,12 +59,14 @@ type Server struct {
 	accounts       map[string]*acmeAccountSession
 	orders         map[string]*acmeOrderSession
 	authzs         map[string]*acmeAuthz
+	issuedAt       map[string][]time.Time // per-account hourly issuance rate tracker
 }
 
 const (
-	maxACMENonces = 20000
-	maxACMEOrders = 10000
-	maxACMEIdents = 100
+	maxACMENonces       = 20000
+	maxACMEOrders       = 10000
+	maxACMEIdents       = 100
+	defaultCertsPerHour = 60
 )
 
 // acmeAccountSession is an account with a parsed key; persisted as store.ACMEServerAccount,
@@ -124,9 +126,18 @@ type acmeSource struct {
 
 // accountPolicy is what an account may do right now – always fresh from the token or source so revocation applies immediately.
 type accountPolicy struct {
-	domains []string
-	cidrs   []string
-	preauth bool
+	domains         []string
+	cidrs           []string
+	preauth         bool
+	allowWildcards  bool
+	maxCertsPerHour int
+}
+
+// EABTokenOptions configures optional hardening limits for an EAB token.
+type EABTokenOptions struct {
+	AllowWildcards  bool
+	MaxCertsPerHour int
+	ExpiresAt       *time.Time
 }
 
 func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVault, pkiEngine *pki.Engine, auditLog *audit.Logger) *Server {
@@ -143,6 +154,7 @@ func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVa
 		accounts:    make(map[string]*acmeAccountSession),
 		orders:      make(map[string]*acmeOrderSession),
 		authzs:      make(map[string]*acmeAuthz),
+		issuedAt:    make(map[string][]time.Time),
 	}
 }
 
@@ -156,6 +168,11 @@ func (s *Server) SetPublicProxyFunc(fn func(ctx context.Context, tenantID, dnsPr
 // CreateEABProvisionerToken creates an EAB token (KID + base64url HMAC) for exactly one source: a sub-CA
 // (subCAID) or the public proxy of a DNS provider (dnsProviderID), bound to domains and source networks.
 func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, subCAID, dnsProviderID, description string, allowedDomains, allowedCIDRs []string, allowPreauth bool) (*store.EABToken, string, error) {
+	return s.CreateEABProvisionerTokenWithOptions(scope, tenantID, subCAID, dnsProviderID, description, allowedDomains, allowedCIDRs, allowPreauth, EABTokenOptions{AllowWildcards: true})
+}
+
+// CreateEABProvisionerTokenWithOptions creates an EAB token with explicit wildcard, quota and expiry policy.
+func (s *Server) CreateEABProvisionerTokenWithOptions(scope store.AccessScope, tenantID, subCAID, dnsProviderID, description string, allowedDomains, allowedCIDRs []string, allowPreauth bool, opts EABTokenOptions) (*store.EABToken, string, error) {
 	tenant, err := s.repo.GetTenant(scope, tenantID)
 	if err != nil {
 		return nil, "", err
@@ -195,6 +212,9 @@ func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, su
 		AllowedDomains:     allowedDomains,
 		AllowedSourceCIDRs: allowedCIDRs,
 		AllowPreauthorized: allowPreauth,
+		AllowWildcards:     opts.AllowWildcards,
+		MaxCertsPerHour:    opts.MaxCertsPerHour,
+		ExpiresAt:          opts.ExpiresAt,
 	}
 	if err := s.repo.SaveEABToken(scope, tok); err != nil {
 		return nil, "", err
@@ -355,6 +375,7 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 	}
 
 	acc := &acmeAccountSession{ID: store.NewUUID(), TenantID: src.tenantID, CASlug: src.slug, Key: req.key, Thumbprint: req.thumbprint, Contact: body.Contact}
+	var eabTok *store.EABToken
 	if body.ExternalAccountBinding != nil {
 		tok, e := s.verifyEAB(r, src, req, body.ExternalAccountBinding)
 		if e != nil {
@@ -362,6 +383,7 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 			return
 		}
 		acc.EABKID = tok.KID
+		eabTok = tok
 	} else if src.open == nil {
 		writeACMEError(w, http.StatusUnauthorized, "externalAccountRequired", "this source requires an EAB token")
 		return
@@ -376,6 +398,10 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 	}); err != nil {
 		writeACMEError(w, http.StatusInternalServerError, "serverInternal", "account could not be saved")
 		return
+	}
+	if eabTok != nil && eabTok.BoundAccountThumbprint == "" {
+		eabTok.BoundAccountThumbprint = req.thumbprint
+		_ = s.repo.SaveEABToken(store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}, eabTok)
 	}
 	s.mu.Lock()
 	s.accounts[acc.ID] = acc
@@ -421,6 +447,9 @@ func (s *Server) verifyEAB(r *http.Request, src *acmeSource, req *jwsRequest, ea
 	if tok.ExpiresAt != nil && s.now().After(*tok.ExpiresAt) {
 		return nil, unauth("EAB token has expired")
 	}
+	if tok.BoundAccountThumbprint != "" && tok.BoundAccountThumbprint != req.thumbprint {
+		return nil, unauth("EAB token is already bound to another ACME account")
+	}
 	payload, err := base64.RawURLEncoding.DecodeString(eab.Payload)
 	if err != nil {
 		return nil, unauth("invalid EAB payload")
@@ -461,12 +490,25 @@ func (s *Server) policy(acc *acmeAccountSession, src *acmeSource, r *http.Reques
 		if err != nil || (tok.ExpiresAt != nil && s.now().After(*tok.ExpiresAt)) {
 			return nil, newErr(http.StatusUnauthorized, "unauthorized", "the account's EAB token was revoked or has expired")
 		}
-		p = accountPolicy{domains: tok.AllowedDomains, cidrs: tok.AllowedSourceCIDRs, preauth: tok.AllowPreauthorized}
+		p = accountPolicy{
+			domains:         tok.AllowedDomains,
+			cidrs:           tok.AllowedSourceCIDRs,
+			preauth:         tok.AllowPreauthorized,
+			allowWildcards:  tok.AllowWildcards,
+			maxCertsPerHour: tok.MaxCertsPerHour,
+		}
 	} else {
 		if src.open == nil {
 			return nil, newErr(http.StatusUnauthorized, "externalAccountRequired", "access without EAB is disabled for this source")
 		}
-		p = accountPolicy{domains: src.open.AllowedDomains, cidrs: src.open.AllowedCIDRs}
+		p = accountPolicy{
+			domains:        src.open.AllowedDomains,
+			cidrs:          src.open.AllowedCIDRs,
+			allowWildcards: src.open.AllowWildcards,
+		}
+	}
+	if p.maxCertsPerHour <= 0 {
+		p.maxCertsPerHour = defaultCertsPerHour
 	}
 	// With the proxy the public CA validates via DNS-01 – internally there is no pre-authorization without EAB permission.
 	p.preauth = p.preauth || src.proxy
@@ -510,6 +552,10 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 		}
 		if !validACMEDNSIdentifier(fqdn) {
 			writeACMEError(w, http.StatusBadRequest, "rejectedIdentifier", fmt.Sprintf("invalid DNS identifier %q", fqdn))
+			return
+		}
+		if strings.HasPrefix(fqdn, "*.") && !pol.allowWildcards {
+			writeACMEError(w, http.StatusBadRequest, "rejectedIdentifier", fmt.Sprintf("wildcard certificate %q is not allowed by the policy", fqdn))
 			return
 		}
 		if !MatchesDomainPolicy(fqdn, pol.domains) {
@@ -556,6 +602,11 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 	req, e := s.readJWS(w, r, src.slug, false)
 	if e != nil {
 		fail(w, e)
+		return
+	}
+	pol, pe := s.policy(req.acc, src, r)
+	if pe != nil {
+		fail(w, pe)
 		return
 	}
 	notFound := func() { writeACMEError(w, http.StatusNotFound, "malformed", "resource does not exist") }
@@ -669,7 +720,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		// RFC 8555 §6.3 / §7.5.1: only trigger validation when payload != nil ({});
 		// POST-as-GET (empty payload) inspects the current challenge status without burning pending authz.
 		if req.payload != nil {
-			s.validateChallenge(r.Context(), req, order, az, challType)
+			s.validateChallenge(r.Context(), req, order, az, challType, pol)
 		}
 		s.mu.Lock()
 		st := az.Status
@@ -697,15 +748,29 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 }
 
 // validateChallenge checks http-01 (RFC 8555 §8.3) or dns-01 (§8.4) synchronously; the client then polls the authz.
-func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *acmeOrderSession, az *acmeAuthz, challType string) {
+func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *acmeOrderSession, az *acmeAuthz, challType string, pol *accountPolicy) {
+	now := s.now()
 	s.mu.Lock()
+	if now.After(order.Expires) {
+		order.Status = "invalid"
+		az.Status = "invalid"
+		az.Error = "order expired"
+		s.mu.Unlock()
+		return
+	}
 	pending := az.Status == "pending"
+	if pending {
+		az.Status = "processing"
+	}
 	s.mu.Unlock()
 	if !pending {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	if pol != nil {
+		ctx = context.WithValue(ctx, http01AllowedDomainsKey{}, pol.domains)
+	}
 	status, reason := "valid", ""
 	if challType == challDNS01 {
 		sum := sha256.Sum256([]byte(az.DNSToken + "." + req.thumbprint))
@@ -746,23 +811,30 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 	order.Status = "ready"
 }
 
-// http01Client follows redirects only to http/https on port 80/443, at most 10 (RFC 8555 §8.3),
-// and blocks loopback/link-local/private targets via netguard to prevent SSRF.
-var http01Client = &http.Client{
-	Timeout: 10 * time.Second,
-	Transport: &http.Transport{
-		DialContext: netguard.Dialer(5*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
-	},
-	CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 10 {
-			return errors.New("too many redirects")
-		}
-		port := req.URL.Port()
-		if (req.URL.Scheme != "http" && req.URL.Scheme != "https") || (port != "" && port != "80" && port != "443") {
-			return fmt.Errorf("redirect to %s not allowed (only http/https on port 80/443)", req.URL.Redacted())
-		}
-		return nil
-	},
+type http01AllowedDomainsKey struct{}
+
+var http01Transport = &http.Transport{
+	DialContext: netguard.Dialer(5*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+}
+
+func newHTTP01Client(allowedDomains []string) *http.Client {
+	return &http.Client{
+		Timeout:   10 * time.Second,
+		Transport: http01Transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("too many redirects")
+			}
+			port := req.URL.Port()
+			if (req.URL.Scheme != "http" && req.URL.Scheme != "https") || (port != "" && port != "80" && port != "443") {
+				return fmt.Errorf("redirect to %s not allowed (only http/https on port 80/443)", req.URL.Redacted())
+			}
+			if len(allowedDomains) > 0 && !MatchesDomainPolicy(req.URL.Hostname(), allowedDomains) {
+				return fmt.Errorf("redirect host %q is not in allowed ACME policy domains", req.URL.Hostname())
+			}
+			return nil
+		},
+	}
 }
 
 func validACMEDNSIdentifier(s string) bool {
@@ -807,7 +879,8 @@ func fetchHTTP01(ctx context.Context, domain, token string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	resp, err := http01Client.Do(r)
+	allowed, _ := ctx.Value(http01AllowedDomainsKey{}).([]string)
+	resp, err := newHTTP01Client(allowed).Do(r)
 	if err != nil {
 		return "", err
 	}
@@ -820,8 +893,20 @@ func fetchHTTP01(ctx context.Context, domain, token string) (string, error) {
 }
 
 func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acmeSource, req *jwsRequest, order *acmeOrderSession) {
-	if _, e := s.policy(req.acc, src, r); e != nil {
+	pol, e := s.policy(req.acc, src, r)
+	if e != nil {
 		fail(w, e)
+		return
+	}
+	now := s.now()
+	s.mu.Lock()
+	expired := now.After(order.Expires)
+	if expired {
+		order.Status = "invalid"
+	}
+	s.mu.Unlock()
+	if expired {
+		writeACMEError(w, http.StatusForbidden, "malformed", "order has expired")
 		return
 	}
 	var body struct {
@@ -854,6 +939,22 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	}
 
 	s.mu.Lock()
+	if pol.maxCertsPerHour > 0 {
+		cutoff := now.Add(-time.Hour)
+		hist := s.issuedAt[req.acc.ID]
+		kept := hist[:0]
+		for _, t := range hist {
+			if t.After(cutoff) {
+				kept = append(kept, t)
+			}
+		}
+		s.issuedAt[req.acc.ID] = kept
+		if len(kept) >= pol.maxCertsPerHour {
+			s.mu.Unlock()
+			writeACMEError(w, http.StatusTooManyRequests, "rateLimited", "hourly certificate issuance quota exceeded for this account")
+			return
+		}
+	}
 	status := order.Status
 	if status == "ready" {
 		order.Status = "processing"
@@ -902,6 +1003,7 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	s.mu.Lock()
 	order.Status = "valid"
 	order.CertPEM = chain
+	s.issuedAt[req.acc.ID] = append(s.issuedAt[req.acc.ID], s.now())
 	out := s.orderJSONLocked(order)
 	s.mu.Unlock()
 	s.audit.Record(req.acc.TenantID, "acme-client", r.RemoteAddr, "acme.cert_issued", "certificate", auditEntityID, map[string]any{
@@ -942,10 +1044,14 @@ func stripRootCertsFromPEMBundle(pemBundle string) string {
 }
 
 func checkCSRKeyStrength(csr *x509.CertificateRequest) string {
+	switch csr.SignatureAlgorithm {
+	case x509.SHA1WithRSA, x509.DSAWithSHA1, x509.ECDSAWithSHA1:
+		return "SHA-1 CSR signatures are not accepted"
+	}
 	switch k := csr.PublicKey.(type) {
 	case *rsa.PublicKey:
-		if k.N.BitLen() < 2048 {
-			return "RSA CSR key must be at least 2048 bits"
+		if k.N.BitLen() < 2048 || k.N.BitLen() > 8192 || k.E < 3 || k.E%2 == 0 {
+			return "RSA CSR key must be 2048..8192 bits with odd exponent >= 3"
 		}
 	case *ecdsa.PublicKey:
 		if k.Curve.Params().BitSize < 256 {

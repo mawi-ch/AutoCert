@@ -144,6 +144,8 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/pki/cas/{id}/crl-urls", p.withAuth(auth.PermManagePKI, p.handleUpdateCACRLURLs))
 	mux.HandleFunc("PUT /api/v1/pki/cas/{id}/acme-access", p.withAuth(auth.PermManagePKI, p.handleUpdateCAACMEAccess))
 	mux.HandleFunc("POST /api/v1/pki/cas/{id}/activate", p.withAuth(auth.PermManagePKI, p.handleActivateExternalSubCA))
+	mux.HandleFunc("POST /api/v1/pki/cas/{id}/revoke", p.withAuth(auth.PermManagePKI, p.handleRevokeSubCA))
+	mux.HandleFunc("POST /api/v1/pki/cas/{id}/refresh-root-crl", p.withAuth(auth.PermManagePKI, p.handleRefreshRootCRL))
 
 	// Public ACME accounts & Swiss/DACH DNS-01 providers (0.3.0-alpha)
 	mux.HandleFunc("GET /api/v1/dns-providers/templates", p.withSession(p.handleListDNSTemplates))
@@ -168,6 +170,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("PATCH /api/v1/certificates/{id}", p.withAuth(auth.PermIssueCert, p.handleUpdateCertificateMetadata))
 	mux.HandleFunc("POST /api/v1/certificates/public", p.withAuth(auth.PermIssueCert, p.handleOrderPublicCertificate))
 	mux.HandleFunc("POST /api/v1/certificates/internal", p.withAuth(auth.PermIssueCert, p.handleIssueInternalCert))
+	mux.HandleFunc("POST /api/v1/certificates/internal/csr", p.withAuth(auth.PermIssueCert, p.handleSignInternalCSR))
 	mux.HandleFunc("POST /api/v1/certificates/import", p.withAuth(auth.PermIssueCert, p.handleImportCertificate))
 	mux.HandleFunc("POST /api/v1/certificates/{id}/export", p.withAuth(auth.PermReadTenant, p.handleExportCertificate))
 	mux.HandleFunc("POST /api/v1/certificates/{id}/revoke", p.withAuth(auth.PermRevokeCert, p.handleRevokeCert))

@@ -2,11 +2,13 @@ package monitor
 
 import (
 	"context"
+	"crypto/x509"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/netguard"
@@ -23,12 +25,20 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 	host, portStr, _ := net.SplitHostPort(srv.Listener.Addr().String())
 	port, _ := strconv.Atoi(portStr)
 
-	res, err := ProbeEndpoint(context.Background(), host, port, "https", "example.com", "")
+	res, err := ProbeEndpoint(context.Background(), host, port, "https", "wrong.host.invalid", "")
 	if err != nil {
 		t.Fatalf("ProbeEndpoint fehlgeschlagen: %v", err)
 	}
-	if res.ObservedThumbprint == "" || res.ChainLength == 0 {
-		t.Fatalf("unerwartetes ProbeResult: %+v", res)
+	if res.ObservedThumbprint == "" || res.ChainLength == 0 || res.ChainValid || res.HostnameValid {
+		t.Fatalf("expected untrusted self-signed wrong.host.invalid cert to fail ChainValid/HostnameValid: %+v", res)
+	}
+
+	// Same endpoint with trusted root and matching SAN (127.0.0.1) MUST report ChainValid=true, HostnameValid=true, healthy
+	srvPool := x509.NewCertPool()
+	srvPool.AddCert(srv.Certificate())
+	okRes, err := ProbeEndpointWithRoots(context.Background(), host, port, "https", "127.0.0.1", "", srvPool)
+	if err != nil || !okRes.ChainValid || !okRes.HostnameValid || okRes.HealthState != "healthy" {
+		t.Fatalf("expected verified probe with root pool to be healthy: err=%v res=%+v", err, okRes)
 	}
 
 	// check mismatch detection
@@ -85,5 +95,32 @@ func TestAlertChannelTest(t *testing.T) {
 	}
 	if err := a.SendTest(context.Background(), "smtp", inc); err != ErrChannelNotConfigured {
 		t.Fatalf("SMTP nicht eingerichtet: %v", err)
+	}
+}
+
+func TestBuildMonitoringSummarySkipsRenewedCertificates(t *testing.T) {
+	vault, err := acrypto.NewEnvelopeVault(make([]byte, acrypto.KeySize))
+	if err != nil {
+		t.Fatalf("NewEnvelopeVault: %v", err)
+	}
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	ten, _ := repo.CreateTenant(super, "mon", "Mon AG", "ops@mon.test")
+	_ = repo.SaveCertificate(super, &store.Certificate{
+		ID:          "old-renewed",
+		TenantID:    ten.ID,
+		Status:      "renewed",
+		RenewedByID: "new-active",
+		NotAfter:    time.Now().Add(-48 * time.Hour),
+	})
+	_ = repo.SaveCertificate(super, &store.Certificate{
+		ID:       "new-active",
+		TenantID: ten.ID,
+		Status:   "issued",
+		NotAfter: time.Now().Add(60 * 24 * time.Hour),
+	})
+	sum := BuildMonitoringSummary(repo, super)
+	if sum.ExpiringCritical != 0 || sum.ExpiringWarning != 0 || sum.ValidCertificates != 1 || sum.MinDaysRemaining < 58 {
+		t.Fatalf("renewed certificate polluted monitoring summary: %+v", sum)
 	}
 }

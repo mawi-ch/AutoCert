@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"encoding/asn1"
+	"net"
 	"strings"
 	"testing"
 )
@@ -32,5 +34,29 @@ func TestIsLDAPBindSuccess(t *testing.T) {
 	trap := []byte{0x30, 0x10, 0x02, 0x01, 0x01, 0x61, 0x0b, 0x0a, 0x01, 0x31, 0x04, 0x00, 0x04, 0x04, 0x0a, 0x01, 0x00, 0x00}
 	if isLDAPBindSuccess(trap, 1) {
 		t.Fatal("Muster im Text darf kein Erfolg sein")
+	}
+}
+
+func buildTestLDAPSearchEntry(msgID int, dn, attr, val string) []byte {
+	idBytes, _ := asn1.Marshal(msgID)
+	valSet := berTLV(0x31, berTLV(0x04, []byte(val)))
+	partialAttr := berTLV(0x30, append(berTLV(0x04, []byte(attr)), valSet...))
+	attrList := berTLV(0x30, partialAttr)
+	entryBody := append(berTLV(0x04, []byte(dn)), attrList...)
+	return berTLV(0x30, append(idBytes, berTLV(0x64, entryBody)...))
+}
+
+func TestReadLDAPSearchResponseRejectsMultipleEntries(t *testing.T) {
+	c1, c2 := net.Pipe()
+	defer c1.Close()
+	defer c2.Close()
+
+	go func() {
+		_, _ = c2.Write(buildTestLDAPSearchEntry(3, "CN=Alice", "userPrincipalName", "alice@corp.intern"))
+		_, _ = c2.Write(buildTestLDAPSearchEntry(3, "CN=Mallory", "userPrincipalName", "mallory@corp.intern"))
+	}()
+
+	if _, entries, err := readLDAPSearchResponse(c1, 3); err == nil || entries < 2 {
+		t.Fatalf("expected multi-entry ambiguity error, got entries=%d err=%v", entries, err)
 	}
 }

@@ -8,9 +8,14 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -19,7 +24,9 @@ import (
 	"testing"
 	"time"
 
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/netguard"
+	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 func TestCNAMEDelegationAndDNS01DigestAndEAB(t *testing.T) {
@@ -202,5 +209,103 @@ func TestRFC2136AndWebhookValidation(t *testing.T) {
 	// >512 bytes TXT forces TCP transport and verifies TSIG response MAC
 	if err := solver.PresentTXT(context.Background(), "_acme-challenge.example.com", strings.Repeat("Z", 520)); err != nil {
 		t.Fatalf("RFC 2136 TCP+TSIG failed: %v", err)
+	}
+}
+
+func TestRevokePublicCertRFC8555(t *testing.T) {
+	var revokeCalls atomic.Int32
+	var gotReason atomic.Int32
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Replay-Nonce", "nonce-next")
+		switch r.URL.Path {
+		case "/directory":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"newNonce":   srvURL + "/new-nonce",
+				"newAccount": srvURL + "/new-account",
+				"newOrder":   srvURL + "/new-order",
+				"revokeCert": srvURL + "/revoke-cert",
+			})
+		case "/new-nonce":
+			w.WriteHeader(http.StatusNoContent)
+		case "/revoke-cert":
+			var body struct {
+				Payload string `json:"payload"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			raw, _ := base64.RawURLEncoding.DecodeString(body.Payload)
+			var p struct {
+				Certificate string `json:"certificate"`
+				Reason      int    `json:"reason"`
+			}
+			_ = json.Unmarshal(raw, &p)
+			if p.Certificate == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			gotReason.Store(int32(p.Reason))
+			if revokeCalls.Add(1) == 2 {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"type":"urn:ietf:params:acme:error:alreadyRevoked","detail":"already revoked"}`))
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	ten, _ := repo.CreateTenant(super, "pub-rev", "Pub Rev", "ops@pub.test")
+
+	accPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	accKeyDER, _ := x509.MarshalPKCS8PrivateKey(accPriv)
+	accKeyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: accKeyDER})
+	accID := store.NewUUID()
+	sealedAcc, _ := vault.SealTenantSecret(ten.ID, ten.WrappedDEK, "acme_acc_key", accID, accKeyPEM)
+	acc := &store.ACMEAccount{
+		ID:               accID,
+		TenantID:         ten.ID,
+		Name:             "LE Test",
+		DirectoryURL:     srvURL + "/directory",
+		Email:            "ops@pub.test",
+		AccountKeySealed: sealedAcc,
+		AccountURL:       srvURL + "/acct/1",
+	}
+
+	leafPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(42),
+		Subject:      pkix.Name{CommonName: "rev.example.com"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+	}
+	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &leafPriv.PublicKey, leafPriv)
+	cert := &store.Certificate{
+		ID:            store.NewUUID(),
+		TenantID:      ten.ID,
+		SourceType:    "public_acme",
+		ACMEAccountID: acc.ID,
+		CertPEM:       string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
+	}
+
+	mgr := &Manager{repo: repo, vault: vault, httpClient: srv.Client()}
+	if err := mgr.RevokePublicCert(context.Background(), super, cert, acc, 1); err != nil {
+		t.Fatalf("RevokePublicCert failed: %v", err)
+	}
+	if revokeCalls.Load() != 1 || gotReason.Load() != 1 {
+		t.Fatalf("expected 1 revoke call with reason 1, got calls=%d reason=%d", revokeCalls.Load(), gotReason.Load())
+	}
+	if err := mgr.RevokePublicCert(context.Background(), super, cert, acc, 1); err != nil {
+		t.Fatalf("alreadyRevoked should succeed idempotently, got: %v", err)
 	}
 }

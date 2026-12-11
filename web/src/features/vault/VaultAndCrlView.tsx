@@ -53,6 +53,7 @@ export default function VaultAndCrlView(props: Props) {
   }, [subTab, props.certs]);
   const closeDetail = () => navigate("vault");
   const [revokeReason, setRevokeReason] = useState(1);
+  const [legacyPfx, setLegacyPfx] = useState(false);
   const [impMode, setImpMode] = useState<"pfx" | "pem">("pfx");
   const [impName, setImpName] = useState("");
   const [impPfxB64, setImpPfxB64] = useState("");
@@ -81,7 +82,7 @@ export default function VaultAndCrlView(props: Props) {
         data_b64: string;
       }>(`/api/v1/certificates/${selectedCert.id}/export`, {
         method: "POST",
-        body: { format, pfx_password: pfxExportPass },
+        body: { format, pfx_password: pfxExportPass, legacy_pfx: legacyPfx },
       });
       triggerDownloadFromBase64(out.filename, out.mime, out.data_b64);
       pushToast(
@@ -98,9 +99,15 @@ export default function VaultAndCrlView(props: Props) {
   }
   async function handleRevokeSelected() {
     if (!selectedCert) return;
+    const msgKey =
+      selectedCert.source_type === "public_acme"
+        ? "vault.reasonRevokedPublicCa"
+        : selectedCert.source_type === "imported"
+          ? "vault.reasonRevokedLocalOnly"
+          : "vault.reasonRevokedIrreversiblyCrl";
     const decision = await confirm({
       title: t("common.revokeCertificate"),
-      message: t("vault.reasonRevokedIrreversiblyCrl", {
+      message: t(msgKey, {
         common_name: selectedCert.common_name,
         revokeReason,
       }),
@@ -114,7 +121,13 @@ export default function VaultAndCrlView(props: Props) {
         method: "POST",
         body: { reason: revokeReason },
       });
-      pushToast("ok", t("vault.certificateRevokedRevocationLists"));
+      const okKey =
+        selectedCert.source_type === "public_acme"
+          ? "vault.certificateRevokedPublic"
+          : selectedCert.source_type === "imported"
+            ? "vault.certificateRevokedLocal"
+            : "vault.certificateRevokedRevocationLists";
+      pushToast("ok", t(okKey));
       closeDetail();
       onChanged();
     } catch (err) {
@@ -291,7 +304,7 @@ export default function VaultAndCrlView(props: Props) {
                     <input
                       type="password"
                       {...secretInputProps}
-                      minLength={6}
+                      minLength={12}
                       value={pfxExportPass}
                       onChange={(e) => setPfxExportPass(e.target.value)}
                       placeholder={t("vault.pfxProtectionPasswordMin")}
@@ -299,7 +312,7 @@ export default function VaultAndCrlView(props: Props) {
                     />
                     <button
                       onClick={() => handleExport("pfx")}
-                      disabled={busy || pfxExportPass.length < 6}
+                      disabled={busy || pfxExportPass.length < 12}
                       className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
                     >
                       {t("vault.downloadPfx")}
@@ -312,6 +325,10 @@ export default function VaultAndCrlView(props: Props) {
                       PEM + Key Bundle
                     </button>
                   </div>
+                  <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                    <input type="checkbox" checked={legacyPfx} onChange={(e) => setLegacyPfx(e.target.checked)} className="rounded" />
+                    <span>{t("vault.pfxLegacyOption")}</span>
+                  </label>
                 </div>
               )}
 

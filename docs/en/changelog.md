@@ -9,9 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **Extension modules:** Bulk actions to download all catalog updates (`POST /api/v1/modules/catalog/update-all`) and approve signed pending updates in one batch (`POST /api/v1/modules/activate-pending`).
+- **Internal PKI & revocation architecture:** Sub-CA revocation (`POST /api/v1/pki/cas/{id}/revoke`), manual Root CRL refresh (`POST /api/v1/pki/cas/{id}/refresh-root-crl`) with scheduler expiry alerting, sub-CA EKU purpose restrictions (`tls_server`, `tls_client_ad`, `code_signing`), extended Name Constraints (excluded DNS, IP CIDRs, email) enforced pre-issuance, full `Ed25519` parity, and external PKCS#10 CSR signing in the UI (`POST /api/v1/certificates/internal/csr`).
+- **Public ACME revocation:** Real RFC 8555 §7.6 `revokeCert` call against the public CA (fail-closed) when revoking `public_acme` certificates.
 
-### Fixed
-- **Extension modules:** Center the "Install manually" dialog in the viewport (`m-auto`) instead of rendering in the top-left corner.
+### Fixed & Hardened
+- **TLS & PQC (Go 1.26):** Removed restrictive `CurvePreferences` override so `X25519MLKEM768` hybrid key exchange is enabled on all HTTPS listeners; isolated `hardenedTLS.Clone()` per server; enforced TLS 1.3 for agent mTLS; fixed bootstrap TLS cert serial (159-bit positive), IP SAN placement, 365-day validity, and pre-expiry auto-renewal.
+- **Cryptography & Vault:** `EnvelopeVault` rejects `v=0` plaintext downgrades while DB encryption is enabled; PFX exports require >= 12 characters with 100,000 PBKDF2 iterations; `winps` defaults to FIPS-compatible `pkcs12.Modern` (with an optional legacy PFX toggle).
+- **AD auto-enrollment & internal ACME server:** Blocked shared GPO provisioner from `ad_user` (ESC1 mitigation), made LDAPS SID lookup fail-closed and require `entryCount == 1`, fixed GPO script so only self-signed roots publish to `RootCA`; bound EAB tokens to the registered JWK thumbprint and added `allow_wildcards`, expiry & hourly quotas; restricted HTTP-01 redirects to policy domains; rejected SHA-1 CSRs and RSA keys > 8192 bits.
+- **Monitoring, CRL & OCSP:** TLS probes verify real certificate chains (`ChainValid`) and hostnames; `renewed` certificates are excluded from expiry monitoring metrics; O(1) OCSP serial index, CRL pruning (>30 days past expiry), demand-driven CRL refresh, and OCSP miss-burst rate limiting.
+- **Extension modules & UI:** Centered the "Install manually" dialog (`m-auto`), filtered active Sub-CAs in issuance selectors, added Copy/Download `.csr` actions, and color-coded CA status badges.
 
 ---
 

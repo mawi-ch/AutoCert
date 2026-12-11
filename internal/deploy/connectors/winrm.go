@@ -47,6 +47,7 @@ type winrmConfig struct {
 	IISSite    string `json:"iis_site"`
 	HostHeader string `json:"host_header"`
 	IISPort    int    `json:"iis_port"`
+	LegacyPFX  bool   `json:"legacy_pfx,omitempty"`
 }
 
 func parseWinRMConfig(raw json.RawMessage) (winrmConfig, error) {
@@ -98,7 +99,7 @@ func (w *WinRMConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, r
 	if strings.TrimSpace(creds.Username) == "" || creds.Password == "" {
 		return nil, errors.New("winrm requires user name and password")
 	}
-	pfx, pw, err := winps.PFX(bundle.CertPEM, bundle.ChainPEM, bundle.PrivateKeyPEM)
+	pfx, pw, err := winps.PFXWithOptions(bundle.CertPEM, bundle.ChainPEM, bundle.PrivateKeyPEM, cfg.LegacyPFX)
 	if err != nil {
 		return nil, err
 	}

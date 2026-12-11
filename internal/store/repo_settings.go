@@ -191,6 +191,8 @@ func (r *Repository) SaveADEnrollmentConfig(scope AccessScope, cfg *ADEnrollment
 	defer r.mu.Unlock()
 	if cfg.ValidityDays <= 0 {
 		cfg.ValidityDays = 365
+	} else if cfg.ValidityDays > 730 {
+		cfg.ValidityDays = 730
 	}
 	cfg.UpdatedAt = time.Now().UTC()
 	cp := *cfg

@@ -10,6 +10,7 @@ import (
 	"encoding/asn1"
 	"math/big"
 	"testing"
+	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/pki"
@@ -208,4 +209,55 @@ func TestOCSPRSASignatureIncludesASN1NullAndRootCRLServed(t *testing.T) {
 		t.Fatalf("expected RSA OCSP SignatureAlgorithm parameters NULL (05 00), got %x", basic.SignatureAlgorithm.Parameters.FullBytes)
 	}
 	var _ *rsa.PublicKey
+}
+
+func TestOCSPHardeningAndNeedsCRLRefresh(t *testing.T) {
+	svc, slug, caCert, serial := setupOCSPService(t)
+
+	ca, err := svc.repo.GetCABySlugUnauthenticated(slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !svc.NeedsCRLRefresh(ca) {
+		t.Fatal("expected NeedsCRLRefresh=true when no CRL is cached yet")
+	}
+	if _, err := svc.RefreshCRL(slug); err != nil {
+		t.Fatalf("RefreshCRL failed: %v", err)
+	}
+	if svc.NeedsCRLRefresh(ca) {
+		t.Fatal("expected NeedsCRLRefresh=false immediately after RefreshCRL")
+	}
+
+	// Malformed non-OCTET-STRING nonce must yield OCSPMalformedRequest
+	var parsedReq ocspRequestASN1
+	_, _ = asn1.Unmarshal(buildOCSPReq(t, caCert, []*big.Int{serial}, nil), &parsedReq)
+	parsedReq.TBSRequest.Extensions = []pkix.Extension{{Id: oidOCSPNonce, Value: []byte{0x02, 0x01, 0x01}}} // INTEGER instead of OCTET STRING
+	badReqDER, _ := asn1.Marshal(parsedReq)
+	resBad, err := svc.HandleOCSPRequestWithMeta(slug, badReqDER)
+	if err == nil || !bytes.Equal(resBad.DER, OCSPMalformedRequest) {
+		t.Fatalf("expected malformed nonce error, got err=%v", err)
+	}
+
+	// Valid non-nonce response must have ThisUpdate < ProducedAt (1m clock skew buffer)
+	resOK, err := svc.HandleOCSPRequestWithMeta(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, nil))
+	if err != nil || !resOK.Cacheable {
+		t.Fatalf("OCSP lookup failed: %v", err)
+	}
+	if time.Since(resOK.ThisUpdate) < 30*time.Second {
+		t.Fatalf("expected OCSP ThisUpdate to be backdated ~1m, got %v", resOK.ThisUpdate)
+	}
+
+	// Cache-miss burst on unknown serials triggers ocspTryLater DoS protection
+	var gotTryLater bool
+	for i := 1; i <= maxOCSPMissPerSec+10; i++ {
+		unk := big.NewInt(int64(100000 + i))
+		r, _ := svc.HandleOCSPRequestWithMeta(slug, buildOCSPReq(t, caCert, []*big.Int{unk}, nil))
+		if bytes.Equal(r.DER, ocspTryLater) {
+			gotTryLater = true
+			break
+		}
+	}
+	if !gotTryLater {
+		t.Fatal("expected OCSP unknown-serial miss burst to return ocspTryLater")
+	}
 }

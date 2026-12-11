@@ -102,12 +102,19 @@ func (v *EnvelopeVault) WrapTenantDEK(tenantID string, dek []byte) (*SealedBlob,
 	return sealGCM(v.masterKEK, dek, aad)
 }
 
-// UnwrapTenantDEK reads a tenant's DEK regardless of whether it is stored as v=0 (plain-text hex) or v=1 (KEK GCM).
+// UnwrapTenantDEK reads a tenant's DEK. Plain-text DEKs (v=0) are rejected whenever DB encryption is active.
 func (v *EnvelopeVault) UnwrapTenantDEK(tenantID string, wrappedDEK *SealedBlob) ([]byte, error) {
+	return v.unwrapTenantDEK(tenantID, wrappedDEK, false)
+}
+
+func (v *EnvelopeVault) unwrapTenantDEK(tenantID string, wrappedDEK *SealedBlob, allowPlaintextDuringMigration bool) ([]byte, error) {
 	if wrappedDEK == nil {
 		return nil, errors.New("wrappedDEK is nil")
 	}
 	if wrappedDEK.Version == BlobVersionPlaintext {
+		if v.IsEncryptionEnabled() && !allowPlaintextDuringMigration {
+			return nil, errors.New("plaintext secret rejected while database field encryption is enabled")
+		}
 		raw, err := hex.DecodeString(wrappedDEK.Ciphertext)
 		if err != nil || len(raw) != KeySize {
 			return nil, errors.New("invalid unencrypted tenant DEK")
@@ -137,12 +144,19 @@ func (v *EnvelopeVault) SealTenantSecret(tenantID string, wrappedDEK *SealedBlob
 	return sealGCM(dek, plaintext, aad)
 }
 
-// OpenTenantSecret transparently reads a secret from both v=0 (plain text) and v=1 (AES-256-GCM).
+// OpenTenantSecret reads a secret; v=0 plaintext blobs are rejected whenever DB encryption is enabled.
 func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob, objectType, objectID string, blob *SealedBlob) ([]byte, error) {
+	return v.openTenantSecret(tenantID, wrappedDEK, objectType, objectID, blob, false)
+}
+
+func (v *EnvelopeVault) openTenantSecret(tenantID string, wrappedDEK *SealedBlob, objectType, objectID string, blob *SealedBlob, allowPlaintextDuringMigration bool) ([]byte, error) {
 	if blob == nil {
 		return nil, errors.New("secret blob is nil")
 	}
 	if blob.Version == BlobVersionPlaintext {
+		if v.IsEncryptionEnabled() && !allowPlaintextDuringMigration {
+			return nil, errors.New("plaintext secret rejected while database field encryption is enabled")
+		}
 		if blob.Encoding == "hex" {
 			return hex.DecodeString(blob.Ciphertext)
 		}
@@ -151,7 +165,7 @@ func (v *EnvelopeVault) OpenTenantSecret(tenantID string, wrappedDEK *SealedBlob
 		return cp, nil
 	}
 
-	dek, err := v.UnwrapTenantDEK(tenantID, wrappedDEK)
+	dek, err := v.unwrapTenantDEK(tenantID, wrappedDEK, allowPlaintextDuringMigration)
 	if err != nil {
 		return nil, fmt.Errorf("tenant DEK could not be unlocked: %w", err)
 	}
@@ -168,7 +182,7 @@ func (v *EnvelopeVault) RewrapTenantSecret(tenantID string, currentDEK, newDEK *
 	}
 	// Preserve the Argon2id salt of a root CA across the outer migration, if present!
 	origSalt := blob.Salt
-	plain, err := v.OpenTenantSecret(tenantID, currentDEK, objectType, objectID, blob)
+	plain, err := v.openTenantSecret(tenantID, currentDEK, objectType, objectID, blob, true)
 	if err != nil {
 		return nil, err
 	}

@@ -102,12 +102,19 @@ func (p *Platform) handleSaveADEnrollmentConfig(w http.ResponseWriter, r *http.R
 	existing := p.Repo.GetADEnrollmentConfig()
 	passHash := existing.ProvisionerPassHash
 	if strings.TrimSpace(req.ProvisionerPassword) != "" {
+		if err := acrypto.ValidatePassword(req.ProvisionerPassword, req.ProvisionerUser); err != nil {
+			p.failErr(w, r, http.StatusBadRequest, err)
+			return
+		}
 		h, err := acrypto.HashPassword(req.ProvisionerPassword)
 		if err != nil {
 			p.failErr(w, r, http.StatusInternalServerError, err)
 			return
 		}
 		passHash = h
+	}
+	if p.failInvalid(w, r, validateRange("validity_days", req.ValidityDays, 1, 730)) {
+		return
 	}
 	tenantID := scope.TenantID
 	if req.IssuingCAID != "" {
@@ -202,8 +209,11 @@ $chainBlocks = [regex]::Matches($ChainCert, '-----BEGIN CERTIFICATE-----[\s\S]*?
 for ($i = 0; $i -lt $chainBlocks.Count; $i++) {
   $chainFile = "$WorkDir\AutoCert-Chain-$i.cer"
   Set-Content -Path $chainFile -Value $chainBlocks[$i].Value -Encoding ASCII
-  certutil -dspublish -f $chainFile RootCA
-  if ($LASTEXITCODE -ne 0) { throw "certutil RootCA dspublish failed ($LASTEXITCODE)" }
+  $x509 = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($chainFile)
+  if ($x509.Subject -eq $x509.Issuer) {
+    certutil -dspublish -f $chainFile RootCA
+    if ($LASTEXITCODE -ne 0) { throw "certutil RootCA dspublish failed ($LASTEXITCODE)" }
+  }
 }
 certutil -dspublish -f "$WorkDir\AutoCert-SubCA.cer" SubCA
 if ($LASTEXITCODE -ne 0) { throw "certutil SubCA dspublish failed ($LASTEXITCODE)" }
@@ -214,10 +224,9 @@ if ($LASTEXITCODE -ne 0) { throw "certutil NTAuthCA dspublish failed ($LASTEXITC
 Write-Host 'AutoCert CEP Policy URL: %s'
 Write-Host 'AutoCert GPO Enroll URL: %s'
 
-# 3. Create the GPO script for computer & user auto-enrollment (including strong SID mapping)
+# 3. Create the GPO script for computer auto-enrollment (strong SID mapping; user enrollment requires AD user auth)
 $EnrollScript = @'
 param(
-  [string]$Mode = "Computer",
   [switch]$Force
 )
 $ErrorActionPreference = "Stop"
@@ -227,20 +236,16 @@ $User = '%s'
 $Pass = $env:AUTOCERT_GPO_PASS
 if (-not $Pass) { exit 0 }
 
-$Template = if ($Mode -eq "User") { "ad_user" } else { "ad_computer" }
+$Template = "ad_computer"
 $FQDN = "$env:COMPUTERNAME.$env:USERDNSDOMAIN"
 try {
   $resolved = [System.Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName.TrimEnd('.')
   if ($resolved) { $FQDN = $resolved }
 } catch {}
-$CN = if ($Mode -eq "User") { "$env:USERNAME@$env:USERDNSDOMAIN" } else { $FQDN }
-$SID = if ($Mode -eq "User") {
-  ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value
-} else {
-  (New-Object System.Security.Principal.NTAccount("$env:COMPUTERNAME$")).Translate([System.Security.Principal.SecurityIdentifier]).Value
-}
+$CN = $FQDN
+$SID = (New-Object System.Security.Principal.NTAccount("$env:COMPUTERNAME$")).Translate([System.Security.Principal.SecurityIdentifier]).Value
 
-$StorePath = if ($Mode -eq "User") { "Cert:\CurrentUser\My" } else { "Cert:\LocalMachine\My" }
+$StorePath = "Cert:\LocalMachine\My"
 if (-not $Force) {
   $valid = Get-ChildItem -Path $StorePath -ErrorAction SilentlyContinue | Where-Object {
     $_.Subject -like "CN=$CN*" -and $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date).AddDays(30)
@@ -248,18 +253,14 @@ if (-not $Force) {
   if ($valid) { exit 0 }
 }
 
-$SanExt = if ($Mode -eq "User") {
-  '_continue_ = "upn=' + $CN + '&"'
-} else {
-  '_continue_ = "dns=' + $FQDN + '&"' + [Environment]::NewLine + '_continue_ = "dns=' + $env:COMPUTERNAME + '&"'
-}
+$SanExt = '_continue_ = "dns=' + $FQDN + '&"' + [Environment]::NewLine + '_continue_ = "dns=' + $env:COMPUTERNAME + '&"'
 
 $Inf = @"
 [NewRequest]
 Subject = "CN=$CN"
 KeyLength = 2048
 Exportable = FALSE
-MachineKeySet = $($Mode -eq "Computer")
+MachineKeySet = TRUE
 RequestType = PKCS10
 [Extensions]
 2.5.29.17 = "{text}"
@@ -289,11 +290,7 @@ try {
 
   $Resp = Invoke-RestMethod -Method Post -Uri $EnrollURL -ContentType "application/json" -Body $Body
   Set-Content -Path $CertPath -Value $Resp.cert_pem -Encoding ASCII
-  if ($Mode -eq "Computer") {
-    certreq -accept -machine $CertPath | Out-Null
-  } else {
-    certreq -accept -user $CertPath | Out-Null
-  }
+  certreq -accept -machine $CertPath | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "certreq -accept failed ($LASTEXITCODE)" }
 } finally {
   Remove-Item -Force $InfPath,$CsrPath,$CertPath -ErrorAction SilentlyContinue

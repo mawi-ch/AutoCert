@@ -223,18 +223,15 @@ func runServer(ctx context.Context) {
 	}
 	platform.SetBaseContext(ctx)
 
+	// Leave CurvePreferences nil so Go 1.26 negotiates hybrid PQ key exchange (X25519MLKEM768) by default.
 	hardenedTLS := &tls.Config{
 		MinVersion: tls.VersionTLS12,
-		CurvePreferences: []tls.CurveID{
-			tls.X25519,
-			tls.CurveP256,
-		},
 	}
 
 	adminSrv := &http.Server{
 		Addr:              cfg.AdminListenAddr,
 		Handler:           http.MaxBytesHandler(platform.BuildAdminHandler(), maxRequestBody),
-		TLSConfig:         hardenedTLS,
+		TLSConfig:         hardenedTLS.Clone(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      3 * time.Minute,
@@ -244,7 +241,7 @@ func runServer(ctx context.Context) {
 	enrollSrv := &http.Server{
 		Addr:              cfg.EnrollListenAddr,
 		Handler:           http.MaxBytesHandler(platform.BuildEnrollmentHandler(), maxRequestBody),
-		TLSConfig:         hardenedTLS,
+		TLSConfig:         hardenedTLS.Clone(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      3 * time.Minute,
@@ -263,17 +260,17 @@ func runServer(ctx context.Context) {
 	winCASrv := &http.Server{
 		Addr:              cfg.WinCAListenAddr,
 		Handler:           http.MaxBytesHandler(platform.BuildWinCAHandler(), maxRequestBody),
-		TLSConfig:         hardenedTLS,
+		TLSConfig:         hardenedTLS.Clone(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      3 * time.Minute,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 16,
 	}
-	// Agent listener: enforces a client certificate in the TLS handshake. Chain, revocation and the binding to the
+	// Agent listener: enforces a client certificate in the TLS 1.3 handshake. Chain, revocation and the binding to the
 	// agentID are checked by the withAgentMTLS middleware (the tenant CAs can change at runtime).
 	agentTLS := hardenedTLS.Clone()
-	agentTLS.MinVersion = tls.VersionTLS12
+	agentTLS.MinVersion = tls.VersionTLS13
 	agentTLS.ClientAuth = tls.RequireAnyClientCert
 	agentSrv := &http.Server{
 		Addr:              cfg.AgentListenAddr,

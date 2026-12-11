@@ -47,29 +47,37 @@ type User struct {
 }
 
 type CertificateAuthority struct {
-	ID                 string             `json:"id"`
-	TenantID           string             `json:"tenant_id"`
-	ParentCAID         string             `json:"parent_ca_id,omitempty"`
-	Slug               string             `json:"slug"`
-	CommonName         string             `json:"common_name"`
-	CAType             string             `json:"ca_type"`       // root, issuing_subca, external_csr_subca
-	KeyAlgorithm       string             `json:"key_algorithm"` // RSA-4096, ECDSA-P256, ECDSA-P384
-	Status             string             `json:"status"`        // pending_csr, active, locked_offline, revoked
-	CertPEM            string             `json:"cert_pem,omitempty"`
-	ChainPEM           string             `json:"chain_pem,omitempty"`
-	CSRPEM             string             `json:"csr_pem,omitempty"`
-	PrivateKeySealed   *crypto.SealedBlob `json:"private_key_sealed"`
-	CRLNumber          int64              `json:"crl_number"`
-	CRLValidityHours   int                `json:"crl_validity_hours"`
-	CustomCRLURLs      []string           `json:"custom_crl_urls,omitempty"` // replaces the default CDP of the issued certificates
-	CustomOCSPURLs     []string           `json:"custom_ocsp_urls,omitempty"`
-	CustomAIAURLs      []string           `json:"custom_aia_urls,omitempty"`
-	NameConstraintsDNS []string           `json:"name_constraints_dns,omitempty"`
-	RootCRLDER         []byte             `json:"root_crl_der,omitempty"`     // cached DER CRL signed by the root CA when unlocked
-	ACMEOpenAccess     *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME only with EAB
-	NotBefore          time.Time          `json:"not_before"`
-	NotAfter           time.Time          `json:"not_after"`
-	CreatedAt          time.Time          `json:"created_at"`
+	ID                         string             `json:"id"`
+	TenantID                   string             `json:"tenant_id"`
+	ParentCAID                 string             `json:"parent_ca_id,omitempty"`
+	Slug                       string             `json:"slug"`
+	CommonName                 string             `json:"common_name"`
+	CAType                     string             `json:"ca_type"`       // root, issuing_subca, external_csr_subca
+	KeyAlgorithm               string             `json:"key_algorithm"` // RSA-4096, ECDSA-P256, ECDSA-P384
+	Status                     string             `json:"status"`        // pending_csr, active, locked_offline, revoked
+	CertPEM                    string             `json:"cert_pem,omitempty"`
+	ChainPEM                   string             `json:"chain_pem,omitempty"`
+	CSRPEM                     string             `json:"csr_pem,omitempty"`
+	PrivateKeySealed           *crypto.SealedBlob `json:"private_key_sealed"`
+	CRLNumber                  int64              `json:"crl_number"`
+	CRLValidityHours           int                `json:"crl_validity_hours"`
+	CustomCRLURLs              []string           `json:"custom_crl_urls,omitempty"` // replaces the default CDP of the issued certificates
+	CustomOCSPURLs             []string           `json:"custom_ocsp_urls,omitempty"`
+	CustomAIAURLs              []string           `json:"custom_aia_urls,omitempty"`
+	NameConstraintsDNS         []string           `json:"name_constraints_dns,omitempty"`
+	NameConstraintsExcludedDNS []string           `json:"name_constraints_excluded_dns,omitempty"`
+	NameConstraintsIPs         []string           `json:"name_constraints_ips,omitempty"`
+	NameConstraintsExcludedIPs []string           `json:"name_constraints_excluded_ips,omitempty"`
+	NameConstraintsEmails      []string           `json:"name_constraints_emails,omitempty"`
+	Purpose                    string             `json:"purpose,omitempty"` // "", "general", "tls_server", "tls_client_ad", "code_signing"
+	MaxLeafValidityDays        int                `json:"max_leaf_validity_days,omitempty"`
+	RootCRLDER                 []byte             `json:"root_crl_der,omitempty"`     // cached DER CRL signed by the root CA when unlocked
+	ACMEOpenAccess             *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME only with EAB
+	RevokedAt                  *time.Time         `json:"revoked_at,omitempty"`
+	RevocationReason           int                `json:"revocation_reason,omitempty"`
+	NotBefore                  time.Time          `json:"not_before"`
+	NotAfter                   time.Time          `json:"not_after"`
+	CreatedAt                  time.Time          `json:"created_at"`
 }
 
 type DNSProvider struct {
@@ -167,6 +175,8 @@ type EABToken struct {
 	AllowedDomains         []string           `json:"allowed_domains"`
 	AllowedSourceCIDRs     []string           `json:"allowed_source_cidrs"`
 	AllowPreauthorized     bool               `json:"allow_preauthorized"`
+	AllowWildcards         bool               `json:"allow_wildcards,omitempty"`
+	MaxCertsPerHour        int                `json:"max_certs_per_hour,omitempty"`
 	BoundAccountThumbprint string             `json:"bound_account_thumbprint,omitempty"`
 	ExpiresAt              *time.Time         `json:"expires_at,omitempty"`
 	Revoked                bool               `json:"revoked"`
@@ -386,4 +396,5 @@ func (s SystemRuntimeSettings) DNSServerFor(name string) string {
 type ACMEOpenAccess struct {
 	AllowedDomains []string `json:"allowed_domains"`
 	AllowedCIDRs   []string `json:"allowed_cidrs"`
+	AllowWildcards bool     `json:"allow_wildcards,omitempty"`
 }

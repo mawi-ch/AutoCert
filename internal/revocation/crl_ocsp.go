@@ -58,6 +58,9 @@ type Service struct {
 	nonceMu          sync.Mutex
 	nonceWindowStart time.Time
 	nonceWindowCount int
+	missMu           sync.Mutex
+	missWindowStart  time.Time
+	missWindowCount  int
 	ocspSem          chan struct{}
 }
 
@@ -82,6 +85,7 @@ const (
 	maxOCSPBatch       = 10
 	maxOCSPNonceBytes  = 128 // RFC 9654 §2.1
 	maxNonceOCSPPerSec = 20
+	maxOCSPMissPerSec  = 40
 )
 
 func NewService(repo *store.Repository, pkiEngine *pki.Engine) *Service {
@@ -165,14 +169,37 @@ func (s *Service) signAndCacheCRL(ca *store.CertificateAuthority) (*CRLBundle, e
 	return b, nil
 }
 
+// NeedsCRLRefresh reports whether the CA's cached CRL is missing or has passed half of its remaining validity.
+func (s *Service) NeedsCRLRefresh(ca *store.CertificateAuthority) bool {
+	if ca == nil {
+		return false
+	}
+	s.cacheMu.Lock()
+	c, ok := s.crlCache[ca.ID]
+	s.cacheMu.Unlock()
+	if !ok || c.bundle == nil {
+		return true
+	}
+	validHours := ca.CRLValidityHours
+	if validHours <= 0 {
+		validHours = 24
+	}
+	refreshBefore := time.Duration(validHours) * time.Hour / 2
+	if refreshBefore > 6*time.Hour {
+		refreshBefore = 6 * time.Hour
+	}
+	return time.Until(c.bundle.NextUpdate) <= refreshBefore
+}
+
 // buildCRL signs a new X.509 v2 CRL in DER, PEM, JSON and CSV.
 func (s *Service) buildCRL(ca *store.CertificateAuthority) (*CRLBundle, error) {
-	// RFC 5280 §5.2.3: the CRL number must increase strictly monotonically per issued CRL (persisted).
-	crlNumber, err := s.repo.NextCRLNumber(ca.ID)
+	// Unlock signer BEFORE incrementing persisted CRLNumber so errors never burn CRL numbers.
+	signer, caCert, err := s.pki.OpenSubCASigner(ca)
 	if err != nil {
 		return nil, err
 	}
-	signer, caCert, err := s.pki.OpenSubCASigner(ca)
+	// RFC 5280 §5.2.3: the CRL number must increase strictly monotonically per issued CRL (persisted).
+	crlNumber, err := s.repo.NextCRLNumber(ca.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -186,6 +213,10 @@ func (s *Service) buildCRL(ca *store.CertificateAuthority) (*CRLBundle, error) {
 	_ = csvWriter.Write([]string{"serial_number", "revoked_at_utc", "reason_code"})
 
 	for _, rc := range revokedCerts {
+		// Prune revoked certs whose expiration passed >30 days ago from newly issued CRLs (kept in DB/OCSP).
+		if !rc.NotAfter.IsZero() && time.Since(rc.NotAfter) > 30*24*time.Hour {
+			continue
+		}
 		serialBytes, decErr := hex.DecodeString(rc.SerialNumber)
 		if decErr != nil {
 			continue
@@ -305,6 +336,7 @@ func buildCRLBundleFromDER(ca *store.CertificateAuthority, derCRL []byte) (*CRLB
 var oidOCSPBasic = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 1}
 var oidSHA256WithECDSA = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 2}
 var oidSHA384WithECDSA = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 3}
+var oidSHA512WithECDSA = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 4}
 var oidSHA256WithRSA = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 11}
 var oidEd25519 = asn1.ObjectIdentifier{1, 3, 101, 112}
 
@@ -450,6 +482,10 @@ func (s *Service) HandleOCSPRequestWithMeta(caSlug string, reqDER []byte) (OCSPR
 		}
 		s.cacheMu.Unlock()
 
+		if !s.allowOCSPMiss() {
+			return OCSPResult{DER: ocspTryLater}, nil
+		}
+
 		s.acquireOCSPSem()
 		der, thisUpd, nextUpd, err := s.signOCSP(ca, &parsedReq, nil)
 		s.releaseOCSPSem()
@@ -466,7 +502,16 @@ func (s *Service) HandleOCSPRequestWithMeta(caSlug string, reqDER []byte) (OCSPR
 					}
 				}
 				if len(s.ocspCache) >= ocspCacheSize {
-					s.ocspCache = make(map[string]*cachedOCSP)
+					// Partial eviction (~25%) to avoid flushing the entire warm cache on unknown-serial floods.
+					evicted := 0
+					target := ocspCacheSize / 4
+					for k := range s.ocspCache {
+						delete(s.ocspCache, k)
+						evicted++
+						if evicted >= target {
+							break
+						}
+					}
 				}
 			}
 			s.ocspCache[key] = &cachedOCSP{der: der, thisUpdate: thisUpd, nextUpdate: nextUpd, at: time.Now()}
@@ -499,11 +544,12 @@ func validateOCSPNonce(exts []pkix.Extension) (*pkix.Extension, error) {
 		if found != nil {
 			return nil, errors.New("duplicate OCSP nonce extension")
 		}
-		nLen := len(exts[i].Value)
 		var inner []byte
-		if rest, err := asn1.Unmarshal(exts[i].Value, &inner); err == nil && len(rest) == 0 {
-			nLen = len(inner)
+		rest, err := asn1.Unmarshal(exts[i].Value, &inner)
+		if err != nil || len(rest) != 0 {
+			return nil, errors.New("malformed OCSP nonce (expected ASN.1 OCTET STRING)")
 		}
+		nLen := len(inner)
 		if nLen < 1 || nLen > maxOCSPNonceBytes {
 			return nil, fmt.Errorf("invalid OCSP nonce length %d (RFC 9654 requires 1..%d bytes)", nLen, maxOCSPNonceBytes)
 		}
@@ -543,6 +589,21 @@ func (s *Service) allowNonceOCSP() bool {
 		return false
 	}
 	s.nonceWindowCount++
+	return true
+}
+
+func (s *Service) allowOCSPMiss() bool {
+	now := time.Now()
+	s.missMu.Lock()
+	defer s.missMu.Unlock()
+	if s.missWindowStart.IsZero() || now.Sub(s.missWindowStart) >= time.Second {
+		s.missWindowStart = now
+		s.missWindowCount = 0
+	}
+	if s.missWindowCount >= maxOCSPMissPerSec {
+		return false
+	}
+	s.missWindowCount++
 	return true
 }
 
@@ -590,6 +651,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 	}
 
 	now := time.Now().UTC()
+	thisUpdate := now.Add(-1 * time.Minute)
 	next := now.Add(6 * time.Hour)
 	// Answer all entries of the list; if one does not belong to this CA, the whole request is "unauthorized".
 	var responses []singleResponseASN1
@@ -597,7 +659,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 		if !issuedBy(r.ReqCert, caCert) {
 			return ocspUnauthorized, time.Time{}, time.Time{}, nil
 		}
-		responses = append(responses, singleResponseASN1{CertID: r.ReqCert, CertStatus: s.ocspStatus(ca.ID, r.ReqCert.SerialNumber, now), ThisUpdate: now, NextUpdate: next})
+		responses = append(responses, singleResponseASN1{CertID: r.ReqCert, CertStatus: s.ocspStatus(ca.ID, r.ReqCert.SerialNumber, now), ThisUpdate: thisUpdate, NextUpdate: next})
 	}
 	tbs := responseDataASN1{
 		// ResponderID byName [1] EXPLICIT Name
@@ -628,7 +690,11 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 		sig, err = signer.Sign(rand.Reader, tbsDER, crypto.Hash(0))
 		sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidEd25519}
 	default:
-		if ec, ok := caCert.PublicKey.(*ecdsa.PublicKey); ok && ec.Curve == elliptic.P384() {
+		if ec, ok := caCert.PublicKey.(*ecdsa.PublicKey); ok && ec.Curve == elliptic.P521() {
+			digest := sha512.Sum512(tbsDER)
+			sig, err = signer.Sign(rand.Reader, digest[:], crypto.SHA512)
+			sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidSHA512WithECDSA}
+		} else if ok && ec.Curve == elliptic.P384() {
 			digest := sha512.Sum384(tbsDER)
 			sig, err = signer.Sign(rand.Reader, digest[:], crypto.SHA384)
 			sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidSHA384WithECDSA}
@@ -660,5 +726,5 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 	outer.ResponseBytes.ResponseType = oidOCSPBasic
 	outer.ResponseBytes.Response = basicDER
 	out, err := asn1.Marshal(outer)
-	return out, now, next, err
+	return out, thisUpdate, next, err
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
@@ -136,6 +137,7 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 	var req struct {
 		Format      string `json:"format"`       // pem_cert, pem_fullchain, pem_bundle, pfx
 		PFXPassword string `json:"pfx_password"` // required when format == "pfx"
+		LegacyPFX   bool   `json:"legacy_pfx"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -189,13 +191,12 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 		}
 		defer acrypto.ZeroBytes(privPEM)
 
-		p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "cert.private_key_exported", "certificate", cert.ID, map[string]string{
-			"cn":     cert.CommonName,
-			"format": req.Format,
-		})
-		p.Repo.SyncAudit()
-
 		if req.Format == "pem_bundle" {
+			p.Audit.Record(scope.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "cert.private_key_exported", "certificate", cert.ID, map[string]string{
+				"cn":     cert.CommonName,
+				"format": req.Format,
+			})
+			p.Repo.SyncAudit()
 			combined := cert.CertPEM + cert.ChainPEM + "\n" + string(privPEM)
 			writeJSON(w, http.StatusOK, map[string]string{
 				"filename": safeName + ".bundle.pem",
@@ -205,11 +206,16 @@ func (p *Platform) handleExportCertificate(w http.ResponseWriter, r *http.Reques
 			return
 		}
 
-		pfxBytes, pErr := pki.ExportPKCS12(cert.CertPEM, cert.ChainPEM, string(privPEM), req.PFXPassword)
+		pfxBytes, pErr := pki.ExportPKCS12WithOptions(cert.CertPEM, cert.ChainPEM, string(privPEM), req.PFXPassword, req.LegacyPFX)
 		if pErr != nil {
 			p.failErr(w, r, http.StatusBadRequest, pErr)
 			return
 		}
+		p.Audit.Record(scope.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "cert.private_key_exported", "certificate", cert.ID, map[string]string{
+			"cn":     cert.CommonName,
+			"format": req.Format,
+		})
+		p.Repo.SyncAudit()
 		writeJSON(w, http.StatusOK, map[string]string{
 			"filename": safeName + ".pfx",
 			"mime":     "application/x-pkcs12",
@@ -482,6 +488,9 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		AllowedDomains     []string `json:"allowed_domains"`
 		AllowedCIDRs       []string `json:"allowed_cidrs"`
 		AllowPreauthorized bool     `json:"allow_preauthorized"`
+		AllowWildcards     *bool    `json:"allow_wildcards"`
+		ExpiresInDays      int      `json:"expires_in_days"`
+		MaxCertsPerHour    int      `json:"max_certs_per_hour"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
@@ -515,7 +524,20 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		}
 		tenantID, subCAID, dirPath = ca.TenantID, ca.ID, ca.Slug
 	}
-	tok, hmacB64, err := p.ACMEServer.CreateEABProvisionerToken(scope, tenantID, subCAID, req.DNSProviderID, req.Description, req.AllowedDomains, req.AllowedCIDRs, req.AllowPreauthorized)
+	allowWildcards := true
+	if req.AllowWildcards != nil {
+		allowWildcards = *req.AllowWildcards
+	}
+	var exp *time.Time
+	if req.ExpiresInDays > 0 {
+		t := time.Now().UTC().AddDate(0, 0, req.ExpiresInDays)
+		exp = &t
+	}
+	tok, hmacB64, err := p.ACMEServer.CreateEABProvisionerTokenWithOptions(scope, tenantID, subCAID, req.DNSProviderID, req.Description, req.AllowedDomains, req.AllowedCIDRs, req.AllowPreauthorized, acmeserver.EABTokenOptions{
+		AllowWildcards:  allowWildcards,
+		MaxCertsPerHour: req.MaxCertsPerHour,
+		ExpiresAt:       exp,
+	})
 	if err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return

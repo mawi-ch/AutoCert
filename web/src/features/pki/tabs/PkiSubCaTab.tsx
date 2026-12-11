@@ -4,6 +4,8 @@ import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { apiRequest, previewSlug, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { Field } from "../../../components/Field";
+import { CopyButton } from "../../../components/CopyButton";
+import { triggerTextDownload } from "../../../lib/download";
 import { pkiInput, slugPattern, countryPattern } from "./PkiRootTab";
 import { secretInputProps } from "../../../lib/noAutofill";
 
@@ -23,30 +25,46 @@ export function PkiSubCaTab() {
   const [cn, setCN] = useState("");
   const [org, setOrg] = useState("");
   const [orgUnit, setOrgUnit] = useState("");
+  const [locality, setLocality] = useState("");
   const [country, setCountry] = useState("");
   const [alg, setAlg] = useState("ECDSA-P256");
   const [years, setYears] = useState(5);
+  const [purpose, setPurpose] = useState("general");
+  const [maxLeafDays, setMaxLeafDays] = useState("");
   const [domains, setDomains] = useState("");
+  const [excludedDomains, setExcludedDomains] = useState("");
+  const [permittedIPs, setPermittedIPs] = useState("");
+  const [excludedIPs, setExcludedIPs] = useState("");
+  const [permittedEmails, setPermittedEmails] = useState("");
   const [customCRLs, setCustomCRLs] = useState("");
   const [generatedCSR, setGeneratedCSR] = useState("");
+  const [generatedSlug, setGeneratedSlug] = useState("subca");
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
+      const targetSlug = previewSlug(slug || cn);
       const out = await apiRequest<CAItem>("/api/v1/pki/sub-ca", {
         method: "POST",
         body: {
           root_ca_id: parent,
           root_passphrase: pass,
-          slug: previewSlug(slug || cn),
+          slug: targetSlug,
           common_name: cn,
           organization: org.trim() || "AutoCert PKI",
           org_unit: orgUnit.trim(),
+          locality: locality.trim(),
           country: country.trim(),
           key_algorithm: alg,
-          validity_years: Number(years) || 5,
-          permitted_domains: splitCSV(domains),
+          validity_years: parent ? Number(years) || 5 : 5,
+          purpose: parent ? purpose : "",
+          max_leaf_validity_days: parent && maxLeafDays.trim() ? Number(maxLeafDays) : 0,
+          permitted_domains: parent ? splitCSV(domains) : [],
+          excluded_domains: parent ? splitCSV(excludedDomains) : [],
+          permitted_ip_ranges: parent ? splitCSV(permittedIPs) : [],
+          excluded_ip_ranges: parent ? splitCSV(excludedIPs) : [],
+          permitted_emails: parent ? splitCSV(permittedEmails) : [],
           custom_crl_urls: splitCSV(customCRLs),
         },
       });
@@ -55,8 +73,10 @@ export function PkiSubCaTab() {
       setCN("");
       if (out.csr_pem) {
         setGeneratedCSR(out.csr_pem);
+        setGeneratedSlug(out.slug || targetSlug || "subca");
         pushToast("ok", t("pki.externalSubCaCsr"));
       } else {
+        setGeneratedCSR("");
         pushToast("ok", t("pki.issuingSubCaActivated", { common_name: out.common_name }));
       }
       await loadTenantScopedData(selectedTenantId, token);
@@ -111,29 +131,70 @@ export function PkiSubCaTab() {
             <Field label={t("pki.orgUnitOu")}>
               <input value={orgUnit} onChange={(e) => setOrgUnit(e.target.value)} maxLength={64} className={pkiInput} />
             </Field>
+            <Field label={t("pki.fieldLocality")}>
+              <input placeholder={t("pki.localityOptionalEG")} value={locality} onChange={(e) => setLocality(e.target.value)} maxLength={128} className={pkiInput} />
+            </Field>
             <Field label={t("pki.fieldCountry")}>
               <input placeholder={t("pki.countryCh")} maxLength={2} pattern={countryPattern} value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} className={`${pkiInput} font-mono`} />
-            </Field>
-            <Field label={t("pki.validityYears", { min: 1, max: 20 })} hint={t("pki.subValidityHelp")}>
-              <input type="number" min={1} max={20} required value={years} onChange={(e) => setYears(Number(e.target.value))} className={pkiInput} />
             </Field>
             <Field label={t("pki.fieldKeyAlgorithm")}>
               <select value={alg} onChange={(e) => setAlg(e.target.value)} className={pkiInput}>
                 <option value="ECDSA-P256">ECDSA P-256</option>
                 <option value="ECDSA-P384">ECDSA P-384</option>
                 <option value="RSA-4096">RSA 4096</option>
-                <option value="RSA-2048">RSA 2048</option>
+                <option value="Ed25519">Ed25519</option>
               </select>
             </Field>
-            <KeyAlgorithmHint alg={alg} ca />
-            <Field label={t("pki.fieldPermittedDomains")} hint={t("pki.fieldPermittedDomainsHelp")}>
-              <input placeholder={t("pki.permittedDnsDomainsOptional")} value={domains} onChange={(e) => setDomains(e.target.value)} className={`${pkiInput} font-mono`} />
-            </Field>
-            <details className="text-xs">
-              <summary className="cursor-pointer font-medium">{t("pki.customUrlsSummary")}</summary>
-              <Field label={t("pki.fieldCustomCrl")} hint={t("pki.fieldCustomCrlHelp")}>
-                <input value={customCRLs} onChange={(e) => setCustomCRLs(e.target.value)} className={`${pkiInput} font-mono`} />
+            {parent && (
+              <Field label={t("pki.validityYears", { min: 1, max: 20 })} hint={t("pki.subValidityHelp")}>
+                <input type="number" min={1} max={20} required value={years} onChange={(e) => setYears(Number(e.target.value))} className={pkiInput} />
               </Field>
+            )}
+            <KeyAlgorithmHint alg={alg} ca />
+            {parent && (
+              <>
+                <Field label={t("pki.fieldPurpose")}>
+                  <select value={purpose} onChange={(e) => setPurpose(e.target.value)} className={pkiInput}>
+                    <option value="general">{t("pki.purposeGeneral")}</option>
+                    <option value="tls_server">{t("pki.purposeTlsServer")}</option>
+                    <option value="tls_client_ad">{t("pki.purposeTlsClientAd")}</option>
+                    <option value="code_signing">{t("pki.purposeCodeSigning")}</option>
+                  </select>
+                </Field>
+                <Field label={t("pki.fieldMaxLeafValidityDays")}>
+                  <input type="number" min={1} max={397} value={maxLeafDays} onChange={(e) => setMaxLeafDays(e.target.value)} className={pkiInput} />
+                </Field>
+                <div className="sm:col-span-2">
+                  <Field label={t("pki.fieldPermittedDomains")} hint={t("pki.fieldPermittedDomainsHelp")}>
+                    <input placeholder={t("pki.permittedDnsDomainsOptional")} value={domains} onChange={(e) => setDomains(e.target.value)} className={`${pkiInput} font-mono`} />
+                  </Field>
+                </div>
+                <details className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50/70 dark:bg-slate-950/60 text-xs">
+                  <summary className="cursor-pointer font-medium">{t("pki.extendedConstraintsSummary")}</summary>
+                  <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Field label={t("pki.fieldExcludedDomains")}>
+                      <input placeholder={t("pki.excludedDomainsEG")} value={excludedDomains} onChange={(e) => setExcludedDomains(e.target.value)} className={`${pkiInput} font-mono`} />
+                    </Field>
+                    <Field label={t("pki.fieldPermittedIps")}>
+                      <input placeholder={t("pki.permittedIpsEG")} value={permittedIPs} onChange={(e) => setPermittedIPs(e.target.value)} className={`${pkiInput} font-mono`} />
+                    </Field>
+                    <Field label={t("pki.fieldExcludedIps")}>
+                      <input placeholder={t("pki.excludedIpsEG")} value={excludedIPs} onChange={(e) => setExcludedIPs(e.target.value)} className={`${pkiInput} font-mono`} />
+                    </Field>
+                    <Field label={t("pki.fieldPermittedEmails")}>
+                      <input placeholder={t("pki.permittedEmailsEG")} value={permittedEmails} onChange={(e) => setPermittedEmails(e.target.value)} className={`${pkiInput} font-mono`} />
+                    </Field>
+                  </div>
+                </details>
+              </>
+            )}
+            <details className="sm:col-span-2 text-xs">
+              <summary className="cursor-pointer font-medium">{t("pki.customUrlsSummary")}</summary>
+              <div className="mt-2">
+                <Field label={t("pki.fieldCustomCrl")} hint={t("pki.fieldCustomCrlHelp")}>
+                  <input value={customCRLs} onChange={(e) => setCustomCRLs(e.target.value)} className={`${pkiInput} font-mono`} />
+                </Field>
+              </div>
             </details>
           </div>
           <button type="submit" disabled={busy} className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
@@ -141,7 +202,19 @@ export function PkiSubCaTab() {
           </button>
         </form>
         {generatedCSR && (
-          <pre className="mt-3 p-3 rounded-xl bg-slate-950 text-xs text-emerald-300 overflow-x-auto">{generatedCSR}</pre>
+          <div className="mt-3 space-y-2">
+            <pre className="p-3 rounded-xl bg-slate-950 text-xs text-emerald-300 overflow-x-auto">{generatedCSR}</pre>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={generatedCSR} />
+              <button
+                type="button"
+                onClick={() => triggerTextDownload(`${generatedSlug}.csr`, generatedCSR, "application/pkcs10")}
+                className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                {t("pki.downloadCsr")}
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </>

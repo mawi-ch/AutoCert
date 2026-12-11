@@ -144,7 +144,8 @@ func (p *Platform) runEndpointCheck(ctx context.Context, scope store.AccessScope
 		})
 		return ep
 	}
-	res, err := monitor.ProbeEndpoint(ctx, ep.Host, ep.Port, ep.Protocol, ep.SNI, expectedThumb)
+	roots := monitor.TenantRootPool(p.Repo.ListCAs(store.AccessScope{TenantID: ep.TenantID}))
+	res, err := monitor.ProbeEndpointWithRoots(ctx, ep.Host, ep.Port, ep.Protocol, ep.SNI, expectedThumb, roots)
 	errStr := ""
 	if err != nil {
 		errStr = err.Error()
@@ -169,9 +170,9 @@ func (p *Platform) applyEndpointProbeResult(ctx context.Context, scope store.Acc
 		ep.ObservedNotAfter = &res.NotAfter
 		ep.DaysRemaining = res.DaysRemaining
 		ep.ThumbprintMatches = res.ThumbprintMatches
-		ep.ChainValid = res.ChainLength > 0
+		ep.ChainValid = res.ChainValid && res.HostnameValid
 		ep.HealthState = res.HealthState
-		ep.LastError = ""
+		ep.LastError = res.VerifyError
 		if p.Alerts != nil {
 			if res.HealthState == "critical" {
 				_, _ = p.Alerts.ReportProblem(ctx, scope, ep.TenantID, dedupKey, "critical", store.Text("msg.alert.endpoint_critical", ep.Name),

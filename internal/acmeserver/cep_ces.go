@@ -141,6 +141,9 @@ func validateWinCATemplateAndExt(adCfg *store.ADEnrollmentConfig, tplName, objec
 		if !adCfg.AllowUserTemplate {
 			return "", "", "", false, errors.New("user certificate template is disabled")
 		}
+		if isProvisioner {
+			return "", "", "", false, errors.New("user certificate template requires direct AD user authentication, not shared provisioner credentials")
+		}
 	case "", "ad_computer", "autocert-computer":
 		if !adCfg.AllowComputerTemplate || !isProvisioner {
 			return "", "", "", false, errors.New("computer certificate template is disabled or requires provisioner credentials")
@@ -154,12 +157,16 @@ func validateWinCATemplateAndExt(adCfg *store.ADEnrollmentConfig, tplName, objec
 			return "", "", "", false, errors.New("caller-supplied ObjectSID or UPN requires provisioner authentication")
 		}
 		// ESC1 protection: strictly bind user certificates to the authenticated AD directory identity.
-		if adID != nil {
-			effUPN = adID.UPN
-			effMail = adID.Mail
-			if adCfg.EmbedSIDExtension {
-				effSID = adID.ObjectSID
+		if adID == nil {
+			return "", "", "", false, errors.New("AD user identity could not be verified")
+		}
+		effUPN = adID.UPN
+		effMail = adID.Mail
+		if adCfg.EmbedSIDExtension {
+			if strings.TrimSpace(adID.ObjectSID) == "" {
+				return "", "", "", false, errors.New("AD user ObjectSID could not be verified via LDAPS (EmbedSIDExtension is enabled)")
 			}
+			effSID = adID.ObjectSID
 		}
 		return effSID, effUPN, effMail, true, nil
 	}

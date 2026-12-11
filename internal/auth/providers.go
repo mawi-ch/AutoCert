@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"sync"
@@ -328,10 +329,10 @@ func (m *Manager) AuthenticateADLDAPSWithIdentity(ctx context.Context, ldapsHost
 	}
 
 	id := &ADIdentity{UPN: userUPN}
-	// Best-effort lookup of defaultNamingContext and user attributes (fall back cleanly to authenticated UPN).
+	// Look up defaultNamingContext and user attributes; reject ambiguous multi-entry matches.
 	rootPkt := buildLDAPSearchPacket(2, "", 0, ldapFilterPresent("objectClass"), []string{"defaultNamingContext"})
 	if _, wErr := conn.Write(rootPkt); wErr == nil {
-		if rootAttrs, rErr := readLDAPSearchResponse(conn, 2); rErr == nil {
+		if rootAttrs, _, rErr := readLDAPSearchResponse(conn, 2); rErr == nil {
 			if dncs := rootAttrs["defaultnamingcontext"]; len(dncs) > 0 {
 				baseDN := string(dncs[0])
 				sam := userUPN
@@ -343,7 +344,7 @@ func (m *Manager) AuthenticateADLDAPSWithIdentity(ctx context.Context, ldapsHost
 				userFilter := ldapFilterOR(ldapFilterEquality("userPrincipalName", userUPN), ldapFilterEquality("sAMAccountName", sam))
 				userPkt := buildLDAPSearchPacket(3, baseDN, 2, userFilter, []string{"userPrincipalName", "mail", "objectSid"})
 				if _, wErr := conn.Write(userPkt); wErr == nil {
-					if uAttrs, uErr := readLDAPSearchResponse(conn, 3); uErr == nil {
+					if uAttrs, entries, uErr := readLDAPSearchResponse(conn, 3); uErr == nil && entries == 1 {
 						if v := uAttrs["userprincipalname"]; len(v) > 0 && string(v[0]) != "" {
 							id.UPN = string(v[0])
 						}
@@ -364,44 +365,66 @@ func (m *Manager) AuthenticateADLDAPSWithIdentity(ctx context.Context, ldapsHost
 }
 
 func readLDAPMessage(conn net.Conn) ([]byte, error) {
-	var resp []byte
-	buf := make([]byte, 1024)
-	for {
-		if n, ok := ldapMessageLen(resp); ok {
-			return resp[:n], nil
-		}
-		if len(resp) > 64*1024 {
+	var hdr [2]byte
+	if _, err := io.ReadFull(conn, hdr[:]); err != nil {
+		return nil, err
+	}
+	if hdr[0] != 0x30 {
+		return nil, i18n.New("msg.auth.ad_rejected")
+	}
+	header := make([]byte, 0, 6)
+	header = append(header, hdr[0], hdr[1])
+	var bodyLen int
+	if hdr[1]&0x80 == 0 {
+		bodyLen = int(hdr[1])
+	} else {
+		nb := int(hdr[1] & 0x7f)
+		if nb == 0 || nb > 3 {
 			return nil, i18n.New("msg.auth.ad_rejected")
 		}
-		n, err := conn.Read(buf)
-		if n > 0 {
-			resp = append(resp, buf[:n]...)
-		}
-		if err != nil {
-			if _, ok := ldapMessageLen(resp); ok {
-				continue
-			}
+		lenBytes := make([]byte, nb)
+		if _, err := io.ReadFull(conn, lenBytes); err != nil {
 			return nil, err
 		}
+		header = append(header, lenBytes...)
+		for _, b := range lenBytes {
+			bodyLen = (bodyLen << 8) | int(b)
+		}
 	}
+	if bodyLen < 0 || len(header)+bodyLen > 64*1024 {
+		return nil, i18n.New("msg.auth.ad_rejected")
+	}
+	msg := make([]byte, len(header)+bodyLen)
+	copy(msg, header)
+	if _, err := io.ReadFull(conn, msg[len(header):]); err != nil {
+		return nil, err
+	}
+	return msg, nil
 }
 
-func readLDAPSearchResponse(conn net.Conn, msgID int) (map[string][][]byte, error) {
+func readLDAPSearchResponse(conn net.Conn, msgID int) (map[string][][]byte, int, error) {
 	attrs := map[string][][]byte{}
+	entries := 0
 	for i := 0; i < 8; i++ {
 		pkt, err := readLDAPMessage(conn)
 		if err != nil {
-			return nil, err
+			return nil, entries, err
 		}
-		done, ok := parseLDAPSearchMessage(pkt, msgID, attrs)
+		done, ok, isEntry := parseLDAPSearchMessage(pkt, msgID, attrs)
+		if isEntry {
+			entries++
+			if entries > 1 {
+				return nil, entries, i18n.New("msg.auth.ad_rejected")
+			}
+		}
 		if done {
 			if !ok {
-				return nil, i18n.New("msg.auth.ad_rejected")
+				return nil, entries, i18n.New("msg.auth.ad_rejected")
 			}
-			return attrs, nil
+			return attrs, entries, nil
 		}
 	}
-	return attrs, nil
+	return attrs, entries, nil
 }
 
 // SignToken signs SessionClaims as a compact HMAC-SHA256 token.

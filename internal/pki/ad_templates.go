@@ -1,10 +1,7 @@
 package pki
 
 import (
-	"crypto/ecdsa"
-	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/x509"
@@ -12,7 +9,6 @@ import (
 	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -120,22 +116,8 @@ func (e *Engine) SignADTemplateCSRStrict(
 	if err != nil {
 		return nil, nil, fmt.Errorf("PKCS#10 CSR invalid: %w", err)
 	}
-	if err := csr.CheckSignature(); err != nil {
-		return nil, nil, fmt.Errorf("CSR signature invalid: %w", err)
-	}
-	switch k := csr.PublicKey.(type) {
-	case *rsa.PublicKey:
-		if k.N.BitLen() < 2048 {
-			return nil, nil, errors.New("RSA CSR public key must be at least 2048 bits")
-		}
-	case *ecdsa.PublicKey:
-		if k.Curve.Params().BitSize < 256 {
-			return nil, nil, errors.New("ECDSA CSR public key must be at least 256 bits (P-256)")
-		}
-	case ed25519.PublicKey:
-		// Allowed
-	default:
-		return nil, nil, errors.New("unsupported CSR public key algorithm")
+	if err := ValidateCSRPublicKey(csr); err != nil {
+		return nil, nil, err
 	}
 
 	now := time.Now().UTC()
@@ -214,6 +196,10 @@ func (e *Engine) SignADTemplateCSRStrict(
 
 	crlURLs, ocspURLs, aiaURLs := ResolveRevocationURLs(e.getCRLBaseURL(), ca)
 
+	if err := validateLeafAgainstSubCA(ca, caCert, templateName, dnsNames, ipAddrs, emailAddrs, validityDays); err != nil {
+		return nil, nil, err
+	}
+
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               subject,
@@ -251,6 +237,10 @@ func (e *Engine) SignADTemplateCSRStrict(
 	sha256Sum := sha256.Sum256(der)
 	sha1Sum := sha1.Sum(der)
 
+	var ipStrs []string
+	for _, ip := range ipAddrs {
+		ipStrs = append(ipStrs, ip.String())
+	}
 	rec := &store.Certificate{
 		ID:               store.NewUUID(),
 		TenantID:         ca.TenantID,
@@ -260,8 +250,9 @@ func (e *Engine) SignADTemplateCSRStrict(
 		Profile:          templateName,
 		CommonName:       cn,
 		SANDNS:           nonNilStrings(dnsNames),
-		SANIPs:           []string{},
-		KeyAlgorithm:     "CSR",
+		SANIPs:           nonNilStrings(ipStrs),
+		SANEmails:        emailAddrs,
+		KeyAlgorithm:     KeyAlgorithmOf(csr.PublicKey),
 		RenewBeforeDays:  30,
 		SerialNumber:     strings.ToUpper(hex.EncodeToString(serial.Bytes())),
 		ThumbprintSHA256: strings.ToUpper(hex.EncodeToString(sha256Sum[:])),

@@ -81,7 +81,7 @@ const vault: Messages["vault"] = {
   certificateCrtPem: "Certificate (.crt PEM)",
   auditedPkcs12Pfx:
     "Audited PKCS#12 (.pfx) & private key export (recorded in the SHA-256 audit log)",
-  pfxProtectionPasswordMin: "PFX protection password (min. 6 characters)",
+  pfxProtectionPasswordMin: "PFX protection password (min. 12 characters)",
   downloadPfx: "Download as .pfx",
   reasonUnspecified0: "Reason: unspecified",
   reasonKeyCompromise1: "Reason: key compromise",
@@ -214,6 +214,13 @@ const vault: Messages["vault"] = {
   hmacSecretLabel: "HMAC-SHA256 signature secret",
   relayAgentOptional: "Site-relay agent (optional, for isolated networks)",
   relayAgentDirect: "Direct from AutoCert server",
+  pfxLegacyOption: "Legacy PFX (3DES / SHA-1 for Windows Server 2016 & older devices)",
+  reasonRevokedPublicCa:
+    '"{common_name}" (reason {revokeReason}) will be revoked at the public CA (RFC 8555) and marked revoked locally.',
+  reasonRevokedLocalOnly:
+    '"{common_name}" will only be marked revoked locally in AutoCert – the external issuing CA is not notified for imported certificates.',
+  certificateRevokedPublic: "Certificate revoked at the public CA and marked revoked locally.",
+  certificateRevokedLocal: "Imported certificate marked as revoked locally.",
 };
 
 export default vault;

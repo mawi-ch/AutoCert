@@ -32,6 +32,7 @@ type Repository struct {
 	auditCorruptErr      string
 	preservedAudit       []audit.Entry
 	lastHeartbeatPersist map[string]time.Time
+	serialIndex          map[string]string // caID + "|" + serialHex -> certID for O(1) OCSP lookup
 	state                persistedState
 }
 
@@ -138,8 +139,9 @@ func (s *persistedState) ensureMaps() {
 
 func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, error) {
 	r := &Repository{
-		vault: vault,
-		state: newEmptyState(),
+		vault:       vault,
+		serialIndex: make(map[string]string),
+		state:       newEmptyState(),
 	}
 	if dataDir != "" {
 		if err := os.MkdirAll(dataDir, 0o700); err != nil {
@@ -151,6 +153,15 @@ func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, er
 		}
 	}
 	return r, nil
+}
+
+func (r *Repository) rebuildSerialIndexLocked() {
+	r.serialIndex = make(map[string]string, len(r.state.Certificates))
+	for _, c := range r.state.Certificates {
+		if c.IssuingCAID != "" && c.SerialNumber != "" {
+			r.serialIndex[c.IssuingCAID+"|"+c.SerialNumber] = c.ID
+		}
+	}
 }
 
 // AttachBackend enables persistent storage (kind e.g. "sqlite") and loads existing data + audit chain.
@@ -172,6 +183,7 @@ func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind str
 		}
 		loaded.ensureMaps()
 		r.state = loaded
+		r.rebuildSerialIndexLocked()
 		if encEnabled != nil {
 			r.vault.SetEncryptionEnabled(*encEnabled)
 		}
@@ -273,6 +285,7 @@ func (r *Repository) RestoreSnapshot(raw []byte) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.state = loaded
+	r.rebuildSerialIndexLocked()
 	return r.persistLocked()
 }
 
@@ -315,5 +328,6 @@ func (r *Repository) loadFromDisk() error {
 		return err
 	}
 	r.state.ensureMaps()
+	r.rebuildSerialIndexLocked()
 	return nil
 }

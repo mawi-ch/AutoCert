@@ -28,6 +28,8 @@
   "· EAB KID:",
   "ECDSA P-256",
   "ECDSA P-384",
+  "Ed25519",
+  "-----BEGIN CERTIFICATE REQUEST-----",
   "Entra Directory (Tenant) ID",
   "FullChain (.pem)",
   "GET /api/v1/metrics (Prometheus / Checkmk)",

@@ -103,6 +103,12 @@ func (r *Repository) SaveCertificate(scope AccessScope, cert *Certificate) error
 	}
 	cp := *cert
 	r.state.Certificates[cert.ID] = &cp
+	if cp.IssuingCAID != "" && cp.SerialNumber != "" {
+		if r.serialIndex == nil {
+			r.serialIndex = make(map[string]string)
+		}
+		r.serialIndex[cp.IssuingCAID+"|"+cp.SerialNumber] = cp.ID
+	}
 	return r.persistLocked()
 }
 
@@ -168,6 +174,15 @@ func (r *Repository) ListRevokedByCA(caID string) []*Certificate {
 func (r *Repository) FindCertBySerial(caID, serialHex string) (*Certificate, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	if r.serialIndex != nil {
+		if certID, ok := r.serialIndex[caID+"|"+serialHex]; ok {
+			if c, exists := r.state.Certificates[certID]; exists && c.IssuingCAID == caID && c.SerialNumber == serialHex {
+				cp := *c
+				return &cp, nil
+			}
+		}
+		return nil, i18n.New("msg.store.serial_unknown")
+	}
 	for _, c := range r.state.Certificates {
 		if c.IssuingCAID == caID && c.SerialNumber == serialHex {
 			cp := *c

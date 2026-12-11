@@ -2,8 +2,6 @@ package pki
 
 import (
 	"crypto"
-	"crypto/ecdsa"
-	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/x509"
@@ -21,9 +19,14 @@ import (
 )
 
 // ExportPKCS12 creates a password-protected PKCS#12 (.pfx) archive including the certificate chain
-// (compatible with Windows Server, IIS, Exchange, NPS, FortiGate and Citrix NetScaler).
+// using modern AES-256-CBC / SHA-256 encryption with 100,000 PBKDF2 iterations.
 func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, error) {
-	if len(exportPassword) < 6 {
+	return ExportPKCS12WithOptions(certPEM, chainPEM, keyPEM, exportPassword, false)
+}
+
+// ExportPKCS12WithOptions creates a password-protected PKCS#12 (.pfx) archive, supporting optional legacy 3DES/SHA-1 encoding.
+func ExportPKCS12WithOptions(certPEM, chainPEM, keyPEM, exportPassword string, legacy bool) ([]byte, error) {
+	if len(exportPassword) < 12 {
 		return nil, i18n.New("msg.pki.pfx_password_short")
 	}
 	leaf, err := ParseCertPEM(certPEM)
@@ -50,7 +53,11 @@ func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, err
 		}
 	}
 
-	pfxBytes, err := pkcs12.Modern.Encode(signer, leaf, caCerts, exportPassword)
+	enc := pkcs12.Modern.WithIterations(100000)
+	if legacy {
+		enc = pkcs12.LegacyDES
+	}
+	pfxBytes, err := enc.Encode(signer, leaf, caCerts, exportPassword)
 	if err != nil {
 		return nil, fmt.Errorf("PKCS#12 creation failed: %w", err)
 	}
@@ -171,14 +178,5 @@ func (e *Engine) ImportCertificate(
 }
 
 func publicKeysMatch(a, b crypto.PublicKey) bool {
-	switch pubA := a.(type) {
-	case *rsa.PublicKey:
-		pubB, ok := b.(*rsa.PublicKey)
-		return ok && pubA.Equal(pubB)
-	case *ecdsa.PublicKey:
-		pubB, ok := b.(*ecdsa.PublicKey)
-		return ok && pubA.Equal(pubB)
-	default:
-		return false
-	}
+	return publicKeysEqual(a, b)
 }

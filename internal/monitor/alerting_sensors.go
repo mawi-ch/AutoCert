@@ -311,6 +311,9 @@ func BuildMonitoringSummary(repo *store.Repository, scope store.AccessScope) Mon
 			sum.RevokedCount++
 			continue
 		}
+		if c.Status == "renewed" || c.RenewedByID != "" {
+			continue
+		}
 		days := int(time.Until(c.NotAfter).Hours() / 24)
 		if days < sum.MinDaysRemaining {
 			sum.MinDaysRemaining = days

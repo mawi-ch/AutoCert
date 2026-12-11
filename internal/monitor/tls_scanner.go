@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/i18n"
+	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 // ProbeResult contains the detailed live validation result of a TLS/STARTTLS endpoint.
@@ -26,13 +28,46 @@ type ProbeResult struct {
 	NotAfter           time.Time `json:"not_after"`
 	DaysRemaining      int       `json:"days_remaining"`
 	ChainLength        int       `json:"chain_length"`
+	ChainValid         bool      `json:"chain_valid"`
+	HostnameValid      bool      `json:"hostname_valid"`
+	TLSVersion         string    `json:"tls_version,omitempty"`
+	CipherSuite        string    `json:"cipher_suite,omitempty"`
+	KeyExchange        string    `json:"key_exchange,omitempty"`
+	VerifyError        string    `json:"verify_error,omitempty"`
 	ThumbprintMatches  bool      `json:"thumbprint_matches"`
 	HealthState        string    `json:"health_state"` // healthy, warning, critical, unreachable
+}
+
+// TenantRootPool builds a root CertPool combining the host system roots and any active/locked internal CAs.
+func TenantRootPool(cas []*store.CertificateAuthority) *x509.CertPool {
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	} else {
+		pool = pool.Clone()
+	}
+	for _, ca := range cas {
+		if ca == nil || ca.Status == "revoked" {
+			continue
+		}
+		if ca.CertPEM != "" {
+			pool.AppendCertsFromPEM([]byte(ca.CertPEM))
+		}
+		if ca.ChainPEM != "" {
+			pool.AppendCertsFromPEM([]byte(ca.ChainPEM))
+		}
+	}
+	return pool
 }
 
 // ProbeEndpoint actively checks the X.509 certificate served live on HTTPS, LDAPS (636),
 // SMTPS (465), SMTP+STARTTLS (25/587), IMAPS (993), IMAP+STARTTLS (143) and RDP TLS (3389).
 func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, expectedThumbprintSHA256 string) (*ProbeResult, error) {
+	return ProbeEndpointWithRoots(ctx, host, port, protocol, sni, expectedThumbprintSHA256, nil)
+}
+
+// ProbeEndpointWithRoots performs a live TLS probe and verifies chain + hostname against the provided root pool (or system roots when nil).
+func ProbeEndpointWithRoots(ctx context.Context, host string, port int, protocol, sni, expectedThumbprintSHA256 string, roots *x509.CertPool) (*ProbeResult, error) {
 	if sni == "" {
 		sni = host
 	}
@@ -121,16 +156,49 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 	observedThumb := strings.ToUpper(hex.EncodeToString(sum[:]))
 	daysLeft := int(math.Floor(time.Until(leaf.NotAfter).Hours() / 24.0))
 
+	if roots == nil {
+		if sys, sErr := x509.SystemCertPool(); sErr == nil && sys != nil {
+			roots = sys
+		} else {
+			roots = x509.NewCertPool()
+		}
+	}
+	inters := x509.NewCertPool()
+	for _, ic := range state.PeerCertificates[1:] {
+		inters.AddCert(ic)
+	}
+	_, chainErr := leaf.Verify(x509.VerifyOptions{
+		Intermediates: inters,
+		Roots:         roots,
+		CurrentTime:   time.Now(),
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
+	})
+	chainValid := chainErr == nil
+	hostErr := leaf.VerifyHostname(sni)
+	hostnameValid := hostErr == nil
+
+	var verifyErr string
+	if hostErr != nil {
+		verifyErr = hostErr.Error()
+	} else if chainErr != nil {
+		verifyErr = chainErr.Error()
+	}
+
 	matches := true
 	if expectedThumbprintSHA256 != "" {
 		matches = strings.EqualFold(observedThumb, strings.TrimSpace(expectedThumbprintSHA256))
 	}
 
 	health := "healthy"
-	if !matches || daysLeft <= 7 {
+	if !matches || daysLeft <= 7 || !hostnameValid {
 		health = "critical"
-	} else if daysLeft <= 21 {
+	} else if !chainValid || daysLeft <= 21 {
 		health = "warning"
+	}
+
+	var kex string
+	if state.CurveID != 0 {
+		kex = state.CurveID.String()
 	}
 
 	return &ProbeResult{
@@ -141,6 +209,12 @@ func ProbeEndpoint(ctx context.Context, host string, port int, protocol, sni, ex
 		NotAfter:           leaf.NotAfter,
 		DaysRemaining:      daysLeft,
 		ChainLength:        len(state.PeerCertificates),
+		ChainValid:         chainValid,
+		HostnameValid:      hostnameValid,
+		TLSVersion:         tls.VersionName(state.Version),
+		CipherSuite:        tls.CipherSuiteName(state.CipherSuite),
+		KeyExchange:        kex,
+		VerifyError:        verifyErr,
 		ThumbprintMatches:  matches,
 		HealthState:        health,
 	}, nil
