@@ -19,6 +19,7 @@ func scrubCA(ca *store.CertificateAuthority) *store.CertificateAuthority {
 	}
 	c := *ca
 	c.PrivateKeySealed = nil
+	c.OCSPResponderKeySealed = nil
 	return &c
 }
 

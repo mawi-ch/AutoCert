@@ -46,7 +46,8 @@ type Server struct {
 	vault         *acrypto.EnvelopeVault
 	pki           *pki.Engine
 	audit         *audit.Logger
-	publicProxyFn func(ctx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error)
+	publicProxyFn func(ctx context.Context, tenantID, dnsProviderID, acmeAccountID string, csr *x509.CertificateRequest) (string, error)
+	onRevokeFn    func(ctx context.Context, caID string)
 	// fetchHTTP01 returns the content of http://<domain>/.well-known/acme-challenge/<token>; replaceable in tests.
 	fetchHTTP01 func(ctx context.Context, domain, token string) (string, error)
 	// lookupTXT returns the TXT records of a name for dns-01; replaceable in tests.
@@ -131,6 +132,7 @@ type accountPolicy struct {
 	preauth         bool
 	allowWildcards  bool
 	maxCertsPerHour int
+	acmeAccountID   string
 }
 
 // EABTokenOptions configures optional hardening limits for an EAB token.
@@ -138,6 +140,7 @@ type EABTokenOptions struct {
 	AllowWildcards  bool
 	MaxCertsPerHour int
 	ExpiresAt       *time.Time
+	ACMEAccountID   string
 }
 
 func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVault, pkiEngine *pki.Engine, auditLog *audit.Logger) *Server {
@@ -159,10 +162,17 @@ func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVa
 }
 
 // SetPublicProxyFunc registers the DNS-01 callback for /acme/public/{dnsProviderID}/directory.
-func (s *Server) SetPublicProxyFunc(fn func(ctx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error)) {
+func (s *Server) SetPublicProxyFunc(fn func(ctx context.Context, tenantID, dnsProviderID, acmeAccountID string, csr *x509.CertificateRequest) (string, error)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.publicProxyFn = fn
+}
+
+// SetOnRevokeFunc registers a callback invoked after internal ACME certificate revocation (e.g. CRL refresh & publish).
+func (s *Server) SetOnRevokeFunc(fn func(ctx context.Context, caID string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onRevokeFn = fn
 }
 
 // CreateEABProvisionerToken creates an EAB token (KID + base64url HMAC) for exactly one source: a sub-CA
@@ -206,6 +216,7 @@ func (s *Server) CreateEABProvisionerTokenWithOptions(scope store.AccessScope, t
 		TenantID:           tenantID,
 		IssuingCAID:        subCAID,
 		DNSProviderID:      dnsProviderID,
+		ACMEAccountID:      opts.ACMEAccountID,
 		Description:        description,
 		KID:                kid,
 		HMACSecretSealed:   sealedHMAC,
@@ -283,6 +294,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleNewAccount(w, r, src)
 	case "new-order":
 		s.handleNewOrder(w, r, src)
+	case "revoke-cert":
+		s.handleRevokeCert(w, r, src)
+	case "key-change":
+		s.handleKeyChange(w, r, src)
 	case "acct", "order", "authz", "chall", "finalize", "cert":
 		if id == "" {
 			writeACMEError(w, http.StatusNotFound, "malformed", "resource ID missing")
@@ -322,6 +337,8 @@ func (s *Server) handleDirectory(w http.ResponseWriter, src *acmeSource) {
 		"newNonce":   prefix + "/new-nonce",
 		"newAccount": prefix + "/new-account",
 		"newOrder":   prefix + "/new-order",
+		"revokeCert": prefix + "/revoke-cert",
+		"keyChange":  prefix + "/key-change",
 		"meta": map[string]any{
 			"externalAccountRequired": src.open == nil,
 			"website":                 s.baseURL,
@@ -496,6 +513,7 @@ func (s *Server) policy(acc *acmeAccountSession, src *acmeSource, r *http.Reques
 			preauth:         tok.AllowPreauthorized,
 			allowWildcards:  tok.AllowWildcards,
 			maxCertsPerHour: tok.MaxCertsPerHour,
+			acmeAccountID:   tok.ACMEAccountID,
 		}
 	} else {
 		if src.open == nil {
@@ -982,7 +1000,7 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 			writeACMEError(w, http.StatusServiceUnavailable, "serverInternal", "public ACME proxy handler not configured")
 			return
 		}
-		c, pErr := proxyFn(r.Context(), req.acc.TenantID, src.id, csr)
+		c, pErr := proxyFn(r.Context(), req.acc.TenantID, src.id, pol.acmeAccountID, csr)
 		if pErr != nil {
 			failProcessing()
 			writeACMEError(w, http.StatusBadGateway, "serverInternal", pErr.Error())
@@ -1012,6 +1030,198 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	})
 	w.Header().Set("Location", s.base(src.slug)+"/order/"+order.ID)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// handleRevokeCert implements RFC 8555 §7.6 certificate revocation (signed by account kid or certificate key jwk).
+func (s *Server) handleRevokeCert(w http.ResponseWriter, r *http.Request, src *acmeSource) {
+	req, e := s.readJWSFlex(w, r, src.slug)
+	if e != nil {
+		fail(w, e)
+		return
+	}
+	if src.proxy {
+		writeACMEError(w, http.StatusBadRequest, "malformed", "revocation via the public ACME proxy endpoint is not supported; revoke the certificate via the Admin UI")
+		return
+	}
+
+	var body struct {
+		Certificate string `json:"certificate"`
+		Reason      *int   `json:"reason"`
+	}
+	if err := json.Unmarshal(req.payload, &body); err != nil || strings.TrimSpace(body.Certificate) == "" {
+		writeACMEError(w, http.StatusBadRequest, "malformed", "certificate field is required")
+		return
+	}
+	certDER, err := base64.RawURLEncoding.DecodeString(body.Certificate)
+	if err != nil {
+		writeACMEError(w, http.StatusBadRequest, "malformed", "invalid base64url certificate")
+		return
+	}
+	parsedCert, err := x509.ParseCertificate(certDER)
+	if err != nil || parsedCert.SerialNumber == nil {
+		writeACMEError(w, http.StatusBadRequest, "malformed", "invalid X.509 DER certificate")
+		return
+	}
+	reason := 0
+	if body.Reason != nil {
+		reason = *body.Reason
+	}
+	if !((reason >= 0 && reason <= 6) || reason == 9 || reason == 10) {
+		writeACMEError(w, http.StatusBadRequest, "badRevocationReason", fmt.Sprintf("unsupported RFC 5280 revocation reason %d", reason))
+		return
+	}
+
+	if req.acc != nil {
+		pol, pe := s.policy(req.acc, src, r)
+		if pe != nil {
+			fail(w, pe)
+			return
+		}
+		names := append([]string(nil), parsedCert.DNSNames...)
+		if len(names) == 0 && strings.TrimSpace(parsedCert.Subject.CommonName) != "" {
+			names = append(names, parsedCert.Subject.CommonName)
+		}
+		if len(names) == 0 {
+			writeACMEError(w, http.StatusForbidden, "unauthorized", "account policy cannot verify authorization for a certificate without DNS names")
+			return
+		}
+		for _, n := range names {
+			if !MatchesDomainPolicy(n, pol.domains) {
+				writeACMEError(w, http.StatusForbidden, "unauthorized", fmt.Sprintf("account policy does not cover domain %q", n))
+				return
+			}
+		}
+	} else {
+		eq, ok := req.key.(interface{ Equal(crypto.PublicKey) bool })
+		if !ok || !eq.Equal(parsedCert.PublicKey) {
+			writeACMEError(w, http.StatusForbidden, "unauthorized", "JWK public key does not match the certificate public key")
+			return
+		}
+	}
+
+	serialHex := strings.ToUpper(hex.EncodeToString(parsedCert.SerialNumber.Bytes()))
+	rec, err := s.repo.FindCertBySerial(src.id, serialHex)
+	if err != nil {
+		writeACMEError(w, http.StatusNotFound, "malformed", "certificate not found for this issuing sub-CA")
+		return
+	}
+	storedCert, err := pki.ParseCertPEM(rec.CertPEM)
+	if err != nil || !bytes.Equal(storedCert.Raw, parsedCert.Raw) {
+		writeACMEError(w, http.StatusNotFound, "malformed", "certificate mismatch for serial number")
+		return
+	}
+	if rec.Status == "revoked" {
+		writeACMEError(w, http.StatusBadRequest, "alreadyRevoked", "certificate has already been revoked")
+		return
+	}
+
+	if _, err := s.pki.RevokeCertificate(store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}, rec.ID, reason); err != nil {
+		writeACMEError(w, http.StatusInternalServerError, "serverInternal", err.Error())
+		return
+	}
+
+	s.mu.Lock()
+	onRevoke := s.onRevokeFn
+	s.mu.Unlock()
+	if onRevoke != nil {
+		onRevoke(r.Context(), src.id)
+	}
+	mode := "jwk"
+	if req.acc != nil {
+		mode = "kid"
+	}
+	s.audit.Record(src.tenantID, "acme-client", r.RemoteAddr, "acme.cert_revoked", "certificate", rec.ID, map[string]any{
+		"serial": serialHex,
+		"reason": reason,
+		"mode":   mode,
+	})
+	w.WriteHeader(http.StatusOK)
+}
+
+// handleKeyChange implements RFC 8555 §7.3.5 account key rollover.
+func (s *Server) handleKeyChange(w http.ResponseWriter, r *http.Request, src *acmeSource) {
+	req, e := s.readJWS(w, r, src.slug, false)
+	if e != nil {
+		fail(w, e)
+		return
+	}
+	if _, pe := s.policy(req.acc, src, r); pe != nil {
+		fail(w, pe)
+		return
+	}
+	inner, ie := s.verifyInnerJWS(req.payload, req.url, r)
+	if ie != nil {
+		fail(w, ie)
+		return
+	}
+	var body struct {
+		Account string          `json:"account"`
+		OldKey  json.RawMessage `json:"oldKey"`
+	}
+	if err := json.Unmarshal(inner.payload, &body); err != nil || strings.TrimSpace(body.Account) == "" || len(body.OldKey) == 0 {
+		writeACMEError(w, http.StatusBadRequest, "malformed", "keyChange payload requires account and oldKey")
+		return
+	}
+
+	expectedAcct := canonicalHTTPURL(s.base(src.slug) + "/acct/" + req.acc.ID)
+	gotAcct := canonicalHTTPURL(body.Account)
+	acctMatch := gotAcct == expectedAcct
+	if !acctMatch && r.Host != "" {
+		acctMatch = gotAcct == canonicalHTTPURL("https://"+r.Host+"/acme/"+strings.TrimPrefix(src.slug, "public:")+"/acct/"+req.acc.ID)
+		if strings.HasPrefix(src.slug, "public:") {
+			acctMatch = gotAcct == canonicalHTTPURL("https://"+r.Host+"/acme/public/"+strings.TrimPrefix(src.slug, "public:")+"/acct/"+req.acc.ID)
+		}
+	}
+	if !acctMatch {
+		writeACMEError(w, http.StatusUnauthorized, "unauthorized", "inner keyChange account URL does not match outer kid")
+		return
+	}
+
+	_, oldThumb, err := parseJWK(body.OldKey)
+	if err != nil || oldThumb != req.acc.Thumbprint {
+		writeACMEError(w, http.StatusUnauthorized, "unauthorized", "inner keyChange oldKey does not match current account key")
+		return
+	}
+	if inner.thumbprint == req.acc.Thumbprint {
+		writeACMEError(w, http.StatusBadRequest, "badPublicKey", "new account key must differ from the current key")
+		return
+	}
+
+	if existing, ok := s.repo.FindACMEServerAccountByKey(src.slug, inner.thumbprint); ok && existing.ID != req.acc.ID {
+		w.Header().Set("Location", s.base(src.slug)+"/acct/"+existing.ID)
+		writeACMEError(w, http.StatusConflict, "malformed", "target key is already associated with another ACME account")
+		return
+	}
+
+	stored, err := s.repo.FindACMEServerAccount(req.acc.ID)
+	if err != nil {
+		writeACMEError(w, http.StatusInternalServerError, "serverInternal", "account record missing")
+		return
+	}
+	stored.JWK = inner.jwkRaw
+	stored.Thumbprint = inner.thumbprint
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}
+	if err := s.repo.SaveACMEServerAccount(super, stored); err != nil {
+		writeACMEError(w, http.StatusInternalServerError, "serverInternal", "account key update failed")
+		return
+	}
+	if req.acc.EABKID != "" {
+		if tok, tErr := s.repo.FindEABByKID(req.acc.EABKID); tErr == nil && tok.BoundAccountThumbprint == oldThumb {
+			tok.BoundAccountThumbprint = inner.thumbprint
+			_ = s.repo.SaveEABToken(super, tok)
+		}
+	}
+
+	s.mu.Lock()
+	req.acc.Key = inner.key
+	req.acc.Thumbprint = inner.thumbprint
+	s.mu.Unlock()
+
+	s.audit.Record(src.tenantID, "acme-client", r.RemoteAddr, "acme.account_key_changed", "acme_account", req.acc.ID, map[string]any{
+		"old_thumbprint": oldThumb,
+		"new_thumbprint": inner.thumbprint,
+	})
+	writeJSON(w, http.StatusOK, s.accountJSON(req.acc))
 }
 
 func stripRootCertsFromPEMBundle(pemBundle string) string {

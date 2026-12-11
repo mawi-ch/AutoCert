@@ -81,6 +81,7 @@ Unterstützte lokale Windows-Module (Speicher-Import ohne Klartext-Keydateien au
 - **`agent_windows_rds`:** Unterstützt alle Microsoft Terminalserver-/RDS-Rollen (`RDSessionHost` Port 3389 WMI `Win32_TSGeneralSetting` inkl. Private-Key-Leserecht für `NETWORK SERVICE`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
 - **`agent_windows_iis`:** Bindet HTTPS-SNI-Zertifikate exakt auf Site + Port + Hostheader in IIS um.
 - **`agent_linux`:** Unterstützt zusätzlich `combined_pem_path` (z. B. HAProxy) und `test_command` mit automatischem Rollback der Zertifikatsdateien bei Fehler.
+- **Warum On-Prem-Windows-Ziele eingebaut bleiben:** Deklarative Erweiterungsmodule (Kapitel 8) führen ausschliesslich signierte **HTTPS-REST-Aufrufe** ohne Code-/Shell-Ausführung aus. Lokale Microsoft-/Windows-Dienste (IIS, AD/LDAPS, Exchange, NPS, RDS, Windows DNS) sowie WinRM benötigen Windows-CryptoAPI, NTLM/HTTPS-WS-Management oder lokale PowerShell-Cmdlets und bleiben deshalb fest im Server und Agent verdrahtet. Cloud-APIs wie Azure Key Vault und Azure DNS sind bereits als Erweiterungsmodule ausgelagert.
 
 ## 4. Agent als Container
 

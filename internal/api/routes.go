@@ -7,6 +7,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
+	"github.com/mawi-ch/AutoCert/internal/applog"
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
@@ -32,6 +33,7 @@ type Platform struct {
 	Vault      *acrypto.EnvelopeVault
 	Repo       *store.Repository
 	Audit      *audit.Logger
+	AppLog     *applog.Buffer
 	Auth       *auth.Manager
 	Bruteforce *auth.BruteforceGuard
 	PKI        *pki.Engine
@@ -103,6 +105,8 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/users/{id}", p.withAuth(auth.PermManageUsers, p.handleUpdateUser))
 	mux.HandleFunc("DELETE /api/v1/users/{id}", p.withAuth(auth.PermManageUsers, p.handleDeleteUser))
 	mux.HandleFunc("GET /api/v1/system/docs", p.withSession(p.handleGetSystemDocs))
+	mux.HandleFunc("GET /api/v1/system/logs", p.withSession(p.handleGetSystemLogs))
+	mux.HandleFunc("POST /api/v1/system/logs/clear", p.withSession(p.handleClearSystemLogs))
 	mux.HandleFunc("GET /api/v1/system/modules", p.withSession(p.handleGetModules))
 	mux.HandleFunc("POST /api/v1/system/modules", p.withSession(p.handleToggleModules))
 	mux.HandleFunc("POST /api/v1/system/encryption", p.withSession(p.handleToggleDBEncryption))
@@ -147,6 +151,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/pki/cas/{id}/activate", p.withAuth(auth.PermManagePKI, p.handleActivateExternalSubCA))
 	mux.HandleFunc("POST /api/v1/pki/cas/{id}/revoke", p.withAuth(auth.PermManagePKI, p.handleRevokeSubCA))
 	mux.HandleFunc("POST /api/v1/pki/cas/{id}/refresh-root-crl", p.withAuth(auth.PermManagePKI, p.handleRefreshRootCRL))
+	mux.HandleFunc("POST /api/v1/pki/cas/{id}/ocsp-responder", p.withAuth(auth.PermManagePKI, p.handleIssueDelegatedOCSPResponder))
 
 	// Public ACME accounts & Swiss/DACH DNS-01 providers (0.3.0-alpha)
 	mux.HandleFunc("GET /api/v1/dns-providers/templates", p.withSession(p.handleListDNSTemplates))

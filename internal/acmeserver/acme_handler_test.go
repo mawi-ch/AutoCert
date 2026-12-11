@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"net/http"
@@ -505,5 +506,158 @@ func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
 	badReq, _ := http.NewRequest(http.MethodGet, "http://evil.outside.test/.well-known/acme-challenge/tok", nil)
 	if err := cli.CheckRedirect(badReq, []*http.Request{badReq}); err == nil {
 		t.Fatal("expected http-01 redirect to non-policy host to be rejected")
+	}
+
+	// Proxy EAB token with explicit ACMEAccountID override forwards that ID to publicProxyFn
+	dp := &store.DNSProvider{ID: store.NewUUID(), TenantID: tenant.ID, Name: "cf", ProviderCode: "cloudflare", ACMEAccountID: "acct-default"}
+	if err := repo.SaveDNSProvider(ts0, dp); err != nil {
+		t.Fatal(err)
+	}
+	var gotAccountID string
+	s.SetPublicProxyFunc(func(_ context.Context, _ string, _ string, acmeAccountID string, _ *x509.CertificateRequest) (string, error) {
+		gotAccountID = acmeAccountID
+		// Return dummy cert PEM signed by subA so stripRootCertsFromPEMBundle succeeds
+		return subA.CertPEM, nil
+	})
+	tokOverride, keyOverride, err := s.CreateEABProvisionerTokenWithOptions(ts0, tenant.ID, "", dp.ID, "staging-eab", []string{"app.example.org"}, nil, true, EABTokenOptions{
+		AllowWildcards: false,
+		ACMEAccountID:  "acct-staging",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pxClient := newClient(t, ts, "public/"+dp.ID)
+	if code := pxClient.register(pxClient.eab(tokOverride.KID, keyOverride)); code != http.StatusCreated {
+		t.Fatalf("proxy EAB register failed: %d %s", code, pxClient.last)
+	}
+	codeP, ordP := pxClient.order("app.example.org")
+	if codeP != http.StatusCreated {
+		t.Fatalf("proxy order failed: %d", codeP)
+	}
+	if codeF, fo := pxClient.finalize(ordP, "app.example.org"); codeF != http.StatusOK || fo["status"] != "valid" {
+		t.Fatalf("proxy finalize failed: %d %v", codeF, fo)
+	}
+	if gotAccountID != "acct-staging" {
+		t.Fatalf("expected publicProxyFn to receive acmeAccountID %q, got %q", "acct-staging", gotAccountID)
+	}
+
+	// RFC 8555 Directory must advertise revokeCert and keyChange
+	dirResp, err := http.Get(ts.URL + "/acme/alpha-subca/directory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dirResp.Body.Close()
+	var dirJSON map[string]any
+	if err := json.NewDecoder(dirResp.Body).Decode(&dirJSON); err != nil {
+		t.Fatal(err)
+	}
+	revokeURL, _ := dirJSON["revokeCert"].(string)
+	keyChangeURL, _ := dirJSON["keyChange"].(string)
+	if revokeURL == "" || keyChangeURL == "" {
+		t.Fatalf("directory missing revokeCert or keyChange: %v", dirJSON)
+	}
+
+	// Issue a certificate and revoke it via account kid, verify alreadyRevoked and badRevocationReason
+	rcClient := newClient(t, ts, "alpha-subca")
+	subA.ACMEOpenAccess = &store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"127.0.0.0/8", "::1/128"}, AllowWildcards: true}
+	if err := repo.SaveCA(ts0, subA); err != nil {
+		t.Fatal(err)
+	}
+	if code := rcClient.register(nil); code != http.StatusCreated {
+		t.Fatalf("rcClient register: %d", code)
+	}
+	rcOrdCode, rcOrd := rcClient.order("rev.alpha.intern")
+	if rcOrdCode != http.StatusCreated {
+		t.Fatalf("rcClient order: %d", rcOrdCode)
+	}
+	_, rcAz := rcClient.post(rcOrd["authorizations"].([]any)[0].(string), nil)
+	rcCh := rcAz["challenges"].([]any)[0].(map[string]any)
+	rcThumbJSON, _ := json.Marshal(rcClient.jwk())
+	_, rcThumb, _ := parseJWK(rcThumbJSON)
+	s.fetchHTTP01 = func(_ context.Context, _, tokStr string) (string, error) {
+		return tokStr + "." + rcThumb, nil
+	}
+	rcClient.post(rcCh["url"].(string), map[string]any{})
+	rcFinCode, rcFin := rcClient.finalize(rcOrd, "rev.alpha.intern")
+	if rcFinCode != http.StatusOK || rcFin["status"] != "valid" {
+		t.Fatalf("rcClient finalize failed: %d %v", rcFinCode, rcFin)
+	}
+	certURL := rcFin["certificate"].(string)
+	certRespCode, _, certBody := rcClient.send(certURL, rcClient.signed(certURL, nil, ""))
+	if certRespCode != http.StatusOK {
+		t.Fatalf("download cert failed: %d", certRespCode)
+	}
+	blk, _ := pem.Decode(certBody)
+	if blk == nil {
+		t.Fatal("failed to decode PEM cert from order")
+	}
+	certB64 := b64.EncodeToString(blk.Bytes)
+
+	if badCode, _ := rcClient.post(revokeURL, map[string]any{"certificate": certB64, "reason": 7}); badCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 badRevocationReason for reason=7, got %d", badCode)
+	}
+	revokedCallbackCalled := false
+	s.SetOnRevokeFunc(func(_ context.Context, caID string) {
+		if caID == subA.ID {
+			revokedCallbackCalled = true
+		}
+	})
+	if revCode, revBody := rcClient.post(revokeURL, map[string]any{"certificate": certB64, "reason": 1}); revCode != http.StatusOK {
+		t.Fatalf("revokeCert via kid failed: %d %v", revCode, revBody)
+	}
+	if !revokedCallbackCalled {
+		t.Fatal("expected onRevokeFn callback to run")
+	}
+	if dupCode, _ := rcClient.post(revokeURL, map[string]any{"certificate": certB64, "reason": 1}); dupCode != http.StatusBadRequest || rcClient.last != "alreadyRevoked" {
+		t.Fatalf("expected 400 alreadyRevoked, got %d (%s)", dupCode, rcClient.last)
+	}
+
+	// Revoke via certificate key (jwk) on a freshly issued cert
+	leafKey2, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	csr2DER, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+		Subject:  pkix.Name{CommonName: "keyrev.alpha.intern"},
+		DNSNames: []string{"keyrev.alpha.intern"},
+	}, leafKey2)
+	_, ordK := rcClient.order("keyrev.alpha.intern")
+	_, azK := rcClient.post(ordK["authorizations"].([]any)[0].(string), nil)
+	chK := azK["challenges"].([]any)[0].(map[string]any)
+	rcClient.post(chK["url"].(string), map[string]any{})
+	_, finK := rcClient.post(ordK["finalize"].(string), map[string]any{"csr": b64.EncodeToString(csr2DER)})
+	cert2URL := finK["certificate"].(string)
+	_, _, cert2PEM := rcClient.send(cert2URL, rcClient.signed(cert2URL, nil, ""))
+	blk2, _ := pem.Decode(cert2PEM)
+	cert2B64 := b64.EncodeToString(blk2.Bytes)
+	certKeyClient := &testClient{t: t, ts: ts, dir: rcClient.dir, key: leafKey2}
+	if cCode, cBody := certKeyClient.post(revokeURL, map[string]any{"certificate": cert2B64, "reason": 4}); cCode != http.StatusOK {
+		t.Fatalf("revokeCert via cert JWK failed: %d %v", cCode, cBody)
+	}
+
+	// RFC 8555 §7.3.5 keyChange: roll rcClient's key over to a brand new ECDSA key
+	newAcctKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	newJWK := (&testClient{key: newAcctKey}).jwk()
+	oldJWK := rcClient.jwk()
+	innerProt, _ := json.Marshal(map[string]any{"alg": "ES256", "url": keyChangeURL, "jwk": newJWK})
+	innerPay, _ := json.Marshal(map[string]any{"account": rcClient.kid, "oldKey": oldJWK})
+	innerProtB := b64.EncodeToString(innerProt)
+	innerPayB := b64.EncodeToString(innerPay)
+	inDigest := sha256.Sum256([]byte(innerProtB + "." + innerPayB))
+	rI, sI, _ := ecdsa.Sign(rand.Reader, newAcctKey, inDigest[:])
+	inSig := make([]byte, 64)
+	rI.FillBytes(inSig[:32])
+	sI.FillBytes(inSig[32:])
+	innerJWS := map[string]string{
+		"protected": innerProtB,
+		"payload":   innerPayB,
+		"signature": b64.EncodeToString(inSig),
+	}
+	if kcCode, kcBody := rcClient.post(keyChangeURL, innerJWS); kcCode != http.StatusOK {
+		t.Fatalf("keyChange failed: %d %v", kcCode, kcBody)
+	}
+	if oldOrdCode, _ := rcClient.order("after.alpha.intern"); oldOrdCode != http.StatusUnauthorized {
+		t.Fatalf("expected old key to return 401 after keyChange, got %d", oldOrdCode)
+	}
+	rcClient.key = newAcctKey
+	if newOrdCode, _ := rcClient.order("after.alpha.intern"); newOrdCode != http.StatusCreated {
+		t.Fatalf("expected new key to succeed after keyChange, got %d", newOrdCode)
 	}
 }

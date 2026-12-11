@@ -273,6 +273,28 @@ const system: Messages["system"] = {
   hstsIncludeSubdomains: "Enable HSTS for subdomains (includeSubDomains)",
   hstsIncludeSubdomainsHelp:
     "Disable if CRL/OCSP is served over plain HTTP on port 8080 under a subdomain of your base domain.",
+  serverLog: "Server log",
+  logsTitle: "Central operational server log",
+  logsSubtitle:
+    "Live operational messages from scheduler, ACME, CRL/OCSP, agents, deployment and TLS (separate from the tamper-evident audit log).",
+  logsCountBadge: "{shown} of {total}",
+  logsAutoRefresh: "Auto (5 s)",
+  logsRefresh: "Refresh",
+  logsDownload: "Download",
+  logsClearButton: "Clear log",
+  logsClearTitle: "Clear operational log?",
+  logsClearConfirm:
+    "Clear all buffered operational server log entries from memory? The immutable audit log stays untouched.",
+  logsClearedToast: "Operational log cleared.",
+  logsLevelFilter: "Filter log level",
+  logsLevelAll: "All levels",
+  logsLevelInfo: "Info",
+  logsLevelWarn: "Warning",
+  logsLevelError: "Error",
+  logsSearchPlaceholder: "Search logs …",
+  logsComponentFilter: "Filter component",
+  logsComponentAll: "All components",
+  logsEmpty: "No matching log entries found.",
 };
 
 export default system;

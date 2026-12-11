@@ -4,6 +4,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ed25519"
+	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -357,11 +358,29 @@ func ZeroBytes(b []byte) {
 }
 
 // DeriveSubkey derives a deterministic 32-byte subkey from the vault's master KEK
-// using HMAC-SHA256 with the given domain-separation label.
+// using HKDF-SHA256 (RFC 5869) with the given domain-separation info label.
 func (v *EnvelopeVault) DeriveSubkey(label string) []byte {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
+	key, err := hkdf.Key(sha256.New, v.masterKEK, nil, label, KeySize)
+	if err != nil {
+		return ComputeHMACSHA256(v.masterKEK, []byte(label))
+	}
+	return key
+}
+
+// DeriveSubkeyLegacy reproduces the pre-HKDF HMAC-SHA256 subkey derivation so existing
+// database blobs can be opened and seamlessly re-encrypted under HKDF during migrations.
+func (v *EnvelopeVault) DeriveSubkeyLegacy(label string) []byte {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
 	return ComputeHMACSHA256(v.masterKEK, []byte(label))
+}
+
+// CloneWithMasterKEK returns a new EnvelopeVault configured with the same encryption mode
+// and a new 32-byte master KEK (used during master KEK rotation).
+func (v *EnvelopeVault) CloneWithMasterKEK(newMasterKEK []byte) (*EnvelopeVault, error) {
+	return NewConfigurableEnvelopeVault(newMasterKEK, v.IsEncryptionEnabled())
 }
 
 func deriveArgon2idKey(passphrase string, salt []byte) []byte {

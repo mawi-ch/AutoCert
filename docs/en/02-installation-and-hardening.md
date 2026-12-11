@@ -5,7 +5,9 @@
 For minimal maintenance at maximum security, **AutoCert** runs on a lean **Debian 12 (Bookworm)** or **Ubuntu 24.04 LTS Server Minimal VM** (2 vCPU, 4 GB RAM, 30 GB SSD) with Docker Compose.
 
 - **No Node.js in production:** The **React 19 + TypeScript + Tailwind CSS v4** web UI is compiled statically during the multi-stage image build and embedded into `autocert-server` through Go `embed.FS`.
-- **Distroless non-root container:** The server runs as an unprivileged user (`UID 65532`) with a `read_only: true` file system, `cap_drop: [ALL]` and `no-new-privileges: true`.
+- **Distroless non-root container:** The server runs as an unprivileged user (`UID 65532`) with a `read_only: true` file system, `cap_drop: [ALL]`, `no-new-privileges: true`, digest-pinned base images, `mem_limit`/`pids_limit` and a built-in `--healthcheck`.
+- **TLS & hybrid PQC (Go 1.26):** All HTTPS listeners (`:8443`–`:8446`) negotiate **`X25519MLKEM768`** hybrid post-quantum key exchange by default alongside TLS 1.2/1.3. The agent listener (`:8446`) enforces TLS 1.3.
+- **Host hardening:** `deploy/linux-vm/host-hardening.sh` enables `unattended-upgrades`, `ufw` (including scoping `:8446`/`:8080`) and mounts `/opt/autocert/secrets` read-only in systemd (`ReadOnlyPaths`).
 
 ---
 
@@ -44,7 +46,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
 AutoCert stores all data transactionally in embedded SQLite and supports two selectable storage modes for secrets (private keys, tenant DEKs, DNS/appliance API tokens):
 
 1. **Enabled (`AUTOCERT_DB_ENCRYPTION_ENABLED=true`, default `v=1`):**
-   - Two-tier **AES-256-GCM envelope encryption** (a dedicated `DEK` per tenant, protected by the master `KEK` in `/run/secrets/autocert_master_key`, bound via GCM `AAD`).
+   - Two-tier **AES-256-GCM envelope encryption** (a dedicated `DEK` per tenant, protected by the master `KEK` in `/run/secrets/autocert_master_key`, bound via GCM `AAD`; domain-separated subkeys are derived via **HKDF-SHA256**). When enabled, `EnvelopeVault` rejects unencrypted `v=0` blobs.
 2. **Disabled (`AUTOCERT_DB_ENCRYPTION_ENABLED=false`, mode `v=0`):**
    - Secrets are stored readable in plaintext in the database (e.g. for debugging, alpha tests or environments that already use full storage/VM encryption). *Note: local user passwords are always hashed with `Argon2id` in every mode.*
 3. **Lossless live migration in the web UI:**
@@ -59,8 +61,9 @@ AutoCert stores all data transactionally in embedded SQLite and supports two sel
 3. **Agent auto-updates:** Every `autocert-agent` must verify the **SHA-256 digest** and the **Ed25519 signature** before updating and tests the new binary with `--self-test`.
 4. **Scheduled backups:** `AUTOCERT_BACKUP_SCHEDULE_HOURS` / `AUTOCERT_BACKUP_RETENTION_DAYS` control interval and retention. Backups are always AES-256-GCM encrypted (independent of field encryption), verified after writing; failures are logged and audited. Check or extract offline: `autocert-cli backup-verify <file.enc>` / `backup-extract <file.enc> <out.json>` (master key from `AUTOCERT_MASTER_KEY_FILE`).
 5. **Agent reload commands:** the agent only runs allow-listed reload commands (`systemctl reload/restart <unit>`, `nginx -s reload`, …); further exact commands via `AUTOCERT_AGENT_ALLOWED_RELOAD` (`;`-separated) on the agent.
-6. **Download a backup** (*System › Security*, superadmins only, after re-entering their password): one file `autocert-backup-<time>.acbk` with state, audit chain and master key, encrypted with its own password (at least 12 characters, Argon2id + AES-256-GCM). **Without this password the backup is worthless** – nobody can reset it. A scheduled export via SFTP/SCP is planned as a later extension.
-7. **Restore** – offline and only into an empty data directory; the command never overwrites existing data or an existing master key:
+6. **Download a backup** (*System › Security*, superadmins only, after re-entering their password): one file `autocert-backup-<time>.acbk` (format v4) with state, audit chain and master key, encrypted with its own password (at least 12 characters, Argon2id + AES-256-GCM; KDF parameters are bound into GCM AAD). **Without this password the backup is worthless** – nobody can reset it. A scheduled export via SFTP/SCP is planned as a later extension.
+7. **Rotate the master KEK (offline):** With the server stopped, `autocert-cli rotate-kek` generates a new master KEK, re-wraps all tenant DEKs and global secrets, re-signs the audit HMAC chain, and keeps a `0600` backup of the old key file.
+8. **Restore** – offline and only into an empty data directory; the command never overwrites existing data or an existing master key:
    - Native: stop the service, move the data directory and master key file aside, then `autocert-cli backup-restore autocert-backup.acbk <data-dir>`. The password is read from `AUTOCERT_BACKUP_PASSWORD_FILE` or stdin, the master key is written to `AUTOCERT_MASTER_KEY_FILE`.
    - Docker Compose (the CLI ships in the server image):
    ```bash

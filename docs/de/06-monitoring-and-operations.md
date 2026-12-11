@@ -50,3 +50,10 @@ Jeder Eintrag im Audit-Log enthält den SHA-256-Hash seines Vorgängers (`prev_h
 ```bash
 autocert-cli --url https://autocert.intern.lan:8443 --token "$TOKEN" audit-verify
 ```
+
+---
+
+## 5. Zertifikatsdetails, PQC-Bewertung & Zentrales Betriebslog
+
+- **Zertifikats- & CA-Inspektionsmodal:** Die Detailansicht prüft Kette, Gültigkeit, Schlüsselübereinstimmung, Schlüsselaustausch-PQC-Status (`X25519MLKEM768` / ECDSA / RSA), DANE TLSA (`3 1 1`), SPKI-Pin, typisierte SANs, Basic/Name Constraints, eingebettete CT-SCTs und unterstützt Live-Online-OCSP-/CRL-Abfragen (ab `monitoring:probe`).
+- **Zentrales Server-Betriebslog (*System › Server-Log*):** Neben der manipulationssicheren Audit-Kette sammelt AutoCert laufende Betriebsereignisse (Scheduler, ACME, CRL/OCSP, Agenten, Deployment, TLS) in einem Ringpuffer mit Filter nach Level/Komponente, Volltextsuche, `.log`-Download und Bereinigungsfunktion. Der Zugriff ist auf globale Rollen (`GlobalSuperAdmin`, `GlobalAuditor`) beschränkt, um die Mandanten-Isolation zu wahren.

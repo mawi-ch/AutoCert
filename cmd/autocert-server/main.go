@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
 	"github.com/mawi-ch/AutoCert/internal/api"
+	"github.com/mawi-ch/AutoCert/internal/applog"
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
@@ -79,6 +81,8 @@ func runHealthcheck() int {
 }
 
 func runServer(ctx context.Context) {
+	appLog := applog.New(2000)
+	log.SetOutput(io.MultiWriter(os.Stderr, appLog.Writer()))
 	log.Printf("starting AutoCert Server %s ...", version.Version)
 
 	cfg, err := config.LoadServerConfig()
@@ -190,15 +194,19 @@ func runServer(ctx context.Context) {
 	cepCES := acmeserver.NewCEPCESHandler(winCABase, repo, pkiEngine, authMgr, auditLog)
 	cepCES.SetBruteforceGuard(bruteforce)
 	pubACME := acmeclient.NewManager(repo, vault)
-	intACME.SetPublicProxyFunc(func(pCtx context.Context, tenantID, dnsProviderID string, csr *x509.CertificateRequest) (string, error) {
+	intACME.SetPublicProxyFunc(func(pCtx context.Context, tenantID, dnsProviderID, acmeAccountID string, csr *x509.CertificateRequest) (string, error) {
 		super := store.AccessScope{IsSuperAdmin: true, TenantID: tenantID, Actor: "public-acme-proxy"}
 		dp, err := repo.GetDNSProvider(super, dnsProviderID)
 		if err != nil || dp.TenantID != tenantID { // The super admin scope does not check the tenant itself
 			return "", fmt.Errorf("DNS-01 provider %q not found in the tenant", dnsProviderID)
 		}
+		effectiveAccountID := acmeAccountID
+		if effectiveAccountID == "" {
+			effectiveAccountID = dp.ACMEAccountID
+		}
 		var acc *store.ACMEAccount
-		if dp.ACMEAccountID != "" {
-			if acc, err = repo.GetACMEAccount(super, dp.ACMEAccountID); err != nil || acc.TenantID != tenantID {
+		if effectiveAccountID != "" {
+			if acc, err = repo.GetACMEAccount(super, effectiveAccountID); err != nil || acc.TenantID != tenantID {
 				return "", errors.New("the ACME account selected for the proxy no longer exists")
 			}
 		} else if accs := repo.ListACMEAccounts(super); len(accs) == 1 {
@@ -215,6 +223,11 @@ func runServer(ctx context.Context) {
 			return "", err
 		}
 		return cert.CertPEM + cert.ChainPEM, nil
+	})
+	intACME.SetOnRevokeFunc(func(rCtx context.Context, caID string) {
+		if bundle, gErr := revSvc.RefreshCRL(caID); gErr == nil {
+			_ = pubDisp.PublishAll(rCtx, store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}, caID, bundle)
+		}
 	})
 
 	deployEngine := deploy.NewEngine(repo, vault, auditLog)
@@ -234,6 +247,7 @@ func runServer(ctx context.Context) {
 		Vault:      vault,
 		Repo:       repo,
 		Audit:      auditLog,
+		AppLog:     appLog,
 		Auth:       authMgr,
 		Bruteforce: bruteforce,
 		PKI:        pkiEngine,

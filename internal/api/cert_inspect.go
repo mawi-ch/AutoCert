@@ -317,6 +317,8 @@ func inspectCertificate(in inspectInput) (*certInspection, error) {
 		CRLURLs:          leaf.CRLDistributionPoints,
 		OCSPURLs:         leaf.OCSPServer,
 		AIAURLs:          leaf.IssuingCertificateURL,
+		Chain:            []certSummary{},
+		Checks:           []certCheck{},
 		leaf:             leaf,
 	}
 	for _, u := range leaf.URIs {

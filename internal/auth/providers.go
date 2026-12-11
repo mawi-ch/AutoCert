@@ -549,8 +549,18 @@ func (m *Manager) openUserTOTPSecret(u *store.User) (string, error) {
 			return "", err
 		}
 		plain, err := m.vault.OpenTenantSecret("global-users", gDEK, "user_totp", u.ID, u.TOTPSecretSealed)
+		if err != nil && m.vault != nil {
+			// Fallback 1: pre-HKDF HMAC-SHA256 derivation of global secrets key.
+			legacyK1 := m.vault.DeriveSubkeyLegacy("autocert-global-secrets-dek-v1")
+			if lDEK1, lErr1 := m.vault.WrapTenantDEK("global-users", legacyK1); lErr1 == nil {
+				if legacyPlain, loErr := m.vault.OpenTenantSecret("global-users", lDEK1, "user_totp", u.ID, u.TOTPSecretSealed); loErr == nil {
+					plain, err = legacyPlain, nil
+				}
+			}
+			crypto.ZeroBytes(legacyK1)
+		}
 		if err != nil {
-			// Legacy fallback: TOTP secrets sealed before domain separation used the session signing key.
+			// Fallback 2: TOTP secrets sealed before domain separation used the session signing key.
 			if lDEK, lErr := m.vault.WrapTenantDEK("global-users", m.signingSecret); lErr == nil {
 				if legacyPlain, loErr := m.vault.OpenTenantSecret("global-users", lDEK, "user_totp", u.ID, u.TOTPSecretSealed); loErr == nil {
 					plain, err = legacyPlain, nil

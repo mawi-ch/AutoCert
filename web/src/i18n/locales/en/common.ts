@@ -36,6 +36,8 @@ const common: Messages["common"] = {
     "Modern default, fast. Supported from Windows 7 / Server 2008 R2, macOS/iOS, Android and current browsers. May fail on older appliances, printers, IP phones, IoT, old Java versions, VMware ESXi/vCenter and older RADIUS/802.1X clients – use RSA there.",
   algHintP384:
     "Like P-256 but less widespread and slightly slower; mainly useful for CAs.",
+  algHintEd25519:
+    "Very fast and modern, ideal for Linux/SSH/TLS 1.3 environments. Older Windows/Java clients and Microsoft services (AD, Exchange, NPS) may not support Ed25519.",
   algHintRsa2048:
     "Widest compatibility. Recommended for appliances, ESXi, printers and older systems.",
   algHintRsa4096:

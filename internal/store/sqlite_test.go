@@ -96,7 +96,7 @@ func TestSetDatabaseEncryptionModeIncludesTOTPAndAgentJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gKey := vault.DeriveSubkey("autocert-session-signing-key-v1")
+	gKey := vault.DeriveSubkeyLegacy("autocert-session-signing-key-v1")
 	gDEK, err := vault.WrapTenantDEK("global-users", gKey)
 	if err != nil {
 		t.Fatal(err)

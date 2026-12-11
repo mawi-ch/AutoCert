@@ -91,6 +91,7 @@ export function PkiRootTab() {
                 <option value="ECDSA-P384">ECDSA P-384</option>
                 <option value="RSA-4096">RSA 4096</option>
                 <option value="ECDSA-P256">ECDSA P-256</option>
+                <option value="Ed25519">Ed25519</option>
               </select>
             </Field>
             <KeyAlgorithmHint alg={alg} ca />

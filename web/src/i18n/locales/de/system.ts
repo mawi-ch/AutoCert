@@ -272,4 +272,26 @@ export default {
   hstsIncludeSubdomains: "HSTS für Subdomains aktivieren (includeSubDomains)",
   hstsIncludeSubdomainsHelp:
     "Deaktivieren, falls CRL/OCSP auf Port 8080 über eine unverschlüsselte HTTP-Subdomain unterhalb der Basis-Domain ausgeliefert wird.",
+  serverLog: "Server-Log",
+  logsTitle: "Zentrales Server-Betriebslog",
+  logsSubtitle:
+    "Laufende technische Ereignisse von Scheduler, ACME, CRL/OCSP, Agenten, Deployment und TLS (getrennt vom manipulationssicheren Audit-Log).",
+  logsCountBadge: "{shown} von {total}",
+  logsAutoRefresh: "Auto (5 s)",
+  logsRefresh: "Aktualisieren",
+  logsDownload: "Herunterladen",
+  logsClearButton: "Log leeren",
+  logsClearTitle: "Betriebslog leeren?",
+  logsClearConfirm:
+    "Alle zwischengespeicherten Betriebslog-Einträge im Speicher löschen? Das unveränderliche Audit-Log bleibt unberührt.",
+  logsClearedToast: "Betriebslog geleert.",
+  logsLevelFilter: "Log-Level filtern",
+  logsLevelAll: "Alle Level",
+  logsLevelInfo: "Info",
+  logsLevelWarn: "Warnung",
+  logsLevelError: "Fehler",
+  logsComponentFilter: "Komponente filtern",
+  logsComponentAll: "Alle Komponenten",
+  logsSearchPlaceholder: "Log durchsuchen …",
+  logsEmpty: "Keine passenden Log-Einträge vorhanden.",
 } as const;

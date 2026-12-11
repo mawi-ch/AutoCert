@@ -161,6 +161,10 @@ func main() {
 		}
 	case "audit-verify":
 		call(http.MethodGet, "/api/v1/audit/verify", nil)
+	case "rotate-kek":
+		if err := rotateKEK(args[1:]); err != nil {
+			fatalf("%v", err)
+		}
 	case "module-keygen", "module-sign", "module-check", "module-test", "module-pack", "module-catalog":
 		var err error
 		switch {
@@ -207,6 +211,7 @@ Commands:
   backup-extract <file.enc> <out>     Decrypt a backup and store it as JSON (0600)
   backup-restore <file.acbk> [dir]    Restore a backup download into an empty data directory (server stopped;
                                       password from AUTOCERT_BACKUP_PASSWORD_FILE or stdin)
+  rotate-kek [--data-dir] [--key-file] Rotate the master KEK offline (server stopped) & re-sign audit chain
   module-check <module.json>          Check a module locally (same rules as the server)
   module-test <dir>                   Run module.test.json of a module folder against a mock server
   module-pack <dir> <outdir>          Write <id>.zip of a module folder (module.json, .sig, README.md)

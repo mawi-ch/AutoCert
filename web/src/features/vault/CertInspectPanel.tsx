@@ -168,7 +168,7 @@ export function CertChecksSection({
         )}
       </div>
       <ul className="space-y-1.5">
-        {checks.map((c) => {
+        {(checks ?? []).map((c) => {
           const s = STYLE[c.status] ?? STYLE.info;
           const key = TEXT[`${c.id}:${c.status}`];
           return (
@@ -275,11 +275,12 @@ export function CertDetailsSection({ data }: { data: CertInspection }) {
 
 export function CertChainSection({ data }: { data: CertInspection }) {
   const { t, lang } = useI18n();
+  const chain = data.chain ?? [];
   return (
     <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-      <h4 className="text-sm font-bold">{t("vault.chainTitle", { count: data.chain.length + 1 })}</h4>
+      <h4 className="text-sm font-bold">{t("vault.chainTitle", { count: chain.length + 1 })}</h4>
       <ol className="space-y-2 text-xs">
-        {[data.leaf, ...data.chain].map((c, i) => (
+        {[data.leaf, ...chain].map((c, i) => (
           <li
             key={c.sha256 + i}
             style={{ marginLeft: `${i * 0.75}rem` }}

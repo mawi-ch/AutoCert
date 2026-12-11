@@ -139,14 +139,19 @@ func (s *Service) RefreshCRL(caSlugOrID string) (*CRLBundle, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.InvalidateOCSPCache(ca.ID)
+	return b, nil
+}
+
+// InvalidateOCSPCache evicts all cached OCSP responses belonging to caID (e.g. after responder cert rotation).
+func (s *Service) InvalidateOCSPCache(caID string) {
 	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
 	for k := range s.ocspCache {
-		if strings.HasPrefix(k, ca.ID+"|") {
+		if strings.HasPrefix(k, caID+"|") {
 			delete(s.ocspCache, k)
 		}
 	}
-	s.cacheMu.Unlock()
-	return b, nil
 }
 
 func (s *Service) cachedCRLFor(caID string) *CRLBundle {
@@ -246,11 +251,17 @@ func (s *Service) buildCRL(ca *store.CertificateAuthority) (*CRLBundle, error) {
 	now := time.Now().UTC().Add(-1 * time.Minute)
 	next := now.Add(time.Duration(validHours) * time.Hour)
 
+	crlURLs, _, _ := pki.ResolveRevocationURLs(s.pki.PublicCRLBaseURL(), ca)
+	var extra []pkix.Extension
+	if idp, err := pki.BuildIDPExtension(crlURLs, true, false); err == nil {
+		extra = append(extra, idp)
+	}
 	crlTmpl := &x509.RevocationList{
 		Number:                    big.NewInt(crlNumber),
 		ThisUpdate:                now,
 		NextUpdate:                next,
 		RevokedCertificateEntries: entries,
+		ExtraExtensions:           extra,
 	}
 	derCRL, err := x509.CreateRevocationList(rand.Reader, crlTmpl, caCert, signer)
 	if err != nil {
@@ -645,7 +656,7 @@ func (s *Service) ocspStatus(caID string, serial *big.Int, now time.Time) asn1.R
 }
 
 func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspRequestASN1, nonceExt *pkix.Extension) ([]byte, time.Time, time.Time, error) {
-	signer, caCert, err := s.pki.OpenSubCASigner(ca)
+	caSigner, caCert, err := s.pki.OpenSubCASigner(ca)
 	if err != nil {
 		return nil, time.Time{}, time.Time{}, err
 	}
@@ -661,9 +672,20 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 		}
 		responses = append(responses, singleResponseASN1{CertID: r.ReqCert, CertStatus: s.ocspStatus(ca.ID, r.ReqCert.SerialNumber, now), ThisUpdate: thisUpdate, NextUpdate: next})
 	}
+
+	// Sign with the delegated OCSP responder certificate when enabled; otherwise sign directly with the sub-CA.
+	signer := caSigner
+	signCert := caCert
+	var embeddedCerts []asn1.RawValue
+	if dSigner, dCert, ok := s.pki.OpenDelegatedOCSPSigner(ca); ok {
+		signer = dSigner
+		signCert = dCert
+		embeddedCerts = []asn1.RawValue{{FullBytes: dCert.Raw}}
+	}
+
 	tbs := responseDataASN1{
 		// ResponderID byName [1] EXPLICIT Name
-		ResponderID: asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: caCert.RawSubject},
+		ResponderID: asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 1, IsCompound: true, Bytes: signCert.RawSubject},
 		ProducedAt:  now,
 		Responses:   responses,
 	}
@@ -680,7 +702,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 		sig    []byte
 		sigAlg pkix.AlgorithmIdentifier
 	)
-	switch caCert.PublicKeyAlgorithm {
+	switch signCert.PublicKeyAlgorithm {
 	case x509.RSA:
 		digest := sha256.Sum256(tbsDER)
 		sig, err = signer.Sign(rand.Reader, digest[:], crypto.SHA256)
@@ -690,7 +712,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 		sig, err = signer.Sign(rand.Reader, tbsDER, crypto.Hash(0))
 		sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidEd25519}
 	default:
-		if ec, ok := caCert.PublicKey.(*ecdsa.PublicKey); ok && ec.Curve == elliptic.P521() {
+		if ec, ok := signCert.PublicKey.(*ecdsa.PublicKey); ok && ec.Curve == elliptic.P521() {
 			digest := sha512.Sum512(tbsDER)
 			sig, err = signer.Sign(rand.Reader, digest[:], crypto.SHA512)
 			sigAlg = pkix.AlgorithmIdentifier{Algorithm: oidSHA512WithECDSA}
@@ -712,8 +734,7 @@ func (s *Service) signOCSP(ca *store.CertificateAuthority, parsedReq *ocspReques
 		TBSResponseData:    asn1.RawValue{FullBytes: tbsDER},
 		SignatureAlgorithm: sigAlg,
 		Signature:          asn1.BitString{Bytes: sig, BitLength: len(sig) * 8},
-		// No certs: the CA signs itself. An embedded certificate counts as a delegated responder
-		// and would have to be signed by the CA – Go clients (x/crypto/ocsp) reject the response otherwise.
+		Certs:              embeddedCerts,
 	}
 	basicDER, err := asn1.Marshal(basic)
 	if err != nil {

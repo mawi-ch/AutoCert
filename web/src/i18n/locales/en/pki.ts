@@ -101,6 +101,10 @@ const pki: Messages["pki"] = {
   eabTarget: "— Select token target —",
   eabTargetInternal: "Internal ACME (sub-CA)",
   eabTargetProxy: "Public ACME proxy (DNS provider)",
+  eabAccountOverride: "Public ACME account (optional)",
+  eabAccountProviderDefault: "— Use DNS provider default account —",
+  eabAccountOverrideHelp:
+    "Optional: bind this EAB token to a specific public ACME account (e.g. staging vs. production) on the same DNS provider.",
   eabCidrsOptional: "Source networks (optional), e.g. 10.10.0.0/16",
   openInInventory: "View in certificates",
   crlUrlsSaved:
@@ -190,6 +194,10 @@ const pki: Messages["pki"] = {
   revokeReasonLabel: "Revocation reason (RFC 5280)",
   inspectCaButton: "Inspect",
   caInspectClose: "Close CA inspection",
+  enableOcspResponder: "Delegated OCSP",
+  rotateOcspResponder: "Rotate OCSP responder",
+  ocspResponderIssued: "Delegated OCSP responder certificate issued for “{name}”.",
+  ocspResponderActiveBadge: "OCSP responder until {date}",
 };
 
 export default pki;

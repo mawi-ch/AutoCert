@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mawi-ch/AutoCert/internal/applog"
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
@@ -47,6 +48,7 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 		Vault:      vault,
 		Repo:       repo,
 		Audit:      audit.NewLogger("", "cef"),
+		AppLog:     applog.New(100),
 		Auth:       auth.NewManager(kek, repo, vault),
 		Bruteforce: auth.NewBruteforceGuard(5, 15),
 		PKI:        engine,
@@ -395,5 +397,31 @@ func TestAlertAndSSOEndpointsMaskSecrets(t *testing.T) {
 	if code, body := e.do("super", "GET", "/api/v1/auth/sso/config", nil); code != 200 ||
 		strings.Contains(body, "RAW_ENTRA_TEST") || strings.Contains(body, "_sealed") {
 		t.Fatalf("sso config leaked secret or sealed blob: %d %s", code, body)
+	}
+}
+
+func TestRBACSystemLogs(t *testing.T) {
+	e := newRBACEnv(t)
+	e.plat.AppLog.Record("info", "Scheduler", "run completed")
+	e.plat.AppLog.Record("error", "TLS", "handshake failed")
+
+	for role, want := range map[string]int{
+		"super": 200, "gauditor": 200, "tadmin": 403, "pki": 403, "deploy": 403, "tauditor": 403,
+	} {
+		if code, _ := e.do(role, "GET", "/api/v1/system/logs", nil); code != want {
+			t.Errorf("GET /system/logs as %s: want %d, got %d", role, want, code)
+		}
+	}
+	if code, body := e.do("super", "GET", "/api/v1/system/logs?level=error", nil); code != 200 || !strings.Contains(body, "handshake failed") || strings.Contains(body, "run completed") {
+		t.Fatalf("expected filtered error log entry, got %d %s", code, body)
+	}
+	if code, _ := e.do("gauditor", "POST", "/api/v1/system/logs/clear", nil); code != 403 {
+		t.Errorf("GlobalAuditor must not clear logs, got %d", code)
+	}
+	if code, _ := e.do("super", "POST", "/api/v1/system/logs/clear", nil); code != 200 {
+		t.Errorf("GlobalSuperAdmin clear logs failed: %d", code)
+	}
+	if entries, _, _ := e.plat.AppLog.List("", "", "", 10); len(entries) != 0 {
+		t.Fatalf("expected logs cleared, got %d", len(entries))
 	}
 }

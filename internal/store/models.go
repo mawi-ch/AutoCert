@@ -73,6 +73,9 @@ type CertificateAuthority struct {
 	MaxLeafValidityDays        int                `json:"max_leaf_validity_days,omitempty"`
 	RootCRLDER                 []byte             `json:"root_crl_der,omitempty"`     // cached DER CRL signed by the root CA when unlocked
 	ACMEOpenAccess             *ACMEOpenAccess    `json:"acme_open_access,omitempty"` // nil = ACME only with EAB
+	OCSPResponderCertPEM       string             `json:"ocsp_responder_cert_pem,omitempty"`
+	OCSPResponderKeySealed     *crypto.SealedBlob `json:"ocsp_responder_key_sealed,omitempty"`
+	OCSPResponderNotAfter      *time.Time         `json:"ocsp_responder_not_after,omitempty"`
 	RevokedAt                  *time.Time         `json:"revoked_at,omitempty"`
 	RevocationReason           int                `json:"revocation_reason,omitempty"`
 	NotBefore                  time.Time          `json:"not_before"`
@@ -178,6 +181,7 @@ type EABToken struct {
 	TenantID               string             `json:"tenant_id"`
 	IssuingCAID            string             `json:"issuing_ca_id"`
 	DNSProviderID          string             `json:"dns_provider_id,omitempty"` // set = the token applies to the public ACME proxy of this provider
+	ACMEAccountID          string             `json:"acme_account_id,omitempty"` // optional override of the DNS provider's default public ACME account
 	Description            string             `json:"description"`
 	KID                    string             `json:"kid"`
 	HMACSecretSealed       *crypto.SealedBlob `json:"hmac_secret_sealed"`

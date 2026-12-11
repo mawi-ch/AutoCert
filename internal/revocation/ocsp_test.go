@@ -15,6 +15,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
+	"golang.org/x/crypto/ocsp"
 )
 
 func setupOCSPService(t *testing.T) (*Service, string, *x509.Certificate, *big.Int) {
@@ -259,5 +260,77 @@ func TestOCSPHardeningAndNeedsCRLRefresh(t *testing.T) {
 	}
 	if !gotTryLater {
 		t.Fatal("expected OCSP unknown-serial miss burst to return ocspTryLater")
+	}
+}
+
+func TestCRLIDPAndDelegatedOCSPResponder(t *testing.T) {
+	kek := make([]byte, crypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := crypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	ten, _ := repo.CreateTenant(super, "idp-ocsp", "IDP OCSP", "pki@example.com")
+	scope := store.AccessScope{TenantID: ten.ID, IsSuperAdmin: true, Actor: "test"}
+	engine := pki.NewEngine(repo, vault, "http://crl.test")
+	root, err := engine.CreateRootCA(scope, ten.ID, "idp-root", "IDP Root", "Test", "ECDSA-P256", "rootpass-1234", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := engine.CreateIssuingSubCAFromRoot(scope, ten.ID, root.ID, "rootpass-1234", "idp-sub", "IDP Sub", "Test", "ECDSA-P256", 2, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := engine.IssueCertificate(scope, ten.ID, sub.ID, "srv", "tls_server", "srv.idp.test", []string{"srv.idp.test"}, nil, "ECDSA-P256", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewService(repo, engine)
+	// Sub-CA CRL must include critical IssuingDistributionPoint extension (OID 2.5.29.28)
+	crlBundle, err := svc.RefreshCRL(sub.Slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsedCRL, err := x509.ParseRevocationList(crlBundle.DER)
+	if err != nil {
+		t.Fatalf("ParseRevocationList: %v", err)
+	}
+	foundIDP := false
+	for _, ext := range parsedCRL.Extensions {
+		if ext.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 28}) {
+			foundIDP = true
+			if !ext.Critical {
+				t.Fatal("IssuingDistributionPoint extension must be critical (RFC 5280 §5.2.5)")
+			}
+			if !bytes.Contains(ext.Value, []byte("http://crl.test/crl/idp-sub.crl")) {
+				t.Fatalf("IDP extension missing expected CRL URI: %x", ext.Value)
+			}
+		}
+	}
+	if !foundIDP {
+		t.Fatal("expected IssuingDistributionPoint extension on Sub-CA CRL")
+	}
+
+	// Issue delegated OCSP responder cert and verify OCSP response with x/crypto/ocsp.ParseResponseForCert
+	updatedSub, err := engine.IssueDelegatedOCSPResponder(scope, sub.ID, 90)
+	if err != nil || updatedSub.OCSPResponderCertPEM == "" {
+		t.Fatalf("IssueDelegatedOCSPResponder failed: %v", err)
+	}
+	svc.InvalidateOCSPCache(sub.ID)
+
+	subCert, _ := pki.ParseCertPEM(updatedSub.CertPEM)
+	leafCert, _ := pki.ParseCertPEM(leaf.CertPEM)
+	serial := new(big.Int)
+	serial.SetString(leaf.SerialNumber, 16)
+	respDER, err := svc.HandleOCSPRequest(sub.Slug, buildOCSPReq(t, subCert, []*big.Int{serial}, nil))
+	if err != nil {
+		t.Fatalf("delegated OCSP request failed: %v", err)
+	}
+	parsedOCSP, err := ocsp.ParseResponseForCert(respDER, leafCert, subCert)
+	if err != nil {
+		t.Fatalf("ocsp.ParseResponseForCert failed for delegated responder: %v", err)
+	}
+	if parsedOCSP.Status != ocsp.Good {
+		t.Fatalf("expected OCSP Good status, got %d", parsedOCSP.Status)
 	}
 }

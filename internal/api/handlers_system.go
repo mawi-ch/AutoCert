@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/applog"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	"github.com/mawi-ch/AutoCert/internal/config"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -286,4 +287,40 @@ func (p *Platform) handleToggleDBEncryption(w http.ResponseWriter, r *http.Reque
 		"db_encryption_enabled": p.Vault.IsEncryptionEnabled(),
 		"migrated_secrets":      migratedCount,
 	})
+}
+
+func (p *Platform) handleGetSystemLogs(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	if !claims.IsGlobal() {
+		p.fail(w, r, http.StatusForbidden, "msg.api.settings_global_only")
+		return
+	}
+	if p.AppLog == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"entries":    []applog.Entry{},
+			"components": []string{},
+			"total":      0,
+		})
+		return
+	}
+	q := r.URL.Query()
+	limit := applog.ParseLimit(q.Get("limit"), 200, 2000)
+	entries, components, total := p.AppLog.List(q.Get("level"), q.Get("component"), q.Get("q"), limit)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"entries":    entries,
+		"components": components,
+		"total":      total,
+	})
+}
+
+func (p *Platform) handleClearSystemLogs(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims) {
+	if claims.GlobalRole != "GlobalSuperAdmin" {
+		p.fail(w, r, http.StatusForbidden, "msg.api.superadmin_only")
+		return
+	}
+	if p.AppLog != nil {
+		p.AppLog.Clear()
+	}
+	p.Audit.Record("", claims.Username, auth.ExtractRemoteIP(r).String(), "system.logs_cleared", "system", "app_log", nil)
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
 }

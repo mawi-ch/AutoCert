@@ -76,6 +76,7 @@ Supported local Windows modules (store import without plaintext key files on dis
 - **`agent_windows_rds`:** Supports all Microsoft terminal server/RDS roles (`RDSessionHost` port 3389 WMI `Win32_TSGeneralSetting` including private-key read ACL for `NETWORK SERVICE`, `RDGateway`, `RDWebAccess`, `RDPublishing`, `RDRedirector`).
 - **`agent_windows_iis`:** Rebinds HTTPS SNI certificates strictly by site, port, and host header in IIS.
 - **`agent_linux`:** Also supports `combined_pem_path` (e.g. HAProxy) and `test_command` with automatic certificate file rollback on failure.
+- **Why on-premises Windows targets remain built in:** Declarative extension modules (chapter 8) strictly execute **HTTPS REST** requests without code or shell execution. Local Microsoft/Windows services (IIS, AD/LDAPS, Exchange, NPS, RDS, Windows DNS) and WinRM require Windows CryptoAPI, NTLM/WS-Management or local PowerShell cmdlets and therefore remain built into the server and agent. Cloud APIs such as Azure Key Vault and Azure DNS already live as extension modules.
 
 ## 4. Agent as a container
 

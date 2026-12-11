@@ -123,6 +123,7 @@ export interface CAItem {
   custom_ocsp_urls?: string[];
   custom_aia_urls?: string[];
   acme_open_access?: ACMEOpenAccess | null;
+  ocsp_responder_not_after?: string;
 }
 
 export interface CertItem {
@@ -169,6 +170,7 @@ export interface EABTokenItem {
   id: string;
   issuing_ca_id: string;
   dns_provider_id?: string;
+  acme_account_id?: string;
   description: string;
   kid: string;
   allowed_domains: string[];
@@ -415,4 +417,18 @@ export interface CNAMEDiagnostic {
 export interface ACMEOpenAccess {
   allowed_domains: string[];
   allowed_cidrs: string[];
+}
+
+export interface AppLogEntry {
+  seq: number;
+  timestamp: string;
+  level: "info" | "warn" | "error";
+  component: string;
+  message: string;
+}
+
+export interface AppLogResponse {
+  entries: AppLogEntry[];
+  components: string[];
+  total: number;
 }

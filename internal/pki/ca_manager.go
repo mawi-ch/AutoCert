@@ -59,6 +59,11 @@ func (e *Engine) getCRLBaseURL() string {
 	return e.publicCRLBaseURL
 }
 
+// PublicCRLBaseURL returns the configured comma-separated CRL/OCSP/AIA base URLs.
+func (e *Engine) PublicCRLBaseURL() string {
+	return e.getCRLBaseURL()
+}
+
 // ResolveRevocationURLs returns CDP, OCSP and AIA URLs for certificates issued by ca.
 // The CA's own URLs replace, per list, the default from the (comma-separated) base URLs.
 func ResolveRevocationURLs(baseCSV string, ca *store.CertificateAuthority) (crlURLs, ocspURLs, aiaURLs []string) {
@@ -173,7 +178,8 @@ func (e *Engine) CreateRootCAWithOptions(scope store.AccessScope, tenantID, slug
 	if err != nil {
 		return nil, err
 	}
-	rootCRLDER, err := buildRootCRLDER(rootCert, priv, 1, nil)
+	rootCRLURLs, _, _ := ResolveRevocationURLs(e.getCRLBaseURL(), &store.CertificateAuthority{Slug: slug, CustomCRLURLs: opts.CustomCRLURLs})
+	rootCRLDER, err := buildRootCRLDER(rootCert, priv, 1, nil, rootCRLURLs)
 	if err != nil {
 		return nil, err
 	}
@@ -358,18 +364,7 @@ func (e *Engine) CreateIssuingSubCAWithOptions(scope store.AccessScope, tenantID
 	if err := e.repo.SaveCA(scope, subCA); err != nil {
 		return nil, err
 	}
-	var revokedSubs []*store.CertificateAuthority
-	for _, existing := range e.repo.ListCAs(scope) {
-		if existing.ParentCAID == rootCA.ID && existing.Status == "revoked" {
-			revokedSubs = append(revokedSubs, existing)
-		}
-	}
-	nextRootCRLNum := rootCA.CRLNumber + 1
-	if rootCRLDER, rErr := buildRootCRLDER(rootCert, rootSigner, nextRootCRLNum, revokedSubs); rErr == nil {
-		rootCA.CRLNumber = nextRootCRLNum
-		rootCA.RootCRLDER = rootCRLDER
-		_ = e.repo.SaveCA(scope, rootCA)
-	}
+	_, _ = e.rebuildAndStoreRootCRL(scope, rootCA, rootCert, rootSigner)
 	return subCA, nil
 }
 
@@ -824,7 +819,8 @@ func (e *Engine) rebuildAndStoreRootCRL(scope store.AccessScope, rootCA *store.C
 		}
 	}
 	nextRootCRLNum := rootCA.CRLNumber + 1
-	rootCRLDER, err := buildRootCRLDER(rootCert, rootSigner, nextRootCRLNum, revokedSubs)
+	rootCRLURLs, _, _ := ResolveRevocationURLs(e.getCRLBaseURL(), rootCA)
+	rootCRLDER, err := buildRootCRLDER(rootCert, rootSigner, nextRootCRLNum, revokedSubs, rootCRLURLs)
 	if err != nil {
 		return nil, err
 	}
@@ -888,6 +884,113 @@ func (e *Engine) OpenSubCASigner(subCA *store.CertificateAuthority) (crypto.Sign
 		return nil, nil, err
 	}
 	return signer, caCert, nil
+}
+
+// IssueDelegatedOCSPResponder creates or rotates an RFC 6960 delegated OCSP responder certificate
+// signed by the active sub-CA (with id-kp-OCSPSigning EKU and id-pkix-ocsp-nocheck).
+func (e *Engine) IssueDelegatedOCSPResponder(scope store.AccessScope, caID string, validityDays int) (*store.CertificateAuthority, error) {
+	ca, err := e.repo.GetCA(scope, caID)
+	if err != nil {
+		return nil, err
+	}
+	signer, caCert, err := e.OpenSubCASigner(ca)
+	if err != nil {
+		return nil, err
+	}
+	if validityDays <= 0 {
+		validityDays = 90
+	}
+	if validityDays < 7 {
+		validityDays = 7
+	}
+	if validityDays > 365 {
+		validityDays = 365
+	}
+	tenant, err := e.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, ca.TenantID)
+	if err != nil {
+		return nil, err
+	}
+
+	ocspSigner, ocspKeyPEM, err := GenerateKeyPair("ECDSA-P256")
+	if err != nil {
+		return nil, err
+	}
+	defer acrypto.ZeroBytes(ocspKeyPEM)
+
+	serial, err := randomSerial()
+	if err != nil {
+		return nil, err
+	}
+	ski, err := computeSubjectKeyID(ocspSigner.Public())
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC().Add(-5 * time.Minute)
+	notAfter := now.AddDate(0, 0, validityDays)
+	if notAfter.After(caCert.NotAfter) {
+		notAfter = caCert.NotAfter
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: serial,
+		Subject: pkix.Name{
+			CommonName:   caCert.Subject.CommonName + " OCSP Responder",
+			Organization: caCert.Subject.Organization,
+		},
+		NotBefore:             now,
+		NotAfter:              notAfter,
+		KeyUsage:              x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageOCSPSigning},
+		BasicConstraintsValid: true,
+		SubjectKeyId:          ski,
+		AuthorityKeyId:        caCert.SubjectKeyId,
+		ExtraExtensions: []pkix.Extension{{
+			// id-pkix-ocsp-nocheck (RFC 6960 §4.2.2.2.1): ASN.1 NULL value, non-critical.
+			Id:       asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 5},
+			Critical: false,
+			Value:    []byte{0x05, 0x00},
+		}},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, ocspSigner.Public(), signer)
+	if err != nil {
+		return nil, err
+	}
+	sealedKey, err := e.vault.SealTenantSecret(ca.TenantID, tenant.WrappedDEK, "ocsp_responder_key", ca.ID, ocspKeyPEM)
+	if err != nil {
+		return nil, err
+	}
+	ca.OCSPResponderCertPEM = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	ca.OCSPResponderKeySealed = sealedKey
+	ca.OCSPResponderNotAfter = &notAfter
+	if err := e.repo.SaveCA(scope, ca); err != nil {
+		return nil, err
+	}
+	return ca, nil
+}
+
+// OpenDelegatedOCSPSigner returns the active, unexpired delegated OCSP responder signer and cert if configured.
+func (e *Engine) OpenDelegatedOCSPSigner(ca *store.CertificateAuthority) (crypto.Signer, *x509.Certificate, bool) {
+	if ca == nil || ca.CAType == "root" || ca.Status != "active" ||
+		ca.OCSPResponderCertPEM == "" || ca.OCSPResponderKeySealed == nil {
+		return nil, nil, false
+	}
+	ocspCert, err := ParseCertPEM(ca.OCSPResponderCertPEM)
+	if err != nil || time.Now().UTC().After(ocspCert.NotAfter) {
+		return nil, nil, false
+	}
+	tenant, err := e.repo.GetTenant(store.AccessScope{IsSuperAdmin: true}, ca.TenantID)
+	if err != nil {
+		return nil, nil, false
+	}
+	keyPEM, err := e.vault.OpenTenantSecret(ca.TenantID, tenant.WrappedDEK, "ocsp_responder_key", ca.ID, ca.OCSPResponderKeySealed)
+	if err != nil {
+		return nil, nil, false
+	}
+	defer acrypto.ZeroBytes(keyPEM)
+	signer, err := ParsePrivateKeyPEM(keyPEM)
+	if err != nil {
+		return nil, nil, false
+	}
+	return signer, ocspCert, true
 }
 
 func (e *Engine) signEndEntity(scope store.AccessScope, tenant *store.Tenant, subCAID, profile, cn string, sanDNS []string, sanIPs []net.IP, pub crypto.PublicKey, validityDays int) ([]byte, *store.CertificateAuthority, error) {
@@ -1150,7 +1253,87 @@ func nonNilStrings(s []string) []string {
 	return s
 }
 
-func buildRootCRLDER(rootCert *x509.Certificate, rootSigner crypto.Signer, crlNum int64, revokedSubCAs []*store.CertificateAuthority) ([]byte, error) {
+// BuildIDPExtension encodes an RFC 5280 §5.2.5 critical IssuingDistributionPoint CRL extension.
+func BuildIDPExtension(urls []string, onlyUserCerts, onlyCACerts bool) (pkix.Extension, error) {
+	var body []byte
+	if len(urls) > 0 {
+		var gnBytes []byte
+		for _, u := range urls {
+			u = strings.TrimSpace(u)
+			if u == "" {
+				continue
+			}
+			uriRaw, err := asn1.Marshal(asn1.RawValue{
+				Class: asn1.ClassContextSpecific,
+				Tag:   6,
+				Bytes: []byte(u),
+			})
+			if err != nil {
+				return pkix.Extension{}, err
+			}
+			gnBytes = append(gnBytes, uriRaw...)
+		}
+		if len(gnBytes) > 0 {
+			fullNameDER, err := asn1.Marshal(asn1.RawValue{
+				Class:      asn1.ClassContextSpecific,
+				Tag:        0,
+				IsCompound: true,
+				Bytes:      gnBytes,
+			})
+			if err != nil {
+				return pkix.Extension{}, err
+			}
+			dpDER, err := asn1.Marshal(asn1.RawValue{
+				Class:      asn1.ClassContextSpecific,
+				Tag:        0,
+				IsCompound: true,
+				Bytes:      fullNameDER,
+			})
+			if err != nil {
+				return pkix.Extension{}, err
+			}
+			body = append(body, dpDER...)
+		}
+	}
+	if onlyUserCerts {
+		bDER, err := asn1.Marshal(asn1.RawValue{
+			Class: asn1.ClassContextSpecific,
+			Tag:   1,
+			Bytes: []byte{0xFF},
+		})
+		if err != nil {
+			return pkix.Extension{}, err
+		}
+		body = append(body, bDER...)
+	}
+	if onlyCACerts {
+		bDER, err := asn1.Marshal(asn1.RawValue{
+			Class: asn1.ClassContextSpecific,
+			Tag:   2,
+			Bytes: []byte{0xFF},
+		})
+		if err != nil {
+			return pkix.Extension{}, err
+		}
+		body = append(body, bDER...)
+	}
+	seqDER, err := asn1.Marshal(asn1.RawValue{
+		Class:      asn1.ClassUniversal,
+		Tag:        asn1.TagSequence,
+		IsCompound: true,
+		Bytes:      body,
+	})
+	if err != nil {
+		return pkix.Extension{}, err
+	}
+	return pkix.Extension{
+		Id:       asn1.ObjectIdentifier{2, 5, 29, 28},
+		Critical: true,
+		Value:    seqDER,
+	}, nil
+}
+
+func buildRootCRLDER(rootCert *x509.Certificate, rootSigner crypto.Signer, crlNum int64, revokedSubCAs []*store.CertificateAuthority, crlURLs []string) ([]byte, error) {
 	now := time.Now().UTC().Add(-1 * time.Minute)
 	next := now.AddDate(1, 0, 0)
 	if next.After(rootCert.NotAfter) {
@@ -1172,11 +1355,16 @@ func buildRootCRLDER(rootCert *x509.Certificate, rootSigner crypto.Signer, crlNu
 			ReasonCode:     sub.RevocationReason,
 		})
 	}
+	var extra []pkix.Extension
+	if idp, err := BuildIDPExtension(crlURLs, false, true); err == nil {
+		extra = append(extra, idp)
+	}
 	return x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
 		Number:                    big.NewInt(crlNum),
 		ThisUpdate:                now,
 		NextUpdate:                next,
 		RevokedCertificateEntries: entries,
+		ExtraExtensions:           extra,
 	}, rootCert, rootSigner)
 }
 

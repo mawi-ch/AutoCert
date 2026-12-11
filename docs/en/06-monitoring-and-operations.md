@@ -50,3 +50,10 @@ Every audit log entry contains the SHA-256 hash of its predecessor (`prev_hash`)
 ```bash
 autocert-cli --url https://autocert.intern.lan:8443 --token "$TOKEN" audit-verify
 ```
+
+---
+
+## 5. Certificate Details, PQC Assessment & Central Operational Log
+
+- **Certificate & CA Inspect Modal:** Inspects chain integrity, validity, private key matching, PQC readiness (`X25519MLKEM768` / ECDSA / RSA), DANE TLSA (`3 1 1`), SPKI pin, typed SANs, Basic/Name Constraints, embedded CT SCTs and supports live online OCSP/CRL checks (requires `monitoring:probe`).
+- **Central Operational Server Log (*System › Server log*):** Separate from the tamper-evident audit hash chain, AutoCert collects runtime log events (scheduler, ACME, CRL/OCSP, agents, deployment, TLS) in a bounded ring buffer with level/component filtering, search, `.log` download and clear action. Access is restricted to global roles (`GlobalSuperAdmin`, `GlobalAuditor`) to preserve tenant isolation.

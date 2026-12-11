@@ -34,6 +34,8 @@ export default {
     "Moderner Standard, schnell. Unterstützt ab Windows 7 / Server 2008 R2, macOS/iOS, Android und von aktuellen Browsern. Probleme möglich bei älteren Appliances, Druckern, IP-Telefonen, IoT, alten Java-Versionen, VMware ESXi/vCenter und älteren RADIUS/802.1X-Clients – dort RSA verwenden.",
   algHintP384:
     "Wie P-256, aber weniger verbreitet und etwas langsamer; vor allem für CAs sinnvoll.",
+  algHintEd25519:
+    "Sehr schnell und modern, ideal für Linux/SSH/TLS-1.3-Umgebungen. Ältere Windows-/Java-Clients und Microsoft-Dienste (AD, Exchange, NPS) unterstützen Ed25519 teilweise nicht.",
   algHintRsa2048:
     "Grösste Kompatibilität. Empfohlen für Appliances, ESXi, Drucker und ältere Systeme.",
   algHintRsa4096:

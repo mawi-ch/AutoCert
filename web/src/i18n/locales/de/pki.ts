@@ -100,6 +100,10 @@ export default {
   eabTarget: "— Ziel des Tokens wählen —",
   eabTargetInternal: "Interner ACME (Sub-CA)",
   eabTargetProxy: "Public-ACME-Proxy (DNS-Provider)",
+  eabAccountOverride: "Öffentliches ACME-Konto (optional)",
+  eabAccountProviderDefault: "— Standardkonto des DNS-Providers verwenden —",
+  eabAccountOverrideHelp:
+    "Optional: Ermöglicht pro EAB-Token ein eigenes ACME-Konto (z. B. Staging vs. Produktion) auf demselben DNS-Provider.",
   eabCidrsOptional: "Quell-Netze (optional), z. B. 10.10.0.0/16",
   openInInventory: "In Zertifikate ansehen",
   crlUrlsSaved:
@@ -189,4 +193,8 @@ export default {
   revokeReasonLabel: "Sperrgrund (RFC 5280)",
   inspectCaButton: "Inspizieren",
   caInspectClose: "CA-Inspektion schliessen",
+  enableOcspResponder: "Delegierter OCSP",
+  rotateOcspResponder: "OCSP-Responder erneuern",
+  ocspResponderIssued: "Delegiertes OCSP-Responder-Zertifikat für „{name}“ aktiviert.",
+  ocspResponderActiveBadge: "OCSP-Responder bis {date}",
 } as const;

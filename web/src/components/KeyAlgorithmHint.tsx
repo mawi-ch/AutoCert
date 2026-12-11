@@ -9,6 +9,7 @@ export function KeyAlgorithmHint({ alg, profile, ca = false }: { alg: string; pr
   const text: Record<string, string> = {
     "ECDSA-P256": t("common.algHintP256"),
     "ECDSA-P384": t("common.algHintP384"),
+    "Ed25519": t("common.algHintEd25519"),
     "RSA-2048": t("common.algHintRsa2048"),
     "RSA-4096": t("common.algHintRsa4096"),
   };

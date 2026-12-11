@@ -196,6 +196,19 @@ export function PkiOverviewTab() {
     }
   }
 
+  async function handleIssueOCSPResponder(ca: CAItem) {
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/pki/cas/${ca.id}/ocsp-responder`, { method: "POST", body: { validity_days: 90 } });
+      pushToast("ok", t("pki.ocspResponderIssued", { name: ca.common_name }));
+      await loadTenantScopedData(selectedTenantId, token);
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(lang) : "");
   const purposeLabel = (p?: string) => {
     switch (p) {
@@ -240,6 +253,11 @@ export function PkiOverviewTab() {
                         {ca.not_after && <span>{t("pki.caValidUntil", { date: fmtDate(ca.not_after) })}</span>}
                         {ca.purpose && ca.purpose !== "general" && (
                           <span className="px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-600 dark:text-sky-300">{purposeLabel(ca.purpose)}</span>
+                        )}
+                        {ca.ocsp_responder_not_after && (
+                          <span className="px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                            {t("pki.ocspResponderActiveBadge", { date: fmtDate(ca.ocsp_responder_not_after) })}
+                          </span>
                         )}
                       </div>
                     </td>
@@ -303,6 +321,16 @@ export function PkiOverviewTab() {
                             className="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer"
                           >
                             {t("pki.refreshRootCrl")}
+                          </button>
+                        )}
+                        {can("manage_pki") && ca.ca_type !== "root" && ca.status === "active" && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleIssueOCSPResponder(ca)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer"
+                          >
+                            {ca.ocsp_responder_not_after ? t("pki.rotateOcspResponder") : t("pki.enableOcspResponder")}
                           </button>
                         )}
                         {can("manage_pki") && ca.ca_type === "issuing_subca" && ca.status === "active" && ca.parent_ca_id && (

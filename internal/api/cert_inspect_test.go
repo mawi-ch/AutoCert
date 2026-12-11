@@ -240,6 +240,31 @@ func TestInspectRichFieldsPKCS7AndOnlineOCSP(t *testing.T) {
 	}
 }
 
+func TestInspectSelfSignedRootCAHasEmptyJSONChain(t *testing.T) {
+	far := time.Now().Add(10 * 365 * 24 * time.Hour)
+	root := mkCert(t, "Root CA", nil, true, far, nil)
+	res, err := inspectCertificate(inspectInput{
+		CertPEM:      root.pem,
+		ChainPEM:     root.pem,
+		TenantCAPEMs: []string{root.pem},
+		Internal:     true,
+		Now:          time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Chain == nil || len(res.Chain) != 0 {
+		t.Fatalf("expected non-nil empty chain for self-signed Root CA, got %#v", res.Chain)
+	}
+	raw, err := json.Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"chain":[]`) {
+		t.Fatalf("expected JSON to encode empty chain array, got: %s", string(raw))
+	}
+}
+
 type bytesBuilder struct{ data []byte }
 
 func (b *bytesBuilder) writeU16(v int) {

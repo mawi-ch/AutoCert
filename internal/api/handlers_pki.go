@@ -405,3 +405,25 @@ func (p *Platform) handleRefreshRootCRL(w http.ResponseWriter, r *http.Request, 
 	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, scrubCA(rootCA))
 }
+
+func (p *Platform) handleIssueDelegatedOCSPResponder(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
+	caID := r.PathValue("id")
+	var req struct {
+		ValidityDays int `json:"validity_days"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 4*1024)).Decode(&req)
+	ca, err := p.PKI.IssueDelegatedOCSPResponder(scope, caID, req.ValidityDays)
+	if err != nil {
+		p.failErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	if p.Revocation != nil {
+		p.Revocation.InvalidateOCSPCache(ca.ID)
+	}
+	p.Audit.Record(scope.TenantID, claims.Username, auth.ExtractRemoteIP(r).String(), "pki.ocsp_responder_issued", "ca", ca.ID, map[string]any{
+		"slug":      ca.Slug,
+		"not_after": ca.OCSPResponderNotAfter,
+	})
+	p.Repo.SyncAudit()
+	writeJSON(w, http.StatusOK, scrubCA(ca))
+}

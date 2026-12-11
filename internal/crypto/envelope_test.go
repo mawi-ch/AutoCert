@@ -152,3 +152,28 @@ func TestArgon2idAndEd25519ReleaseSigning(t *testing.T) {
 		t.Fatal("manipuliertes Agent-Binary hätte abgelehnt werden müssen")
 	}
 }
+
+func TestHKDFSubkeyAndLegacyFallback(t *testing.T) {
+	kek := make([]byte, KeySize)
+	_, _ = rand.Read(kek)
+	v, err := NewEnvelopeVault(kek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k1 := v.DeriveSubkey("autocert-global-secrets-dek-v1")
+	k2 := v.DeriveSubkey("autocert-global-secrets-dek-v1")
+	legacy := v.DeriveSubkeyLegacy("autocert-global-secrets-dek-v1")
+	if !bytes.Equal(k1, k2) || len(k1) != KeySize {
+		t.Fatal("DeriveSubkey must be deterministic 32-byte HKDF")
+	}
+	if bytes.Equal(k1, legacy) {
+		t.Fatal("HKDF subkey must differ from legacy HMAC subkey")
+	}
+	v2, err := v.CloneWithMasterKEK(bytes.Repeat([]byte{0x22}, KeySize))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(v2.DeriveSubkey("autocert-global-secrets-dek-v1"), k1) {
+		t.Fatal("cloned vault with new KEK must yield different subkey")
+	}
+}

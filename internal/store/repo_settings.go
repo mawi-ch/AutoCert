@@ -12,10 +12,18 @@ func (r *Repository) globalSettingsDEK() (*crypto.SealedBlob, error) {
 	return r.vault.WrapTenantDEK("global-users", key)
 }
 
-func (r *Repository) legacyGlobalSettingsDEK() (*crypto.SealedBlob, error) {
-	key := r.vault.DeriveSubkey("autocert-session-signing-key-v1")
-	defer crypto.ZeroBytes(key)
-	return r.vault.WrapTenantDEK("global-users", key)
+func (r *Repository) legacyGlobalSettingsDEKs() []*crypto.SealedBlob {
+	var out []*crypto.SealedBlob
+	for _, k := range [][]byte{
+		r.vault.DeriveSubkeyLegacy("autocert-global-secrets-dek-v1"),
+		r.vault.DeriveSubkeyLegacy("autocert-session-signing-key-v1"),
+	} {
+		if dek, err := r.vault.WrapTenantDEK("global-users", k); err == nil {
+			out = append(out, dek)
+		}
+		crypto.ZeroBytes(k)
+	}
+	return out
 }
 
 func (r *Repository) GetSSOConfig() *SSOProviderConfig {
@@ -29,9 +37,12 @@ func (r *Repository) GetSSOConfig() *SSOProviderConfig {
 		if gDEK, err := r.globalSettingsDEK(); err == nil {
 			if plain, oErr := r.vault.OpenTenantSecret("global-users", gDEK, "sso_entra_secret", "global", cp.EntraClientSecretSealed); oErr == nil {
 				cp.EntraClientSecret = string(plain)
-			} else if lDEK, lErr := r.legacyGlobalSettingsDEK(); lErr == nil {
-				if plain, oErr := r.vault.OpenTenantSecret("global-users", lDEK, "sso_entra_secret", "global", cp.EntraClientSecretSealed); oErr == nil {
-					cp.EntraClientSecret = string(plain)
+			} else {
+				for _, lDEK := range r.legacyGlobalSettingsDEKs() {
+					if plain, oErr := r.vault.OpenTenantSecret("global-users", lDEK, "sso_entra_secret", "global", cp.EntraClientSecretSealed); oErr == nil {
+						cp.EntraClientSecret = string(plain)
+						break
+					}
 				}
 			}
 		}

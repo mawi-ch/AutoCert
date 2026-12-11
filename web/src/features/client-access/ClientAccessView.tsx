@@ -107,7 +107,7 @@ export function ClientAccessView() {
             )}
           </section>
 
-          <PkiEabTab providers={providers} onCreated={vault.loadExtras} />
+          <PkiEabTab providers={providers} accounts={accounts} onCreated={vault.loadExtras} />
           <VaultEabTab />
         </div>
       </VaultContext.Provider>

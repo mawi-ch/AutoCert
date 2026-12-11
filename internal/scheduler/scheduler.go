@@ -288,7 +288,21 @@ func (s *Service) runCRLRefresh(ctx context.Context, super store.AccessScope) (i
 			}
 			continue
 		}
-		if ca.Status != "active" || !s.rev.NeedsCRLRefresh(ca) {
+		if ca.Status != "active" {
+			continue
+		}
+		if ca.OCSPResponderNotAfter != nil && time.Until(*ca.OCSPResponderNotAfter) < 30*24*time.Hour {
+			if rotatedCA, oErr := s.pki.IssueDelegatedOCSPResponder(super, ca.ID, 90); oErr == nil {
+				s.rev.InvalidateOCSPCache(rotatedCA.ID)
+				if s.audit != nil {
+					s.audit.Record(ca.TenantID, "scheduler", "127.0.0.1", "pki.ocsp_responder_rotated", "ca", ca.ID, map[string]any{
+						"slug":      ca.Slug,
+						"not_after": rotatedCA.OCSPResponderNotAfter,
+					})
+				}
+			}
+		}
+		if !s.rev.NeedsCRLRefresh(ca) {
 			continue
 		}
 		bundle, err := s.rev.RefreshCRL(ca.ID)

@@ -69,3 +69,14 @@ The solution is a **one-time CNAME record** on your main domain (`example.org`):
   - *Challenge zone without a dot* (e.g. `admin`): usually filled in by the browser. The TXT then lands at `_acme-challenge.<name>.admin`, where the CA never looks. AutoCert now rejects such values; fix existing providers with the pencil (clear the field).
   - *Challenge zone without CNAME:* if a zone is set, AutoCert checks before ordering that `_acme-challenge.<name>` points there via CNAME, and otherwise stops with the expected record.
   - *Wildcard and a name on the same level* (`*.example.ch` + `www.example.ch`): Let's Encrypt rejects the order because the wildcard already covers the name. AutoCert reports this immediately (400); drop the single name. The domain itself (`example.ch`) is not covered by the wildcard.
+
+---
+
+## 6. Public ACME 2026+ (47-Day/6-Day Readiness, ARI, Profiles & Revocation)
+
+- **Multiple ACME accounts & proxy EAB tokens:** Within a tenant you can maintain as many public ACME accounts as needed (e.g. Let's Encrypt Staging, Production, ZeroSSL, GTS). On the **Public ACME Proxy**, a single DNS provider supports unlimited EAB tokens, and each token can optionally override the provider's default ACME account (`acme_account_id`) so staging hosts use Let's Encrypt Staging while production hosts use Production through the same DNS provider.
+- **ACME Profiles (`meta.profiles`):** Supported CAs (e.g. Let's Encrypt `shortlived` / `tlsserver`) advertise profiles in their directory and can be chosen when ordering.
+- **ACME Renewal Information (ARI, RFC 9773):** The scheduler polls the CA's `renewalInfo` endpoint, spreads renewals cleanly inside the CA's `suggestedWindow`, sends `replaces` on renewal orders, and shows active ARI guidance in the certificate modal.
+- **Proportional thresholds & exponential backoff:** Short-lived certificates (such as 47d or 6d) scale expiry warnings proportionally (`min(21d, lifetime/3)` and `min(7d, lifetime/6)`). Failed renewals back off exponentially (`15m → 1h → 4h → 12h`, respecting `Retry-After`).
+- **Per-DNS-provider `allowed_domains`:** Optionally restricts which domains a DNS provider may request/update.
+- **Real revocation (RFC 8555 §7.6):** Revoking a `public_acme` certificate first sends a signed `revokeCert` call to the public CA (fail-closed) before updating local state.

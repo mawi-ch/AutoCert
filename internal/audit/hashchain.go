@@ -269,3 +269,23 @@ func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
 	}
 	return true, int64(len(entries)), nil
 }
+
+// RekeyMAC verifies the existing chain with oldKey (if entries exist) and re-signs every entry's
+// MAC field under newKey (used during master KEK rotation).
+func (l *Logger) RekeyMAC(oldKey, newKey []byte) error {
+	if len(newKey) == 0 {
+		return errors.New("new audit MAC key must not be empty")
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.entries) > 0 {
+		if ok, _, err := VerifyChainKeyed(l.entries, oldKey); !ok {
+			return err
+		}
+		for i := range l.entries {
+			l.entries[i].MAC = computeMAC(newKey, l.entries[i].EntryHash)
+		}
+	}
+	l.macKey = append([]byte(nil), newKey...)
+	return nil
+}

@@ -1,17 +1,26 @@
 import React, { useState } from "react";
 import { CopyButton } from "../../../components/CopyButton";
 import { useI18n } from "../../../i18n";
-import { apiRequest, type DNSProviderItem } from "../../../api";
+import { apiRequest, type ACMEAccountItem, type DNSProviderItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
 
-export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => void; providers?: DNSProviderItem[] }) {
+export function PkiEabTab({
+  onCreated,
+  providers = [],
+  accounts = [],
+}: {
+  onCreated?: () => void;
+  providers?: DNSProviderItem[];
+  accounts?: ACMEAccountItem[];
+}) {
   const { t } = useI18n();
   const { token, busy, setBusy, selectedTenantId, pushToast, loadTenantScopedData, navigate } = useApp();
   const { eabSubCA, subCAs } = usePkiCtx();
   // Target: "ca:<id>" (internal ACME) or "dp:<id>" (public ACME proxy); the default is the active sub-CA.
   const [target, setTarget] = useState("");
   const effectiveTarget = target || (eabSubCA ? `ca:${eabSubCA}` : "");
+  const [eabAccountId, setEabAccountId] = useState("");
   const [eabCidrs, setEabCidrs] = useState("");
   const [eabDesc, setEabDesc] = useState("");
   const [eabDomains, setEabDomains] = useState("");
@@ -30,6 +39,7 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
         body: {
           sub_ca_id: effectiveTarget.startsWith("ca:") ? effectiveTarget.slice(3) : "",
           dns_provider_id: effectiveTarget.startsWith("dp:") ? effectiveTarget.slice(3) : "",
+          acme_account_id: effectiveTarget.startsWith("dp:") ? eabAccountId : "",
           description: eabDesc,
           allowed_domains: eabDomains
             .split(",")
@@ -98,7 +108,10 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
             <select
               aria-label={t("pki.eabTarget")}
               value={effectiveTarget}
-              onChange={(e) => setTarget(e.target.value)}
+              onChange={(e) => {
+                setTarget(e.target.value);
+                if (!e.target.value.startsWith("dp:")) setEabAccountId("");
+              }}
               required
               className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
             >
@@ -120,6 +133,24 @@ export function PkiEabTab({ onCreated, providers = [] }: { onCreated?: () => voi
                 </optgroup>
               )}
             </select>
+            {effectiveTarget.startsWith("dp:") && accounts.length > 0 && (
+              <div className="space-y-1">
+                <select
+                  aria-label={t("pki.eabAccountOverride")}
+                  value={eabAccountId}
+                  onChange={(e) => setEabAccountId(e.target.value)}
+                  className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                >
+                  <option value="">{t("pki.eabAccountProviderDefault")}</option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.email})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t("pki.eabAccountOverrideHelp")}</p>
+              </div>
+            )}
             <input
               placeholder={t("pki.descriptionEGSynology")}
               value={eabDesc}

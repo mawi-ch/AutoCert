@@ -53,6 +53,7 @@ var en = map[string]string{
 	"msg.api.alert_test_failed":                 "Test failed: %s",
 	"msg.api.crl_urls_invalid":                  "CRL URLs: at most 10 absolute http(s) URLs with a host or ldap URLs (max. 512 characters each)",
 	"msg.api.acme_open_access_invalid":          "ACME access without EAB needs at least one domain and a valid source network (CIDR); a selected account must belong to the tenant",
+	"msg.api.eab_acme_account_requires_proxy":   "An overriding public ACME account can only be set on Public ACME proxy EAB tokens (DNS provider)",
 	"msg.api.agent_cert_failed":                 "The mTLS client certificate could not be issued: %s",
 	"msg.api.self_lockout":                      "Lock-out protection: your current IP (%s) would be blocked by this admin IP ACL",
 	"msg.api.cannot_delete_self":                "You cannot delete the user you are currently signed in as",

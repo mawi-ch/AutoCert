@@ -331,6 +331,8 @@ func (p *Platform) handleListEABTokens(w http.ResponseWriter, _ *http.Request, _
 		out = append(out, map[string]any{
 			"id":                   t.ID,
 			"issuing_ca_id":        t.IssuingCAID,
+			"dns_provider_id":      t.DNSProviderID,
+			"acme_account_id":      t.ACMEAccountID,
 			"description":          t.Description,
 			"kid":                  t.KID,
 			"allowed_domains":      t.AllowedDomains,
@@ -536,6 +538,7 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 	var req struct {
 		SubCAID            string   `json:"sub_ca_id"`
 		DNSProviderID      string   `json:"dns_provider_id"`
+		ACMEAccountID      string   `json:"acme_account_id"`
 		Description        string   `json:"description"`
 		AllowedDomains     []string `json:"allowed_domains"`
 		AllowedCIDRs       []string `json:"allowed_cidrs"`
@@ -576,6 +579,17 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		}
 		tenantID, subCAID, dirPath = ca.TenantID, ca.ID, ca.Slug
 	}
+	req.ACMEAccountID = strings.TrimSpace(req.ACMEAccountID)
+	if req.ACMEAccountID != "" {
+		if req.DNSProviderID == "" {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.eab_acme_account_requires_proxy")
+			return
+		}
+		if acc, err := p.Repo.GetACMEAccount(scope, req.ACMEAccountID); err != nil || acc.TenantID != tenantID {
+			p.fail(w, r, http.StatusBadRequest, "msg.api.acme_open_access_invalid")
+			return
+		}
+	}
 	allowWildcards := true
 	if req.AllowWildcards != nil {
 		allowWildcards = *req.AllowWildcards
@@ -589,6 +603,7 @@ func (p *Platform) handleCreateEAB(w http.ResponseWriter, r *http.Request, claim
 		AllowWildcards:  allowWildcards,
 		MaxCertsPerHour: req.MaxCertsPerHour,
 		ExpiresAt:       exp,
+		ACMEAccountID:   req.ACMEAccountID,
 	})
 	if err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)

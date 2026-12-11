@@ -81,6 +81,15 @@ func (s *Server) urlMatches(headerURL string, r *http.Request) bool {
 
 // readJWS fully verifies an RFC 8555 request (§6.2–6.5). withJWK=true only for new-account.
 func (s *Server) readJWS(w http.ResponseWriter, r *http.Request, caSlug string, withJWK bool) (*jwsRequest, *acmeErr) {
+	return s.readJWSMode(w, r, caSlug, withJWK, !withJWK)
+}
+
+// readJWSFlex verifies an RFC 8555 request allowing either jwk or kid (RFC 8555 §7.6 revokeCert).
+func (s *Server) readJWSFlex(w http.ResponseWriter, r *http.Request, caSlug string) (*jwsRequest, *acmeErr) {
+	return s.readJWSMode(w, r, caSlug, true, true)
+}
+
+func (s *Server) readJWSMode(w http.ResponseWriter, r *http.Request, caSlug string, allowJWK, allowKID bool) (*jwsRequest, *acmeErr) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		return nil, newErr(http.StatusMethodNotAllowed, "malformed", "ACME resources require POST")
@@ -124,13 +133,13 @@ func (s *Server) readJWS(w http.ResponseWriter, r *http.Request, caSlug string, 
 
 	out := &jwsRequest{url: h.URL}
 	switch {
-	case withJWK && len(h.JWK) > 0 && h.KID == "":
+	case allowJWK && len(h.JWK) > 0 && h.KID == "":
 		out.key, out.thumbprint, err = parseJWK(h.JWK)
 		if err != nil {
 			return nil, newErr(http.StatusBadRequest, "badPublicKey", err.Error())
 		}
 		out.jwkRaw = h.JWK
-	case !withJWK && h.KID != "" && len(h.JWK) == 0:
+	case allowKID && h.KID != "" && len(h.JWK) == 0:
 		// The account must have been created under exactly this source.
 		accID, inDir := strings.CutPrefix(h.KID, s.base(caSlug)+"/acct/")
 		if !inDir && r.Host != "" {
@@ -158,7 +167,7 @@ func (s *Server) readJWS(w http.ResponseWriter, r *http.Request, caSlug string, 
 		}
 		out.acc, out.key, out.thumbprint = acc, acc.Key, acc.Thumbprint
 	default:
-		return nil, newErr(http.StatusBadRequest, "malformed", "JWS needs either jwk (new-account) or kid")
+		return nil, newErr(http.StatusBadRequest, "malformed", "JWS requires valid jwk or kid header")
 	}
 
 	sig, err := base64.RawURLEncoding.DecodeString(jws.Signature)
@@ -178,6 +187,62 @@ func (s *Server) readJWS(w http.ResponseWriter, r *http.Request, caSlug string, 
 		}
 	}
 	return out, nil
+}
+
+// verifyInnerJWS validates the inner JWS of a keyChange request (RFC 8555 §7.3.5):
+// it must embed jwk (no kid), omit nonce, and match the outer request URL.
+func (s *Server) verifyInnerJWS(raw []byte, outerURL string, r *http.Request) (*jwsRequest, *acmeErr) {
+	var jws struct {
+		Protected string `json:"protected"`
+		Payload   string `json:"payload"`
+		Signature string `json:"signature"`
+	}
+	if err := json.Unmarshal(raw, &jws); err != nil {
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid inner JWS")
+	}
+	protRaw, err := base64.RawURLEncoding.DecodeString(jws.Protected)
+	if err != nil {
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid inner JWS protected header")
+	}
+	var h struct {
+		Alg   string          `json:"alg"`
+		Nonce string          `json:"nonce"`
+		URL   string          `json:"url"`
+		KID   string          `json:"kid"`
+		JWK   json.RawMessage `json:"jwk"`
+	}
+	if err := json.Unmarshal(protRaw, &h); err != nil || len(h.JWK) == 0 || h.KID != "" || h.Nonce != "" {
+		return nil, newErr(http.StatusBadRequest, "malformed", "inner keyChange JWS must include jwk and omit kid and nonce")
+	}
+	if canonicalHTTPURL(h.URL) != canonicalHTTPURL(outerURL) || !s.urlMatches(h.URL, r) {
+		return nil, newErr(http.StatusBadRequest, "malformed", "inner keyChange JWS url must match outer request url")
+	}
+	key, thumb, err := parseJWK(h.JWK)
+	if err != nil {
+		return nil, newErr(http.StatusBadRequest, "badPublicKey", err.Error())
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(jws.Signature)
+	if err != nil {
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid inner JWS signature")
+	}
+	if err := verifyJWS(h.Alg, key, []byte(jws.Protected+"."+jws.Payload), sig); err != nil {
+		var ae badAlgErr
+		if errors.As(err, &ae) {
+			return nil, newErr(http.StatusBadRequest, "badSignatureAlgorithm", err.Error())
+		}
+		return nil, newErr(http.StatusUnauthorized, "unauthorized", err.Error())
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(jws.Payload)
+	if err != nil {
+		return nil, newErr(http.StatusBadRequest, "malformed", "invalid inner JWS payload")
+	}
+	return &jwsRequest{
+		payload:    payload,
+		url:        h.URL,
+		key:        key,
+		thumbprint: thumb,
+		jwkRaw:     h.JWK,
+	}, nil
 }
 
 // parseJWK reads a public EC (P-256/P-384/P-521), Ed25519 (OKP), or RSA key (>= 2048 bits)

@@ -69,3 +69,14 @@ Die Lösung ist ein **einmaliger CNAME-Eintrag** auf deiner Hauptdomain (`exampl
   - *Challenge-Zone ohne Punkt* (z. B. `admin`): meist vom Browser eingefüllt. Der TXT landet dann unter `_acme-challenge.<name>.admin`, wo die CA nie nachsieht. AutoCert lehnt solche Werte jetzt ab; bestehende Provider über den Stift korrigieren (Feld leeren).
   - *Challenge-Zone ohne CNAME:* Ist eine Zone gesetzt, prüft AutoCert vor der Bestellung, ob `_acme-challenge.<name>` per CNAME dorthin zeigt, und bricht sonst mit dem erwarteten Eintrag ab.
   - *Wildcard und Name derselben Ebene* (`*.example.ch` + `www.example.ch`): Let's Encrypt lehnt die Order ab, weil der Wildcard den Namen schon abdeckt. AutoCert meldet das sofort (400); den Einzelnamen weglassen. Die Domain selbst (`example.ch`) deckt der Wildcard nicht ab.
+
+---
+
+## 6. Public ACME 2026+ (47-Tage-/6-Tage-Bereitschaft, ARI, Profiles & Widerruf)
+
+- **Mehrere ACME-Konten & Proxy-EAB-Tokens:** Pro Mandant lassen sich beliebig viele öffentliche ACME-Konten (z. B. Let's Encrypt Staging, Let's Encrypt Production, ZeroSSL, GTS) anlegen. Über den **Public-ACME-Proxy** kannst du pro DNS-Provider mehrere EAB-Tokens vergeben – und jedem Token optional ein **eigenes öffentliches ACME-Konto** zuweisen (`acme_account_id`), sodass Testserver über denselben Cloudflare-/DNS-Provider automatisch auf Let's Encrypt Staging laufen und Produktionsserver auf Production.
+- **ACME Profiles (`meta.profiles`):** Unterstützte CAs (z. B. Let's Encrypt mit `shortlived` / `tlsserver`) liefern ihre Profile im Directory; bei der Bestellung wählst du das gewünschte Profil aus.
+- **ACME Renewal Information (ARI, RFC 9773):** Der Scheduler fragt regelmässig den `renewalInfo`-Endpunkt der CA ab und plant Erneuerungen automatisch in ein zufällig gestreutes Zeitfenster (`suggestedWindow`), inklusive `replaces`-Feld beim Folgeauftrag und Hinweis im Zertifikatsdetail.
+- **Proportionale Laufzeitschwellen & Exponentielles Backoff:** Für kurze Laufzeiten (z. B. 47 Tage oder 6 Tage) skalieren Warn- und Kritisch-Schwellen proportional mit (`min(21d, Laufzeit/3)` bzw. `min(7d, Laufzeit/6)`). Bei Fehlern bremst exponentielles Backoff (`15m → 1h → 4h → 12h`, unter Beachtung von `Retry-After`).
+- **Domain-Einschränkung pro DNS-Provider (`allowed_domains`):** Schränkt einen DNS-Provider im Mandanten auf bestimmte Zonen/Muster ein.
+- **Echter Widerruf (RFC 8555 §7.6):** Ein Klick auf *Widerrufen* sperrt öffentliche ACME-Zertifikate zuerst direkt bei der öffentlichen CA (`revokeCert`, Fail-Closed) und erst nach Bestätigung im lokalen Bestand.
