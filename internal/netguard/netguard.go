@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -118,6 +119,31 @@ func Dialer(timeout time.Duration, opts Options) *net.Dialer {
 		Timeout:   timeout,
 		Control:   Control(opts),
 		KeepAlive: 30 * time.Second,
+	}
+}
+
+// Proxy wraps http.ProxyFromEnvironment for transports that use Dialer: with a proxy the dialer only
+// sees the proxy address, so the target host is resolved and checked against the same rules here.
+// A target that does not resolve locally is left to the proxy (common with proxy-only DNS).
+// shortcut: the proxy resolves the name again (DNS rebinding between both lookups is possible); upgrade to
+// a CONNECT with a pinned IP if a proxy setup must be fully SSRF-proof.
+func Proxy(opts Options) func(*http.Request) (*url.URL, error) {
+	check := Control(opts)
+	return func(req *http.Request) (*url.URL, error) {
+		proxyURL, err := http.ProxyFromEnvironment(req)
+		if err != nil || proxyURL == nil {
+			return proxyURL, err
+		}
+		addrs, lookupErr := net.DefaultResolver.LookupNetIP(req.Context(), "ip", req.URL.Hostname())
+		if lookupErr != nil {
+			return proxyURL, nil
+		}
+		for _, a := range addrs {
+			if err := check("tcp", net.JoinHostPort(a.String(), "0"), nil); err != nil {
+				return nil, err
+			}
+		}
+		return proxyURL, nil
 	}
 }
 

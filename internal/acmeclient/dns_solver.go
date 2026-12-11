@@ -516,7 +516,7 @@ func (w *webhookDNSSolver) call(ctx context.Context, targetURL, fqdn, txtValue s
 	client := &http.Client{
 		Timeout: 15 * time.Second,
 		Transport: &http.Transport{
-			Proxy:       http.ProxyFromEnvironment,
+			Proxy:       netguard.Proxy(netguard.Options{BlockLoopback: true}),
 			DialContext: netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
 		},
 		CheckRedirect: netguard.NoRedirects,

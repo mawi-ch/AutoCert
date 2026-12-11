@@ -69,7 +69,7 @@ func (m *Manifest) Run(ctx context.Context, action string, vars Vars) (map[strin
 	}
 	insecure := m.field("insecure_skip_tls") != nil && (vars["cfg"]["insecure_skip_tls"] == "true" || vars["cred"]["insecure_skip_tls"] == "true")
 	transport := &http.Transport{
-		Proxy:           http.ProxyFromEnvironment,
+		Proxy:           netguard.Proxy(netguard.Options{BlockLoopback: true}),
 		DialContext:     netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: insecure, MinVersion: tls.VersionTLS12}, // #nosec G402 -- only if the module declares the field and the admin sets it
 	}

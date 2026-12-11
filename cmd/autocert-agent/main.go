@@ -719,7 +719,7 @@ func downloadAgentUpdateBinary(ctx context.Context, agentClient *http.Client, ba
 		dlClient = &http.Client{
 			Timeout: 60 * time.Second,
 			Transport: &http.Transport{
-				Proxy:           http.ProxyFromEnvironment,
+				Proxy:           netguard.Proxy(netguard.Options{BlockLoopback: true}),
 				DialContext:     netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
 				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 			},
