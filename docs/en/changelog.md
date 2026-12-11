@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+- **Targets:** Creating a deployment target now requires `certs:export_key`. A `DeployOperator` could previously create a webhook target pointing to its own server and receive the private key of any certificate in the tenant.
+- **Audit log:** Failures that unauthenticated clients can trigger (blocked logins, failed agent mTLS, Entra callback errors) are only audited a few times per source address and lockout window; a blocked login is audited once when the lock starts. Before, every such request added an entry and the audit log could be grown without limit.
+- **Outbound HTTP behind a proxy:** With `HTTP(S)_PROXY` set, the SSRF guard only saw the proxy address. Targets are now resolved and checked before the request is handed to the proxy (webhooks, modules, CRL publishers, alerts, ACME, agent relay).
+- **Internal ACME:** The hourly issuance quota of an account can no longer be exceeded with parallel finalize requests; account updates no longer race with parallel requests of the same account.
+- **Password confirmation:** Blocked attempts are no longer audited per request; the failure that starts the lock is.
+
+### Changed
+- **Audit storage:** The audit chain is stored in its own SQLite table `autocert_audit` (one row per entry); each save appends only new entries instead of rewriting the whole chain. Existing data is moved once at startup.
+
 ---
 
 ## [0.9.10-alpha] – 2026-12-11
