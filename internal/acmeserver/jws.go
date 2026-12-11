@@ -162,10 +162,13 @@ func (s *Server) readJWSMode(w http.ResponseWriter, r *http.Request, caSlug stri
 		if acc == nil || acc.CASlug != caSlug {
 			return nil, newErr(http.StatusUnauthorized, "accountDoesNotExist", "unknown ACME account")
 		}
-		if acc.Deactivated {
+		s.mu.Lock()
+		deactivated, key, thumb := acc.Deactivated, acc.Key, acc.Thumbprint
+		s.mu.Unlock()
+		if deactivated {
 			return nil, newErr(http.StatusUnauthorized, "unauthorized", "account has been deactivated")
 		}
-		out.acc, out.key, out.thumbprint = acc, acc.Key, acc.Thumbprint
+		out.acc, out.key, out.thumbprint = acc, key, thumb
 	default:
 		return nil, newErr(http.StatusBadRequest, "malformed", "JWS requires valid jwk or kid header")
 	}

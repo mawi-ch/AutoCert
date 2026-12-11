@@ -374,7 +374,10 @@ func (s *Server) handleNewAccount(w http.ResponseWriter, r *http.Request, src *a
 		existing = s.loadAccount(stored.ID)
 	}
 	if existing != nil {
-		if existing.Deactivated {
+		s.mu.Lock()
+		deactivated := existing.Deactivated
+		s.mu.Unlock()
+		if deactivated {
 			writeACMEError(w, http.StatusUnauthorized, "unauthorized", "account has been deactivated")
 			return
 		}
@@ -660,22 +663,25 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 				writeACMEError(w, http.StatusBadRequest, "malformed", "invalid account update JSON")
 				return
 			}
-			changed := false
-			if upd.Contact != nil {
-				req.acc.Contact = upd.Contact
-				changed = true
-			}
-			if upd.Status == "deactivated" {
-				req.acc.Deactivated = true
-				changed = true
-			} else if upd.Status != "" && upd.Status != "valid" {
+			if upd.Status != "" && upd.Status != "valid" && upd.Status != "deactivated" {
 				writeACMEError(w, http.StatusBadRequest, "malformed", "invalid account status")
 				return
 			}
+			changed := upd.Contact != nil || upd.Status == "deactivated"
+			// req.acc is the cached account shared by parallel requests: change it only under s.mu.
+			s.mu.Lock()
+			if upd.Contact != nil {
+				req.acc.Contact = upd.Contact
+			}
+			if upd.Status == "deactivated" {
+				req.acc.Deactivated = true
+			}
+			contact, deactivated := req.acc.Contact, req.acc.Deactivated
+			s.mu.Unlock()
 			if changed {
 				if stored, err := s.repo.FindACMEServerAccount(req.acc.ID); err == nil {
-					stored.Contact = req.acc.Contact
-					stored.Deactivated = req.acc.Deactivated
+					stored.Contact = contact
+					stored.Deactivated = deactivated
 					_ = s.repo.SaveACMEServerAccount(store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}, stored)
 				}
 			}
@@ -976,6 +982,8 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	status := order.Status
 	if status == "ready" {
 		order.Status = "processing"
+		// Reserve the quota slot under the same lock as the check, so parallel finalizes cannot all pass it.
+		s.issuedAt[req.acc.ID] = append(s.issuedAt[req.acc.ID], now)
 	}
 	s.mu.Unlock()
 	if status != "ready" {
@@ -986,6 +994,9 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 		s.mu.Lock()
 		if order.Status == "processing" {
 			order.Status = "invalid"
+		}
+		if i := slices.Index(s.issuedAt[req.acc.ID], now); i >= 0 { // release the reserved quota slot
+			s.issuedAt[req.acc.ID] = slices.Delete(s.issuedAt[req.acc.ID], i, i+1)
 		}
 		s.mu.Unlock()
 	}
@@ -1021,7 +1032,6 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 	s.mu.Lock()
 	order.Status = "valid"
 	order.CertPEM = chain
-	s.issuedAt[req.acc.ID] = append(s.issuedAt[req.acc.ID], s.now())
 	out := s.orderJSONLocked(order)
 	s.mu.Unlock()
 	s.audit.Record(req.acc.TenantID, "acme-client", r.RemoteAddr, "acme.cert_issued", "certificate", auditEntityID, map[string]any{
@@ -1178,11 +1188,11 @@ func (s *Server) handleKeyChange(w http.ResponseWriter, r *http.Request, src *ac
 	}
 
 	_, oldThumb, err := parseJWK(body.OldKey)
-	if err != nil || oldThumb != req.acc.Thumbprint {
+	if err != nil || oldThumb != req.thumbprint {
 		writeACMEError(w, http.StatusUnauthorized, "unauthorized", "inner keyChange oldKey does not match current account key")
 		return
 	}
-	if inner.thumbprint == req.acc.Thumbprint {
+	if inner.thumbprint == req.thumbprint {
 		writeACMEError(w, http.StatusBadRequest, "badPublicKey", "new account key must differ from the current key")
 		return
 	}
@@ -1300,6 +1310,8 @@ func csrMatchesOrder(csr *x509.CertificateRequest, idents []acmeIdentifier) stri
 }
 
 func (s *Server) accountJSON(acc *acmeAccountSession) map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	status := "valid"
 	if acc.Deactivated {
 		status = "deactivated"

@@ -451,6 +451,36 @@ func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
 		t.Fatalf("expected second finalize on valid order to be rejected with 403, got %d", code)
 	}
 
+	// Hourly quota: with one slot left, two parallel finalizes must yield exactly one certificate.
+	s.mu.Lock()
+	for id, h := range s.issuedAt {
+		for len(h) < defaultCertsPerHour-1 {
+			h = append(h, time.Now())
+		}
+		s.issuedAt[id] = h
+	}
+	s.mu.Unlock()
+	ready := make([]map[string]any, 0, 2)
+	for _, name := range []string{"q1.alpha.intern", "q2.alpha.intern"} {
+		_, o := c.order(name)
+		_, a := c.post(o["authorizations"].([]any)[0].(string), nil)
+		if code, res := c.post(a["challenges"].([]any)[0].(map[string]any)["url"].(string), map[string]any{}); code != http.StatusOK || res["status"] != "valid" {
+			t.Fatalf("quota challenge: %d %v", code, res)
+		}
+		ready = append(ready, o)
+	}
+	codes := make(chan int, 2)
+	for i, o := range ready {
+		cc := *c // own copy: post() writes cc.last
+		go func() {
+			code, _ := cc.finalize(o, []string{"q1.alpha.intern", "q2.alpha.intern"}[i])
+			codes <- code
+		}()
+	}
+	if a, b := <-codes, <-codes; a+b != http.StatusOK+http.StatusTooManyRequests {
+		t.Fatalf("quota with one free slot: expected one 200 and one 429, got %d and %d", a, b)
+	}
+
 	// Nonce cap enforcement
 	for i := 0; i < maxACMENonces+50; i++ {
 		_ = s.issueNonce()
