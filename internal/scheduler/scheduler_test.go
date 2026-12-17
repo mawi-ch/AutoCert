@@ -23,13 +23,13 @@ func TestSchedulerRunOnce(t *testing.T) {
 
 	st := svc.RunOnce(context.Background())
 	if st.RunCount != 1 {
-		t.Fatalf("erwartete RunCount=1, bekam %d", st.RunCount)
+		t.Fatalf("expected RunCount=1, got %d", st.RunCount)
 	}
 	if st.LastRunAt.IsZero() {
-		t.Fatalf("erwartete gesetztes LastRunAt")
+		t.Fatalf("expected LastRunAt to be set")
 	}
 	if !st.Enabled || st.IntervalMinutes != 10 {
-		t.Fatalf("unerwarteter Scheduler-Status: %+v", st)
+		t.Fatalf("unexpected scheduler status: %+v", st)
 	}
 }
 

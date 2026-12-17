@@ -117,7 +117,7 @@ func TestFirewallRuleGeneration(t *testing.T) {
 		}
 		pending := r.Status == "restart_pending"
 		if strings.HasPrefix(r.PortProto, "9444/") != pending {
-			t.Fatalf("Regel %s %s: status=%s", r.ID, r.PortProto, r.Status)
+			t.Fatalf("rule %s %s: status=%s", r.ID, r.PortProto, r.Status)
 		}
 		found = found || pending
 	}

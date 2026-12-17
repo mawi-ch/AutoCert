@@ -183,22 +183,22 @@ func TestEntraLogin(t *testing.T) {
 		t.Fatalf("valid token rejected: %v", err)
 	}
 	if _, tok, err := m.RedeemSSOCode(code); err != nil || tok == "" {
-		t.Fatalf("Einmal-Code: %v", err)
+		t.Fatalf("one-time code: %v", err)
 	}
 	if _, _, err := m.RedeemSSOCode(code); err == nil {
 		t.Fatal("one-time code redeemed twice")
 	}
 	if _, _, err := m.EntraCallback(ctx, cfg, state, "good-code"); err == nil {
-		t.Fatal("State wiederverwendet")
+		t.Fatal("state reused")
 	}
 
 	orig := idp.claims
 	bad := map[string]func(c map[string]any){
 		"wrong audience":   func(c map[string]any) { c["aud"] = "andere-app" },
-		"abgelaufen":       func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() },
-		"falscher Nonce":   func(c map[string]any) { c["nonce"] = "x" },
+		"expired":          func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() },
+		"wrong nonce":      func(c map[string]any) { c["nonce"] = "x" },
 		"foreign tenant":   func(c map[string]any) { c["tid"] = "99999999-2222-3333-4444-555555555555" },
-		"unbekannter User": func(c map[string]any) { c["preferred_username"] = "niemand@firma.ch" },
+		"unknown user":     func(c map[string]any) { c["preferred_username"] = "niemand@firma.ch" },
 		"local account":    func(c map[string]any) { c["preferred_username"] = "lokal@firma.ch" },
 		"missing sub":      func(c map[string]any) { delete(c, "sub") },
 		"multi aud no azp": func(c map[string]any) { c["aud"] = []string{idp.appID, "other-app"} },

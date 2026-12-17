@@ -23,7 +23,7 @@ func TestQuote(t *testing.T) {
 func TestBindingScripts(t *testing.T) {
 	iis := IISBinding("", "", 0)
 	if !strings.Contains(iis, "'Default Web Site'") || !strings.Contains(iis, "$port = 443") || !strings.Contains(iis, "-SslFlags 0") {
-		t.Errorf("IIS-Standardwerte fehlen:\n%s", iis)
+		t.Errorf("IIS defaults missing:\n%s", iis)
 	}
 	if !strings.Contains(IISBinding("Site", "app.firma.ch", 8443), "-SslFlags 1") {
 		t.Error("with a host header SNI must be on")

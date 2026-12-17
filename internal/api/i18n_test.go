@@ -33,7 +33,7 @@ func TestAPIErrorsFollowAcceptLanguage(t *testing.T) {
 	code, de := apiError(t, e, "", "GET", "/api/v1/certificates", "")
 	_, en := apiError(t, e, "", "GET", "/api/v1/certificates", "en-US,en;q=0.9,de;q=0.8")
 	if code != http.StatusUnauthorized || de["error"] != "Bearer-Token erforderlich" || en["error"] != "Bearer token required" {
-		t.Errorf("Token-Meldung: %d de=%q en=%q", code, de["error"], en["error"])
+		t.Errorf("token message: %d de=%q en=%q", code, de["error"], en["error"])
 	}
 	if de["code"] != "msg.api.token_required" || en["code"] != de["code"] {
 		t.Errorf("the error code must be stable across languages: %q / %q", de["code"], en["code"])

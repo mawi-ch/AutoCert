@@ -60,26 +60,26 @@ func TestParseRejects(t *testing.T) {
 		t.Fatalf("valid manifest rejected: %v", err)
 	}
 	cases := map[string]func(m map[string]any){
-		"unbekanntes Feld":           func(m map[string]any) { m["exec"] = "rm -rf /" },
+		"unknown field":              func(m map[string]any) { m["exec"] = "rm -rf /" },
 		"foreign host in the path":   func(m map[string]any) { step(m, 0)["path"] = "//evil.example/x" },
 		"absolute URL":               func(m map[string]any) { step(m, 0)["path"] = "https://evil.example/x" },
 		"path with ..":               func(m map[string]any) { step(m, 0)["path"] = "/a/../b" },
-		"undeklariertes Feld":        func(m map[string]any) { step(m, 0)["body"] = "{{cred.nope|json}}" },
-		"unbekannter Filter":         func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|shell}}" },
-		"raw im Body":                func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|raw}}" },
+		"undeclared field":           func(m map[string]any) { step(m, 0)["body"] = "{{cred.nope|json}}" },
+		"unknown filter":             func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|shell}}" },
+		"raw in the body":            func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|raw}}" },
 		"placeholder without filter": func(m map[string]any) { step(m, 0)["body"] = "{{cred.user}}" },
 		"key without permission":     func(m map[string]any) { step(m, 1)["body"] = "{{cert.key|json}}" },
 		"var before extraction":      func(m map[string]any) { step(m, 0)["body"] = "{{var.token|json}}" },
-		"verbotener Header":          func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"Host": "x"} },
-		"unbekannte Aktion":          func(m map[string]any) { m["actions"].(map[string]any)["present"] = []any{} },
+		"forbidden header":           func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"Host": "x"} },
+		"unknown action":             func(m map[string]any) { m["actions"].(map[string]any)["present"] = []any{} },
 		"wrong method":               func(m map[string]any) { step(m, 0)["method"] = "CONNECT" },
 		"http-base_url":              func(m map[string]any) { m["base_url"] = "http://x.example"; m["config_fields"] = []any{} },
 		"invalid id":                 func(m map[string]any) { m["id"] = "Bad_ID" },
 		"rec in target":              func(m map[string]any) { step(m, 0)["body"] = "{{rec.value|json}}" },
 		"pem for a field value":      func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|pem}}" },
 		"pem for cert.name":          func(m map[string]any) { step(m, 1)["body"] = "{{cert.name|pem}}" },
-		"pem im Header":              func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"X-C": "{{cert.pem|pem}}"} },
-		"geheimes Konfigurationsfeld": func(m map[string]any) {
+		"pem in a header":            func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"X-C": "{{cert.pem|pem}}"} },
+		"secret configuration field": func(m map[string]any) {
 			m["config_fields"].([]any)[0].(map[string]any)["secret"] = true
 		},
 		"too many steps": func(m map[string]any) {
@@ -220,10 +220,10 @@ func TestReadZipAndSignature(t *testing.T) {
 	}
 	bad := map[string]map[string][]byte{
 		"path upwards":     {"../module.json": manifest},
-		"Unterordner":      {"x/module.json": manifest},
+		"subfolder":        {"x/module.json": manifest},
 		"foreign file":     {"module.json": manifest, "run.sh": []byte("x")},
 		"without manifest": {"README.md": []byte("x")},
-		"Zip-Bombe":        {"module.json": bytes.Repeat([]byte(" "), 3<<20)},
+		"zip bomb":         {"module.json": bytes.Repeat([]byte(" "), 3<<20)},
 	}
 	for name, files := range bad {
 		if _, err := ReadZip(zipOf(t, files)); err == nil {

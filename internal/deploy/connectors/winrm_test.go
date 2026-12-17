@@ -138,7 +138,7 @@ func TestWinRMDeploy(t *testing.T) {
 		t.Fatalf("Deploy: %v", err)
 	}
 	if res.MessageKey != "msg.deploy.ok_winrm_iis" || !strings.Contains(res.Text(i18n.Default), "IIS") {
-		t.Errorf("Meldung: %q (%s)", res.Text(i18n.Default), res.MessageKey)
+		t.Errorf("message: %q (%s)", res.Text(i18n.Default), res.MessageKey)
 	}
 	if len(scripts) < 2 {
 		t.Fatalf("expected chunk and final commands, got %d", len(scripts))
@@ -170,7 +170,7 @@ func TestWinRMErrors(t *testing.T) {
 	defer srv.Close()
 	// Wrong thumbprint: no connection, credentials are not sent.
 	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, strings.Repeat("0", 64), "store"), creds); err == nil || !strings.Contains(err.Error(), "thumbprint") {
-		t.Errorf("falscher Fingerabdruck: %v", err)
+		t.Errorf("wrong fingerprint: %v", err)
 	}
 	// Without a thumbprint the normal certificate check applies (the test certificate is not trusted).
 	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, "", "store"), creds); err == nil {

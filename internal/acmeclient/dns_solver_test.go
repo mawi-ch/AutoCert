@@ -53,7 +53,7 @@ func TestModuleSolverCleansUpEveryRecord(t *testing.T) {
 		}
 	}
 	if created["rec-1"] != "_acme-challenge=a" {
-		t.Errorf("relativer Name: %v", created)
+		t.Errorf("relative name: %v", created)
 	}
 	for _, v := range []string{"a", "b"} {
 		_ = s.CleanUpTXT(ctx, "_acme-challenge.example.ch", v)

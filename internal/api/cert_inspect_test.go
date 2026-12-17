@@ -147,7 +147,7 @@ func TestInspectCertificateAPI(t *testing.T) {
 		}
 	}
 	if code, _ := e.do("tauditor", "GET", "/api/v1/certificates/does-not-exist/inspect", nil); code != 404 {
-		t.Errorf("unbekannte ID: %d", code)
+		t.Errorf("unknown ID: %d", code)
 	}
 }
 

@@ -328,7 +328,7 @@ func TestACMEServerFlows(t *testing.T) {
 		tok2, key2, _ := s.CreateEABProvisionerTokenWithOptions(ts0, tenant.ID, subA.ID, "", "t2", []string{"*.alpha.intern"}, nil, true, EABTokenOptions{AllowWildcards: true})
 		c := newClient(t, ts, "alpha-subca")
 		if c.register(c.eab(tok2.KID, key2)) != http.StatusCreated {
-			t.Fatal("Registrierung")
+			t.Fatal("registration")
 		}
 		u := issued["certificate"].(string)
 		if code, _, _ := c.send(u, c.signed(u, nil, "")); code != http.StatusNotFound {
@@ -341,7 +341,7 @@ func TestACMEServerFlows(t *testing.T) {
 		owner.dir = ts.URL + "/acme/alpha-subca"
 	})
 
-	t.Run("abgelaufenes Token", func(t *testing.T) {
+	t.Run("expired token", func(t *testing.T) {
 		past := time.Now().Add(-time.Hour)
 		tok.ExpiresAt = &past
 		if err := repo.SaveEABToken(ts0, tok); err != nil {
@@ -392,7 +392,7 @@ func TestACMEServerFlows(t *testing.T) {
 			}
 			s.lookupTXT = func(_ context.Context, name string) ([]string, error) {
 				if name != "_acme-challenge.alpha.intern" {
-					return nil, fmt.Errorf("unerwarteter Name %s", name)
+					return nil, fmt.Errorf("unexpected name %s", name)
 				}
 				return []string{"anderes", txt}, nil
 			}

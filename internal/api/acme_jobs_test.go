@@ -47,7 +47,7 @@ func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if code != 200 || !strings.Contains(body, `"status":"failed"`) || !strings.Contains(body, "No TXT record found") {
-		t.Fatalf("eigener Job: %d %s", code, body)
+		t.Fatalf("own job: %d %s", code, body)
 	}
 	other := startJob(&e.plat.jobs, "anderer-mandant", "order", "x", func(context.Context) (string, error) { return "", errors.New("x") })
 	if code, _ := e.do("tauditor", "GET", "/api/v1/acme-jobs/"+other.ID, nil); code != 404 {

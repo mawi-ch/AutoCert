@@ -79,7 +79,7 @@ func TestModuleOffNeedsNoValidCerts(t *testing.T) {
 		t.Fatalf("PKI disabled with a valid certificate: %d %s", code, body)
 	}
 	if code, body := e.do("pki", "POST", "/api/v1/certificates/"+e.certID+"/revoke", map[string]any{"reason": 4}); code != 200 {
-		t.Fatalf("Sperren: %d %s", code, body)
+		t.Fatalf("revoke: %d %s", code, body)
 	}
 	if code, body := put(false); code != 200 {
 		t.Fatalf("PKI without valid certificates cannot be disabled: %d %s", code, body)

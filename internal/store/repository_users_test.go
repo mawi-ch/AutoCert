@@ -30,14 +30,14 @@ func TestLastSuperAdminLockoutProtection(t *testing.T) {
 	// Deactivate the last active SuperAdmin -> must fail
 	admin1.Disabled = true
 	if err := repo.SaveUser(super, admin1); !errors.Is(err, ErrLastSuperAdmin) {
-		t.Fatalf("erwartete ErrLastSuperAdmin beim Deaktivieren, bekam: %v", err)
+		t.Fatalf("expected ErrLastSuperAdmin on disable, got: %v", err)
 	}
 	admin1.Disabled = false
 
 	// Demote the last active SuperAdmin -> must fail
 	admin1.GlobalRole = "GlobalAuditor"
 	if err := repo.SaveUser(super, admin1); !errors.Is(err, ErrLastSuperAdmin) {
-		t.Fatalf("erwartete ErrLastSuperAdmin beim Herabstufen, bekam: %v", err)
+		t.Fatalf("expected ErrLastSuperAdmin on demotion, got: %v", err)
 	}
 	admin1.GlobalRole = "GlobalSuperAdmin"
 

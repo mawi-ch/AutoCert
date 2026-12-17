@@ -37,7 +37,7 @@ func TestSQLiteBackendPersistenceAndAudit(t *testing.T) {
 		t.Fatalf("AttachBackend: %v", err)
 	}
 	if repo.StorageBackend() != "sqlite" {
-		t.Fatalf("erwartete sqlite backend, bekam %q", repo.StorageBackend())
+		t.Fatalf("expected sqlite backend, got %q", repo.StorageBackend())
 	}
 
 	super := AccessScope{IsSuperAdmin: true, Actor: "test"}

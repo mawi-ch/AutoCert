@@ -211,7 +211,7 @@ func TestKeyUsagePerAlgorithmAndCodeSigning(t *testing.T) {
 			t.Fatal(err)
 		}
 		if leaf.SerialNumber.Sign() <= 0 || len(leaf.SerialNumber.Bytes()) > 20 {
-			t.Errorf("%s: Seriennummer %x ausserhalb von 1..2^159-1", cn, leaf.SerialNumber)
+			t.Errorf("%s: serial number %x outside 1..2^159-1", cn, leaf.SerialNumber)
 		}
 		return leaf
 	}

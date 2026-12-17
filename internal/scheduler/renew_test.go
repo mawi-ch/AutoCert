@@ -68,7 +68,7 @@ func TestCertLifecycle(t *testing.T) {
 	}
 
 	if n, _ := svc.runCertLifecycle(context.Background(), super); n != 1 {
-		t.Fatalf("erwartete 1 Erneuerung, bekam %d", n)
+		t.Fatalf("expected 1 renewal, got %d", n)
 	}
 	old, _ := repo.GetCertificate(super, cert.ID)
 	if old.Status != "renewed" || old.RenewedByID == "" || old.RevokeAt != nil {

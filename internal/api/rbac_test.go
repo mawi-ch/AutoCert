@@ -312,7 +312,7 @@ func TestCRLURLValidation(t *testing.T) {
 	// Custom CRL and AIA URLs replace the default, OCSP stays at the default of the base URL.
 	urls := map[string]any{"custom_crl_urls": []string{"http://cdp.intern/s.crl"}, "custom_aia_urls": []string{"http://aia.intern/s.crt"}}
 	if code, body := e.do("pki", "PUT", path, urls); code != 200 {
-		t.Fatalf("URLs speichern: %d %s", code, body)
+		t.Fatalf("save URLs: %d %s", code, body)
 	}
 	code, body := e.do("pki", "POST", "/api/v1/certificates/internal", map[string]any{
 		"name": "aia", "sub_ca_id": e.subID, "profile": "tls_server", "common_name": "aia.test.intern", "key_algorithm": "ECDSA-P256", "validity_days": 10,
@@ -323,7 +323,7 @@ func TestCRLURLValidation(t *testing.T) {
 	_ = json.Unmarshal([]byte(body), &out)
 	block, _ := pem.Decode([]byte(out.CertPEM))
 	if code != 201 && code != 200 || block == nil {
-		t.Fatalf("Ausstellen: %d %s", code, body)
+		t.Fatalf("issue: %d %s", code, body)
 	}
 	c, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {

@@ -102,7 +102,7 @@ func TestRevocationFlow(t *testing.T) {
 		t.Errorf("foreign issuer: expected unauthorized, got %v", err)
 	}
 	if code, body := e.do("pki", "POST", "/api/v1/certificates/"+e.certID+"/revoke", map[string]int{"reason": 1}); code != 200 {
-		t.Fatalf("Sperren: %d %s", code, body)
+		t.Fatalf("revoke: %d %s", code, body)
 	}
 	if r := query(reqDER); r.Status != ocsp.Revoked || r.RevocationReason != ocsp.KeyCompromise {
 		t.Fatalf("after revocation: OCSP status %d / reason %d instead of revoked / keyCompromise", r.Status, r.RevocationReason)

@@ -68,7 +68,7 @@ func TestModulesLifecycle(t *testing.T) {
 		t.Errorf("unsigned without confirmation: %d %s", code, body)
 	}
 	if code, body := e.do("super", "POST", "/api/v1/modules/test.rest-dns/activate", map[string]any{"confirm_unsigned": true}); code != 200 || !strings.Contains(body, `"status":"active"`) {
-		t.Fatalf("Aktivieren: %d %s", code, body)
+		t.Fatalf("activate: %d %s", code, body)
 	}
 	if _, body := e.do("pki", "GET", "/api/v1/dns-providers/templates", nil); !strings.Contains(body, "module:test.rest-dns") {
 		t.Error("active module missing from the templates")
@@ -97,7 +97,7 @@ func TestModulesLifecycle(t *testing.T) {
 		t.Error("before approval the old version must stay active")
 	}
 	if code, body := e.do("super", "POST", "/api/v1/modules/test.rest-dns/activate", nil); code != 200 {
-		t.Fatalf("signiert aktivieren: %d %s", code, body)
+		t.Fatalf("activate signed: %d %s", code, body)
 	}
 	if m, _ := modules.Lookup(modules.KindDNS, "test.rest-dns"); m == nil || m.Version != "1.1.0" {
 		t.Error("new version not active after approval")

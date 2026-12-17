@@ -32,12 +32,12 @@ import (
 func TestCNAMEDelegationAndDNS01DigestAndEAB(t *testing.T) {
 	rec1 := ResolveChallengeRecordName("*.kunde.ch", "")
 	if rec1 != "_acme-challenge.kunde.ch" {
-		t.Fatalf("unerwarteter DNS-01 Record: %s", rec1)
+		t.Fatalf("unexpected DNS-01 record: %s", rec1)
 	}
 
 	rec2 := ResolveChallengeRecordName("*.example.org", "acme-auth.example.com")
 	if rec2 != "_acme-challenge.example.org.acme-auth.example.com" {
-		t.Fatalf("unerwarteter CNAME-Alias-Record: %s", rec2)
+		t.Fatalf("unexpected CNAME alias record: %s", rec2)
 	}
 
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
