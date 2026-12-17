@@ -1,3 +1,4 @@
+import { Button } from "../../components/ui/Button";
 import {
   CheckCircle2,
   Info,
@@ -97,9 +98,9 @@ const TEXT: Record<string, MessageKey> = {
 };
 
 const STYLE = {
-  ok: { Icon: CheckCircle2, cls: "text-emerald-600 dark:text-emerald-400" },
-  warn: { Icon: AlertTriangle, cls: "text-amber-600 dark:text-amber-400" },
-  fail: { Icon: OctagonAlert, cls: "text-rose-600 dark:text-rose-400" },
+  ok: { Icon: CheckCircle2, cls: "text-ok-ink" },
+  warn: { Icon: AlertTriangle, cls: "text-warn-ink" },
+  fail: { Icon: OctagonAlert, cls: "text-bad-ink" },
   info: { Icon: Info, cls: "text-ink-muted" },
 } as const;
 
@@ -125,10 +126,10 @@ export function PqcBadge({ readiness }: { readiness?: string }) {
   if (!readiness) return null;
   const cls =
     readiness === "weak"
-      ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+      ? "bg-bad/15 text-bad-ink"
       : readiness === "classical_rsa2048"
-        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-        : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+        ? "bg-warn/15 text-warn-ink"
+        : "bg-ok/15 text-ok-ink";
   const labelKey: MessageKey =
     readiness === "weak"
       ? "vault.pqcWeak"
@@ -156,15 +157,16 @@ export function CertChecksSection({
           {t("vault.chkTitle")}
         </h4>
         {onRunOnline && can("probe") && (
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             type="button"
             onClick={onRunOnline}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             {t("vault.chkCrlOnlineButton")}
-          </button>
+          </Button>
         )}
       </div>
       <ul className="space-y-1.5">

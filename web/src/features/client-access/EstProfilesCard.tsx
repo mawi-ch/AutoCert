@@ -157,7 +157,7 @@ export function EstProfilesCard() {
                   type="button"
                   onClick={() => void handleDelete(p)}
                   aria-label={t("pki.estDeleteConfirm", { label: p.label })}
-                  className="shrink-0 p-1.5 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                  className="shrink-0 p-1.5 rounded-lg text-bad-ink hover:bg-bad/10 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -169,7 +169,7 @@ export function EstProfilesCard() {
       {created && (
         <div
           role="status"
-          className="p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs space-y-1"
+          className="p-3 rounded-lg border border-ok/40 bg-ok/10 text-xs space-y-1"
         >
           <div className="font-semibold">{t("pki.estCreatedOnce")}</div>
           {(

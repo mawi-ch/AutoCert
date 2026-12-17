@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../components/ui/Button";
 import { CheckCircle2, AlertTriangle, XCircle, SearchCheck } from "lucide-react";
 import { apiRequest } from "../../api";
 import { useI18n, type MessageKey } from "../../i18n";
@@ -55,25 +56,26 @@ export function DnsCheckPanel({ domains, accountId }: { domains: string[]; accou
 
   const icon = (s: DnsResult["status"]) =>
     s === "ok" ? (
-      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" aria-hidden="true" />
+      <CheckCircle2 className="w-4 h-4 shrink-0 text-ok-ink" aria-hidden="true" />
     ) : s === "warn" ? (
-      <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
+      <AlertTriangle className="w-4 h-4 shrink-0 text-warn-ink" aria-hidden="true" />
     ) : (
-      <XCircle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden="true" />
+      <XCircle className="w-4 h-4 shrink-0 text-bad-ink" aria-hidden="true" />
     );
   const statusLabel = { ok: t("publicAcme.dnsStatusOk"), warn: t("publicAcme.dnsStatusWarn"), fail: t("publicAcme.dnsStatusFail") };
 
   return (
     <div className="space-y-2">
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
         onClick={() => void run()}
         disabled={running || domains.length === 0}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line-strong hover:bg-raised disabled:opacity-40 text-xs font-semibold cursor-pointer"
       >
         <SearchCheck className="w-3.5 h-3.5" aria-hidden="true" /> {running ? t("publicAcme.dnsChecking") : t("publicAcme.dnsCheck")}
-      </button>
-      {error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+      </Button>
+      {error && <p role="alert" className="text-xs text-bad-ink">{error}</p>}
       {results.map((r) => (
         <div key={r.domain} className="p-3 rounded-xl border border-line bg-inset text-xs space-y-1.5">
           <div className="font-mono font-semibold break-all">{r.domain}</div>

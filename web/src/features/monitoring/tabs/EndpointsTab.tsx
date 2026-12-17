@@ -101,11 +101,11 @@ export function EndpointsTab() {
   function healthBadge(state: string) {
     switch (state) {
       case "healthy":
-        return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+        return "bg-ok/15 text-ok-ink";
       case "warning":
-        return "bg-amber-500/20 text-amber-800 dark:text-amber-200";
+        return "bg-warn/20 text-warn-ink";
       default:
-        return "bg-rose-500/15 text-rose-700 dark:text-rose-300";
+        return "bg-bad/15 text-bad-ink";
     }
   }
   const addButton = can("manage_pki") && (
@@ -155,13 +155,13 @@ export function EndpointsTab() {
                   </span>
                 )}
                 {ep.hostname_valid === false && (
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
+                  <span className="px-1.5 py-0.5 rounded bg-bad/15 text-bad-ink text-[10px] font-semibold">
                     {t("monitoring.epHostMismatch")}
                   </span>
                 )}
               </div>
               {ep.last_error && (
-                <div className="text-xs text-rose-700 dark:text-rose-300 mt-1">
+                <div className="text-xs text-bad-ink mt-1">
                   <ErrorText text={ep.last_error} />
                 </div>
               )}
@@ -178,7 +178,7 @@ export function EndpointsTab() {
                   onClick={() => handleDeleteEndpoint(ep.id)}
                   disabled={busy}
                   aria-label={t("monitoring.deleteMonitoredEndpoint")}
-                  className="p-2 rounded-lg text-ink-faint hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                  className="p-2 rounded-lg text-ink-faint hover:text-bad-ink hover:bg-bad/10 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -191,7 +191,7 @@ export function EndpointsTab() {
       <ListPanel
         title={
           <span className="inline-flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-amber-500" aria-hidden="true" /> {t("monitoring.incidentsTitle")}
+            <ShieldAlert className="w-4 h-4 text-warn-ink" aria-hidden="true" /> {t("monitoring.incidentsTitle")}
           </span>
         }
         count={incidents.length}
@@ -205,8 +205,8 @@ export function EndpointsTab() {
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                     inc.state === "resolved"
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                      : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                      ? "bg-ok/15 text-ok-ink"
+                      : "bg-bad/15 text-bad-ink"
                   }`}
                 >
                   {statusLabel(t, inc.state)}

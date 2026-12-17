@@ -304,10 +304,10 @@ export function VaultCertificatesTab() {
                     <span
                       className={`px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap ${
                         c.status === "revoked" || c.status === "expired" || c.status === "error"
-                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                          ? "bg-bad/15 text-bad-ink"
                           : c.status === "renewed" || c.status === "pending"
                             ? "bg-raised text-ink-muted"
-                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : "bg-ok/15 text-ok-ink"
                       }`}
                     >
                       {statusLabel(t, c.status)}

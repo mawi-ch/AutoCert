@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Button } from "../../components/ui/Button";
 import { FlaskConical, Save, X } from "lucide-react";
 import { apiRequest, type DNSProviderItem } from "../../api";
 import { useI18n } from "../../i18n";
@@ -109,13 +110,14 @@ export function DnsProviderTools({
           />
         </Field>
         <div>
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" aria-hidden="true" /> {t("publicAcme.toolsSave")}
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -127,13 +129,14 @@ export function DnsProviderTools({
               <input value={domain} onChange={(e) => setDomain(e.target.value)} required autoComplete="off" placeholder="www.firma.ch" className={`${input} font-mono`} />
             </Field>
           </div>
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             type="submit"
             disabled={job?.status === "running"}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
           >
             <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" /> {t("publicAcme.dnsTestRun")}
-          </button>
+          </Button>
         </div>
         {job && <AcmeJobSteps job={job} />}
       </form>

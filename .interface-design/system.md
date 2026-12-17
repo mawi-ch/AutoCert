@@ -43,9 +43,10 @@ check both. Use the token utilities (`bg-surface`, `text-ink-muted`, `border-lin
 | `accent-ink` | `#0369a1` | `#5cb8ec` | accent as text/lines on surfaces (links, progress, focus border) |
 | `accent-soft` | `rgb(3 105 161 / .09)` | `rgb(92 184 236 / .10)` | selected tile, first-steps band |
 
-**Status colours** stay Tailwind and appear only with meaning: emerald = ok/rolled out, amber = warning/waiting,
-rose = failed/critical. Pattern for soft boxes: `border-<c>-500/30 bg-<c>-500/5`, text
-`text-<c>-700 dark:text-<c>-300`.
+**Status colours** are tokens and appear only with meaning: `ok` = ok/rolled out, `warn` = warning/waiting,
+`bad` = failed/critical (`index.css`, light and dark). `text-<s>-ink` for text (>= 4.5:1), `bg-<s>` for dots and the
+danger button, tints with opacity: soft box `border-<s>/30 bg-<s>/5`, badge `bg-<s>/15 text-<s>-ink`. No raw
+`emerald/amber/rose/sky` classes outside diagrams (SVG fill/stroke) and always-dark blocks (code, login, toasts).
 
 ## Depth, spacing, type
 
@@ -56,7 +57,8 @@ rose = failed/critical. Pattern for soft boxes: `border-<c>-500/30 bg-<c>-500/5`
   section gap `space-y-6`, field gap `space-y-3`/`gap-3`.
 - **Width:** `main` up to `max-w-[100rem]`, `xl:px-8`. Two widths only: lists, tables, matrices and logs use the full
   width; every settings or form page uses `formWidth` (`max-w-5xl`, `components/ui/Section.tsx`) – no other `max-w-*` on
-  page blocks (a paragraph may keep `max-w-3xl` as reading width). Long text in containers that can shrink (`min-w-0`,
+  page blocks (a paragraph may keep `max-w-3xl` as reading width). Form sections stack in one column – never two form cards
+  side by side. Placeholders are always in the UI font, also in monospace fields. Long text in containers that can shrink (`min-w-0`,
   `break-words`).
 - **Type:** Inter with system fallbacks, JetBrains Mono for code, hierarchy by weight and colour more than size.
   Page title 22 px/600 (`PageHeader`), section title `text-base font-semibold`, body `text-sm`, meta `text-xs`
@@ -69,7 +71,7 @@ rose = failed/critical. Pattern for soft boxes: `border-<c>-500/30 bg-<c>-500/5`
 
 | Component | Measurements / rules |
 | :--- | :--- |
-| `ui/Button` (`buttonClass`) | `primary` (accent, one per view), `secondary` (surface + line-strong), `ghost`; `sm` h-8 px-3 text-xs, `md` h-9 px-4 text-sm; radius lg, 600 |
+| `ui/Button` (`buttonClass`) | `primary` (accent, one per view), `secondary` (surface + line-strong), `ghost`, `danger` (bad, destructive confirm); `sm` h-8 px-3 text-xs, `md` h-9 px-4 text-sm; radius lg, 600 |
 | `ui/PageHeader` | icon + 22 px title + one sentence; the page's main action in `actions` |
 | `ui/SidePanel` | right drawer, `max-w-3xl`, header h-14, optional footer (Back left, Next/primary right); Esc and backdrop close, Tab trapped, focus returns; plain layer (not `<dialog>`) so toasts and confirms stay visible |
 | `ui/Steps` | `StepBar` (n equal segments, h-1, earlier steps clickable, later only via Next), `Hint` (one per step, info icon in accent-ink, optional "More" into the manual), `fieldInput` (h-9, inset, line-strong), `fieldLabel` (text-xs ink-muted) |

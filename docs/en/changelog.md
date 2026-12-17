@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- **Consistent look:** All forms sit in one column at the same width (also Windows AD, sign-in & SSO, my account, order certificate, one-off check, setup). Buttons share one size and style everywhere, save sits on the right; status colours (ok, warning, error) come from one shared set and read well in light and dark mode; placeholders no longer use the monospace font.
 - **Devices & clients tidied up:** ACME, EAB tokens, EST and Windows AD each have their own tab. EAB tokens are a list; a new token is created in a side panel and its HMAC key is then shown once above the list.
 - **One width:** All settings and form pages (basic settings, security & backup, alert channels, SSO, AD, root/sub-CA) share the same width; lists use the full width.
 - **Consistent terms:** The UI, server messages and manual now say “system” instead of “target” (and “target system”) throughout.

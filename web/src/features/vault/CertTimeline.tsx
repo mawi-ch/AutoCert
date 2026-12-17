@@ -59,7 +59,7 @@ export function CertTimeline({ certId }: { certId: string }) {
   return (
     <div className="space-y-2">
       <h4 className="text-sm font-semibold">{t("vault.timelineTitle")}</h4>
-      {error && <p className="text-xs text-rose-600 dark:text-rose-400 break-words">{error}</p>}
+      {error && <p className="text-xs text-bad-ink break-words">{error}</p>}
       {!error && events === null && <p className="text-xs text-ink-faint">{t("vault.chkLoading")}</p>}
       {events?.length === 0 && <p className="text-xs text-ink-faint">{t("vault.timelineEmpty")}</p>}
       {!!events?.length && (
@@ -71,7 +71,7 @@ export function CertTimeline({ certId }: { certId: string }) {
               <span
                 className={`min-w-0 break-words ${
                   ev.code.endsWith("_failed")
-                    ? "text-rose-700 dark:text-rose-300"
+                    ? "text-bad-ink"
                     : ev.cert_id !== certId
                       ? "text-ink-muted"
                       : ""

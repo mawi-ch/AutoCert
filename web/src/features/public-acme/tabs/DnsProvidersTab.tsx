@@ -227,7 +227,7 @@ export function DnsProvidersTab() {
                                 type="button"
                                 onClick={() => handleDeleteProvider(p.id)}
                                 aria-label={t("publicAcme.deleteDnsProvider")}
-                                className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                className="p-1.5 rounded-lg hover:bg-bad/20 text-bad-ink cursor-pointer"
                               >
                                 <Trash2
                                   className="w-4 h-4"
@@ -281,8 +281,8 @@ export function DnsProvidersTab() {
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                           tpl.mode === "native_api"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
-                            : "bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200"
+                            ? "bg-ok/15 text-ok-ink"
+                            : "bg-warn/15 text-warn-ink"
                         }`}
                       >
                         {tpl.mode === "native_api"
@@ -440,8 +440,8 @@ export function DnsProvidersTab() {
                       </div>
                     </form>
                   ) : (
-                    <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 text-xs text-ink space-y-2 leading-relaxed">
-                      <strong className="block text-amber-900 dark:text-amber-300 text-sm">
+                    <div className="p-4 rounded-xl bg-warn/5 border border-warn/30 text-xs text-ink space-y-2 leading-relaxed">
+                      <strong className="block text-warn-ink text-sm">
                         {t("publicAcme.howSecureCnameDelegation", {
                           name: activeTemplate.name,
                         })}
@@ -465,7 +465,7 @@ export function DnsProvidersTab() {
         <details className="px-5 py-4 rounded-xl bg-surface border border-line space-y-4">
           <summary className="cursor-pointer">
             <h3 className="text-base font-bold inline-flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />{" "}
+              <ShieldCheck className="w-4 h-4 text-ok-ink" />{" "}
               {t("publicAcme.interactiveCnameDelegationCalculator")}
             </h3>
             <p className="text-xs text-ink-faint">
@@ -473,14 +473,15 @@ export function DnsProvidersTab() {
             </p>
           </summary>
           <div className="flex justify-end">
-            <button
+            <Button
+              variant="primary"
+              size="sm"
               onClick={handleCheckCNAME}
               disabled={busy}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
             >
               <Search className="w-3.5 h-3.5" />{" "}
               {t("publicAcme.checkDnsCnameLive")}
-            </button>
+            </Button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -522,14 +523,14 @@ export function DnsProvidersTab() {
             <div
               className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
                 cnameDiag.delegation_ready
-                  ? "bg-emerald-50 dark:bg-emerald-950/70 border-emerald-400 dark:border-emerald-500/40 text-emerald-950 dark:text-emerald-100"
-                  : "bg-amber-500/5 border-amber-500/30 text-ink"
+                  ? "bg-ok/15 border-ok/40 text-ok-ink"
+                  : "bg-warn/5 border-warn/30 text-ink"
               }`}
             >
               {cnameDiag.delegation_ready ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-ok-ink" />
               ) : (
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warn-ink" />
               )}
               <div>
                 <div className="font-semibold">{cnameDiag.message}</div>
@@ -551,7 +552,7 @@ export function DnsProvidersTab() {
               <Globe className="w-4 h-4 text-accent-ink" />
               {t("publicAcme.howDoesDns01")}
             </h3>
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ok/15 text-ok-ink">
               {t("publicAcme.inboundPort80443")}
             </span>
           </summary>

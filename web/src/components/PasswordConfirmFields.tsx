@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "./ui/Button";
 import { Eye, EyeOff } from "lucide-react";
 import { useI18n } from "../i18n";
 import { secretInputProps } from "../lib/noAutofill";
@@ -46,15 +47,17 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
           onChange={(e) => onChange(e.target.value)}
           className={`${className} min-w-0 flex-1`}
         />
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
+          className="shrink-0"
           type="button"
           onClick={() => setShow((s) => !s)}
           aria-label={show ? t("common.hidePassword") : t("common.showPassword")}
           aria-pressed={show}
-          className="shrink-0 px-3 rounded-xl border border-line-strong hover:bg-raised cursor-pointer"
         >
           {show ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-        </button>
+        </Button>
       </div>
       <input
         ref={repeatRef}
@@ -71,7 +74,7 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
         className={`${className} w-full`}
       />
       {touched && mismatch && (
-        <p id="pw-mismatch" role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+        <p id="pw-mismatch" role="alert" className="text-xs text-bad-ink">
           {t("common.passwordMismatch")}
         </p>
       )}

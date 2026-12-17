@@ -207,7 +207,7 @@ export function NewCertificatePanel({ initial, onClose, onImport }: { initial?: 
               </button>
             </div>
             {!ready[source] && accounts !== null ? (
-              <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-sm space-y-2">
+              <div className="p-3 rounded-lg border border-warn/40 bg-warn/10 text-sm space-y-2">
                 <p>{t(source === "internal" ? "vault.ncNoSubCa" : "vault.ncNoAcme")}</p>
                 <div className="flex flex-wrap gap-2">
                   {source === "internal" ? (
@@ -364,7 +364,7 @@ export function NewCertificatePanel({ initial, onClose, onImport }: { initial?: 
 
             {/* Live check: only what would fail later, so nothing has to be read when all is fine. */}
             {refused.length > 0 ? (
-              <p className="flex items-start gap-2 text-sm text-rose-700 dark:text-rose-300" role="alert">
+              <p className="flex items-start gap-2 text-sm text-bad-ink" role="alert">
                 <CircleAlert className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                 {t(source === "internal" ? "vault.ncRefusedCa" : "vault.ncRefusedDns", {
                   names: refused.join(", "),
@@ -413,12 +413,12 @@ export function NewCertificatePanel({ initial, onClose, onImport }: { initial?: 
               </div>
             )}
             {issued && (
-              <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
+              <p role="status" className="flex items-center gap-2 text-sm text-ok-ink">
                 <Check className="w-4 h-4" aria-hidden="true" /> {t("vault.ncIssued", { name })}
               </p>
             )}
             {orderError && (
-              <div className="p-3 rounded-lg border border-rose-500/30 bg-rose-500/5 text-sm space-y-2">
+              <div className="p-3 rounded-lg border border-bad/30 bg-bad/5 text-sm space-y-2">
                 <ErrorText text={orderError} />
                 <Button
                   size="sm"
@@ -458,7 +458,7 @@ export function NewCertificatePanel({ initial, onClose, onImport }: { initial?: 
                           )}
                         </label>
                         {results[tg.id] && (
-                          <div className={`mt-1 ml-6 text-xs ${results[tg.id].ok ? "text-ink-muted" : "text-rose-700 dark:text-rose-300"}`}>
+                          <div className={`mt-1 ml-6 text-xs ${results[tg.id].ok ? "text-ink-muted" : "text-bad-ink"}`}>
                             {results[tg.id].ok ? results[tg.id].text : <ErrorText text={results[tg.id].text} />}
                           </div>
                         )}

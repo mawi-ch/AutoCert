@@ -286,7 +286,7 @@ export function ConnectSystemPanel({ initialCertId, edit, onClose }: { initialCe
               {edit ? (
                 <p className="mt-1.5 text-sm text-ink-muted">{t("targets.editTypeFixed")}</p>
               ) : inCategory.length === 0 ? (
-                <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{t("system.modNoTemplates")}</p>
+                <p className="mt-1.5 text-xs text-warn-ink">{t("system.modNoTemplates")}</p>
               ) : (
                 tpl?.category === category && <p className="mt-1.5 text-sm text-ink-muted">{tpl.description}</p>
               )}
@@ -345,8 +345,8 @@ export function ConnectSystemPanel({ initialCertId, edit, onClose }: { initialCe
                   </div>
                 )}
                 {agent && (
-                  <p className={`flex items-center gap-2 text-sm ${agent.status === "online" ? "text-emerald-700 dark:text-emerald-300" : "text-ink-muted"}`} role="status">
-                    <span className={`w-2 h-2 rounded-full ${agent.status === "online" ? "bg-emerald-500" : "bg-amber-500 motion-safe:animate-pulse"}`} aria-hidden="true" />
+                  <p className={`flex items-center gap-2 text-sm ${agent.status === "online" ? "text-ok-ink" : "text-ink-muted"}`} role="status">
+                    <span className={`w-2 h-2 rounded-full ${agent.status === "online" ? "bg-ok" : "bg-warn motion-safe:animate-pulse"}`} aria-hidden="true" />
                     {agent.status === "online" ? t("targets.connectAgentOnline", { name: agent.name }) : t("targets.connectAgentWaiting", { name: agent.name })}
                   </p>
                 )}
@@ -368,7 +368,7 @@ export function ConnectSystemPanel({ initialCertId, edit, onClose }: { initialCe
                     <Bot className="w-3.5 h-3.5" aria-hidden="true" /> {t("targets.connectAgentNew")}
                   </Button>
                 ) : issuingCAs.length === 0 ? (
-                  <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-sm space-y-2">
+                  <div className="p-3 rounded-lg border border-warn/40 bg-warn/10 text-sm space-y-2">
                     <p>{t("targets.noIssuingCa")}</p>
                     <Button
                       size="sm"
@@ -506,13 +506,13 @@ export function ConnectSystemPanel({ initialCertId, edit, onClose }: { initialCe
                     <p
                       role="status"
                       className={`flex items-start gap-2 p-3 rounded-lg border text-sm break-words ${
-                        test.ok ? "border-emerald-500/40 bg-emerald-500/10" : "border-rose-500/40 bg-rose-500/10"
+                        test.ok ? "border-ok/40 bg-ok/10" : "border-bad/40 bg-bad/10"
                       }`}
                     >
                       {test.ok ? (
-                        <Check className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <Check className="w-4 h-4 mt-0.5 shrink-0 text-ok-ink" aria-hidden="true" />
                       ) : (
-                        <CircleAlert className="w-4 h-4 mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                        <CircleAlert className="w-4 h-4 mt-0.5 shrink-0 text-bad-ink" aria-hidden="true" />
                       )}
                       <span className="min-w-0">{test.ok ? test.text : <ErrorText text={test.text} />}</span>
                     </p>

@@ -1,3 +1,4 @@
+import { Button } from "./ui/Button";
 import {
   createContext,
   useCallback,
@@ -128,7 +129,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
         className="w-full max-w-md rounded-xl bg-surface border border-line-strong shadow-2xl p-5 space-y-4"
       >
         <div className="flex items-start gap-3">
-          <div className={`mt-0.5 p-2 rounded-xl ${danger ? "bg-rose-500/15 text-rose-400" : "bg-accent-soft text-accent-ink"}`}>
+          <div className={`mt-0.5 p-2 rounded-xl ${danger ? "bg-bad/15 text-bad-ink" : "bg-accent-soft text-accent-ink"}`}>
             <AlertTriangle className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -176,25 +177,24 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
         )}
 
         <div className="flex justify-end gap-2 pt-1">
-          <button
+          <Button
+            variant="secondary"
+            size="md"
             ref={(el) => {
               // Safe default: focus on "Cancel", unless a text has to be typed.
               if (!opts.requireText) firstFocus.current = el;
             }}
             onClick={() => onClose({ ok: false })}
-            className="px-4 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-sm font-medium cursor-pointer"
           >
             {t("confirm.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant={danger ? "danger" : "primary"}
             disabled={!textOk}
             onClick={() => onClose({ ok: true, value: selected })}
-            className={`px-4 py-2 rounded-xl text-white text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
-              danger ? "bg-rose-600 hover:bg-rose-500" : "bg-accent hover:bg-accent-hover"
-            }`}
           >
-            {opts.confirmLabel ?? (t("confirm.confirm"))}
-          </button>
+            {opts.confirmLabel ?? t("confirm.confirm")}
+          </Button>
         </div>
       </div>
     </div>

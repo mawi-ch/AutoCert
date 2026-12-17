@@ -17,7 +17,7 @@ export function KeyAlgorithmHint({ alg, profile, ca = false }: { alg: string; pr
   return (
     <div role="note" className="col-span-full text-[11px] leading-snug text-ink-muted space-y-1">
       {text[alg] && <p>{text[alg]}</p>}
-      {ecdsaOnRsaProfile && <p className="text-amber-700 dark:text-amber-300">{t("common.algHintProfileRsa")}</p>}
+      {ecdsaOnRsaProfile && <p className="text-warn-ink">{t("common.algHintProfileRsa")}</p>}
       {ca && <p>{t("common.algHintChain")}</p>}
     </div>
   );

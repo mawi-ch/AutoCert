@@ -1,17 +1,16 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, OctagonAlert } from "lucide-react";
+import { Button } from "./ui/Button";
 
 const TONES = {
   danger: {
-    box: "border-rose-500 bg-rose-50 text-rose-950 dark:bg-rose-950/60 dark:text-rose-50",
-    icon: "text-rose-600 dark:text-rose-400",
-    button: "bg-rose-600 hover:bg-rose-500",
+    box: "border-bad/40 bg-bad/15 text-bad-ink",
+    icon: "text-bad-ink",
     Icon: OctagonAlert,
   },
   warning: {
-    box: "border-amber-500 bg-amber-50 text-amber-950 dark:bg-amber-950/50 dark:text-amber-50",
-    icon: "text-amber-600 dark:text-amber-400",
-    button: "bg-amber-600 hover:bg-amber-500",
+    box: "border-warn/40 bg-warn/15 text-warn-ink",
+    icon: "text-warn-ink",
     Icon: AlertTriangle,
   },
 } as const;
@@ -43,13 +42,9 @@ export function Callout({
         {children && <div className="text-sm">{children}</div>}
       </div>
       {action && (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className={`shrink-0 px-3.5 py-2 rounded-lg text-white text-xs font-semibold cursor-pointer ${s.button}`}
-        >
+        <Button variant={tone === "danger" ? "danger" : "primary"} size="sm" className="shrink-0" onClick={action.onClick}>
           {action.label}
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -79,16 +79,16 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
             <Network className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("firewall.graphicalNetworkPortArchitecture")}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.public_acme_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint line-through"}`}>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.public_acme_enabled !== false ? "bg-ok/15 text-ok-ink" : "bg-raised text-ink-faint line-through"}`}>
               Public ACME {matrix?.public_acme_enabled !== false ? t("common.on") : t("common.off")}
             </span>
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.internal_pki_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint line-through"}`}>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.internal_pki_enabled !== false ? "bg-ok/15 text-ok-ink" : "bg-raised text-ink-faint line-through"}`}>
               Internal PKI {matrix?.internal_pki_enabled !== false ? t("common.on") : t("common.off")}
             </span>
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.win_ca_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint line-through"}`}>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.win_ca_enabled ? "bg-ok/15 text-ok-ink" : "bg-raised text-ink-faint line-through"}`}>
               Win-CA (:8445) {matrix?.win_ca_enabled ? t("common.on") : t("common.off")}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-ok/15 text-ok-ink">
               <ShieldCheck className="w-3.5 h-3.5" /> {t("firewall.n0InternetInbound")}
             </span>
           </div>
@@ -242,7 +242,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                         <ArrowDownLeft className="w-3.5 h-3.5" /> {t("firewall.inbound")}
                       </span>
                     ) : r.direction === "outbound" ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1 text-ok-ink">
                         <ArrowUpRight className="w-3.5 h-3.5" /> {t("firewall.outbound")}
                       </span>
                     ) : (
@@ -262,9 +262,9 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                     <span
                       className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         r.status === "active"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          ? "bg-ok/15 text-ok-ink"
                           : r.status === "restart_pending"
-                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                            ? "bg-warn/15 text-warn-ink"
                             : "bg-raised text-ink-muted"
                       }`}
                     >

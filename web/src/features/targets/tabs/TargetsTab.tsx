@@ -153,7 +153,7 @@ export function TargetsTab() {
                           onClick={() => handleDeleteTarget(tg.id)}
                           disabled={busy}
                           aria-label={t("targets.deleteTarget")}
-                          className="p-2 rounded-lg text-ink-faint hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                          className="p-2 rounded-lg text-ink-faint hover:text-bad-ink hover:bg-bad/10 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>

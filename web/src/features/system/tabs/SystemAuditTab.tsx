@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../components/ui/Button";
 import { useI18n } from "../../../i18n";
 import { apiRequest } from "../../../api";
 import { useApp } from "../../../app/AppContext";
@@ -28,19 +29,20 @@ export function SystemAuditTab() {
           <div>
             <h3 className="text-lg font-bold">{t("system.tamperEvidentSha256")}</h3>
             {auditResult && (
-              <p className="text-xs text-emerald-400 mt-1">
+              <p className="text-xs text-ok-ink mt-1">
                 ✅ {t("system.cryptographicVerificationSucceeded")} {auditResult.verified_entries}{" "}
                 {t("system.chainedEntriesVerified")}
               </p>
             )}
           </div>
-          <button
+          <Button
+            variant="primary"
+            size="md"
             onClick={handleVerifyAudit}
             disabled={busy}
-            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
           >
             {t("system.verifyHashChain")}
-          </button>
+          </Button>
         </div>
 
         <div className="overflow-x-auto">

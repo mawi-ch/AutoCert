@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../components/ui/Button";
 import { apiRequest } from "../../api";
 import { useI18n } from "../../i18n";
 
@@ -50,18 +51,19 @@ export function IISSitePicker({
       : t("targets.iisNoHttpsBinding", { site: b.site });
   return (
     <div className="space-y-1.5">
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
         onClick={load}
         disabled={loading}
-        className="px-3 py-1.5 rounded-lg border border-line-strong text-xs font-semibold cursor-pointer disabled:opacity-40"
       >
         {loading ? t("targets.iisSitesLoading") : t("targets.iisSitesLoad")}
-      </button>
+      </Button>
       {error && (
         <p
           role="alert"
-          className="text-xs text-red-700 dark:text-red-400 break-words"
+          className="text-xs text-bad-ink break-words"
         >
           {error}
         </p>

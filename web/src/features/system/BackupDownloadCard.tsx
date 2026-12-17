@@ -43,7 +43,7 @@ export function BackupDownloadCard() {
       hint={t("system.backupDownloadHint")}
     >
       <form onSubmit={download} className="space-y-3">
-        <p role="note" className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100">
+        <p role="note" className="p-2.5 rounded-lg bg-warn/15 border border-warn/50 text-xs text-warn-ink">
           {t("system.backupPasswordWarning")}
         </p>
         <div className="text-xs font-medium">

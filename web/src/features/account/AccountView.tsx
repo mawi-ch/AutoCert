@@ -8,7 +8,7 @@ import { useApp } from "../../app/AppContext";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 import { secretInputProps } from "../../lib/noAutofill";
 import { Button } from "../../components/ui/Button";
-import { Section } from "../../components/ui/Section";
+import { Section, formWidth } from "../../components/ui/Section";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Field } from "../../components/Field";
 import { fieldInput } from "../../components/ui/Steps";
@@ -105,14 +105,14 @@ export function AccountView() {
   }
   if (!me) return null;
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      <div className="lg:col-span-2">
+    <div className={`space-y-4 ${formWidth}`}>
+      <div>
         <PageHeader icon={<UserCog />} title={t("app.accountMfa")} />
       </div>
       {me.restriction ? (
         <div
           role="alert"
-          className="lg:col-span-2 p-4 rounded-xl border border-amber-500 bg-amber-50 dark:bg-amber-950 text-sm font-medium text-amber-900 dark:text-amber-100"
+          className="p-4 rounded-xl border border-warn/40 bg-warn/15 text-sm font-medium text-warn-ink"
         >
           {me.restriction === "password_change"
             ? t("account.restrictedPasswordChange")
@@ -122,14 +122,14 @@ export function AccountView() {
         !me.totp_enabled && (
           <div
             role="status"
-            className="lg:col-span-2 p-4 rounded-xl border border-accent-ink/30 bg-accent-soft text-sm text-ink"
+            className="p-4 rounded-xl border border-accent-ink/30 bg-accent-soft text-sm text-ink"
           >
             {t("account.mfaRecommended")}
           </div>
         )
       )}
       {recoveryCodes.length > 0 && (
-        <Section className="lg:col-span-2" title={t("account.recoveryCodesTitle")} hint={t("account.recoveryCodesHint")}>
+        <Section title={t("account.recoveryCodesTitle")} hint={t("account.recoveryCodesHint")}>
           <ul className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-sm">
             {recoveryCodes.map((c) => (
               <li key={c} className="p-2 rounded bg-inset text-center">
@@ -191,7 +191,7 @@ export function AccountView() {
         hint={
           <>
             {t("account.currentStatus")}{" "}
-            <strong className={me.totp_enabled ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}>
+            <strong className={me.totp_enabled ? "text-ok-ink" : "text-warn-ink"}>
               {me.totp_enabled ? t("account.enabledRfc6238") : t("account.enabledYet")}
             </strong>
           </>

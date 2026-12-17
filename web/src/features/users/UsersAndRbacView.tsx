@@ -163,7 +163,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                 </td>
                 <td className="py-2.5 font-mono">
                   {u.global_role ? (
-                    <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200">
+                    <span className="px-2 py-0.5 rounded bg-warn/20 text-warn-ink">
                       {u.global_role}
                     </span>
                   ) : (
@@ -188,7 +188,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                     onClick={() => handleUpdateRole(u, u.global_role || "", u.tenant_role || "", !u.disabled)}
                     className={`px-2 py-0.5 rounded-full font-semibold cursor-pointer ${
                       !u.disabled
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        ? "bg-ok/15 text-ok-ink"
                         : "bg-raised text-ink-muted"
                     }`}
                   >
@@ -200,7 +200,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                     type="button"
                     disabled={busy || u.id === currentUserId}
                     onClick={() => handleDeleteUser(u.id)}
-                    className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 disabled:opacity-30 cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-bad/20 text-bad-ink disabled:opacity-30 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

@@ -103,7 +103,7 @@ export function ClientAccessView({ tab }: { tab?: "acme" | "eab" | "est" }) {
               <div className="p-4 rounded-xl bg-accent-soft border border-accent-ink/30 text-xs space-y-1.5">
                 <div className="font-bold text-accent-ink">{t("pki.internalAcmeVsPublic")}</div>
                 <p className="text-ink">{t("pki.selectionGuessedDomainName")}</p>
-                <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px] text-ink break-all">
+                <ul className="list-disc pl-5 space-y-0.5 text-ink break-all">
                   <li>{t("pki.internalCertOwnIssuing")}</li>
                   <li>{t("pki.publicCertLetS")}</li>
                 </ul>

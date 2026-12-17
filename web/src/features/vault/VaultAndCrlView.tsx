@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Button } from "../../components/ui/Button";
 import { FileKey2, Download, ShieldAlert, AlertTriangle, RefreshCw } from "lucide-react";
 import { apiRequest, asArray, isAbortError, type ACMEAccountItem, type CertItem, type DNSProviderItem } from "../../api";
 import { useApp } from "../../app/AppContext";
@@ -274,11 +275,11 @@ export default function VaultAndCrlView(props: Props) {
                   <div
                     key={`${a.kind}-${a.targetId ?? ""}`}
                     className={`p-3 rounded-lg border text-xs flex items-start gap-2 ${
-                      a.severity === "bad" ? "border-rose-500/30 bg-rose-500/5" : "border-amber-500/30 bg-amber-500/5"
+                      a.severity === "bad" ? "border-bad/30 bg-bad/5" : "border-warn/30 bg-warn/5"
                     }`}
                   >
                     <AlertTriangle
-                      className={`w-4 h-4 shrink-0 ${a.severity === "bad" ? "text-rose-500" : "text-amber-500"}`}
+                      className={`w-4 h-4 shrink-0 ${a.severity === "bad" ? "text-bad-ink" : "text-warn-ink"}`}
                       aria-hidden="true"
                     />
                     <div className="min-w-0 space-y-0.5">
@@ -317,7 +318,7 @@ export default function VaultAndCrlView(props: Props) {
               {detailTab === "overview" && (
                 <div className="space-y-4">
                   {selectedCert.status === "revoked" && (
-                    <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2">
+                    <div className="p-3.5 rounded-xl border border-bad/40 bg-bad/10 text-xs text-bad-ink flex items-start gap-2">
                       <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                       <div>
                         <div className="font-bold">{t("vault.revokedBannerTitle")}</div>
@@ -332,7 +333,7 @@ export default function VaultAndCrlView(props: Props) {
                   )}
 
                   {selectedCert.ari_window_start && (
-                    <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                    <div className="p-3.5 rounded-xl border border-warn/40 bg-warn/10 text-xs text-warn-ink flex items-start gap-2">
                       <RefreshCw className="w-4 h-4 shrink-0 mt-0.5" />
                       <div className="min-w-0">
                         <div className="font-bold">{t("vault.ariWindowTitle")}</div>
@@ -406,7 +407,7 @@ export default function VaultAndCrlView(props: Props) {
                             : fmtTimestamp(selectedCert.next_renewal_at, lang).local}
                         </span>
                         {!!selectedCert.renewal_fail_count && (
-                          <span className="block text-rose-700 dark:text-rose-300">
+                          <span className="block text-bad-ink">
                             {t("vault.renewalRetry", {
                               count: selectedCert.renewal_fail_count,
                               date: fmtTimestamp(selectedCert.next_renewal_attempt_at, lang).local,
@@ -424,7 +425,7 @@ export default function VaultAndCrlView(props: Props) {
                     </div>
                     <div>
                       <span className="text-ink-faint block">{t("vault.privateKeyVault")}</span>
-                      <strong className="text-emerald-600 dark:text-emerald-400">
+                      <strong className="text-ok-ink">
                         {selectedCert.has_private_key ? t("vault.privateKeyAvailable") : t("vault.privateKeyExternal")}
                       </strong>
                     </div>
@@ -463,7 +464,7 @@ export default function VaultAndCrlView(props: Props) {
                   </div>
 
                   {inspectErr ? (
-                    <p className="text-xs text-rose-600 dark:text-rose-400">{inspectErr}</p>
+                    <p className="text-xs text-bad-ink">{inspectErr}</p>
                   ) : inspection ? (
                     <CertChecksSection
                       checks={inspection.checks}
@@ -498,13 +499,14 @@ export default function VaultAndCrlView(props: Props) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-sm font-semibold">{t("vault.deployedTo")}</h4>
                       {can("export_key") && (
-                        <button
+                        <Button
+                          variant="primary"
+                          size="sm"
                           type="button"
                           onClick={() => navigate("targets", "targets/new/" + selectedCert.id)}
-                          className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
                         >
                           {t("vault.deployToTarget")}
-                        </button>
+                        </Button>
                       )}
                     </div>
                     {targets.some((tg) => tg.assigned_cert_id === selectedCert.id) ? (
@@ -560,13 +562,14 @@ export default function VaultAndCrlView(props: Props) {
                         <option value={4}>{t("vault.reasonSuperseded4")}</option>
                         <option value={5}>{t("vault.reasonCessationOperation5")}</option>
                       </select>
-                      <button
+                      <Button
+                        variant="danger"
+                        size="sm"
                         onClick={handleRevokeSelected}
                         disabled={busy}
-                        className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                       >
                         {t("vault.revokeCertificateNow")}
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -575,44 +578,49 @@ export default function VaultAndCrlView(props: Props) {
               {detailTab === "export" && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap gap-2">
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleExport("pem_cert")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> {t("vault.certificateCrtPem")}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleExport("der_cert")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> DER (.cer)
-                    </button>
+                    </Button>
                     {selectedCert.chain_pem && (
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => handleExport("pem_chain")}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" /> Chain (.pem)
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleExport("pem_fullchain")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> FullChain (.pem)
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleExport("pkcs7")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> PKCS#7 (.p7b)
-                    </button>
+                    </Button>
                   </div>
 
                   {selectedCert.has_private_key && can("export_key") && (
-                    <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 space-y-3">
+                    <div className="p-4 rounded-xl bg-warn/5 border border-warn/30 space-y-3">
                       <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                        <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                        <ShieldAlert className="w-4 h-4 text-warn-ink" />
                         {t("vault.auditedPkcs12Pfx")}
                       </div>
                       <div className="flex flex-wrap gap-2.5">
@@ -632,13 +640,14 @@ export default function VaultAndCrlView(props: Props) {
                         >
                           {t("vault.downloadPfx")}
                         </button>
-                        <button
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => handleExport("pem_bundle")}
                           disabled={busy}
-                          className="px-3.5 py-2 rounded-lg bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                         >
                           PEM + Key Bundle
-                        </button>
+                        </Button>
                       </div>
                       <label className="inline-flex items-center gap-2 text-[11px] text-ink-muted cursor-pointer">
                         <input type="checkbox" checked={legacyPfx} onChange={(e) => setLegacyPfx(e.target.checked)} className="rounded" />

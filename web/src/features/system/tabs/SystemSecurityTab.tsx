@@ -100,7 +100,7 @@ export function SystemSecurityTab() {
             {sys?.db_encryption_enabled ? (
               <Lock className="w-4 h-4 text-accent-ink" aria-hidden="true" />
             ) : (
-              <Unlock className="w-4 h-4 text-amber-500" aria-hidden="true" />
+              <Unlock className="w-4 h-4 text-warn-ink" aria-hidden="true" />
             )}
             {t("system.dbFieldEncryption")}{" "}
             {sys?.db_encryption_enabled ? t("system.aes256GcmEnvelope") : t("system.offPlaintextDb")}

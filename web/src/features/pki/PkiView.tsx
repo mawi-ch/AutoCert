@@ -1,4 +1,5 @@
 import { useI18n } from "../../i18n";
+import { Button } from "../../components/ui/Button";
 import { Shield, Award, Upload, Share2 } from "lucide-react";
 import { useSubTab } from "../../app/useSubTab";
 import { SubTabBar } from "../../components/SubTabBar";
@@ -82,15 +83,17 @@ export function PkiView() {
           {pkiSubTab === "overview" && !cas.some((c) => c.ca_type !== "root" && c.status === "active") && (
             <div
               role="status"
-              className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 text-sm flex flex-wrap items-center justify-between gap-3"
+              className="p-4 rounded-xl border border-warn/40 bg-warn/10 text-sm flex flex-wrap items-center justify-between gap-3"
             >
               <span className="min-w-0">{t("pki.noActiveSubCaHint")}</span>
-              <button
+              <Button
+                variant="primary"
+                size="sm"
+                className="shrink-0"
                 onClick={() => setPkiSubTab("sub")}
-                className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer"
               >
                 {t("pki.goToSetup")}
-              </button>
+              </Button>
             </div>
           )}
 

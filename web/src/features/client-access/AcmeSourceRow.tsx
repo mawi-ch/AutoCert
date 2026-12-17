@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "../../components/ui/Button";
 import { CopyButton } from "../../components/CopyButton";
 import { apiRequest, type ACMEAccountItem, type ACMEOpenAccess } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 
-const input =
-  "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono";
+const field =
+  "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
+const input = `${field} font-mono`;
 const split = (s: string) =>
   s
     .split(",")
@@ -107,7 +109,7 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
               aria-label={t("app.proxyAccount")}
               value={account}
               onChange={(e) => setAccount(e.target.value)}
-              className={input}
+              className={field}
             >
               <option value="">{t("app.proxyAccountAuto")}</option>
               {accounts.map((a) => (
@@ -117,13 +119,16 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
               ))}
             </select>
           )}
-          <button
-            type="submit"
-            disabled={busy}
-            className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
-          >
-            {t("app.saveAccess")}
-          </button>
+          <div className="flex justify-end">
+            <Button
+              variant="primary"
+              size="sm"
+              type="submit"
+              disabled={busy}
+            >
+              {t("app.saveAccess")}
+            </Button>
+          </div>
         </form>
       )}
     </li>

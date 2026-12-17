@@ -8,6 +8,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Geändert
+- **Einheitliches Erscheinungsbild:** Alle Formulare stehen einspaltig in derselben Breite (auch Windows AD, Anmeldung & SSO, Mein Konto, Zertifikat bestellen, Einmal prüfen, Einrichtung). Knöpfe sind überall gleich gross und gleich gestaltet, Speichern steht rechts; Status-Farben (ok, Warnung, Fehler) kommen aus einem gemeinsamen Satz und sind hell wie dunkel gut lesbar; Platzhalter erscheinen nicht mehr in Schreibmaschinenschrift.
 - **Geräte & Clients aufgeräumt:** ACME, EAB-Token, EST und Windows AD sind je ein eigener Tab. EAB-Token erscheinen als Liste; ein neuer Token entsteht im Seitenpanel, der HMAC-Schlüssel wird danach einmalig über der Liste gezeigt.
 - **Einheitliche Breite:** Alle Einstellungs- und Formularseiten (Grundeinstellungen, Sicherheit & Backup, Alarmkanäle, SSO, AD, Root-/Sub-CA) haben dieselbe Breite; Listen nutzen die volle Breite.
 - **Einheitliche Begriffe:** Oberfläche, Server-Meldungen und Handbuch sagen durchgehend „System“ statt „Zielsystem“ bzw. „Ziel“ und „ausrollen“ statt „verteilen“.

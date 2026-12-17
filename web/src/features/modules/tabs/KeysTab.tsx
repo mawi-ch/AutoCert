@@ -1,3 +1,4 @@
+import { Button } from "../../../components/ui/Button";
 import React, { useState } from "react";
 import { Lock, Trash2 } from "lucide-react";
 import { apiRequest } from "../../../api";
@@ -7,7 +8,7 @@ import { CopyButton } from "../../../components/CopyButton";
 import { Field } from "../../../components/Field";
 import { plainInputProps } from "../../../lib/noAutofill";
 import { useModulesCtx } from "../ModulesContext";
-import { btn, card, input, pill } from "../labels";
+import { card, input, pill } from "../labels";
 import type { TrustedKey } from "../types";
 
 /** Publisher keys: the built-in official key (read-only) and keys added by the superadmin. */
@@ -71,7 +72,7 @@ export function KeysTab() {
                   type="button"
                   onClick={() => void removeKey(k)}
                   aria-label={t("system.modKeyRemoveTitle", { name: k.name })}
-                  className="p-1.5 rounded-lg text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                  className="p-1.5 rounded-lg text-bad-ink hover:bg-bad/10 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -94,9 +95,9 @@ export function KeysTab() {
             className={`${input} font-mono`}
           />
         </Field>
-        <button type="submit" disabled={busy} className={`${btn} bg-accent hover:bg-accent-hover text-white h-[38px]`}>
+        <Button variant="primary" type="submit" disabled={busy}>
           {t("system.modKeyAdd")}
-        </button>
+        </Button>
       </form>
     </div>
   );

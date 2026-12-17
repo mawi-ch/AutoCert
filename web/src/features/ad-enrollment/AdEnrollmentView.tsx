@@ -130,7 +130,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
             <span
               className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                 cfg?.win_ca_enabled
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  ? "bg-ok/15 text-ok-ink"
                   : "bg-raised text-ink"
               }`}
             >
@@ -250,7 +250,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
         </div>
       </details>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div className="space-y-4">
         {/* Configuration */}
         <Section
           title={

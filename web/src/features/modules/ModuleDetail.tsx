@@ -1,10 +1,11 @@
+import { Button } from "../../components/ui/Button";
 import { ArrowUpCircle, Power, PowerOff, ShieldAlert, Trash2, X } from "lucide-react";
 import { apiRequest } from "../../api";
 import { currentLang, useI18n } from "../../i18n";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { CopyButton } from "../../components/CopyButton";
 import { useModulesCtx } from "./ModulesContext";
-import { SignatureBadge, btn, card, pill, useModuleLabels } from "./labels";
+import { SignatureBadge, card, pill, useModuleLabels } from "./labels";
 import { newerVersion, type ModuleItem } from "./types";
 
 /** Review and actions of one installed module. */
@@ -27,10 +28,10 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
               : t("system.modActivateMessageField", { count: m.steps?.length ?? 0 })}
           </p>
           {m.needs_private_key && (
-            <p className="font-semibold text-rose-700 dark:text-rose-300">{t("system.modPrivateKeyWarning")}</p>
+            <p className="font-semibold text-bad-ink">{t("system.modPrivateKeyWarning")}</p>
           )}
           {!m.signed && (
-            <p className="font-semibold text-amber-700 dark:text-amber-300">{t("system.modUnsignedWarning")}</p>
+            <p className="font-semibold text-warn-ink">{t("system.modUnsignedWarning")}</p>
           )}
         </div>
       ),
@@ -94,58 +95,58 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
       <p className="text-sm text-ink-muted break-words">{m.description}</p>
 
       {m.status === "update_pending" && (
-        <p className="text-xs text-amber-800 dark:text-amber-300">
+        <p className="text-xs text-warn-ink">
           {t("system.modUpdateHint", { active: m.active_version ?? "", next: m.version })}
         </p>
       )}
       {m.needs_private_key && (
-        <p className="flex items-start gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+        <p className="flex items-start gap-1.5 text-xs font-semibold text-bad-ink">
           <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" /> {t("system.modPrivateKeyWarning")}
         </p>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         {update && (
-          <button
+          <Button
+            variant="primary"
             type="button"
             onClick={() => void installFromCatalog(m.id, m.name)}
             disabled={busy}
-            className={`${btn} bg-accent hover:bg-accent-hover text-white`}
           >
             <ArrowUpCircle className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modCatalogUpdate", { version: update })}
-          </button>
+          </Button>
         )}
         {m.status !== "active" && (
-          <button
+          <Button
+            variant="primary"
             type="button"
             onClick={() => void activate()}
             disabled={busy}
-            className={`${btn} bg-accent hover:bg-accent-hover text-white`}
           >
             <Power className="w-3.5 h-3.5" aria-hidden="true" />{" "}
             {m.status === "update_pending" ? t("system.modActivateUpdate") : t("system.modActivate")}
-          </button>
+          </Button>
         )}
         {m.status !== "inactive" && (
-          <button
+          <Button
+            variant="secondary"
             type="button"
             onClick={() => void deactivate(false)}
             disabled={busy || m.usage > 0}
             title={inUse}
-            className={`${btn} border border-line-strong hover:bg-raised`}
           >
             <PowerOff className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modDeactivate")}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          variant="secondary"
           type="button"
           onClick={() => void deactivate(true)}
           disabled={busy || m.usage > 0}
           title={inUse}
-          className={`${btn} text-rose-700 dark:text-rose-300 hover:bg-rose-500/10`}
         >
           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modRemove")}
-        </button>
+        </Button>
         {inUse && <span className="text-xs text-ink-muted">{inUse}</span>}
       </div>
 

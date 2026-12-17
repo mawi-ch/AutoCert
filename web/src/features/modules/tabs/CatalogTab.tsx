@@ -1,3 +1,4 @@
+import { Button } from "../../../components/ui/Button";
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpCircle, CheckCircle2, Download, KeyRound, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { useI18n } from "../../../i18n";
@@ -5,7 +6,7 @@ import { useConfirm } from "../../../components/ConfirmDialog";
 import { Field } from "../../../components/Field";
 import { plainInputProps } from "../../../lib/noAutofill";
 import { useModulesCtx } from "../ModulesContext";
-import { CATEGORY_ORDER, btn, card, input, pill, useModuleLabels } from "../labels";
+import { CATEGORY_ORDER, card, input, pill, useModuleLabels } from "../labels";
 import type { CatalogEntry, ModuleKind } from "../types";
 
 /** Official (or mirrored) module catalog, grouped by category. */
@@ -73,29 +74,29 @@ export function CatalogTab() {
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {updatable.length > 0 && (
-              <button
+              <Button
+                variant="primary"
                 type="button"
                 onClick={() => void handleUpdateAll()}
                 disabled={busy || catalogLoading}
-                className={`${btn} bg-accent hover:bg-accent-hover text-white`}
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                 {t("system.modCatalogUpdateAll", { count: updatable.length })}
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              variant="secondary"
               type="button"
               onClick={() => void loadCatalog()}
               disabled={catalogLoading}
-              className={`${btn} border border-line-strong hover:bg-raised`}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? "animate-spin" : ""}`} aria-hidden="true" />{" "}
               {t("system.modCatalogReload")}
-            </button>
+            </Button>
           </div>
         </div>
         {catalog?.source === "bundled" && (
-          <p className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300 break-words">
+          <p className="flex items-start gap-2 text-xs text-warn-ink break-words">
             <TriangleAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0">{t("system.modCatalogSourceBundled", { error: catalog.error ?? "" })}</span>
           </p>
@@ -113,9 +114,9 @@ export function CatalogTab() {
                 className={`${input} font-mono`}
               />
             </Field>
-            <button type="submit" disabled={busy} className={`${btn} bg-accent hover:bg-accent-hover text-white h-[38px] sm:mb-5`}>
+            <Button variant="primary" className="sm:mb-5" type="submit" disabled={busy}>
               {t("system.modCatalogUrlSave")}
-            </button>
+            </Button>
           </form>
         </details>
       </div>
@@ -167,7 +168,7 @@ export function CatalogTab() {
                   <p className="text-xs text-ink-muted break-words flex-1">{e.description}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {e.status === "installed" && (
-                      <span className={`${pill} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`}>
+                      <span className={`${pill} bg-ok/15 text-ok-ink`}>
                         <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {t("system.modCatalogInstalled")}
                       </span>
                     )}
@@ -178,23 +179,24 @@ export function CatalogTab() {
                       </span>
                     )}
                     {e.needs_private_key && (
-                      <span className={`${pill} bg-rose-500/15 text-rose-700 dark:text-rose-300`}>
+                      <span className={`${pill} bg-bad/15 text-bad-ink`}>
                         <KeyRound className="w-3 h-3" aria-hidden="true" /> {t("system.modCatalogNeedsKey")}
                       </span>
                     )}
                   </div>
                   {e.status !== "installed" && (
-                    <button
+                    <Button
+                      variant="primary"
+                      className="w-fit"
                       type="button"
                       onClick={() => void installFromCatalog(e.id, e.name)}
                       disabled={busy}
-                      className={`${btn} bg-accent hover:bg-accent-hover text-white w-fit`}
                     >
                       <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                       {e.status === "update_available"
                         ? t("system.modCatalogUpdate", { version: e.version })
                         : t("system.modCatalogInstall")}
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}

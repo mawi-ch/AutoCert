@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "../../../components/ui/Button";
 import { Download, RefreshCw, ScrollText, Trash2 } from "lucide-react";
 import { apiRequest, asArray, type AppLogEntry, type AppLogResponse } from "../../../api";
 import { useApp } from "../../../app/AppContext";
@@ -8,8 +9,8 @@ import { triggerTextDownload } from "../../../lib/download";
 import { fmtTimestamp } from "../../vault/CertInspectPanel";
 
 const LEVEL_BADGE: Record<AppLogEntry["level"], string> = {
-  error: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
-  warn: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+  error: "bg-bad/15 text-bad-ink border-bad/30",
+  warn: "bg-warn/15 text-warn-ink border-warn/30",
   info: "bg-accent-soft text-accent-ink border-accent-ink/30",
 };
 
@@ -105,34 +106,37 @@ export function SystemLogsTab() {
             />
             <span>{t("system.logsAutoRefresh")}</span>
           </label>
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             type="button"
             onClick={() => void loadLogs()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-line-strong hover:bg-raised disabled:opacity-50 text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{t("system.logsRefresh")}</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             type="button"
             onClick={handleDownload}
             disabled={entries.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-line-strong hover:bg-raised disabled:opacity-40 text-xs font-semibold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t("system.logsDownload")}</span>
-          </button>
+          </Button>
           {sys?.is_superadmin && (
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               type="button"
               onClick={() => void handleClear()}
               disabled={entries.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 disabled:opacity-40 text-xs font-semibold cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t("system.logsClearButton")}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>

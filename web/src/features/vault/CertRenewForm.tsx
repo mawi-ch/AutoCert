@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../components/ui/Button";
 import { RefreshCw } from "lucide-react";
 import { apiRequest, type CertItem } from "../../api";
 import { useApp } from "../../app/AppContext";
@@ -69,14 +70,15 @@ export function CertRenewForm({ cert }: { cert: CertItem }) {
             />
           </label>
         )}
-        <button
+        <Button
+          variant="primary"
+          size="sm"
           type="button"
           onClick={() => void renew()}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {t("vault.renew")}
-        </button>
+        </Button>
       </div>
       <p className="text-xs text-ink-faint">{internal ? t("vault.renewHelpInternal") : t("vault.renewHelpPublic")}</p>
     </div>

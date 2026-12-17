@@ -86,7 +86,7 @@ export function DashboardView() {
             <h3 id="needs-you" className="font-semibold flex items-center gap-2">
               {t("dashboard.needsYou")}
               {items.length > 0 && (
-                <span className="px-1.5 min-w-5 text-center rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs tabular-nums">
+                <span className="px-1.5 min-w-5 text-center rounded-full bg-bad/15 text-bad-ink text-xs tabular-nums">
                   {items.length}
                 </span>
               )}
@@ -102,7 +102,7 @@ export function DashboardView() {
           </div>
           {items.length === 0 ? (
             <div className="px-5 py-10 flex flex-col items-center text-center gap-1.5">
-              <CheckCircle2 className="w-6 h-6 text-emerald-500" aria-hidden="true" />
+              <CheckCircle2 className="w-6 h-6 text-ok-ink" aria-hidden="true" />
               <p className="font-semibold">{t("dashboard.allGood")}</p>
               <p className="text-sm text-ink-muted max-w-md">{t("dashboard.allGoodHint")}</p>
             </div>
@@ -114,7 +114,7 @@ export function DashboardView() {
                   <li key={`${a.kind}-${a.certId ?? a.targetId ?? i}`} className="flex items-start gap-3 px-5 py-3">
                     <span
                       aria-hidden="true"
-                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${a.severity === "bad" ? "bg-rose-500" : "bg-amber-500"}`}
+                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${a.severity === "bad" ? "bg-bad" : "bg-warn"}`}
                     />
                     <div className="min-w-0 flex-1 text-sm">
                       <div className="font-medium break-words">{attentionTitle(t, a)}</div>
@@ -220,7 +220,7 @@ export function DashboardView() {
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
                             {s.done ? (
-                              <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                              <Check className="w-4 h-4 text-ok-ink shrink-0" aria-hidden="true" />
                             ) : s.skipped ? (
                               <CircleSlash className="w-4 h-4 text-ink-faint shrink-0" aria-hidden="true" />
                             ) : (

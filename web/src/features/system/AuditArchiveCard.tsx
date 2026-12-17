@@ -84,14 +84,14 @@ export function AuditArchiveCard() {
       </div>
       {exported && (
         <form onSubmit={removeArchived} className="space-y-3 pt-2 border-t border-line">
-          <p role="note" className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100 break-words">
+          <p role="note" className="p-2.5 rounded-lg bg-warn/15 border border-warn/50 text-xs text-warn-ink break-words">
             {t("system.auditArchiveExported", { count: exported.count, from: exported.from, to: exported.to })}
           </p>
           <Field label={t("system.backupCurrentPassword")}>
             <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={fieldInput} />
           </Field>
           <div className="flex justify-end">
-            <Button type="submit" disabled={busy} className="text-rose-600 dark:text-rose-400">
+            <Button type="submit" disabled={busy} className="text-bad-ink">
               {t("system.auditArchiveRemoveButton")}
             </Button>
           </div>

@@ -1,3 +1,4 @@
+import { formWidth } from "../../../components/ui/Section";
 import React, { useState } from "react";
 import { Search } from "lucide-react";
 import { apiRequest } from "../../../api";
@@ -32,7 +33,7 @@ export function ProbeTab() {
     }
   }
   return (
-    <section className="rounded-xl border border-line bg-surface min-w-0">
+    <section className={`rounded-xl border border-line bg-surface min-w-0 ${formWidth}`}>
       <div className="px-5 py-3 border-b border-line">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Search className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("targets.liveTlsStarttlsLdaps")}
@@ -68,10 +69,10 @@ export function ProbeTab() {
                 <span
                   className={`px-2.5 py-0.5 rounded-full font-semibold ${
                     probeOut.health_state === "healthy"
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      ? "bg-ok/15 text-ok-ink"
                       : probeOut.health_state === "warning"
-                        ? "bg-amber-500/20 text-amber-800 dark:text-amber-200"
-                        : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                        ? "bg-warn/20 text-warn-ink"
+                        : "bg-bad/15 text-bad-ink"
                   }`}
                 >
                   {probeOut.health_state}
@@ -81,8 +82,8 @@ export function ProbeTab() {
                 <span
                   className={`px-2 py-0.5 rounded-full font-semibold ${
                     probeOut.chain_valid
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                      : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                      ? "bg-ok/15 text-ok-ink"
+                      : "bg-bad/15 text-bad-ink"
                   }`}
                 >
                   {probeOut.chain_valid ? t("targets.probeChainOk") : t("targets.probeChainFail")}
@@ -92,8 +93,8 @@ export function ProbeTab() {
                 <span
                   className={`px-2 py-0.5 rounded-full font-semibold ${
                     probeOut.hostname_valid
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                      : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                      ? "bg-ok/15 text-ok-ink"
+                      : "bg-bad/15 text-bad-ink"
                   }`}
                 >
                   {probeOut.hostname_valid ? t("targets.probeHostOk") : t("targets.probeHostFail")}

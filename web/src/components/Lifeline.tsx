@@ -5,9 +5,9 @@ import { expiry, expiryText } from "../lib/labels";
 
 const fill = {
   ok: "bg-ink-faint",
-  warn: "bg-amber-500",
-  critical: "bg-rose-500",
-  expired: "bg-rose-500",
+  warn: "bg-warn",
+  critical: "bg-bad",
+  expired: "bg-bad",
 } as const;
 
 /**
@@ -48,7 +48,7 @@ export function Lifeline({ cert, targets = [], caption = true }: { cert: CertIte
                   key={tg.id}
                   title={tg.name}
                   className={`absolute top-1/2 w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface ${
-                    failed ? "bg-rose-500" : deployed ? "bg-emerald-500" : "bg-amber-400"
+                    failed ? "bg-bad" : deployed ? "bg-ok" : "bg-warn"
                   }`}
                   style={{ left: `${at}%` }}
                 />

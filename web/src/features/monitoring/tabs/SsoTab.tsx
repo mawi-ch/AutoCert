@@ -55,7 +55,7 @@ export function SsoTab() {
           <p role="note" className="p-4 rounded-xl border border-accent-ink/30 bg-accent-soft text-sm text-ink">
             {t("monitoring.ssoNotice")}
           </p>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div className="space-y-4">
           <Section title="Active Directory (LDAPS Port 636)">
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input

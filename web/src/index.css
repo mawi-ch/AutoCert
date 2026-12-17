@@ -19,6 +19,15 @@
   --color-accent-hover: var(--ac-accent-hover);
   --color-accent-ink: var(--ac-accent-ink);
   --color-accent-soft: var(--ac-accent-soft);
+  --color-ok: var(--ac-ok);
+  --color-ok-hover: var(--ac-ok-hover);
+  --color-ok-ink: var(--ac-ok-ink);
+  --color-warn: var(--ac-warn);
+  --color-warn-hover: var(--ac-warn-hover);
+  --color-warn-ink: var(--ac-warn-ink);
+  --color-bad: var(--ac-bad);
+  --color-bad-hover: var(--ac-bad-hover);
+  --color-bad-ink: var(--ac-bad-ink);
 }
 :root {
   --ac-canvas: #f6f7f9;
@@ -35,6 +44,16 @@
   --ac-accent-hover: #075985;
   --ac-accent-ink: #0369a1;
   --ac-accent-soft: rgb(3 105 161 / 0.09);
+  /* Status: solid (dots, danger button), hover, and ink for text on surfaces (>= 4.5:1). Tints via bg-ok/15 etc. */
+  --ac-ok: #059669;
+  --ac-ok-hover: #047857;
+  --ac-ok-ink: #047857;
+  --ac-warn: #d97706;
+  --ac-warn-hover: #b45309;
+  --ac-warn-ink: #92400e;
+  --ac-bad: #e11d48;
+  --ac-bad-hover: #be123c;
+  --ac-bad-ink: #be123c;
 }
 .dark {
   --ac-canvas: #0a0f1a;
@@ -50,6 +69,15 @@
   --ac-accent-hover: #0c7bbd;
   --ac-accent-ink: #5cb8ec;
   --ac-accent-soft: rgb(92 184 236 / 0.1);
+  --ac-ok: #10b981;
+  --ac-ok-hover: #34d399;
+  --ac-ok-ink: #6ee7b7;
+  --ac-warn: #d97706;
+  --ac-warn-hover: #f59e0b;
+  --ac-warn-ink: #fcd34d;
+  --ac-bad: #e11d48;
+  --ac-bad-hover: #f43f5e;
+  --ac-bad-ink: #fda4af;
 }
 
 /* Light mode: accent text colors 300–500 are chosen for a dark background and barely readable on white (contrast < 3:1).
@@ -79,6 +107,11 @@ html:not(.dark) .text-slate-400:not(#root :is(.bg-slate-950, .bg-slate-900, .bg-
   }
   code, pre {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  /* Placeholders explain in prose, so they keep the UI font even in monospace fields (hostnames, URLs, IDs). */
+  ::placeholder {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
   /* Form elements must never become wider than their container (e.g. long <option> texts on narrow screens). */

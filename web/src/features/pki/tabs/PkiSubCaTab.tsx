@@ -208,13 +208,14 @@ export function PkiSubCaTab() {
             <pre className="p-3 rounded-lg bg-inset border border-line text-xs font-mono overflow-x-auto">{generatedCSR}</pre>
             <div className="flex flex-wrap gap-2">
               <CopyButton text={generatedCSR} />
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
                 type="button"
                 onClick={() => triggerTextDownload(`${generatedSlug}.csr`, generatedCSR, "application/pkcs10")}
-                className="px-3 py-1.5 rounded-lg bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
               >
                 {t("pki.downloadCsr")}
-              </button>
+              </Button>
             </div>
           </div>
         )}

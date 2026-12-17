@@ -29,7 +29,7 @@ export function CopyButton({
       className={`shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-raised hover:bg-accent hover:text-white text-xs font-semibold cursor-pointer ${className}`}
     >
       <Icon
-        className={`w-3.5 h-3.5 ${done ? "text-emerald-500" : ""}`}
+        className={`w-3.5 h-3.5 ${done ? "text-ok-ink" : ""}`}
         aria-hidden="true"
       />
       {label}

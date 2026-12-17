@@ -107,7 +107,7 @@ export function EabTokens({ providers, accounts }: { providers: DNSProviderItem[
   return (
     <div className="space-y-6">
       {snippet && (
-        <div role="status" className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs space-y-2">
+        <div role="status" className="p-4 rounded-xl border border-ok/40 bg-ok/10 text-xs space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold">{t("pki.eabCreatedOnce")}</span>
             <Button variant="ghost" size="sm" onClick={() => setSnippet("")}>
@@ -151,7 +151,7 @@ export function EabTokens({ providers, accounts }: { providers: DNSProviderItem[
           <thead>
             <tr className="text-left text-xs text-ink-faint border-b border-line">
               <th className="py-2 pr-3">{t("vault.description")}</th>
-              <th className="py-2 pr-3">KID</th>
+              <th className="py-2 pr-3 hidden sm:table-cell">KID</th>
               <th className="py-2 pr-3">{t("vault.allowedFqdns")}</th>
               <th className="py-2 pr-3">{t("common.status")}</th>
               <th className="py-2">
@@ -163,14 +163,14 @@ export function EabTokens({ providers, accounts }: { providers: DNSProviderItem[
             {eabList.map((e) => (
               <tr key={e.id}>
                 <td className="py-3 pr-3 font-medium">{e.description}</td>
-                <td className="py-3 pr-3 font-mono text-xs text-accent-ink">{e.kid}</td>
+                <td className="py-3 pr-3 font-mono text-xs text-accent-ink break-all hidden sm:table-cell">{e.kid}</td>
                 <td className="py-3 pr-3 font-mono text-xs break-all">{asArray(e.allowed_domains).join(", ")}</td>
                 <td className="py-3 pr-3">
                   <span
                     className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
                       e.revoked
-                        ? "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300"
-                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
+                        ? "bg-bad/15 text-bad-ink"
+                        : "bg-ok/15 text-ok-ink"
                     }`}
                   >
                     {e.revoked ? t("vault.eabRevoked") : t("vault.eabActive")}

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "../../components/ui/Button";
 import { apiRequest, isAbortError, type ACMEAccountItem, type CertItem } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
@@ -97,9 +98,9 @@ export function CertMetaForm({ cert, onSaved }: { cert: CertItem; onSaved: (c: C
         <span className="text-ink-faint">{t("vault.notes")}</span>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} className={input} />
       </label>
-      <button type="submit" disabled={busy} className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer">
+      <Button variant="primary" size="sm" type="submit" disabled={busy}>
         {t("vault.saveMeta")}
-      </button>
+      </Button>
     </form>
   );
 }

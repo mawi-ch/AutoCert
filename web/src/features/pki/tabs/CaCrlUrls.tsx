@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../components/ui/Button";
 import { Pencil } from "lucide-react";
 import { apiRequest, type CAItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
@@ -61,9 +62,9 @@ export function CaCrlUrls({ ca, crlBase }: { ca: CAItem; crlBase: string }) {
         ))}
         <p className="font-sans text-[11px]">{t("pki.crlUrlsHint")}</p>
         <div className="flex gap-1.5">
-          <button type="button" onClick={save} disabled={busy} className="px-2.5 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold cursor-pointer">
+          <Button variant="primary" size="sm" type="button" onClick={save} disabled={busy}>
             {t("pki.crlUrlsSave")}
-          </button>
+          </Button>
           <button type="button" onClick={() => setEditing(false)} className="px-2.5 py-1 rounded-lg bg-raised text-[11px] font-semibold cursor-pointer">
             {t("pki.crlUrlsCancel")}
           </button>
@@ -91,7 +92,7 @@ export function CaCrlUrls({ ca, crlBase }: { ca: CAItem; crlBase: string }) {
       {/* Default URLs collapsed; only deviations are visible at a glance. */}
       {hasCustom ? (
         <div className="min-w-0 space-y-1">
-          <span className="inline-flex font-sans px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+          <span className="inline-flex font-sans px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warn/15 text-warn-ink">
             {t("pki.crlUrlsCustom")}
           </span>
           {list}

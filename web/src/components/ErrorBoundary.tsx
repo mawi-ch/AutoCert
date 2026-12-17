@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Button } from "./ui/Button";
 import { currentLang, translate } from "../i18n";
 
 interface Props {
@@ -38,17 +39,18 @@ export class ErrorBoundary extends Component<Props, State> {
             {translate(lang, "common.unexpectedErrorHint")}
           </p>
           {this.state.message && (
-            <pre className="text-xs font-mono p-3 rounded-lg bg-inset text-rose-700 dark:text-rose-300 whitespace-pre-wrap break-words">
+            <pre className="text-xs font-mono p-3 rounded-lg bg-inset text-bad-ink whitespace-pre-wrap break-words">
               {this.state.message}
             </pre>
           )}
-          <button
+          <Button
+            variant="primary"
+            size="md"
             type="button"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
           >
             {translate(lang, "common.reloadPage")}
-          </button>
+          </Button>
         </div>
       </div>
     );

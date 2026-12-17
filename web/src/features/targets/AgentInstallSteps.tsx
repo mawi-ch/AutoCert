@@ -49,8 +49,8 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
   const btn = buttonClass("secondary", "sm");
   const dockerCmd = `chmod +x ${exe} && chmod 600 docker-compose.yml && docker compose up -d`;
   return (
-    <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/30 space-y-3 text-xs">
-      <p className="font-bold text-sm text-emerald-700 dark:text-emerald-300">
+    <div className="p-4 rounded-xl bg-ok/5 border border-ok/30 space-y-3 text-xs">
+      <p className="font-bold text-sm text-ok-ink">
         {t("targets.installTitle", {
           name: onboardingResult.agent.name,
         })}
@@ -110,7 +110,7 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
       <p className="text-ink-muted">
         {t("targets.installDone")}
       </p>
-      <p className="text-amber-700 dark:text-amber-300">
+      <p className="text-warn-ink">
         {t("targets.installKeyWarning")}
       </p>
       {/* Linux agent alternatively as a container: site relay or file drop into mounted folders. */}

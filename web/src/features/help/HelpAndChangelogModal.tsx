@@ -166,7 +166,7 @@ function MarkdownView({ text }: { text: string }) {
       blocks.push(
         <div
           key={`bq-${i}`}
-          className="p-3 rounded-xl bg-amber-500/5 border-l-4 border-amber-500 text-xs text-ink"
+          className="p-3 rounded-xl bg-warn/5 border-l-4 border-warn/40 text-xs text-ink"
         >
           {renderInline(line.trim().slice(2))}
         </div>,
@@ -350,7 +350,7 @@ export function HelpAndChangelogModal({ open, initialChapter, onClose }: Props) 
           {/* Content */}
           <div className="flex-1 min-w-0 p-6 overflow-y-auto">
             {error ? (
-              <div className="p-4 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 text-sm">
+              <div className="p-4 rounded-xl bg-bad/15 text-bad-ink text-sm">
                 {t("help.failedLoadDocumentation")} {error}
               </div>
             ) : !docsData ? (

@@ -1,3 +1,4 @@
+import { Button } from "../../../components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpCircle, BadgeCheck, Download, Power, Search, ShieldAlert } from "lucide-react";
 import { useI18n } from "../../../i18n";
@@ -6,7 +7,7 @@ import { Field } from "../../../components/Field";
 import { plainInputProps } from "../../../lib/noAutofill";
 import { useModulesCtx } from "../ModulesContext";
 import { ModuleDetail } from "../ModuleDetail";
-import { btn, card, input, pill, useModuleLabels } from "../labels";
+import { card, input, pill, useModuleLabels } from "../labels";
 import { newerVersion, type ModuleKind, type ModuleStatus } from "../types";
 
 /** Compact list of the installed modules with filters; a click opens review and actions. */
@@ -70,7 +71,7 @@ export function InstalledTab() {
           <p className="text-xs text-ink-muted break-words">
             {pendingSigned.map((m) => `${m.name} (${m.active_version ?? ""} -> ${m.version})`).join(", ")}
           </p>
-          {hasKeyMod && <p className="font-semibold text-rose-700 dark:text-rose-300">{t("system.modPrivateKeyWarning")}</p>}
+          {hasKeyMod && <p className="font-semibold text-bad-ink">{t("system.modPrivateKeyWarning")}</p>}
         </div>
       ),
       confirmLabel: t("system.modActivatePendingAll", { count: pendingSigned.length }),
@@ -110,26 +111,26 @@ export function InstalledTab() {
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {catalogUpdatable.length > 0 && (
-                <button
+                <Button
+                  variant="primary"
                   type="button"
                   onClick={() => void handleUpdateAll()}
                   disabled={busy || catalogLoading}
-                  className={`${btn} bg-accent hover:bg-accent-hover text-white`}
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                   {t("system.modCatalogUpdateAll", { count: catalogUpdatable.length })}
-                </button>
+                </Button>
               )}
               {pendingSigned.length > 0 && (
-                <button
+                <Button
+                  variant="primary"
                   type="button"
                   onClick={() => void handleActivatePending()}
                   disabled={busy}
-                  className={`${btn} bg-accent hover:bg-accent-hover text-white`}
                 >
                   <Power className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                   {t("system.modActivatePendingAll", { count: pendingSigned.length })}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -194,12 +195,12 @@ export function InstalledTab() {
                         {m.name}
                         {m.signed ? (
                           <BadgeCheck
-                            className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                            className="w-3.5 h-3.5 shrink-0 text-ok-ink"
                             aria-label={t("system.modSignedBy", { name: m.signed_by ?? "" })}
                           />
                         ) : (
                           <ShieldAlert
-                            className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                            className="w-3.5 h-3.5 shrink-0 text-warn-ink"
                             aria-label={t("system.modUnsigned")}
                           />
                         )}

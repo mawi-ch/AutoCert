@@ -1,4 +1,5 @@
 import { formWidth } from "../../../components/ui/Section";
+import { Button } from "../../../components/ui/Button";
 import React, { useState } from "react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
@@ -44,15 +45,15 @@ export function VaultSubCaSigningTab() {
               <li>{t("vault.exportCertificatePemCrt")}</li>
             </ol>
           </div>
-          <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 space-y-2">
-            <div className="font-bold text-emerald-800 dark:text-emerald-200">2. OpenSSL / Easy-RSA</div>
+          <div className="p-4 rounded-xl bg-ok/15 border border-ok/40 space-y-2">
+            <div className="font-bold text-ok-ink">2. OpenSSL / Easy-RSA</div>
             <p className="text-ink-muted">{t("vault.signCsrCaCertificate")}</p>
             <code className="block p-2 rounded-lg bg-slate-950 text-emerald-300 font-mono text-[11px] break-all">
               easyrsa sign-req ca autocert-subca
             </code>
           </div>
-          <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 space-y-2">
-            <div className="font-bold text-amber-900 dark:text-amber-200">3. Microsoft AD CS</div>
+          <div className="p-4 rounded-xl bg-warn/15 border border-warn/40 space-y-2">
+            <div className="font-bold text-warn-ink">3. Microsoft AD CS</div>
             <p className="text-ink-muted">{t("vault.submitViaCertreq")}</p>
             <code className="block p-2 rounded-lg bg-slate-950 text-amber-200 font-mono text-[11px] break-all">
               certreq -submit -attrib &quot;CertificateTemplate:SubCA&quot; subca.csr subca.cer
@@ -97,13 +98,14 @@ export function VaultSubCaSigningTab() {
                 className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs font-mono"
               />
             </div>
-            <button
+            <Button
+              variant="primary"
+              size="md"
               type="submit"
               disabled={busy}
-              className="px-5 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
             >
               {t("vault.activateSubCaNow")}
-            </button>
+            </Button>
           </form>
         )}
       </div>

@@ -56,12 +56,12 @@ export function AcmeJobSteps({ job }: { job: AcmeJob }) {
         </div>
       )}
       {job.status === "ok" && (
-        <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
+        <div className="flex items-center gap-2 font-semibold text-ok-ink">
           <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t("publicAcme.jobOk")}
         </div>
       )}
       {job.status === "failed" && (
-        <div role="alert" className="flex items-start gap-2 p-2.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200">
+        <div role="alert" className="flex items-start gap-2 p-2.5 rounded-lg border border-bad/40 bg-bad/15 text-bad-ink">
           <XCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span className="min-w-0 break-words">{job.error}</span>
         </div>
@@ -120,8 +120,8 @@ export function AcmeJobHistory({ kind, refreshKey }: { kind: AcmeJob["kind"]; re
   const label = { running: t("publicAcme.jobRunning"), ok: t("publicAcme.jobOk"), failed: t("publicAcme.jobFailed") };
   const color = {
     running: "text-accent-ink",
-    ok: "text-emerald-700 dark:text-emerald-300",
-    failed: "text-rose-700 dark:text-rose-300",
+    ok: "text-ok-ink",
+    failed: "text-bad-ink",
   };
   return (
     <div className="space-y-2">

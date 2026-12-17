@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { Button } from "../../components/ui/Button";
 import { useI18n } from "../../i18n";
 import { plainInputProps } from "../../lib/noAutofill";
 
@@ -38,20 +39,21 @@ export function DnsZoneServers({ value, onChange }: { value: Zone[]; onChange: (
             type="button"
             onClick={() => onChange(value.filter((_, j) => j !== i))}
             aria-label={t("system.dnsZoneRemove", { zone: z.zone })}
-            className="shrink-0 p-2 rounded-lg text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+            className="shrink-0 p-2 rounded-lg text-bad-ink hover:bg-bad/10 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       ))}
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
         onClick={() => onChange([...value, { zone: "", server: "" }])}
         disabled={value.length >= 50}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line-strong hover:bg-raised disabled:opacity-40 cursor-pointer"
       >
         <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.dnsZoneAdd")}
-      </button>
+      </Button>
     </fieldset>
   );
 }

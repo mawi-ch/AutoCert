@@ -196,7 +196,7 @@ export function SystemAccessTab() {
                   </div>
                 </div>
                 <div className="lg:col-span-2">
-                  <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-ok/15 text-ok-ink">
                     {t("system.coreActive")}
                   </span>
                 </div>
@@ -368,7 +368,7 @@ export function SystemAccessTab() {
                   </div>
                 </div>
                 <div className="lg:col-span-2">
-                  <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-ok/15 text-ok-ink">
                     {t("system.coreActive")}
                   </span>
                 </div>
@@ -414,7 +414,7 @@ export function SystemAccessTab() {
                 </div>
                 <div className="lg:col-span-2">
                   <span
-                    className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${sysSettings.internal_pki_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint"}`}
+                    className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${sysSettings.internal_pki_enabled ? "bg-ok/15 text-ok-ink" : "bg-raised text-ink-faint"}`}
                   >
                     {sysSettings.internal_pki_enabled
                       ? t("system.viaInternalPki")

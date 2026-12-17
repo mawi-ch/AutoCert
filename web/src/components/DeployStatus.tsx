@@ -12,9 +12,9 @@ export function DeployStatus({ status, message, idle }: { status?: string; messa
     : status.startsWith("queued_for_agent:")
       ? [t("targets.statusQueued"), "text-ink-muted"]
       : status === "error"
-        ? [<ErrorText prefix={t("targets.statusFailed")} text={message ?? ""} />, "text-rose-700 dark:text-rose-300"]
+        ? [<ErrorText prefix={t("targets.statusFailed")} text={message ?? ""} />, "text-bad-ink"]
         : message
-          ? [t("targets.statusOk", { detail: message }), "text-emerald-700 dark:text-emerald-300"]
-          : [t("targets.statusOkPlain"), "text-emerald-700 dark:text-emerald-300"];
+          ? [t("targets.statusOk", { detail: message }), "text-ok-ink"]
+          : [t("targets.statusOkPlain"), "text-ok-ink"];
   return <div className={`text-xs mt-0.5 break-words ${tone}`}>{text}</div>;
 }

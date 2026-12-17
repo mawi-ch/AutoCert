@@ -37,8 +37,8 @@ export function useModuleLabels() {
   };
   const status: Record<ModuleStatus, { label: string; cls: string }> = {
     inactive: { label: t("system.modStatusInactive"), cls: "bg-raised text-ink" },
-    active: { label: t("system.modStatusActive"), cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
-    update_pending: { label: t("system.modStatusUpdate"), cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
+    active: { label: t("system.modStatusActive"), cls: "bg-ok/15 text-ok-ink" },
+    update_pending: { label: t("system.modStatusUpdate"), cls: "bg-warn/15 text-warn-ink" },
   };
   return {
     category: (c: string) => categories[c] ?? c,
@@ -53,11 +53,11 @@ export const pill = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full tex
 export function SignatureBadge({ signedBy }: { signedBy?: string }) {
   const { t } = useI18n();
   return signedBy ? (
-    <span className={`${pill} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`}>
+    <span className={`${pill} bg-ok/15 text-ok-ink`}>
       <BadgeCheck className="w-3 h-3" aria-hidden="true" /> {t("system.modSignedBy", { name: signedBy })}
     </span>
   ) : (
-    <span className={`${pill} bg-amber-500/15 text-amber-800 dark:text-amber-300`}>
+    <span className={`${pill} bg-warn/15 text-warn-ink`}>
       <ShieldAlert className="w-3 h-3" aria-hidden="true" /> {t("system.modUnsigned")}
     </span>
   );
@@ -66,5 +66,3 @@ export function SignatureBadge({ signedBy }: { signedBy?: string }) {
 export const card = "p-5 rounded-xl bg-surface border border-line";
 export const input =
   "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
-export const btn =
-  "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-40";

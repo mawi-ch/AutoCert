@@ -28,13 +28,13 @@ import {
 function caStatusBadgeClass(status: string): string {
   switch (status) {
     case "active":
-      return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";
+      return "bg-ok/15 text-ok-ink";
     case "locked_offline":
-      return "bg-amber-500/15 text-amber-700 dark:text-amber-300";
+      return "bg-warn/15 text-warn-ink";
     case "pending_csr":
       return "bg-accent-soft text-accent-ink";
     case "revoked":
-      return "bg-rose-500/15 text-rose-600 dark:text-rose-400";
+      return "bg-bad/15 text-bad-ink";
     default:
       return "bg-raised text-ink-faint";
   }
@@ -280,7 +280,7 @@ export function PkiOverviewTab() {
                           <span className="px-1.5 py-0.2 rounded bg-accent-soft text-accent-ink">{purposeLabel(ca.purpose)}</span>
                         )}
                         {ca.ocsp_responder_not_after && (
-                          <span className="px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                          <span className="px-1.5 py-0.2 rounded bg-ok/10 text-ok-ink">
                             {t("pki.ocspResponderActiveBadge", { date: fmtDate(ca.ocsp_responder_not_after) })}
                           </span>
                         )}
@@ -288,7 +288,7 @@ export function PkiOverviewTab() {
                     </td>
                     <td className="py-3 text-xs">{statusLabel(t, ca.ca_type)}</td>
                     <td className="py-3">
-                      <span className={`px-2 py-0.5 text-xs rounded-full ${caStatusBadgeClass(ca.status)}`}>
+                      <span className={`px-2 py-0.5 text-xs rounded-full whitespace-nowrap ${caStatusBadgeClass(ca.status)}`}>
                         {statusLabel(t, ca.status)}
                       </span>
                     </td>
@@ -299,77 +299,82 @@ export function PkiOverviewTab() {
                       <div className="flex flex-wrap gap-1.5">
                         {ca.cert_pem && (
                           <>
-                            <button
+                            <Button
+                              variant="primary"
+                              size="sm"
                               type="button"
                               onClick={() => downloadPEMFile(`${ca.slug}.crt`, ca.cert_pem || "")}
-                              className="px-2.5 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold cursor-pointer"
                             >
                               {t("pki.publicCrt")}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               type="button"
                               onClick={() => void openCAInspect(ca)}
-                              className="px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised text-[11px] font-semibold cursor-pointer"
                             >
                               {t("pki.inspectCaButton")}
-                            </button>
+                            </Button>
                           </>
                         )}
                         {ca.chain_pem && ca.ca_type !== "root" && (
-                          <button
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             type="button"
                             onClick={() => downloadPEMFile(`${ca.slug}-chain.pem`, ca.chain_pem || "")}
-                            className="px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised text-[11px] font-semibold cursor-pointer"
                           >
                             {t("pki.chainPem")}
-                          </button>
+                          </Button>
                         )}
                         {ca.status === "pending_csr" && ca.csr_pem && (
                           <>
                             <CopyButton text={ca.csr_pem} />
-                            <button
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               type="button"
                               onClick={() => downloadPEMFile(`${ca.slug}.csr`, ca.csr_pem || "", "application/pkcs10")}
-                              className="px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised text-[11px] font-semibold cursor-pointer"
                             >
                               {t("pki.downloadCsr")}
-                            </button>
+                            </Button>
                           </>
                         )}
                         {can("manage_pki") && ca.ca_type === "root" && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => {
                               setCaAction({ kind: "refresh_root_crl", ca });
                               setCaRootPass("");
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer"
                           >
                             {t("pki.refreshRootCrl")}
-                          </button>
+                          </Button>
                         )}
                         {can("manage_pki") && ca.ca_type !== "root" && ca.status === "active" && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             disabled={busy}
                             onClick={() => void handleIssueOCSPResponder(ca)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer"
                           >
                             {ca.ocsp_responder_not_after ? t("pki.rotateOcspResponder") : t("pki.enableOcspResponder")}
-                          </button>
+                          </Button>
                         )}
                         {can("manage_pki") && ca.ca_type === "issuing_subca" && ca.status === "active" && ca.parent_ca_id && (
-                          <button
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             type="button"
                             onClick={() => {
                               setCaAction({ kind: "revoke_sub", ca });
                               setCaRootPass("");
                               setCaRevokeReason(1);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-700 dark:text-rose-300 text-[11px] font-semibold cursor-pointer"
                           >
                             {t("pki.revokeSubCa")}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -380,7 +385,7 @@ export function PkiOverviewTab() {
           </div>
         )}
         {caAction && (
-          <form onSubmit={handleExecuteCAAction} className="mt-4 p-4 rounded-xl border border-amber-500/40 bg-amber-500/5 space-y-3">
+          <form onSubmit={handleExecuteCAAction} className="mt-4 p-4 rounded-xl border border-warn/40 bg-warn/5 space-y-3">
             <div className="text-xs font-semibold">
               {caAction.kind === "revoke_sub" ? `${t("pki.revokeSubCa")}: ${caAction.ca.common_name}` : `${t("pki.refreshRootCrl")}: ${caAction.ca.common_name}`}
             </div>
@@ -400,16 +405,12 @@ export function PkiOverviewTab() {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={busy}
-                className={`px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold cursor-pointer ${caAction.kind === "revoke_sub" ? "bg-rose-600 hover:bg-rose-500" : "bg-accent hover:bg-accent-hover"}`}
-              >
+              <Button type="submit" size="sm" variant={caAction.kind === "revoke_sub" ? "danger" : "primary"} disabled={busy}>
                 {t("pki.caActionSubmit")}
-              </button>
-              <button type="button" onClick={() => setCaAction(null)} className="px-3.5 py-1.5 rounded-lg bg-raised text-xs font-semibold cursor-pointer">
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setCaAction(null)}>
                 {t("pki.crlUrlsCancel")}
-              </button>
+              </Button>
             </div>
           </form>
         )}

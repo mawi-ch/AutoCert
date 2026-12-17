@@ -7,7 +7,7 @@ import { usePublicAcmeCtx } from "../PublicAcmeContext";
 import { DnsCheckPanel } from "../DnsCheckPanel";
 import { AcmeJobHistory, AcmeJobSteps, useAcmeJob, type AcmeJob } from "../AcmeJobLog";
 import { Button } from "../../../components/ui/Button";
-import { Section } from "../../../components/ui/Section";
+import { Section, formWidth } from "../../../components/ui/Section";
 import { fieldInput } from "../../../components/ui/Steps";
 
 export function OrderCertificateTab() {
@@ -92,7 +92,7 @@ export function OrderCertificateTab() {
   }
   const running = busy || job?.status === "running";
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 items-start">
+    <div className={`space-y-4 ${formWidth}`}>
       <Section
         title={t("publicAcme.requestPublicFqdnWildcard")}
         hint={
@@ -105,7 +105,7 @@ export function OrderCertificateTab() {
         {issued && (
           <div
             role="status"
-            className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm flex flex-wrap items-center justify-between gap-3"
+            className="p-4 rounded-xl border border-ok/40 bg-ok/10 text-sm flex flex-wrap items-center justify-between gap-3"
           >
             <span className="min-w-0 break-words">{t("publicAcme.issuedNextStep", { cn: issued })}</span>
             <Button variant="primary" size="sm" className="shrink-0" onClick={() => navigate("targets", issuedId ? "targets/new/" + issuedId : undefined)}>
@@ -115,26 +115,28 @@ export function OrderCertificateTab() {
         )}
 
         {accounts.length === 0 || providers.length === 0 ? (
-          <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 text-xs text-ink leading-relaxed">
+          <div className="p-4 rounded-xl bg-warn/5 border border-warn/30 text-xs text-ink leading-relaxed">
             {t("publicAcme.orderPrereq")}
             <div className="mt-3 flex flex-wrap gap-2">
               {accounts.length === 0 && (
-                <button
+                <Button
+                  variant="primary"
+                  size="sm"
                   type="button"
                   onClick={() => navigate("public_acme", "accounts")}
-                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
                 >
                   {t("publicAcme.publicCasAccounts")}
-                </button>
+                </Button>
               )}
               {providers.length === 0 && (
-                <button
+                <Button
+                  variant="primary"
+                  size="sm"
                   type="button"
                   onClick={() => navigate("public_acme", "dns")}
-                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
                 >
                   {t("publicAcme.dns01ProvidersTemplates")}
-                </button>
+                </Button>
               )}
             </div>
           </div>

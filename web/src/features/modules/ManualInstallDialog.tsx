@@ -1,3 +1,4 @@
+import { Button, buttonClass } from "../../components/ui/Button";
 import React, { useEffect, useRef, useState } from "react";
 import { Github, Upload, X } from "lucide-react";
 import { apiRequest } from "../../api";
@@ -5,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { Field } from "../../components/Field";
 import { plainInputProps } from "../../lib/noAutofill";
 import { useModulesCtx } from "./ModulesContext";
-import { btn, input } from "./labels";
+import { input } from "./labels";
 import type { ModuleItem } from "./types";
 
 /** Modal dialog: install an own module from a ZIP file or a GitHub release. */
@@ -89,7 +90,7 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
           </h4>
           <p className="text-xs text-ink-muted">{t("system.modUploadHint")}</p>
           <label
-            className={`${btn} bg-accent hover:bg-accent-hover text-white w-fit focus-within:ring-2 focus-within:ring-accent-ink`}
+            className={`${buttonClass("primary")} w-fit focus-within:ring-2 focus-within:ring-accent-ink`}
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modChooseZip")}
             <input type="file" accept=".zip,application/zip" onChange={upload} disabled={busy} className="sr-only" />
@@ -122,9 +123,9 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
                 className={`${input} font-mono`}
               />
             </Field>
-            <button type="submit" disabled={busy} className={`${btn} bg-accent hover:bg-accent-hover text-white h-[38px]`}>
+            <Button variant="primary" type="submit" disabled={busy}>
               {t("system.modImport")}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

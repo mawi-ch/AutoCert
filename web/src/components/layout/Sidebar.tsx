@@ -109,7 +109,7 @@ export function Sidebar({ groups, activeTab, version, open, onSelect, onClose, o
                           {item.badge && (
                             <span
                               className={`shrink-0 ml-2 px-1.5 min-w-5 text-center text-[11px] leading-5 rounded-md tabular-nums font-medium ${
-                                item.alert ? "bg-amber-500 text-slate-950" : "text-ink-faint"
+                                item.alert ? "bg-warn text-slate-950" : "text-ink-faint"
                               }`}
                             >
                               {item.badge}

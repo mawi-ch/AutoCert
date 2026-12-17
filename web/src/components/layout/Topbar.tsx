@@ -54,7 +54,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
         {sys && !sys.db_encryption_enabled && (
           <span className="hidden xl:block">
             <span
-              className={`${chip} font-semibold bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200 border-amber-400/50`}
+              className={`${chip} font-semibold bg-warn/15 text-warn-ink border-warn/50`}
             >
               <Unlock className="w-3.5 h-3.5" aria-hidden="true" /> {t("app.dbPlaintextV0")}
             </span>
@@ -126,7 +126,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           onClick={onLogout}
           title={t("app.signOut")}
           aria-label={t("app.signOut")}
-          className={`${iconBtn} gap-1.5 text-xs font-medium hover:text-rose-600 dark:hover:text-rose-300`}
+          className={`${iconBtn} gap-1.5 text-xs font-medium hover:text-bad-ink`}
         >
           <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="hidden xl:inline">{t("app.signOut")}</span>

@@ -149,15 +149,11 @@ export function AgentsTab() {
                 {t("targets.enableSiteRelayRuns")}
               </label>
               {issuingCAs.length === 0 ? (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
+                <div className="p-3 rounded-xl bg-warn/10 border border-warn/30 text-xs space-y-2">
                   <p>{t("targets.noIssuingCa")}</p>
-                  <button
-                    type="button"
-                    onClick={() => navigate("pki", "sub")}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold cursor-pointer"
-                  >
+                  <Button variant="primary" size="sm" onClick={() => navigate("pki", "sub")}>
                     {t("targets.noIssuingCaAction")}
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 issuingCAs.length > 1 && (
@@ -217,7 +213,7 @@ export function AgentsTab() {
                 <div className="min-w-0">
                   <div className="font-semibold text-sm flex items-center gap-2">
                     <Wifi
-                      className={`w-3.5 h-3.5 ${word === "targets.agentOnline" ? "text-emerald-500" : "text-amber-500"}`}
+                      className={`w-3.5 h-3.5 ${word === "targets.agentOnline" ? "text-ok-ink" : "text-warn-ink"}`}
                       aria-hidden="true"
                     />
                     {a.name}
@@ -238,7 +234,7 @@ export function AgentsTab() {
                   </div>
                   {a.mtls_not_after && (
                     <div
-                      className={`text-xs mt-0.5 ${Date.parse(a.mtls_not_after) - Date.now() < 30 * 86400000 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-faint"}`}
+                      className={`text-xs mt-0.5 ${Date.parse(a.mtls_not_after) - Date.now() < 30 * 86400000 ? "text-warn-ink font-semibold" : "text-ink-faint"}`}
                     >
                       {t("targets.mtlsValidUntil", {
                         date: fmtTimestamp(a.mtls_not_after, lang).local,
@@ -250,14 +246,14 @@ export function AgentsTab() {
                       {a.jobs.open > 0 && t("targets.agentJobsOpen", { count: a.jobs.open })}
                       {a.jobs.open > 0 && a.jobs.failed > 0 && " · "}
                       {a.jobs.failed > 0 && (
-                        <span className="text-rose-600 dark:text-rose-400">
+                        <span className="text-bad-ink">
                           {t("targets.agentJobsFailed", { count: a.jobs.failed })}
                         </span>
                       )}
                     </div>
                   ) : null}
                   {a.outdated && (
-                    <div className="text-xs mt-0.5 text-amber-600 dark:text-amber-400">{t("targets.agentOutdated")}</div>
+                    <div className="text-xs mt-0.5 text-warn-ink">{t("targets.agentOutdated")}</div>
                   )}
                   <div className="text-[11px] text-ink-faint font-mono mt-0.5 break-all">{a.id}</div>
                 </div>
@@ -267,7 +263,7 @@ export function AgentsTab() {
                     onClick={() => handleDeleteAgent(a.id)}
                     disabled={busy}
                     aria-label={t("targets.deleteAgent")}
-                    className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer shrink-0"
+                    className="p-1.5 rounded-lg hover:bg-bad/20 text-bad-ink cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -281,7 +277,7 @@ export function AgentsTab() {
         <div className="px-5 py-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />{" "}
+              <ShieldCheck className="w-4 h-4 text-ok-ink" />{" "}
               {t("targets.precompiledAutocertAgentBinaries")}
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
@@ -330,7 +326,7 @@ export function AgentsTab() {
                 {t("targets.zeroInboundPrincipleAgent")}
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ok/15 text-ok-ink">
               {t("targets.outbound8446HttpsMtls")}
             </span>
           </summary>

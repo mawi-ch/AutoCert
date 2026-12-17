@@ -181,7 +181,7 @@ export function AlertsTab() {
             {c.name}
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                c.on ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-muted"
+                c.on ? "bg-ok/15 text-ok-ink" : "bg-raised text-ink-muted"
               }`}
             >
               {c.on ? t("monitoring.channelConfigured") : t("monitoring.channelOff")}

@@ -1,9 +1,10 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 const VARIANTS = {
   primary: "bg-accent hover:bg-accent-hover text-white border-transparent",
   secondary: "bg-surface hover:bg-raised text-ink border-line-strong",
   ghost: "bg-transparent hover:bg-raised text-ink-muted hover:text-ink border-transparent",
+  danger: "bg-bad hover:bg-bad-hover text-white border-transparent",
 } as const;
 
 const SIZES = {
@@ -21,6 +22,6 @@ export function Button({
   className = "",
   type = "button",
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES }) {
+}: ComponentProps<"button"> & { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES }) {
   return <button type={type} className={`${buttonClass(variant, size)} ${className}`} {...rest} />;
 }
