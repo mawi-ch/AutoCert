@@ -395,3 +395,18 @@ func TestRFC2136RequiresTSIGAndCapsFudgeAndWebhookHTTPS(t *testing.T) {
 	_ = gotSig
 	_ = gotSigV2
 }
+
+func TestSafeExplanationURL(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://ca.example/why":  "https://ca.example/why",
+		" http://ca.example/x ":   "http://ca.example/x",
+		"javascript:alert(1)":     "",
+		"data:text/html,<b>x</b>": "",
+		"//ca.example/no-scheme":  "",
+		"https:///missing-host":   "",
+	} {
+		if got := safeExplanationURL(raw); got != want {
+			t.Errorf("safeExplanationURL(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}

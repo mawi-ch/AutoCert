@@ -11,8 +11,7 @@ CT log monitoring of own domains, PKCS#11/HSM for CA keys, IIS site discovery vi
 Deliberately not planned: HTTP-01/TLS-ALPN-01 in the public client (needs inbound ports), on-demand TLS (a web server
 feature), DNS APIs as Go code (extension modules instead), SCEP (shared-secret legacy protocol).
 
-## Not audited yet
+## Security review
 
-`web/`, `cmd/autocert-agent`, `internal/acmeclient`, `internal/pki/ca_manager.go` (in detail), module manifest/template
-rendering, monitoring/probes, `internal/dnscheck`, CRL publishers, backup/restore, encryption-mode migration.
-`go test -race ./...` passes (2026-12-17).
+All areas were reviewed on 2026-12-17 (web UI, agent, ACME client, CA manager, module rendering, probes, dnscheck,
+CRL publishers, backup/restore, encryption-mode migration); the only finding (unchecked ARI explanationURL) is fixed.

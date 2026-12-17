@@ -757,7 +757,7 @@ func (m *Manager) FetchRenewalInfo(ctx context.Context, dirURL string, cert *x50
 	return &ARIInfo{
 		WindowStart:    start.UTC(),
 		WindowEnd:      end.UTC(),
-		ExplanationURL: strings.TrimSpace(payload.ExplanationURL),
+		ExplanationURL: safeExplanationURL(payload.ExplanationURL),
 		RetryAfter:     retry,
 	}, nil
 }
@@ -1210,4 +1210,14 @@ func chainMatches(chainPEM, preferred string) bool {
 		}
 	}
 	return top != nil && strings.EqualFold(top.Issuer.CommonName, preferred)
+}
+
+// safeExplanationURL keeps the CA-supplied explanationURL (RFC 9773 §4.2) only as an absolute http(s) URL with a host:
+// the UI renders it as a link, and a CA must not be able to place javascript: or data: URLs there.
+func safeExplanationURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || len(raw) > 2048 {
+		return ""
+	}
+	return u.String()
 }

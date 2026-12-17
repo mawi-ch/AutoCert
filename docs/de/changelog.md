@@ -8,6 +8,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Sicherheit
+- **ARI-Hinweis-URL:** Die `explanationURL` aus der ARI-Antwort einer öffentlichen CA wird nur noch als absolute http(s)-URL übernommen. Bisher landete jeder Wert ungeprüft als Link in der Zertifikatsansicht (z. B. `javascript:`).
 - **Ziele:** Das Anlegen eines Deployment-Ziels erfordert jetzt `certs:export_key`. Ein `DeployOperator` konnte bisher ein Webhook-Ziel auf einen eigenen Server anlegen und so den privaten Schlüssel jedes Zertifikats im Mandanten erhalten.
 - **Audit-Log:** Fehler, die nicht angemeldete Clients auslösen können (gesperrte Logins, fehlgeschlagenes Agent-mTLS, Fehler im Entra-Callback), werden pro Quelladresse und Sperrfenster nur noch wenige Male protokolliert; ein gesperrter Login einmal beim Beginn der Sperre. Bisher erzeugte jede solche Anfrage einen Eintrag, und das Audit-Log liess sich unbegrenzt vergrössern.
 - **Ausgehendes HTTP hinter einem Proxy:** Mit gesetztem `HTTP(S)_PROXY` sah der SSRF-Schutz nur die Proxy-Adresse. Ziele werden jetzt aufgelöst und geprüft, bevor die Anfrage an den Proxy geht (Webhooks, Module, CRL-Publisher, Alarme, ACME, Agent-Relay).
