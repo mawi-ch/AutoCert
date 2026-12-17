@@ -7,7 +7,12 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+---
+
+## [0.9.11-alpha] – 2026-12-17
+
 ### Sicherheit
+- **Go 1.26.12:** Binaries und Images werden mit Go 1.26.12 gebaut; 0.9.10-alpha enthielt drei Lücken in `net/http` aus Go 1.26.11 (GO-2026-7049, GO-2026-7051, GO-2026-7052).
 - **ARI-Hinweis-URL:** Die `explanationURL` aus der ARI-Antwort einer öffentlichen CA wird nur noch als absolute http(s)-URL übernommen. Bisher landete jeder Wert ungeprüft als Link in der Zertifikatsansicht (z. B. `javascript:`).
 - **Ziele:** Das Anlegen eines Deployment-Ziels erfordert jetzt `certs:export_key`. Ein `DeployOperator` konnte bisher ein Webhook-Ziel auf einen eigenen Server anlegen und so den privaten Schlüssel jedes Zertifikats im Mandanten erhalten.
 - **Audit-Log:** Fehler, die nicht angemeldete Clients auslösen können (gesperrte Logins, fehlgeschlagenes Agent-mTLS, Fehler im Entra-Callback), werden pro Quelladresse und Sperrfenster nur noch wenige Male protokolliert; ein gesperrter Login einmal beim Beginn der Sperre. Bisher erzeugte jede solche Anfrage einen Eintrag, und das Audit-Log liess sich unbegrenzt vergrössern.

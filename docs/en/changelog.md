@@ -7,7 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [0.9.11-alpha] – 2026-12-17
+
 ### Security
+- **Go 1.26.12:** Binaries and images are built with Go 1.26.12; 0.9.10-alpha contained three `net/http` vulnerabilities from Go 1.26.11 (GO-2026-7049, GO-2026-7051, GO-2026-7052).
 - **ARI explanation URL:** The `explanationURL` from a public CA's ARI response is only kept as an absolute http(s) URL. Before, any value ended up unchecked as a link in the certificate view (e.g. `javascript:`).
 - **Targets:** Creating a deployment target now requires `certs:export_key`. A `DeployOperator` could previously create a webhook target pointing to its own server and receive the private key of any certificate in the tenant.
 - **Audit log:** Failures that unauthenticated clients can trigger (blocked logins, failed agent mTLS, Entra callback errors) are only audited a few times per source address and lockout window; a blocked login is audited once when the lock starts. Before, every such request added an entry and the audit log could be grown without limit.
