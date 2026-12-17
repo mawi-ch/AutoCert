@@ -1,10 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 func TestPruneBackups(t *testing.T) {
@@ -28,5 +33,28 @@ func TestPruneBackups(t *testing.T) {
 	}
 	if _, err := os.Stat(other); err != nil {
 		t.Fatal("a foreign file must not be deleted")
+	}
+}
+
+func TestCreateBackupIncludesCertEvents(t *testing.T) {
+	dir := t.TempDir()
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(bytes.Repeat([]byte{3}, 32), true)
+	repo, _ := store.NewRepository(vault, "")
+	repo.RecordCertEvent("t1", "cert-1", "renewed", nil)
+	fname, err := createBackup(dir, vault, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(fname)
+	plain, err := vault.OpenBackup(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Tenants    json.RawMessage         `json:"tenants"`
+		CertEvents []store.StoredCertEvent `json:"cert_events"`
+	}
+	if err := json.Unmarshal(plain, &doc); err != nil || doc.Tenants == nil || len(doc.CertEvents) != 1 || doc.CertEvents[0].LineageID != "cert-1" {
+		t.Fatalf("backup content: %v %+v", err, doc)
 	}
 }

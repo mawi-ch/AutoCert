@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - **Verify audit archives:** `autocert-cli audit-archive-verify <file>…` checks exported audit archives offline – hash chain, the link between consecutive files and, with `AUTOCERT_MASTER_KEY_FILE`, all MACs.
 
+### Changed
+- **Scheduled backups include certificate timelines:** The automatic `.enc` backups now also contain the certificate timelines (field `cert_events`, visible with `autocert-cli backup-extract`).
+
 ---
 
 ## [0.9.11-alpha] – 2026-12-17
