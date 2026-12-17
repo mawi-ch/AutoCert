@@ -17,8 +17,8 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-func (p *Platform) handleListTargets(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, scrubTargets(p.Repo.ListTargets(scope)))
+func (p *Platform) handleListTargets(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, scrubTargets(p.Repo.ListTargets(scope), i18n.FromRequest(r)))
 }
 
 // targetRequest is the body of creating and updating a target.
@@ -142,7 +142,7 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.created", "target", tg.ID, map[string]string{"type": tg.ConnectorType, "mode": tg.ExecutionMode})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, scrubTarget(tg))
+	writeJSON(w, http.StatusCreated, scrubTarget(tg, i18n.FromRequest(r)))
 }
 
 // handleUpdateTarget changes name, connection and settings of a target. The system type stays (another type is a
@@ -203,7 +203,7 @@ func (p *Platform) handleUpdateTarget(w http.ResponseWriter, r *http.Request, cl
 	upd.Name, upd.ExecutionMode, upd.AgentID, upd.ConfigJSON, upd.CredentialsSealed = req.Name, req.ExecutionMode, req.AgentID, req.Config, sealed
 	if reached {
 		// Reached differently now: nothing is known about the new place, the next run rolls out again.
-		upd.DeployedCertID, upd.DeployedThumbprint, upd.LastDeployStatus, upd.DeployFailCount = "", "", "", 0
+		upd.DeployedCertID, upd.DeployedThumbprint, upd.LastDeployStatus, upd.LastDeployText, upd.DeployFailCount = "", "", "", nil, 0
 	}
 	if other := p.iisBindingConflict(scope, &upd); other != "" {
 		p.fail(w, r, http.StatusConflict, "msg.api.iis_binding_conflict", other)
@@ -217,7 +217,7 @@ func (p *Platform) handleUpdateTarget(w http.ResponseWriter, r *http.Request, cl
 		"mode": upd.ExecutionMode, "connection_changed": fmt.Sprint(reached), "credentials_replaced": strings.Join(replaced, ","),
 	})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, scrubTarget(&upd))
+	writeJSON(w, http.StatusOK, scrubTarget(&upd, i18n.FromRequest(r)))
 }
 
 // mergeCreds lays the sent credential fields over the stored ones: empty or missing fields keep the stored value.
@@ -305,7 +305,7 @@ func (p *Platform) handleAssignTargetCert(w http.ResponseWriter, r *http.Request
 	}
 	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "target.cert_assigned", "target", tg.ID, map[string]string{"cert_id": req.AssignedCertID})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, scrubTarget(tg))
+	writeJSON(w, http.StatusOK, scrubTarget(tg, i18n.FromRequest(r)))
 }
 
 // --- Agenten & Site-Relay 1-Klick-Onboarding ---

@@ -112,7 +112,7 @@ export function TargetsTab() {
                       {mode ? t(mode) : tg.execution_mode}
                       {agent && ` · ${agent.name}`}
                     </div>
-                    <DeployStatus status={tg.last_deploy_status} />
+                    <DeployStatus status={tg.last_deploy_status} message={tg.last_deploy_message} />
                   </div>
                   <label className="flex items-center gap-2 min-w-0">
                     <span className="text-xs text-ink-muted shrink-0">{t("targets.certificate")}</span>

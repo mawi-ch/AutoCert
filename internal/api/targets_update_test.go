@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -82,5 +83,56 @@ func TestMergeCreds(t *testing.T) {
 	}
 	if _, _, err := mergeCreds(map[string]any{}, json.RawMessage(`[1]`)); err == nil {
 		t.Error("non-object credentials must fail")
+	}
+}
+
+// The last deployment message is stored as a key and reaches each caller in their language; the key itself never does.
+func TestTargetDeployMessageLocalized(t *testing.T) {
+	e := newRBACEnv(t)
+	code, out := e.do("pki", "POST", "/api/v1/targets", map[string]any{
+		"name": "hook", "connector_type": "cloud_webhook", "assigned_cert_id": e.certID,
+		"config": map[string]string{"provider": "signed_webhook", "url": "https://hook.example/x"},
+	})
+	if code != 201 {
+		t.Fatalf("create: %d %s", code, out)
+	}
+	var created store.Target
+	_ = json.Unmarshal([]byte(out), &created)
+	super := store.AccessScope{IsSuperAdmin: true}
+	tg, _ := e.plat.Repo.GetTarget(super, created.ID)
+	text := store.Text("msg.deploy.winrm_creds_missing")
+	tg.LastDeployStatus, tg.LastDeployText = "error", &text
+	if err := e.plat.Repo.SaveTarget(super, tg); err != nil {
+		t.Fatal(err)
+	}
+	for lang, want := range map[string]string{"de": "WinRM braucht Benutzername und Passwort", "en": "WinRM needs a user name and password"} {
+		req := httptest.NewRequest("GET", "/api/v1/targets", nil)
+		req.RemoteAddr = "10.0.0.7:4444"
+		req.Header.Set("Authorization", "Bearer "+e.tokens["pki"])
+		req.Header.Set("X-Tenant-ID", e.tenant.ID)
+		req.Header.Set("Accept-Language", lang)
+		rec := httptest.NewRecorder()
+		e.h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if !strings.Contains(body, `"last_deploy_message":"`+want+`"`) || strings.Contains(body, "last_deploy_text") {
+			t.Fatalf("%s: want translated message only, got %s", lang, body)
+		}
+	}
+}
+
+func TestAgentTextAllowed(t *testing.T) {
+	ok := store.Text("msg.deploy.ok_agent_linux")
+	for _, bad := range []*store.I18nText{
+		nil,
+		{Key: "msg.api.unauthorized"},      // not a deploy message
+		{Key: "msg.deploy.does_not_exist"}, // unknown key
+		{Key: "msg.deploy.raw", Args: []string{strings.Repeat("x", 2001)}},
+	} {
+		if agentTextAllowed(bad) {
+			t.Fatalf("must be rejected: %+v", bad)
+		}
+	}
+	if !agentTextAllowed(&ok) {
+		t.Fatal("a known deploy message must be accepted")
 	}
 }

@@ -101,7 +101,7 @@ func TestAgentListShowsStatus(t *testing.T) {
 		}
 	}
 	leased := e.plat.Repo.LeaseAgentJobs(ag.ID)
-	if len(leased) != 2 || e.plat.Repo.CompleteAgentJob(ag.ID, leased[0].ID, false, "probe failed") != nil {
+	if len(leased) != 2 || e.plat.Repo.CompleteAgentJob(ag.ID, leased[0].ID, false, "probe failed", nil) != nil {
 		t.Fatalf("lease and fail a job: %d", len(leased))
 	}
 

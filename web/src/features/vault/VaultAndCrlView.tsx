@@ -528,9 +528,9 @@ export default function VaultAndCrlView(props: Props) {
                                     : tg.deploy_fail_count
                                       ? t("vault.deployRetry", { count: tg.deploy_fail_count })
                                       : t("vault.deployPending")}
-                                {tg.last_deploy_status?.startsWith("error") && (
+                                {tg.last_deploy_status === "error" && (
                                   <span className="block text-[11px]">
-                                    <ErrorText text={tg.last_deploy_status.replace(/^error:\s*/, "")} />
+                                    <ErrorText text={tg.last_deploy_message ?? ""} />
                                   </span>
                                 )}
                               </span>

@@ -415,6 +415,7 @@ func pollAndExecuteJobs(
 		jobCtx, jobCancel := context.WithTimeout(ctx, jobTimeout)
 		ok := true
 		msg := "done"
+		var text *store.I18nText // deploy outcome as message key, so the server shows it in each user's language
 		jobUpdated := false
 
 		switch job.JobType {
@@ -440,10 +441,13 @@ func pollAndExecuteJobs(
 						var res *deploy.DeployResult
 						if res, cErr = conn.Deploy(jobCtx, p.Bundle, p.Config, p.Credentials); cErr == nil {
 							msg = res.Text(i18n.Default)
+							t := res.I18nText()
+							text = &t
 						}
 					}
 					if cErr != nil {
-						ok, msg = false, cErr.Error()
+						t := store.StatusText(cErr)
+						ok, msg, text = false, cErr.Error(), &t
 					}
 				}
 			} else {
@@ -452,9 +456,12 @@ func pollAndExecuteJobs(
 				} else {
 					res, iErr := localInstaller.Install(jobCtx, p.ConnectorType, p.Bundle, p.Config, p.Credentials)
 					if iErr != nil {
-						ok, msg = false, iErr.Error()
+						t := store.StatusText(iErr)
+						ok, msg, text = false, iErr.Error(), &t
 					} else {
 						msg = res.Text(i18n.Default)
+						t := res.I18nText()
+						text = &t
 					}
 				}
 			}
@@ -580,7 +587,7 @@ func pollAndExecuteJobs(
 
 		jobCancel()
 		log.Printf("job %s (%s): success=%t – %s", job.ID, job.JobType, ok, msg)
-		ackJobWithRetry(ctx, client, cfg.serverURL, cfg.agentID, job.ID, ok, msg)
+		ackJobWithRetry(ctx, client, cfg.serverURL, cfg.agentID, job.ID, ok, msg, text)
 		if jobUpdated {
 			return true, true
 		}
@@ -588,8 +595,8 @@ func pollAndExecuteJobs(
 	return true, false
 }
 
-func ackJobWithRetry(ctx context.Context, client *http.Client, baseURL, agentID, jobID string, ok bool, msg string) {
-	ackBody, _ := json.Marshal(map[string]any{"success": ok, "message": msg})
+func ackJobWithRetry(ctx context.Context, client *http.Client, baseURL, agentID, jobID string, ok bool, msg string, text *store.I18nText) {
+	ackBody, _ := json.Marshal(map[string]any{"success": ok, "message": msg, "text": text})
 	ackURL := fmt.Sprintf("%s/agent/v1/%s/jobs/%s/ack", baseURL, agentID, jobID)
 	baseCtx := context.WithoutCancel(ctx)
 	for attempt := range 3 {

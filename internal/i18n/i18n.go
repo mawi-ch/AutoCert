@@ -92,6 +92,12 @@ func T(lang Lang, key string, args ...any) string {
 	return fmt.Sprintf(msg, conv...)
 }
 
+// Has reports whether key exists in the default catalog.
+func Has(key string) bool {
+	_, ok := lookup(Default, key)
+	return ok
+}
+
 // Error is a localizable error. Error() returns the default-language message (for logs), Localize the target language.
 type Error struct {
 	Key  string

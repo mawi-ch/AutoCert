@@ -29,7 +29,7 @@ func TestListIISSitesThroughAgentJob(t *testing.T) {
 	go func() {
 		for i := 0; i < 50; i++ {
 			for _, j := range e.plat.Repo.LeaseAgentJobs(win.ID) {
-				_ = e.plat.Repo.CompleteAgentJob(win.ID, j.ID, true, `[{"site":"Shop","port":443,"host":"shop.example.ch","sni":true}]`)
+				_ = e.plat.Repo.CompleteAgentJob(win.ID, j.ID, true, `[{"site":"Shop","port":443,"host":"shop.example.ch","sni":true}]`, nil)
 				return
 			}
 			time.Sleep(100 * time.Millisecond)

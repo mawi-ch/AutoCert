@@ -188,7 +188,9 @@ export interface CRLPublisherItem {
   name: string;
   publisher_type: string;
   last_published_at?: string;
+  /** "ok", "error" or "queued_for_agent:<job>"; last_message says what happened, in the UI language. */
   last_status?: string;
+  last_message?: string;
   enabled: boolean;
 }
 
@@ -200,7 +202,9 @@ export interface TargetItem {
   agent_id?: string;
   assigned_cert_id?: string;
   last_deployed_at?: string;
+  /** "ok", "error" or "queued_for_agent:<job>"; last_deploy_message says what happened, in the UI language. */
   last_deploy_status?: string;
+  last_deploy_message?: string;
   deployed_cert_id?: string;
   deploy_fail_count?: number;
   config_json?: Record<string, string | number | boolean>;

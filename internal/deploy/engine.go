@@ -51,6 +51,11 @@ func (r *DeployResult) Text(lang i18n.Lang) string {
 	return r.Message
 }
 
+// I18nText stores the success message translatable (raw Message when the connector sets no key).
+func (r *DeployResult) I18nText() store.I18nText {
+	return store.MessageText(r.MessageKey, r.MessageArgs, r.Message)
+}
+
 // TargetConnector defines the common interface for all push connectors
 // (runs identically on the central server AND on the customer's site relay agent!).
 type TargetConnector interface {
@@ -184,7 +189,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 			return nil, err
 		}
 		now := time.Now().UTC()
-		target.LastDeployStatus = "queued_for_agent:" + job.ID
+		target.LastDeployStatus, target.LastDeployText = "queued_for_agent:"+job.ID, nil
 		_ = e.repo.SaveTarget(scope, target)
 		e.repo.RecordCertEvent(cert.TenantID, cert.ID, "deploy_queued", map[string]string{"target": target.Name})
 		e.audit.Record(target.TenantID, scope.Actor, "internal", "deploy.queued_agent", "target", target.ID, map[string]string{
@@ -213,7 +218,8 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	now := time.Now().UTC()
 	target.LastDeployedAt = &now
 	if err != nil {
-		target.LastDeployStatus = "error: " + err.Error()
+		text := store.StatusText(err)
+		target.LastDeployStatus, target.LastDeployText = "error", &text
 		target.DeployFailCount++
 		_ = e.repo.SaveTarget(scope, target)
 		e.repo.RecordCertEvent(cert.TenantID, cert.ID, "deploy_failed", map[string]string{"target": target.Name, "error": err.Error()})
@@ -222,7 +228,8 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	}
 
 	res.Message = res.Text(i18n.Default)
-	target.LastDeployStatus = "ok: " + res.ObjectName
+	text := res.I18nText()
+	target.LastDeployStatus, target.LastDeployText = "ok", &text
 	target.DeployedCertID, target.DeployedThumbprint, target.DeployFailCount = cert.ID, cert.ThumbprintSHA1, 0
 	_ = e.repo.SaveTarget(scope, target)
 	e.repo.RecordCertEvent(cert.TenantID, cert.ID, "deployed", map[string]string{"target": target.Name})

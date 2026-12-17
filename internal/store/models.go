@@ -212,9 +212,13 @@ type CRLPublisher struct {
 	CredentialsSealed *crypto.SealedBlob `json:"credentials_sealed,omitempty"`
 	RelayAgentID      string             `json:"relay_agent_id,omitempty"`
 	LastPublishedAt   *time.Time         `json:"last_published_at,omitempty"`
-	LastStatus        string             `json:"last_status,omitempty"`
-	Enabled           bool               `json:"enabled"`
-	CreatedAt         time.Time          `json:"created_at"`
+	// LastStatus is "ok", "error" or "queued_for_agent:<job>"; LastText says what happened (translated at the API
+	// boundary into LastMessage, which is never stored).
+	LastStatus  string    `json:"last_status,omitempty"`
+	LastText    *I18nText `json:"last_text,omitempty"`
+	LastMessage string    `json:"last_message,omitempty"`
+	Enabled     bool      `json:"enabled"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type Agent struct {
@@ -246,7 +250,11 @@ type Target struct {
 	CredentialsSealed *crypto.SealedBlob `json:"credentials_sealed,omitempty"`
 	AssignedCertID    string             `json:"assigned_cert_id,omitempty"`
 	LastDeployedAt    *time.Time         `json:"last_deployed_at,omitempty"`
-	LastDeployStatus  string             `json:"last_deploy_status,omitempty"`
+	// LastDeployStatus is "ok", "error" or "queued_for_agent:<job>"; LastDeployText says what happened (translated at
+	// the API boundary into LastDeployMessage, which is never stored).
+	LastDeployStatus  string    `json:"last_deploy_status,omitempty"`
+	LastDeployText    *I18nText `json:"last_deploy_text,omitempty"`
+	LastDeployMessage string    `json:"last_deploy_message,omitempty"`
 	// DeployedCertID is the certificate the last successful deployment installed; differs from AssignedCertID while a
 	// new certificate is not rolled out yet. DeployedThumbprint is its SHA-1 thumbprint (Windows certificate store).
 	DeployedCertID     string    `json:"deployed_cert_id,omitempty"`

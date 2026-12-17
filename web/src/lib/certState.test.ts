@@ -31,7 +31,7 @@ test("attention lists failures and manual expiries, not certificates that renew 
       cert({ id: "old", status: "renewed", not_after: iso(-30) }),
       cert({ id: "mtls", name: "Agent mTLS: web01", renewable: false, not_after: iso(2) }),
     ],
-    [{ id: "t", name: "iis", assigned_cert_id: "auto", last_deploy_status: "error: access is denied" } as TargetItem],
+    [{ id: "t", name: "iis", assigned_cert_id: "auto", last_deploy_status: "error", last_deploy_message: "access is denied" } as TargetItem],
     { unhealthy_targets: 0, open_incidents: 1, agents_offline: 0 },
     now,
   );

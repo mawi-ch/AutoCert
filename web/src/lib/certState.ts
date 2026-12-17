@@ -51,14 +51,14 @@ export function attention(
       out.push({ ...base, kind: "expiring_manual", severity: e.level === "critical" || e.days <= 7 ? "bad" : "warn" });
   }
   for (const tg of targets) {
-    if (!tg.last_deploy_status?.startsWith("error")) continue;
+    if (tg.last_deploy_status !== "error") continue;
     out.push({
       kind: "deploy_failed",
       severity: "bad",
       targetId: tg.id,
       certId: tg.assigned_cert_id,
       name: tg.name,
-      error: tg.last_deploy_status.replace(/^error:\s*/, ""),
+      error: tg.last_deploy_message ?? "",
     });
   }
   if (summary?.unhealthy_targets)

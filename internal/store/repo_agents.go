@@ -243,7 +243,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 			j.State = "expired"
 			j.ResultMessage = "job not picked up in time"
 			scrubJobLocked(j)
-			r.finishTargetDeployLocked(j, false, j.ResultMessage, now)
+			r.finishTargetDeployLocked(j, false, Text("msg.deploy.job_expired"), now)
 			changed = true
 			continue
 		}
@@ -255,7 +255,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 			j.State = "failed"
 			j.ResultMessage = "exceeded maximum delivery attempts"
 			scrubJobLocked(j)
-			r.finishTargetDeployLocked(j, false, j.ResultMessage, now)
+			r.finishTargetDeployLocked(j, false, Text("msg.deploy.job_attempts_exceeded"), now)
 			changed = true
 			continue
 		}
@@ -276,7 +276,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 				j.State = "failed"
 				j.ResultMessage = "payload cannot be decrypted"
 				scrubJobLocked(j)
-				r.finishTargetDeployLocked(j, false, j.ResultMessage, now)
+				r.finishTargetDeployLocked(j, false, Text("msg.deploy.job_payload_unreadable"), now)
 				changed = true
 				continue
 			}
@@ -302,21 +302,21 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 
 // finishTargetDeployLocked records the outcome of a deploy job on the target waiting for it with
 // "queued_for_agent:<job>" – also for jobs that expire or fail undelivered, so the target does not wait forever.
-func (r *Repository) finishTargetDeployLocked(j *AgentJob, success bool, message string, now time.Time) {
+func (r *Repository) finishTargetDeployLocked(j *AgentJob, success bool, text I18nText, now time.Time) {
 	for _, tg := range r.state.Targets {
 		if tg.TenantID != j.TenantID || tg.LastDeployStatus != "queued_for_agent:"+j.ID {
 			continue
 		}
 		tg.LastDeployedAt = &now
 		if !success {
-			tg.LastDeployStatus = "error: " + message
+			tg.LastDeployStatus, tg.LastDeployText = "error", &text
 			tg.DeployFailCount++
 			if j.CertID != "" {
-				r.recordCertEventLocked(tg.TenantID, j.CertID, "deploy_failed", map[string]string{"target": tg.Name, "error": message})
+				r.recordCertEventLocked(tg.TenantID, j.CertID, "deploy_failed", map[string]string{"target": tg.Name, "error": text.String(i18n.Default)})
 			}
 			continue
 		}
-		tg.LastDeployStatus = "ok: " + message
+		tg.LastDeployStatus, tg.LastDeployText = "ok", &text
 		tg.DeployedCertID, tg.DeployFailCount = j.CertID, 0
 		if c, ok := r.state.Certificates[j.CertID]; ok {
 			tg.DeployedThumbprint = c.ThumbprintSHA1
@@ -327,7 +327,8 @@ func (r *Repository) finishTargetDeployLocked(j *AgentJob, success bool, message
 	}
 }
 
-func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, message string) error {
+// text is what the agent reports as the outcome (message key); without it the raw message is shown as it is.
+func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, message string, text *I18nText) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	j, ok := r.state.AgentJobs[jobID]
@@ -353,7 +354,11 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	} else {
 		j.State = "failed"
 	}
-	r.finishTargetDeployLocked(j, success, message, now)
+	if text == nil {
+		raw := Text("msg.deploy.raw", message)
+		text = &raw
+	}
+	r.finishTargetDeployLocked(j, success, *text, now)
 	for _, pub := range r.state.Publishers {
 		if pub.TenantID != j.TenantID || (pub.LastStatus != "queued_for_agent:"+jobID && (j.TargetID == "" || pub.ID != j.TargetID)) {
 			continue
@@ -361,9 +366,9 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 		if j.JobType == "publish_crl" {
 			pub.LastPublishedAt = &now
 			if success {
-				pub.LastStatus = "ok"
+				pub.LastStatus, pub.LastText = "ok", nil
 			} else {
-				pub.LastStatus = "error: " + message
+				pub.LastStatus, pub.LastText = "error", text
 			}
 		}
 	}

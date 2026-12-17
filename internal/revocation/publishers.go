@@ -85,12 +85,13 @@ func (d *PublisherDispatcher) PublishAll(ctx context.Context, scope store.Access
 		pub.LastPublishedAt = &now
 		switch {
 		case err != nil:
-			pub.LastStatus = "error: " + err.Error()
+			text := store.StatusText(err)
+			pub.LastStatus, pub.LastText = "error", &text
 			errs = append(errs, fmt.Errorf("publisher %s (%s): %w", pub.Name, pub.PublisherType, err))
 		case queuedJobID != "":
-			pub.LastStatus = "queued_for_agent:" + queuedJobID
+			pub.LastStatus, pub.LastText = "queued_for_agent:"+queuedJobID, nil
 		default:
-			pub.LastStatus = "ok"
+			pub.LastStatus, pub.LastText = "ok", nil
 		}
 		_ = d.repo.SavePublisher(scope, pub)
 	}

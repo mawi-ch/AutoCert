@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -54,28 +55,30 @@ func scrubCerts(in []*store.Certificate) []*store.Certificate {
 	return out
 }
 
-func scrubTarget(t *store.Target) *store.Target {
+// scrubTarget removes the sealed credentials and translates the last deployment message into lang.
+func scrubTarget(t *store.Target, lang i18n.Lang) *store.Target {
 	if t == nil {
 		return nil
 	}
-	c := *t
+	c := t.Localized(lang)
 	c.CredentialsSealed = nil
-	return &c
+	return c
 }
 
-func scrubTargets(in []*store.Target) []*store.Target {
+func scrubTargets(in []*store.Target, lang i18n.Lang) []*store.Target {
 	out := make([]*store.Target, 0, len(in))
 	for _, t := range in {
-		out = append(out, scrubTarget(t))
+		out = append(out, scrubTarget(t, lang))
 	}
 	return out
 }
 
-func scrubPublisher(p *store.CRLPublisher) *store.CRLPublisher {
+// scrubPublisher removes the sealed credentials and secret config fields and translates the last message into lang.
+func scrubPublisher(p *store.CRLPublisher, lang i18n.Lang) *store.CRLPublisher {
 	if p == nil {
 		return nil
 	}
-	c := *p
+	c := *p.Localized(lang)
 	c.CredentialsSealed = nil
 	if len(c.ConfigJSON) > 0 {
 		var m map[string]any
@@ -97,10 +100,10 @@ func scrubPublisher(p *store.CRLPublisher) *store.CRLPublisher {
 	return &c
 }
 
-func scrubPublishers(in []*store.CRLPublisher) []*store.CRLPublisher {
+func scrubPublishers(in []*store.CRLPublisher, lang i18n.Lang) []*store.CRLPublisher {
 	out := make([]*store.CRLPublisher, 0, len(in))
 	for _, p := range in {
-		out = append(out, scrubPublisher(p))
+		out = append(out, scrubPublisher(p, lang))
 	}
 	return out
 }

@@ -120,7 +120,7 @@ export function VaultCrlPublishersTab() {
             <div className="min-w-0">
               <div className="font-semibold text-sm break-words">{p.name}</div>
               <div className="text-xs font-mono text-ink-muted mt-0.5">{p.publisher_type}</div>
-              <DeployStatus status={p.last_status} idle={t("vault.publisherReady")} />
+              <DeployStatus status={p.last_status} message={p.last_message} idle={t("vault.publisherReady")} />
             </div>
             <div className="flex items-center gap-1.5">
               <Button size="sm" onClick={() => handlePublishNow(p.id)} disabled={busy}>

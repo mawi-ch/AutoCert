@@ -38,10 +38,10 @@ export function Lifeline({ cert, targets = [], caption = true }: { cert: CertIte
           {live &&
             // Failed systems last, so their red dot is drawn on top.
             [...targets]
-              .sort((a, b) => Number(!!a.last_deploy_status?.startsWith("error")) - Number(!!b.last_deploy_status?.startsWith("error")))
+              .sort((a, b) => Number(a.last_deploy_status === "error") - Number(b.last_deploy_status === "error"))
               .map((tg) => {
               const deployed = tg.deployed_cert_id === cert.id;
-              const failed = tg.last_deploy_status?.startsWith("error");
+              const failed = tg.last_deploy_status === "error";
               const at = deployed && tg.last_deployed_at ? l.at(Date.parse(tg.last_deployed_at)) : l.today;
               return (
                 <span

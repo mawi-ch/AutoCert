@@ -44,7 +44,7 @@ func TestAgentDNSSolverQueuesJobAndWaitsForAck(t *testing.T) {
 				var q agent.DNSTXTRequest
 				_ = json.Unmarshal(j.PayloadJSON, &q)
 				got <- q
-				_ = repo.CompleteAgentJob("ag-1", j.ID, n == 0, "access denied")
+				_ = repo.CompleteAgentJob("ag-1", j.ID, n == 0, "access denied", nil)
 				n++
 			}
 			time.Sleep(10 * time.Millisecond)

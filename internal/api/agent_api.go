@@ -15,6 +15,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
@@ -46,14 +47,18 @@ func (p *Platform) handleAgentAckJob(w http.ResponseWriter, r *http.Request) {
 	agentID := r.PathValue("agentID")
 	jobID := r.PathValue("jobID")
 	var req struct {
-		Success bool   `json:"success"`
-		Message string `json:"message"`
+		Success bool            `json:"success"`
+		Message string          `json:"message"`
+		Text    *store.I18nText `json:"text"`
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req)
+	if !agentTextAllowed(req.Text) {
+		req.Text = nil // the raw message is shown instead
+	}
 
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "agent:" + agentID}
 	jobMeta, _ := p.Repo.GetAgentJob(super, jobID)
-	if err := p.Repo.CompleteAgentJob(agentID, jobID, req.Success, req.Message); err != nil {
+	if err := p.Repo.CompleteAgentJob(agentID, jobID, req.Success, req.Message, req.Text); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
@@ -86,6 +91,20 @@ func (p *Platform) handleAgentAckJob(w http.ResponseWriter, r *http.Request) {
 	})
 	p.Repo.SyncAudit()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "recorded"})
+}
+
+// agentTextAllowed accepts an outcome text from an agent only as a known deploy message with a few short arguments,
+// so an agent cannot put arbitrary catalog texts or large payloads into the UI.
+func agentTextAllowed(t *store.I18nText) bool {
+	if t == nil || !strings.HasPrefix(t.Key, "msg.deploy.") || !i18n.Has(t.Key) || len(t.Args) > 8 {
+		return false
+	}
+	for _, a := range t.Args {
+		if len(a) > 2000 {
+			return false
+		}
+	}
+	return true
 }
 
 // handleAgentRenewMTLS issues a replacement mTLS client certificate (staged as NextMTLSCertThumbprint)

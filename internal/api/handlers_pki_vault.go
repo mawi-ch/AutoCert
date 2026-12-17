@@ -373,8 +373,8 @@ func (p *Platform) handleRevokeEABToken(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "revoked"})
 }
 
-func (p *Platform) handleListCRLPublishers(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, scrubPublishers(p.Repo.ListPublishersByCA(scope, "")))
+func (p *Platform) handleListCRLPublishers(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	writeJSON(w, http.StatusOK, scrubPublishers(p.Repo.ListPublishersByCA(scope, ""), i18n.FromRequest(r)))
 }
 
 func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
@@ -479,7 +479,7 @@ func (p *Platform) handleCreateCRLPublisher(w http.ResponseWriter, r *http.Reque
 		"type": pub.PublisherType,
 	})
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusCreated, scrubPublisher(pub))
+	writeJSON(w, http.StatusCreated, scrubPublisher(pub, i18n.FromRequest(r)))
 }
 
 func (p *Platform) handlePublishCRLNow(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -57,18 +56,19 @@ func TestAgentJobPayloadSealedAtRestAndScrubbedAfterAck(t *testing.T) {
 		t.Fatal("an already leased job must not be delivered again")
 	}
 
-	if err := repo.CompleteAgentJob("agent-other", job.ID, true, "ok"); err == nil {
+	if err := repo.CompleteAgentJob("agent-other", job.ID, true, "ok", nil); err == nil {
 		t.Fatal("another agent must not acknowledge the job")
 	}
 	tg := &Target{ID: "tg-1", TenantID: tn.ID, LastDeployStatus: "queued_for_agent:" + job.ID}
 	repo.state.Targets[tg.ID] = tg
-	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok"); err != nil {
+	done := Text("msg.deploy.ok_agent_linux")
+	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok", &done); err != nil {
 		t.Fatal(err)
 	}
-	if tg.LastDeployStatus != "ok: ok" || tg.LastDeployedAt == nil || tg.DeployedCertID != "cert-1" || tg.DeployedThumbprint != "ABC123" {
+	if tg.LastDeployStatus != "ok" || tg.LastDeployText == nil || tg.LastDeployText.Key != "msg.deploy.ok_agent_linux" || tg.LastDeployedAt == nil || tg.DeployedCertID != "cert-1" || tg.DeployedThumbprint != "ABC123" {
 		t.Fatalf("target system not updated from the acknowledgement: %q", tg.LastDeployStatus)
 	}
-	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok"); err == nil {
+	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok", nil); err == nil {
 		t.Fatal("a duplicate acknowledgement must be rejected")
 	}
 	stored := repo.state.AgentJobs[job.ID]
@@ -102,7 +102,7 @@ func TestAgentJobOrphanedLeaseIsRedeliveredAndStaleJobsExpire(t *testing.T) {
 	if j := repo.state.AgentJobs[job.ID]; j.State != "expired" || j.PayloadSealed != nil {
 		t.Fatalf("an expired job must be 'expired' and scrubbed, state=%s", j.State)
 	}
-	if !strings.HasPrefix(tg.LastDeployStatus, "error: ") || tg.DeployFailCount != 1 || tg.LastDeployedAt == nil {
+	if tg.LastDeployStatus != "error" || tg.LastDeployText == nil || tg.LastDeployText.Key != "msg.deploy.job_expired" || tg.DeployFailCount != 1 || tg.LastDeployedAt == nil {
 		t.Fatalf("an expired job must mark its target as failed, got %q", tg.LastDeployStatus)
 	}
 }
