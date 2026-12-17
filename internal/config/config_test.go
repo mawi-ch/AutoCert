@@ -62,3 +62,22 @@ func TestLoadOrInitMasterKeyAndListenerConflict(t *testing.T) {
 		t.Fatal("expected duplicate listener port to fail")
 	}
 }
+
+// The bootstrap CA lives next to the server certificate; it must default into the data dir
+// so it survives container recreation (agents pin it).
+func TestTLSFilesDefaultToDataDir(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("AUTOCERT_DATA_DIR", dir)
+	t.Setenv("AUTOCERT_TLS_CERT_FILE", "")
+	t.Setenv("AUTOCERT_TLS_KEY_FILE", "")
+	cfg, err := LoadServerConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "tls", "server.crt"); cfg.TLSCertFile != want {
+		t.Fatalf("TLSCertFile = %q, want %q", cfg.TLSCertFile, want)
+	}
+	if want := filepath.Join(dir, "tls", "server.key"); cfg.TLSKeyFile != want {
+		t.Fatalf("TLSKeyFile = %q, want %q", cfg.TLSKeyFile, want)
+	}
+}

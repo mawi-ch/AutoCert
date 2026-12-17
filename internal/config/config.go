@@ -72,6 +72,7 @@ type ServerConfig struct {
 // LoadServerConfig loads and validates the server configuration from environment variables (including an optional .env file).
 func LoadServerConfig() (*ServerConfig, error) {
 	LoadDotEnv()
+	dataDir := getEnv("AUTOCERT_DATA_DIR", "./data")
 	cfg := &ServerConfig{
 		Env:                      getEnv("AUTOCERT_ENV", "production"),
 		BaseDomain:               getEnv("AUTOCERT_BASE_DOMAIN", "localhost"),
@@ -82,13 +83,13 @@ func LoadServerConfig() (*ServerConfig, error) {
 		WinCAListenAddr:          getEnv("AUTOCERT_WINCA_LISTEN_ADDR", ":8445"),
 		AgentListenAddr:          getEnv("AUTOCERT_AGENT_LISTEN_ADDR", ":8446"),
 		WinCAEnabled:             getEnvBool("AUTOCERT_WINCA_ENABLED", false),
-		TLSCertFile:              getEnv("AUTOCERT_TLS_CERT_FILE", "./data/tls/server.crt"),
-		TLSKeyFile:               getEnv("AUTOCERT_TLS_KEY_FILE", "./data/tls/server.key"),
+		TLSCertFile:              getEnv("AUTOCERT_TLS_CERT_FILE", filepath.Join(dataDir, "tls", "server.crt")),
+		TLSKeyFile:               getEnv("AUTOCERT_TLS_KEY_FILE", filepath.Join(dataDir, "tls", "server.key")),
 		RateLimitRPS:             getEnvInt("AUTOCERT_RATE_LIMIT_RPS", 15),
 		BruteforceMaxAttempts:    getEnvInt("AUTOCERT_BRUTEFORCE_MAX_ATTEMPTS", 5),
 		BruteforceLockoutMinutes: getEnvInt("AUTOCERT_BRUTEFORCE_LOCKOUT_MINUTES", 15),
 		DBEncryptionEnabled:      getEnvBool("AUTOCERT_DB_ENCRYPTION_ENABLED", true),
-		DataDir:                  getEnv("AUTOCERT_DATA_DIR", "./data"),
+		DataDir:                  dataDir,
 		MasterKeyFile:            getEnv("AUTOCERT_MASTER_KEY_FILE", "./secrets/autocert_master_key"),
 		BootstrapAdminUser:       getEnv("AUTOCERT_BOOTSTRAP_ADMIN_USER", "admin"),
 		BootstrapAdminEmail:      getEnv("AUTOCERT_BOOTSTRAP_ADMIN_EMAIL", "admin@localhost"),

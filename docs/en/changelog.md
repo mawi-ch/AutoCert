@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Quick search creates things too:** Ctrl+K offers the same entries as *New* (internal/public/imported certificate, system, agent).
 
 ### Fixed
+- **Agents lost their connection after the container was recreated:** Without `AUTOCERT_TLS_CERT_FILE`, the server certificate and bootstrap CA lived outside the data directory and were generated again. They now default to `<AUTOCERT_DATA_DIR>/tls`. If you had not set the path, the next start creates a new bootstrap CA once; agents then need a new `ca.crt`.
 - **Display error when ordering a public certificate:** A DNS provider without allowed domains caused "can't access property "length", t is null" while typing the name.
 - **Short-lived certificates without automation showed up late in "Needs you":** They now appear from a fixed 21 days before expiry, as a problem from 7 days.
 - **Agent status in words:** The agent list shows "Connected", "Waiting for its first connection" or "Not connected" (no heartbeat for 10 minutes) instead of `online`/`pending`; the message when rolling out through an agent names it instead of showing its ID.

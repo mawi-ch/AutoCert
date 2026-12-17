@@ -27,6 +27,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Schnellsuche legt auch Neues an:** Ctrl+K bietet dieselben Einträge wie *Neu* (Zertifikat intern/öffentlich/Import, System, Agent).
 
 ### Behoben
+- **Agenten verloren nach dem Neuerstellen des Containers die Verbindung:** Ohne `AUTOCERT_TLS_CERT_FILE` lagen Server-Zertifikat und Bootstrap-CA ausserhalb des Datenverzeichnisses und wurden neu erzeugt. Sie liegen jetzt standardmässig unter `<AUTOCERT_DATA_DIR>/tls`. War der Pfad bei dir nicht gesetzt, entsteht beim nächsten Start einmalig eine neue Bootstrap-CA; die Agents brauchen dann ein neues `ca.crt`.
 - **Anzeigefehler beim Bestellen eines öffentlichen Zertifikats:** Ein DNS-Provider ohne freigegebene Domains führte beim Eintippen des Namens zu „can't access property "length", t is null“.
 - **Kurzlebige Zertifikate ohne Automatik erschienen spät in „Braucht dich“:** Sie erscheinen jetzt fest ab 21 Tagen vor Ablauf, ab 7 Tagen als Problem.
 - **Agentenstatus in Worten:** Die Agentenliste zeigt „Verbunden“, „Wartet auf die erste Verbindung“ oder „Keine Verbindung“ (kein Heartbeat seit 10 Minuten) statt `online`/`pending`; die Meldung beim Ausrollen über einen Agenten nennt ihn beim Namen statt mit seiner ID.
