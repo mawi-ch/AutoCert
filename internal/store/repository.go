@@ -16,6 +16,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 )
 
 var validSlugRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
@@ -61,6 +62,7 @@ type persistedState struct {
 	Modules            map[string]*Module               `json:"modules,omitempty"`
 	TrustedModuleKeys  map[string]*TrustedModuleKey     `json:"trusted_module_keys,omitempty"`
 	ModuleCatalogURL   string                           `json:"module_catalog_url,omitempty"`
+	AuditCheckpoint    *audit.Checkpoint                `json:"audit_checkpoint,omitempty"` // last archived audit entry
 }
 
 func newEmptyState() persistedState {
@@ -200,10 +202,10 @@ func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind str
 		if encEnabled != nil {
 			r.vault.SetEncryptionEnabled(*encEnabled)
 		}
-		if auditLog != nil && len(rawAudit) > 0 {
+		if auditLog != nil && (len(rawAudit) > 0 || loaded.AuditCheckpoint != nil) {
 			var entries []audit.Entry
-			if json.Unmarshal(rawAudit, &entries) == nil && len(entries) > 0 {
-				if rErr := auditLog.Restore(entries); rErr != nil {
+			if json.Unmarshal(rawAudit, &entries) == nil && (len(entries) > 0 || loaded.AuditCheckpoint != nil) {
+				if rErr := auditLog.Restore(loaded.AuditCheckpoint, entries); rErr != nil {
 					// The stored entries stay untouched as evidence: persistLocked writes no audit while this is set.
 					log.Printf("ERROR: persisted audit chain failed verification (raw entries preserved): %v", rErr)
 					r.auditCorruptErr = rErr.Error()
@@ -344,6 +346,7 @@ func (r *Repository) saveToBackendLocked() error {
 	var newAudit []audit.Entry
 	replace := false
 	if r.auditCorruptErr == "" && r.auditLog != nil {
+		r.state.AuditCheckpoint = r.auditLog.Checkpoint()
 		var ok bool
 		if !r.auditRewrite {
 			newAudit, ok = r.auditLog.Since(r.auditSynced)
@@ -364,4 +367,20 @@ func (r *Repository) saveToBackendLocked() error {
 		r.auditSynced = 0
 	}
 	return nil
+}
+
+// ArchiveAudit removes the audit entries up to and including seq and stores the shortened chain together with
+// its signed checkpoint in one transaction. It returns the removed entries; callers export them beforehand.
+func (r *Repository) ArchiveAudit(seq int64) ([]audit.Entry, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.backend == nil || r.auditLog == nil || r.auditCorruptErr != "" {
+		return nil, i18n.New("msg.store.audit_archive_unavailable")
+	}
+	archived, err := r.auditLog.Archive(seq)
+	if err != nil {
+		return nil, err
+	}
+	r.auditRewrite = true // drops the archived rows from the audit table
+	return archived, r.persistLocked()
 }

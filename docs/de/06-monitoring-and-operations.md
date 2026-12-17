@@ -51,6 +51,8 @@ Jeder Eintrag im Audit-Log enthält den SHA-256-Hash seines Vorgängers (`prev_h
 autocert-cli --url https://autocert.intern.lan:8443 --token "$TOKEN" audit-verify
 ```
 
+**Archivieren:** Die Kette wächst mit jedem Eintrag und wird beim Start vollständig geladen. Unter *System → Audit* exportiert ein GlobalSuperAdmin alle Einträge vor einem Datum als JSON-Datei (`GET /api/v1/audit/archive?before=JJJJ-MM-TT`) und entfernt sie danach aus der Datenbank (`POST /api/v1/audit/archive` mit `up_to_seq`, dem `entry_hash` des letzten exportierten Eintrags und dem eigenen Passwort). Der Hash beweist, dass der Export vorliegt; der neuste Eintrag bleibt immer erhalten. Ein mit dem Audit-HMAC-Schlüssel signierter Checkpoint (`audit_checkpoint` im Zustand) markiert den letzten archivierten Eintrag: Werden danach Einträge am Anfang gelöscht oder fehlt der Checkpoint, schlägt die Prüfung fehl. Jede Archivdatei enthält den Checkpoint der vorherigen Datei und lässt sich damit eigenständig prüfen; aufeinanderfolgende Dateien ergeben zusammen die vollständige Kette. Der Vorgang selbst wird als `audit.archived` protokolliert.
+
 ---
 
 ## 5. Zertifikatsdetails, PQC-Bewertung & Zentrales Betriebslog

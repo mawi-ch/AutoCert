@@ -87,7 +87,8 @@ export async function apiRequest<T>(
     path === "/api/v1/auth/login" ||
     path === "/api/v1/auth/change-password" ||
     path === "/api/v1/auth/mfa/disable" ||
-    path === "/api/v1/auth/mfa/recovery-codes";
+    path === "/api/v1/auth/mfa/recovery-codes" ||
+    path === "/api/v1/audit/archive";
   if (res.status === 401 && !isCredentialCheck) {
     if (onUnauthorizedHandler) onUnauthorizedHandler();
     throw new Error(data.error || translate(currentLang(), "common.sessionExpired"));

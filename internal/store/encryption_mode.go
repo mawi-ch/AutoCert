@@ -528,9 +528,11 @@ func (r *Repository) RotateMasterKEK(scope AccessScope, newMasterKEK []byte, aud
 	// Rekey audit chain if an audit logger is attached
 	var oldAuditMAC []byte
 	var prevAuditEntries []audit.Entry
+	var prevAuditCheckpoint *audit.Checkpoint
 	if auditLog != nil {
 		oldAuditMAC = auditLog.MACKey()
 		prevAuditEntries = auditLog.All()
+		prevAuditCheckpoint = auditLog.Checkpoint()
 		newAuditMAC := audit.DeriveAuditMACKey(newMasterKEK)
 		defer crypto.ZeroBytes(newAuditMAC)
 		if err := auditLog.RekeyMAC(oldAuditMAC, newAuditMAC); err != nil {
@@ -575,7 +577,7 @@ func (r *Repository) RotateMasterKEK(scope AccessScope, newMasterKEK []byte, aud
 		}
 		if auditLog != nil {
 			auditLog.SetMACKey(oldAuditMAC)
-			_ = auditLog.Restore(prevAuditEntries)
+			_ = auditLog.Restore(prevAuditCheckpoint, prevAuditEntries)
 		}
 		return 0, err
 	}

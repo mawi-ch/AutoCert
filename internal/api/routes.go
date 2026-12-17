@@ -223,6 +223,8 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/audit", p.withAuth(auth.PermVerifyAudit, p.handleListAudit))
 	mux.HandleFunc("GET /api/v1/audit/verify", p.withAuth(auth.PermVerifyAudit, p.handleVerifyAudit))
+	mux.HandleFunc("GET /api/v1/audit/archive", p.withAuth(auth.PermVerifyAudit, p.handleExportAuditArchive))
+	mux.HandleFunc("POST /api/v1/audit/archive", p.withAuth(auth.PermVerifyAudit, p.handleArchiveAudit))
 
 	// Eingebettetes Web-UI (React/SPA via embed.FS)
 	mux.Handle("/", ui.Handler())

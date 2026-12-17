@@ -83,6 +83,17 @@ const system: Messages["system"] = {
   cryptographicVerificationSucceeded: "Cryptographic verification succeeded:",
   chainedEntriesVerified: "chained entries verified.",
   verifyHashChain: "Verify Hash Chain",
+  auditArchiveTitle: "Archive audit log",
+  auditArchiveHint:
+    "Export old entries as a JSON file, then remove them from the database. A signed checkpoint keeps the chain verifiable; the file can be verified with the checkpoint of the previous file. The newest entry always stays.",
+  auditArchiveBefore: "Entries before (UTC)",
+  auditArchiveExport: "Export archive",
+  auditArchiveExported: "{count} entries (#{from} to #{to}) exported. Store the file safely before you remove them from the database.",
+  auditArchiveRemoveTitle: "Remove archived entries",
+  auditArchiveRemoveConfirm:
+    "{count} audit entries will be removed from the database for good. Afterwards they exist only in the exported file.",
+  auditArchiveRemoveButton: "Remove from database",
+  auditArchiveRemoved: "{count} audit entries archived",
   timestampUtc: "Timestamp (UTC)",
   actor: "Actor",
   auditSeq: "No.",

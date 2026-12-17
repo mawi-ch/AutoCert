@@ -3,11 +3,6 @@
 Open items from the repo audit of 2026-12-11 and the comparison with certmagic, win-acme, acme.sh, xipki and CertWarden
 (2026-12-17). Guiding principles: security, maintainability, RFC fidelity (see AGENTS.md).
 
-## Nice to have
-
-- **Audit table cannot shrink:** `autocert_audit` grows by one row per entry forever, and the full chain is still loaded into
-  memory at startup. Fine for years at normal load; if it ever matters, add archiving (export + signed checkpoint) rather than deleting rows.
-
 ## Later, only on demand
 
 dns-persist-01 (draft; once Let's Encrypt offers it in production), EST server (RFC 7030) for network devices,

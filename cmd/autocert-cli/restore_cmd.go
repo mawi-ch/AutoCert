@@ -59,7 +59,13 @@ func backupRestore(path, dataDir, password string) error {
 	if len(b.MasterKey) > 0 {
 		auditLog.SetMACKey(audit.DeriveAuditMACKey(b.MasterKey))
 	}
-	if err := auditLog.Restore(entries); err != nil {
+	var st struct {
+		AuditCheckpoint *audit.Checkpoint `json:"audit_checkpoint"`
+	}
+	if err := json.Unmarshal(b.State, &st); err != nil {
+		return fmt.Errorf("state not readable: %w", err)
+	}
+	if err := auditLog.Restore(st.AuditCheckpoint, entries); err != nil {
 		return err
 	}
 	vault, err := acrypto.NewConfigurableEnvelopeVault(b.MasterKey, b.DBEncryption)

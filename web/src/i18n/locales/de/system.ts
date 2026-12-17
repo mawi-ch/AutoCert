@@ -82,6 +82,18 @@ export default {
   cryptographicVerificationSucceeded: "Kryptografische Prüfung erfolgreich:",
   chainedEntriesVerified: "verkettete Einträge bestätigt.",
   verifyHashChain: "Hashkette jetzt verifizieren",
+  auditArchiveTitle: "Audit-Log archivieren",
+  auditArchiveHint:
+    "Alte Einträge als JSON-Datei exportieren und danach aus der Datenbank entfernen. Ein signierter Checkpoint hält die Kette prüfbar; die Datei lässt sich mit dem Checkpoint der vorherigen Datei verifizieren. Der neuste Eintrag bleibt immer erhalten.",
+  auditArchiveBefore: "Einträge vor (UTC)",
+  auditArchiveExport: "Archiv exportieren",
+  auditArchiveExported:
+    "{count} Einträge (#{from} bis #{to}) exportiert. Bewahre die Datei sicher auf, bevor du sie aus der Datenbank entfernst.",
+  auditArchiveRemoveTitle: "Archivierte Einträge entfernen",
+  auditArchiveRemoveConfirm:
+    "{count} Audit-Einträge werden endgültig aus der Datenbank entfernt. Sie sind danach nur noch in der exportierten Datei vorhanden.",
+  auditArchiveRemoveButton: "Aus der Datenbank entfernen",
+  auditArchiveRemoved: "{count} Audit-Einträge archiviert",
   timestampUtc: "Zeitpunkt (UTC)",
   actor: "Akteur",
   auditSeq: "Nr.",

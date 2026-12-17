@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useI18n } from "../../../i18n";
 import { apiRequest } from "../../../api";
 import { useApp } from "../../../app/AppContext";
+import { AuditArchiveCard } from "../AuditArchiveCard";
 
 export function SystemAuditTab() {
   const { t } = useI18n();
-  const { busy, setBusy, audits, pushToast } = useApp();
+  const { busy, setBusy, audits, pushToast, sys } = useApp();
   // Audit Verification & System Settings
   const [auditResult, setAuditResult] = useState<{ valid: boolean; verified_entries: number } | null>(null);
   async function handleVerifyAudit() {
@@ -71,6 +72,7 @@ export function SystemAuditTab() {
           </table>
         </div>
       </div>
+      {sys?.is_superadmin && <AuditArchiveCard />}
     </>
   );
 }

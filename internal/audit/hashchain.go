@@ -38,6 +38,7 @@ type Logger struct {
 	mu           sync.Mutex
 	entries      []Entry
 	lastHash     string
+	checkpoint   *Checkpoint // last archived entry; nil while nothing was archived
 	syslogAddr   string
 	syslogFormat string
 	macKey       []byte
@@ -82,7 +83,7 @@ func (l *Logger) Record(tenantID, actor, sourceIP, action, resourceType, resourc
 	}
 
 	entry := Entry{
-		Seq:          int64(len(l.entries) + 1),
+		Seq:          l.baseSeq() + int64(len(l.entries)) + 1,
 		TenantID:     tenantID,
 		OccurredAt:   time.Now().UTC(),
 		Actor:        actor,
@@ -106,9 +107,20 @@ func (l *Logger) Record(tenantID, actor, sourceIP, action, resourceType, resourc
 
 // VerifyChain checks the entire audit history for later deletion, insertion or modification.
 func VerifyChain(entries []Entry) (bool, int64, error) {
-	expectedPrev := GenesisHash
+	return verifyLinks(nil, entries)
+}
+
+// verifyLinks checks sequence numbers and hash links of entries that continue after cp (nil: from the genesis).
+func verifyLinks(cp *Checkpoint, entries []Entry) (bool, int64, error) {
+	expectedPrev, base := GenesisHash, int64(0)
+	if cp != nil {
+		if len(entries) == 0 { // Archive always keeps entries after the checkpoint
+			return false, cp.Seq, errors.New("chain break: entries after the archive checkpoint are missing")
+		}
+		expectedPrev, base = cp.Hash, cp.Seq
+	}
 	for i, e := range entries {
-		if e.Seq != int64(i+1) {
+		if e.Seq != base+int64(i+1) {
 			return false, e.Seq, fmt.Errorf("sequence gap at index %d (found seq=%d)", i+1, e.Seq)
 		}
 		if e.PrevHash != expectedPrev {
@@ -120,7 +132,7 @@ func VerifyChain(entries []Entry) (bool, int64, error) {
 		}
 		expectedPrev = e.EntryHash
 	}
-	return true, int64(len(entries)), nil
+	return true, base + int64(len(entries)), nil
 }
 
 // List returns audit entries filtered by tenant (or all for GlobalSuperAdmin).
@@ -155,18 +167,20 @@ func (l *Logger) All() []Entry {
 func (l *Logger) Since(seq int64) (newer []Entry, ok bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if seq < 0 || seq > int64(len(l.entries)) || (seq > 0 && l.entries[seq-1].Seq != seq) {
+	i := seq - l.baseSeq()
+	if i < 0 || i > int64(len(l.entries)) || (i > 0 && l.entries[i-1].Seq != seq) {
 		return nil, false
 	}
-	return append([]Entry(nil), l.entries[seq:]...), true
+	return append([]Entry(nil), l.entries[i:]...), true
 }
 
 // Restore loads persisted entries at startup and verifies their hash chain (and MACs if a MAC key is configured).
-func (l *Logger) Restore(entries []Entry) error {
+// cp is the stored archive checkpoint the entries continue after (nil if nothing was archived).
+func (l *Logger) Restore(cp *Checkpoint, entries []Entry) error {
 	l.mu.Lock()
 	macKey := append([]byte(nil), l.macKey...)
 	l.mu.Unlock()
-	ok, seq, err := VerifyChainKeyed(entries, macKey)
+	ok, seq, err := verifyKeyed(cp, entries, macKey)
 	if !ok {
 		return fmt.Errorf("audit chain damaged at sequence %d: %w", seq, err)
 	}
@@ -174,12 +188,76 @@ func (l *Logger) Restore(entries []Entry) error {
 	defer l.mu.Unlock()
 	l.entries = make([]Entry, len(entries))
 	copy(l.entries, entries)
-	if len(entries) > 0 {
+	l.checkpoint = cp
+	switch {
+	case len(entries) > 0:
 		l.lastHash = entries[len(entries)-1].EntryHash
-	} else {
+	case cp != nil:
+		l.lastHash = cp.Hash
+	default:
 		l.lastHash = GenesisHash
 	}
 	return nil
+}
+
+// Checkpoint marks the last archived entry; the chain in memory and in storage continues after it.
+// Its MAC (domain-separated from entry MACs) keeps attackers without the key from cutting off the head of the chain.
+type Checkpoint struct {
+	Seq  int64  `json:"seq"`
+	Hash string `json:"entry_hash"`
+	MAC  string `json:"mac,omitempty"`
+}
+
+func checkpointMAC(key []byte, cp *Checkpoint) string {
+	return computeMAC(key, fmt.Sprintf("checkpoint|%d|%s", cp.Seq, cp.Hash))
+}
+
+func (l *Logger) baseSeq() int64 {
+	if l.checkpoint == nil {
+		return 0
+	}
+	return l.checkpoint.Seq
+}
+
+// Checkpoint returns a copy of the archive checkpoint (nil if nothing was archived).
+func (l *Logger) Checkpoint() *Checkpoint {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.checkpoint == nil {
+		return nil
+	}
+	cp := *l.checkpoint
+	return &cp
+}
+
+// Verify checks the chain held in memory, including the archive checkpoint and the MACs.
+func (l *Logger) Verify() (bool, int64, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return verifyKeyed(l.checkpoint, l.entries, l.macKey)
+}
+
+// Archive removes the entries up to and including seq from memory and returns them; the chain then continues
+// after a new checkpoint. Callers must persist the shortened chain together with Checkpoint() in one step.
+func (l *Logger) Archive(seq int64) ([]Entry, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.macKey) == 0 {
+		return nil, errors.New("archiving needs the audit MAC key")
+	}
+	n := seq - l.baseSeq()
+	if n < 1 || n >= int64(len(l.entries)) { // keep at least one entry so the chain stays anchored
+		return nil, fmt.Errorf("sequence %d cannot be archived", seq)
+	}
+	if ok, at, err := verifyKeyed(l.checkpoint, l.entries, l.macKey); !ok {
+		return nil, fmt.Errorf("audit chain damaged at sequence %d: %w", at, err)
+	}
+	archived := append([]Entry(nil), l.entries[:n]...)
+	cp := &Checkpoint{Seq: seq, Hash: archived[n-1].EntryHash}
+	cp.MAC = checkpointMAC(l.macKey, cp)
+	l.checkpoint = cp
+	l.entries = append([]Entry(nil), l.entries[n:]...)
+	return archived, nil
 }
 
 // FormatCEF creates a SIEM/FortiAnalyzer compatible Common Event Format (CEF) line.
@@ -256,11 +334,22 @@ func computeMAC(key []byte, entryHash string) string {
 // stay valid; as soon as one entry carries a MAC, all following ones must carry a valid one, and when a MAC key
 // is supplied a non-empty chain cannot consist solely of MAC-stripped entries.
 func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
-	if ok, seq, err := VerifyChain(entries); !ok {
-		return ok, seq, err
+	return verifyKeyed(nil, entries, key)
+}
+
+func verifyKeyed(cp *Checkpoint, entries []Entry, key []byte) (bool, int64, error) {
+	ok, count, err := verifyLinks(cp, entries)
+	if !ok {
+		return ok, count, err
 	}
-	if len(key) == 0 || len(entries) == 0 {
-		return true, int64(len(entries)), nil
+	if len(key) == 0 {
+		return true, count, nil
+	}
+	if cp != nil && !hmac.Equal([]byte(cp.MAC), []byte(checkpointMAC(key, cp))) {
+		return false, cp.Seq, errors.New("tampering suspected: invalid archive checkpoint MAC")
+	}
+	if len(entries) == 0 {
+		return true, count, nil
 	}
 	seenMAC := false
 	for _, e := range entries {
@@ -278,7 +367,7 @@ func VerifyChainKeyed(entries []Entry, key []byte) (bool, int64, error) {
 	if !seenMAC {
 		return false, entries[len(entries)-1].Seq, errors.New("tampering suspected: audit chain has no MAC-protected entries")
 	}
-	return true, int64(len(entries)), nil
+	return true, count, nil
 }
 
 // RekeyMAC verifies the existing chain with oldKey (if entries exist) and re-signs every entry's
@@ -289,13 +378,18 @@ func (l *Logger) RekeyMAC(oldKey, newKey []byte) error {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.entries) > 0 {
-		if ok, _, err := VerifyChainKeyed(l.entries, oldKey); !ok {
+	if len(l.entries) > 0 || l.checkpoint != nil {
+		if ok, _, err := verifyKeyed(l.checkpoint, l.entries, oldKey); !ok {
 			return err
 		}
 		for i := range l.entries {
 			l.entries[i].MAC = computeMAC(newKey, l.entries[i].EntryHash)
 		}
+	}
+	if l.checkpoint != nil {
+		cp := *l.checkpoint
+		cp.MAC = checkpointMAC(newKey, &cp)
+		l.checkpoint = &cp
 	}
 	l.macKey = append([]byte(nil), newKey...)
 	return nil
