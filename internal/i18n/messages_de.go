@@ -24,6 +24,7 @@ var de = map[string]string{
 	"msg.api.est_label_invalid":                 "Bezeichnung ungültig: 1–63 Zeichen a–z, 0–9 und Bindestrich, beginnend mit Buchstabe oder Ziffer",
 	"msg.api.est_validity_invalid":              "Gültigkeit muss zwischen 1 und %d Tagen liegen",
 	"msg.api.est_domains_required":              "Bitte mindestens eine erlaubte Domain angeben",
+	"msg.api.est_cert_profile_invalid":          "Unbekanntes Zertifikatsprofil: erlaubt sind tls_server, tls_client und tls_server_client",
 	"msg.api.est_ca_invalid":                    "Bitte eine aktive ausstellende Sub-CA dieses Mandanten wählen",
 	"msg.api.agent_name_required":               "Bitte einen Agent-Namen angeben",
 	"msg.api.ad_subca_required":                 "Bitte zuerst eine Issuing Sub-CA für AD Auto-Enrollment speichern",

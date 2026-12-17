@@ -24,6 +24,7 @@ var en = map[string]string{
 	"msg.api.est_label_invalid":                 "Invalid label: 1–63 characters a–z, 0–9 and hyphen, starting with a letter or digit",
 	"msg.api.est_validity_invalid":              "Validity must be between 1 and %d days",
 	"msg.api.est_domains_required":              "Please enter at least one allowed domain",
+	"msg.api.est_cert_profile_invalid":          "Unknown certificate profile: allowed are tls_server, tls_client and tls_server_client",
 	"msg.api.est_ca_invalid":                    "Please choose an active issuing sub-CA of this tenant",
 	"msg.api.agent_name_required":               "Please enter an agent name",
 	"msg.api.ad_subca_required":                 "Please save an issuing sub-CA for AD auto-enrollment first",

@@ -209,7 +209,11 @@ const pki: Messages["pki"] = {
   estUrl: "URL",
   estUsername: "User",
   estPassword: "Password",
-  estProfileInfo: "Sub-CA {ca} · {days} days · {domains}",
+  estProfileInfo: "Sub-CA {ca} · {days} days · {usage} · {domains}",
+  estCertProfile: "Certificate type",
+  estUsageServer: "TLS server (HTTPS management of the device)",
+  estUsageClient: "Client for 802.1X / EAP-TLS (network sign-in)",
+  estUsageBoth: "Server and client",
   estDelete: "Delete EST profile",
   estDeleteConfirm: "Delete EST profile {label}? Devices using it can no longer get certificates.",
 };

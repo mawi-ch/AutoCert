@@ -109,3 +109,41 @@ func b64(t *testing.T, s string) []byte {
 	}
 	return der
 }
+
+func TestESTClientAuthProfile(t *testing.T) {
+	e := newRBACEnv(t)
+	body := map[string]any{"label": "printers", "issuing_ca_id": e.subID, "validity_days": 30, "allowed_domains": []string{"*.print.test.intern"}, "cert_profile": "email"}
+	if code, _ := e.do("pki", "POST", "/api/v1/est-profiles", body); code != 400 {
+		t.Fatalf("unknown certificate profile must be refused, got %d", code)
+	}
+	body["cert_profile"] = "tls_client"
+	code, resp := e.do("pki", "POST", "/api/v1/est-profiles", body)
+	if code != 201 || !strings.Contains(resp, `"cert_profile":"tls_client"`) {
+		t.Fatalf("create: %d %s", code, resp)
+	}
+	var created struct{ Password string }
+	_ = json.Unmarshal([]byte(resp), &created)
+
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	der, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "prn1.print.test.intern"}, DNSNames: []string{"prn1.print.test.intern"}}, key)
+	req := httptest.NewRequest("POST", "/.well-known/est/printers/simpleenroll", strings.NewReader(base64.StdEncoding.EncodeToString(der)))
+	req.RemoteAddr = "10.0.0.9:5555"
+	req.SetBasicAuth("printers", created.Password)
+	rec := httptest.NewRecorder()
+	e.plat.BuildEnrollmentHandler().ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("enroll: %d %s", rec.Code, rec.Body)
+	}
+	for _, c := range e.plat.Repo.ListCertificates(store.AccessScope{TenantID: e.tenant.ID}) {
+		if c.Owner != "est:printers" {
+			continue
+		}
+		blk, _ := pem.Decode([]byte(c.CertPEM))
+		leaf, _ := x509.ParseCertificate(blk.Bytes)
+		if len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageClientAuth {
+			t.Fatalf("802.1X profile must issue clientAuth only, got %v", leaf.ExtKeyUsage)
+		}
+		return
+	}
+	t.Fatal("certificate not stored")
+}

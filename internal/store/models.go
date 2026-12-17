@@ -438,6 +438,7 @@ type ESTProfile struct {
 	Description    string    `json:"description,omitempty"`
 	IssuingCAID    string    `json:"issuing_ca_id"`
 	ValidityDays   int       `json:"validity_days"`
+	CertProfile    string    `json:"cert_profile,omitempty"` // tls_server (default), tls_client or tls_server_client
 	AllowedDomains []string  `json:"allowed_domains"`
 	PasswordHash   string    `json:"password_hash"` // never sent to clients: handlers answer with a view without it
 	CreatedAt      time.Time `json:"created_at"`

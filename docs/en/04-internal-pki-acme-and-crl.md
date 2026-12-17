@@ -162,6 +162,6 @@ Switches, access points, printers and other network devices that cannot do ACME 
 | `POST …/simpleenroll` | New certificate from a PKCS#10 request (§4.2.1) |
 | `POST …/simplereenroll` | Renewal (§4.2.2): only with the same names as a still valid certificate of this profile |
 
-Rules: the request may contain DNS names only (no IP addresses, e-mail addresses or wildcards), every name must match the allowed domains, and the limits of the sub-CA (name constraints, maximum validity) apply. AutoCert issues a TLS server certificate with the owner `est:<label>`. Failed sign-ins block the source as with the login. Every issuance is in the audit log (`est.enrolled`).
+Rules: the request may contain DNS names only (no IP addresses, e-mail addresses or wildcards), every name must match the allowed domains, and the limits of the sub-CA (name constraints, maximum validity) apply. Per profile you choose the certificate type: TLS server (HTTPS management), client for 802.1X/EAP-TLS (printers, access points and phones use it to sign in at the RADIUS server) or both. The owner is `est:<label>`. Failed sign-ins block the source as with the login. Every issuance is in the audit log (`est.enrolled`).
 
 Not supported: server-side key generation (`serverkeygen`), CSR attributes (`csrattrs`), full CMC and sign-in with a TLS client certificate.

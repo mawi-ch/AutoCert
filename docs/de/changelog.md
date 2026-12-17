@@ -19,6 +19,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **IIS Central Certificate Store:** Neues Agent-Ziel `agent_windows_iis_ccs` legt pro DNS-Name eine PFX-Datei mit dem CCS-Kennwort in den zentralen Zertifikatspeicher (lokal oder Freigabe). IIS lädt sie selbst (Kapitel 5).
 - **EST-Server (RFC 7030):** Geräte wie Switches, Access Points und Drucker holen Zertifikate über `/.well-known/est/<bezeichnung>/` auf `:8444` (`cacerts`, `simpleenroll`, `simplereenroll`). Pro Profil: Sub-CA, Gültigkeit, erlaubte Domains, eigener Benutzer mit erzeugtem Passwort (Kapitel 4).
 - **dns-persist-01:** Der Public-ACME-Client nutzt einen dauerhaften `_validation-persist`-Eintrag, wenn die CA es anbietet (Entwurf -01 bis -03, Erkennung am Challenge-Objekt), und nennt sonst im Bestell-Log den einmalig zu setzenden Eintrag. Der interne ACME-Server bietet dns-persist-01 nach Entwurf -03 an (Kapitel 3 und 4).
+- **EST: Client-Zertifikate für 802.1X:** Ein EST-Profil stellt wahlweise TLS-Server-, Client- (EAP-TLS) oder kombinierte Zertifikate aus. Bestehende Profile bleiben bei TLS-Server.
 
 ### Geändert
 - **Geplante Backups mit Zertifikats-Zeitleiste:** Die automatischen `.enc`-Backups enthalten jetzt auch die Zeitleisten der Zertifikate (Feld `cert_events`, sichtbar mit `autocert-cli backup-extract`).

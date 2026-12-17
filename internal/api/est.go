@@ -26,6 +26,17 @@ import (
 
 var estLabelRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
+// estCertProfiles are the certificate profiles an EST profile may issue; tls_client serves 802.1X (EAP-TLS) devices.
+var estCertProfiles = []string{"tls_server", "tls_client", "tls_server_client"}
+
+// estCertProfile treats profiles created before the field existed as tls_server.
+func estCertProfile(e *store.ESTProfile) string {
+	if e.CertProfile == "" {
+		return "tls_server"
+	}
+	return e.CertProfile
+}
+
 // estMaxValidityDays follows the CA/Browser Forum limit for TLS server certificates.
 const estMaxValidityDays = 397
 
@@ -35,13 +46,14 @@ type estProfileView struct {
 	Description    string    `json:"description,omitempty"`
 	IssuingCAID    string    `json:"issuing_ca_id"`
 	ValidityDays   int       `json:"validity_days"`
+	CertProfile    string    `json:"cert_profile"`
 	AllowedDomains []string  `json:"allowed_domains"`
 	CreatedAt      time.Time `json:"created_at"`
 }
 
 func estView(e *store.ESTProfile) estProfileView {
 	return estProfileView{ID: e.ID, Label: e.Label, Description: e.Description, IssuingCAID: e.IssuingCAID,
-		ValidityDays: e.ValidityDays, AllowedDomains: e.AllowedDomains, CreatedAt: e.CreatedAt}
+		ValidityDays: e.ValidityDays, CertProfile: estCertProfile(e), AllowedDomains: e.AllowedDomains, CreatedAt: e.CreatedAt}
 }
 
 func (p *Platform) handleListESTProfiles(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
@@ -59,6 +71,7 @@ func (p *Platform) handleCreateESTProfile(w http.ResponseWriter, r *http.Request
 		Description    string   `json:"description"`
 		IssuingCAID    string   `json:"issuing_ca_id"`
 		ValidityDays   int      `json:"validity_days"`
+		CertProfile    string   `json:"cert_profile"`
 		AllowedDomains []string `json:"allowed_domains"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
@@ -72,6 +85,13 @@ func (p *Platform) handleCreateESTProfile(w http.ResponseWriter, r *http.Request
 	}
 	if req.ValidityDays < 1 || req.ValidityDays > estMaxValidityDays {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.est_validity_invalid", estMaxValidityDays)
+		return
+	}
+	if req.CertProfile == "" {
+		req.CertProfile = "tls_server"
+	}
+	if !slices.Contains(estCertProfiles, req.CertProfile) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.est_cert_profile_invalid")
 		return
 	}
 	req.AllowedDomains = trimNonEmpty(req.AllowedDomains)
@@ -102,7 +122,7 @@ func (p *Platform) handleCreateESTProfile(w http.ResponseWriter, r *http.Request
 		return
 	}
 	prof := &store.ESTProfile{TenantID: ca.TenantID, Label: req.Label, Description: strings.TrimSpace(req.Description),
-		IssuingCAID: ca.ID, ValidityDays: req.ValidityDays, AllowedDomains: req.AllowedDomains, PasswordHash: hash}
+		IssuingCAID: ca.ID, ValidityDays: req.ValidityDays, CertProfile: req.CertProfile, AllowedDomains: req.AllowedDomains, PasswordHash: hash}
 	if err := p.Repo.SaveESTProfile(scope, prof); err != nil {
 		p.failErr(w, r, http.StatusConflict, err)
 		return
@@ -201,7 +221,7 @@ func (p *Platform) handleESTEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	csrPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}))
-	cert, err := p.PKI.SignExternalCSR(scope, prof.TenantID, prof.IssuingCAID, "", "tls_server", csrPEM, "est:"+prof.Label, "", prof.ValidityDays)
+	cert, err := p.PKI.SignExternalCSR(scope, prof.TenantID, prof.IssuingCAID, "", estCertProfile(prof), csrPEM, "est:"+prof.Label, "", prof.ValidityDays)
 	if err != nil {
 		http.Error(w, "certificate not issued: "+err.Error(), http.StatusBadRequest)
 		return

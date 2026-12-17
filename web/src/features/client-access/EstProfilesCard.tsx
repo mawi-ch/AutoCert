@@ -15,6 +15,7 @@ type EstProfile = {
   description?: string;
   issuing_ca_id: string;
   validity_days: number;
+  cert_profile: string;
   allowed_domains: string[];
 };
 
@@ -32,6 +33,7 @@ export function EstProfilesCard() {
   const [label, setLabel] = useState("");
   const [caId, setCaId] = useState("");
   const [validity, setValidity] = useState(365);
+  const [certProfile, setCertProfile] = useState("tls_server");
   const [domains, setDomains] = useState("");
   const [description, setDescription] = useState("");
   const [created, setCreated] = useState<{
@@ -47,6 +49,12 @@ export function EstProfilesCard() {
   }, [selectedTenantId]);
   useEffect(load, [load]);
   const estBase = `${acmeBaseUrl(sys).replace(/\/acme$/, "")}/.well-known/est/`;
+  const usageLabel = (profile: string) =>
+    profile === "tls_client"
+      ? t("pki.estUsageClient")
+      : profile === "tls_server_client"
+        ? t("pki.estUsageBoth")
+        : t("pki.estUsageServer");
   const caName = (id: string) =>
     subCAs.find((c) => c.id === id)?.common_name ?? id;
 
@@ -65,6 +73,7 @@ export function EstProfilesCard() {
           description,
           issuing_ca_id: caId || subCAs[0]?.id || "",
           validity_days: validity,
+          cert_profile: certProfile,
           allowed_domains: domains
             .split(",")
             .map((s) => s.trim())
@@ -129,6 +138,7 @@ export function EstProfilesCard() {
                   {t("pki.estProfileInfo", {
                     ca: caName(p.issuing_ca_id),
                     days: p.validity_days,
+                    usage: usageLabel(p.cert_profile),
                     domains: p.allowed_domains.join(", "),
                   })}
                 </div>
@@ -211,6 +221,16 @@ export function EstProfilesCard() {
               />
             </label>
           </div>
+          <select
+            aria-label={t("pki.estCertProfile")}
+            value={certProfile}
+            onChange={(e) => setCertProfile(e.target.value)}
+            className={field}
+          >
+            <option value="tls_server">{t("pki.estUsageServer")}</option>
+            <option value="tls_client">{t("pki.estUsageClient")}</option>
+            <option value="tls_server_client">{t("pki.estUsageBoth")}</option>
+          </select>
           <input
             aria-label={t("pki.allowedFqdnsWildcardsE")}
             placeholder={t("pki.allowedFqdnsWildcardsE")}

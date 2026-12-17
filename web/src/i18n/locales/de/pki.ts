@@ -208,7 +208,11 @@ export default {
   estUrl: "URL",
   estUsername: "Benutzer",
   estPassword: "Passwort",
-  estProfileInfo: "Sub-CA {ca} · {days} Tage · {domains}",
+  estProfileInfo: "Sub-CA {ca} · {days} Tage · {usage} · {domains}",
+  estCertProfile: "Zertifikatsart",
+  estUsageServer: "TLS-Server (HTTPS-Verwaltung des Geräts)",
+  estUsageClient: "Client für 802.1X / EAP-TLS (Netzanmeldung)",
+  estUsageBoth: "Server und Client",
   estDelete: "EST-Profil löschen",
   estDeleteConfirm: "EST-Profil {label} löschen? Geräte mit diesem Profil können danach keine Zertifikate mehr holen.",
 } as const;
