@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
@@ -226,12 +227,16 @@ func (p *Platform) handleTestDNSProvider(w http.ResponseWriter, r *http.Request,
 	}
 	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
 	job, ok := p.jobs.tryStart(tenantID, "dns_test", domain, func(ctx context.Context) (string, error) {
+		var steps []store.CertEvent
+		ctx = acmeclient.WithProgress(ctx, func(code string, args map[string]string) {
+			steps = append(steps, store.CertEvent{At: time.Now().UTC(), Code: code, Args: args})
+		})
 		err := p.ACMEClient.TestDNS01(ctx, scope, tenantID, domain, dp)
-		result := "ok"
+		details := map[string]any{"domain": domain, "result": "ok"}
 		if err != nil {
-			result = err.Error()
+			details["result"], details["steps"] = err.Error(), steps // kept beyond the in-memory job
 		}
-		p.Audit.Record(tenantID, user, remote, "dns.provider_tested", "dns_provider", dp.ID, map[string]string{"domain": domain, "result": result})
+		p.Audit.Record(tenantID, user, remote, "dns.provider_tested", "dns_provider", dp.ID, details)
 		p.Repo.SyncAudit()
 		return "", err
 	})
@@ -498,16 +503,14 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 		// The certificate ID exists only at the end: collect the steps for its timeline until then.
 		var steps []store.CertEvent
 		ctx = acmeclient.WithProgress(ctx, func(code string, args map[string]string) {
-			steps = append(steps, store.CertEvent{Code: code, Args: args})
+			steps = append(steps, store.CertEvent{At: time.Now().UTC(), Code: code, Args: args})
 		})
 		cert, err := p.ACMEClient.RequestOrRenewPublicCertWithOptions(ctx, scope, tenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp, acmeclient.OrderOptions{
 			Profile: req.ACMEProfile,
 		})
 		if err != nil {
-			details := map[string]string{"error": err.Error()}
-			if len(steps) > 0 {
-				details["last_step"] = steps[len(steps)-1].Code // where the order stopped, kept beyond the in-memory job
-			}
+			// A failed new order has no certificate timeline: its steps are kept in the audit entry.
+			details := map[string]any{"error": err.Error(), "steps": steps}
 			p.Audit.Record(tenantID, user, remote, "cert.public_acme_failed", "certificate", req.CommonName, details)
 			p.Repo.SyncAudit()
 			return "", err

@@ -15,6 +15,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ### Geändert
 - **Geplante Backups mit Zertifikats-Zeitleiste:** Die automatischen `.enc`-Backups enthalten jetzt auch die Zeitleisten der Zertifikate (Feld `cert_events`, sichtbar mit `autocert-cli backup-extract`).
+- **Schritte gescheiterter Bestellungen und DNS-Tests bleiben erhalten:** Scheitert eine neue Public-ACME-Bestellung oder ein DNS-01-Test, enthält der Audit-Eintrag (`cert.public_acme_failed`, `dns.provider_tested`) jetzt alle Schritte mit Zeitpunkt (`steps`, ersetzt `last_step`). Bisher gingen sie mit einem Neustart verloren.
 
 ---
 
