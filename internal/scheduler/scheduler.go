@@ -47,9 +47,11 @@ type Service struct {
 	// lastCAACheck: only used within the running cycle (RunOnce never runs in parallel).
 	lastCAACheck time.Time
 
-	mu       sync.RWMutex
-	status   Status
-	renewMu  sync.Mutex
+	mu      sync.RWMutex
+	status  Status
+	renewMu sync.Mutex
+	// revokeMu serializes revokeDue: parallel renewals would otherwise revoke and audit one certificate twice.
+	revokeMu sync.Mutex
 	inFlight map[string]bool
 }
 

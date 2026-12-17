@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
@@ -257,7 +259,8 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 	if d := s.repo.GetSystemSettings(store.SystemRuntimeSettings{}).RevokeReplacedAfterDays; d > 0 {
 		revokeAfter = &d
 	}
-	renewed := 0
+	due := map[string][]*store.Certificate{} // renewal group -> due certificates
+	var order []string
 	for _, c := range s.repo.ListCertificates(super) {
 		expiryKey, renewKey := "cert-expiry-"+c.ID, "cert-renew-"+c.ID
 		if !liveStatus(c) {
@@ -296,17 +299,16 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 			if c.NextRenewalAttemptAt != nil && now.Before(*c.NextRenewalAttemptAt) {
 				continue
 			}
-			if _, err := s.RenewCertificate(ctx, super, c.ID, revokeAfter); err != nil {
-				c.RenewalFailCount++
-				nextAttempt := now.Add(renewalBackoff(c.RenewalFailCount, err))
-				c.NextRenewalAttemptAt = &nextAttempt
-				c.LastError = err.Error()
-				_ = s.repo.SaveCertificate(super, c)
-				s.problem(ctx, super, c, renewKey, "critical", store.Text("msg.alert.renew_failed", c.CommonName),
-					store.Text("msg.alert.renew_failed_details", strconv.Itoa(int(remaining.Hours()/24)), err.Error()))
-				continue
+			// Orders over one DNS provider run one after another: parallel DNS-01 orders for the same name
+			// (example.com and *.example.com) could remove each other's TXT records.
+			group := "cert:" + c.ID
+			if c.DNSProviderID != "" {
+				group = "dns:" + c.DNSProviderID
 			}
-			renewed++
+			if _, ok := due[group]; !ok {
+				order = append(order, group)
+			}
+			due[group] = append(due[group], c)
 			continue
 		}
 		if remaining <= 0 {
@@ -323,8 +325,47 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 		s.problem(ctx, super, c, expiryKey, severity, store.Text("msg.alert.cert_expiring", c.CommonName),
 			store.Text("msg.alert.cert_expiring_details", c.NotAfter.Format("2006-01-02"), strconv.Itoa(int(remaining.Hours()/24)), c.SourceType))
 	}
+
+	// One slow order (DNS propagation, deployment) must not hold up the others.
+	var (
+		wg      sync.WaitGroup
+		renewed atomic.Int64
+		slots   = make(chan struct{}, maxParallelRenewals)
+	)
+	for _, group := range order {
+		wg.Add(1)
+		slots <- struct{}{}
+		go func(certs []*store.Certificate) {
+			defer func() { <-slots; wg.Done() }()
+			for _, c := range certs {
+				if s.renewDue(ctx, super, c, now, revokeAfter) {
+					renewed.Add(1)
+				}
+			}
+		}(due[group])
+	}
+	wg.Wait()
 	s.revokeDue(ctx, super)
-	return renewed, nil
+	return int(renewed.Load()), nil
+}
+
+// maxParallelRenewals bounds concurrent renewal groups (load on CAs, DNS providers and targets).
+const maxParallelRenewals = 4
+
+// renewDue renews one due certificate; on failure it schedules the next attempt with backoff and raises an alert.
+func (s *Service) renewDue(ctx context.Context, super store.AccessScope, c *store.Certificate, now time.Time, revokeAfter *int) bool {
+	_, err := s.RenewCertificate(ctx, super, c.ID, revokeAfter)
+	if err == nil {
+		return true
+	}
+	c.RenewalFailCount++
+	nextAttempt := now.Add(renewalBackoff(c.RenewalFailCount, err))
+	c.NextRenewalAttemptAt = &nextAttempt
+	c.LastError = err.Error()
+	_ = s.repo.SaveCertificate(super, c)
+	s.problem(ctx, super, c, "cert-renew-"+c.ID, "critical", store.Text("msg.alert.renew_failed", c.CommonName),
+		store.Text("msg.alert.renew_failed_details", strconv.Itoa(int(c.NotAfter.Sub(now).Hours()/24)), err.Error()))
+	return false
 }
 
 // reconcileDeployments rolls out the assigned certificate again on targets whose installed certificate differs
@@ -371,6 +412,8 @@ func (s *Service) revokeDue(ctx context.Context, scope store.AccessScope) {
 	if s.pki == nil {
 		return
 	}
+	s.revokeMu.Lock()
+	defer s.revokeMu.Unlock()
 	now := time.Now().UTC()
 	cas := map[string]bool{}
 	for _, c := range s.repo.ListCertificates(scope) {

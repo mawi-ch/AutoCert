@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -181,5 +182,31 @@ func TestReconcileDeploymentsRetriesWithBackoff(t *testing.T) {
 	}
 	if n, _ := repo.GetTarget(super, never.ID); n.LastDeployedAt != nil {
 		t.Fatal("a target that was never deployed must be left to the operator")
+	}
+}
+
+func TestCertLifecycleRenewsInParallel(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	tenant, _ := repo.CreateTenant(super, "tt", "T", "t@example.com")
+	engine := pki.NewEngine(repo, vault, "http://crl.test:8080")
+	root, _ := engine.CreateRootCA(super, tenant.ID, "rr", "R", "T", "ECDSA-P256", "RootPass#2026-long", 5)
+	sub, _ := engine.CreateIssuingSubCAFromRoot(super, tenant.ID, root.ID, "RootPass#2026-long", "ss", "S", "T", "ECDSA-P256", 2, nil)
+	svc := NewService(repo, engine, nil, nil, nil, monitor.NewAlertDispatcher(repo), audit.NewLogger("", ""), time.Minute)
+
+	const n = 2*maxParallelRenewals + 1
+	for i := 0; i < n; i++ {
+		c, err := engine.IssueCertificate(super, tenant.ID, sub.ID, "c", "tls_server", "c"+strconv.Itoa(i)+".t.test", nil, nil, "ECDSA-P256", 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.NotBefore, c.NotAfter = time.Now().Add(-29*24*time.Hour), time.Now().Add(24*time.Hour)
+		_ = repo.SaveCertificate(super, c)
+	}
+	if got, _ := svc.runCertLifecycle(context.Background(), super); got != n {
+		t.Fatalf("expected %d renewals in one cycle, got %d", n, got)
 	}
 }

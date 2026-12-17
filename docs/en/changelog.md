@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Audit storage:** The audit chain is stored in its own SQLite table `autocert_audit` (one row per entry); each save appends only new entries instead of rewriting the whole chain. Existing data is moved once at startup.
 - **Deployments are retried:** Each target records which certificate its last successful deployment installed (`deployed_cert_id`, `deployed_thumbprint`). When it differs from the assigned one – failed deployment after a renewal, or a new assignment – the scheduler rolls it out again with backoff (15 min → 1 h → 4 h → 12 h). Targets never deployed are left alone. Agent jobs that expire or cannot be delivered now mark their target as failed instead of leaving it on "queued_for_agent" forever.
+- **Parallel renewal:** Due certificates are renewed in up to four parallel runs; one slow order (DNS propagation, deployment) no longer holds up the others. Orders over the same DNS provider still run one after another so they cannot delete each other's TXT records.
 - **IIS: remove the replaced certificate (optional):** New option on IIS targets (agent and WinRM). After rebinding, the previously deployed certificate and its key are deleted from `LocalMachine\My` if AutoCert imported it and no HTTPS binding still uses it. NPS targets take the previous thumbprint automatically when none is configured.
 
 ---
