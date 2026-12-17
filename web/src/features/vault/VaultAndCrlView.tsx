@@ -11,6 +11,7 @@ import { VaultContext } from "./VaultContext";
 import { CertMetaForm } from "./CertMetaForm";
 import { CertRenewForm } from "./CertRenewForm";
 import { CertTimeline } from "./CertTimeline";
+import { PageHeader } from "../../components/ui/PageHeader";
 import {
   CertChecksSection,
   CertDetailsSection,
@@ -239,15 +240,7 @@ export default function VaultAndCrlView(props: Props) {
   return (
     <VaultContext.Provider value={state}>
       <div className="space-y-6">
-        {/* Header & Sub-Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <FileKey2 className="w-6 h-6 text-sky-500" /> {t("vault.certificatesTitle")}
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{t("vault.centralManagementPublicInternal")}</p>
-          </div>
-        </div>
+        <PageHeader icon={<FileKey2 />} title={t("vault.certificatesTitle")} description={t("vault.centralManagementPublicInternal")} />
 
         <VaultCertificatesTab />
 

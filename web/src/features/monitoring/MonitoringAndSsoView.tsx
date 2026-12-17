@@ -8,6 +8,7 @@ import { AlertsTab } from "./tabs/AlertsTab";
 import { ProbeTab } from "./tabs/ProbeTab";
 import { useCan } from "../../lib/permissions";
 import { MonitoringContext } from "./MonitoringContext";
+import { PageHeader } from "../../components/ui/PageHeader";
 
 export function MonitoringAndSsoView(props: Props) {
   const { t } = useI18n();
@@ -20,12 +21,7 @@ export function MonitoringAndSsoView(props: Props) {
     <MonitoringContext.Provider value={state}>
       <div className="space-y-6">
         <div className="space-y-4">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <Activity className="w-6 h-6 text-sky-500" /> {t("monitoring.monitoringAlerting")}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("monitoring.liveTlsChecksIncident")}</p>
-          </div>
+          <PageHeader icon={<Activity />} title={t("monitoring.monitoringAlerting")} description={t("monitoring.liveTlsChecksIncident")} />
           <SubTabBar
             activeId={subTab}
             onChange={setSubTab}

@@ -29,6 +29,7 @@ import { MonitoringContext } from "../monitoring/MonitoringContext";
 import { AlertsTab } from "../monitoring/tabs/AlertsTab";
 import { Field } from "../../components/Field";
 import { Callout } from "../../components/Callout";
+import { PageHeader } from "../../components/ui/PageHeader";
 import {
   crlBaseConfigured,
   hostConfigured,
@@ -337,18 +338,7 @@ export function WizardView() {
 
   return (
     <div className="space-y-5">
-      <div className="min-w-0">
-        <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5 break-words">
-          <Sparkles
-            className="w-6 h-6 text-sky-500 shrink-0"
-            aria-hidden="true"
-          />{" "}
-          {track.title}
-        </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {t("wizard.stepOf", { n: index + 1, total: track.steps.length })}
-        </p>
-      </div>
+      <PageHeader icon={<Sparkles />} title={track.title} description={t("wizard.stepOf", { n: index + 1, total: track.steps.length })} />
 
       <ol className="flex flex-wrap gap-2" aria-label={t("wizard.steps")}>
         {track.steps.map((s, i) => (

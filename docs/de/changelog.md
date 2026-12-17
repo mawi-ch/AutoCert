@@ -7,6 +7,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Geändert
+- **Menü nach der täglichen Arbeit geordnet:** Heute (bisher Dashboard), Zertifikate, Systeme (bisher Verteilung), Zertifizierungsstellen › Öffentlich / Intern, Geräte & Clients (bisher Client-Zugang), Überwachung; Mandanten, Benutzer, Module und System liegen unter der einklappbaren „Verwaltung“. Oben rechts führt „Neu“ von jeder Seite zu Zertifikat, System oder Agent. Ruhigeres Erscheinungsbild in hell und dunkel: einheitliche Seitenköpfe, Reiter als Leiste, Inhalt auf grossen Monitoren breiter.
+
 ## [0.9.13-alpha] – 2026-12-17
 
 ### Hinzugefügt

@@ -85,10 +85,10 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
   }
 
   return (
-    <div className="min-h-screen lg:flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen lg:flex bg-canvas text-ink">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-sky-600 focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-accent focus:text-white"
       >
         {t("app.skipToContent")}
       </a>
@@ -111,7 +111,7 @@ function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => vo
           onLogout={handleLogout}
         />
         <FirewallHintBanner />
-        <main id="main" tabIndex={-1} className="p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6 focus:outline-none">
+        <main id="main" tabIndex={-1} className="p-4 sm:p-6 xl:px-8 max-w-[100rem] w-full mx-auto space-y-6 focus:outline-none">
           <AppRoutes />
         </main>
       </div>

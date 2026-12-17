@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Menu ordered by daily work:** Today (formerly Dashboard), Certificates, Systems (formerly Distribution), Certificate authorities › Public / Internal, Devices & clients (formerly Client access), Monitoring; tenants, users, modules and system sit under the collapsible "Administration". "New" at the top right leads from every page to a certificate, system or agent. Calmer look in light and dark: uniform page headers, tabs as a line, wider content on large monitors.
+
 ## [0.9.13-alpha] – 2026-12-17
 
 ### Added

@@ -1,6 +1,7 @@
 import { HelpCircle, LogOut, Menu, Moon, RefreshCw, Search, Sun, Unlock, UserCheck } from "lucide-react";
 import { nextLang, useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
+import { NewMenu } from "../NewCertificateMenu";
 
 interface TopbarProps {
   dark: boolean;
@@ -12,17 +13,14 @@ interface TopbarProps {
 }
 
 const chip = "inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-medium border";
-const iconBtn =
-  "p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer";
-const labelBtn =
-  "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap";
+const iconBtn = "inline-flex items-center justify-center h-8 min-w-8 px-2 rounded-lg text-ink-muted hover:text-ink hover:bg-raised cursor-pointer";
 
 export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSearch, onLogout }: TopbarProps) {
   const { t, lang, setLang } = useI18n();
   const { me, sys, tenants, selectedTenantId, token, handleSelectTenant, loadTenantScopedData, navigate } = useApp();
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/80 backdrop-blur-md px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur-md px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
@@ -35,14 +33,14 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
         </button>
 
         <label className="flex items-center gap-2 min-w-0">
-          <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <span className="hidden sm:inline text-xs font-medium text-ink-faint">
             {t("app.tenant")}
           </span>
           <select
             value={selectedTenantId}
             onChange={(e) => handleSelectTenant(e.target.value)}
             aria-label={t("app.tenant")}
-            className="min-w-0 w-40 sm:w-56 truncate px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:border-sky-500"
+            className="min-w-0 w-40 sm:w-60 truncate h-8 px-2.5 rounded-lg bg-surface text-ink border border-line-strong text-sm font-medium focus:outline-none focus:border-accent-ink"
           >
             {tenants.map((tn) => (
               <option key={tn.id} value={tn.id}>
@@ -64,7 +62,11 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 shrink-0">
+        {/* Small screens: the page actions and the menu cover the same ways. */}
+        <span className="hidden md:inline mr-2">
+          <NewMenu />
+        </span>
         <button
           type="button"
           onClick={onOpenSearch}
@@ -79,7 +81,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           onClick={onOpenHelp}
           title={t("app.helpChangelog")}
           aria-label={t("app.helpChangelog")}
-          className={`${labelBtn} border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20`}
+          className={`${iconBtn} gap-1.5 text-xs font-medium`}
         >
           <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="hidden xl:inline">{t("app.helpChangelog")}</span>
@@ -96,7 +98,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           onClick={() => setLang(nextLang(lang))}
           aria-label={t("app.switchLanguage")}
           title={t("app.switchLanguage")}
-          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className={`${iconBtn} text-xs font-semibold`}
         >
           {lang.toUpperCase()}
         </button>
@@ -106,16 +108,16 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           title={t("app.toggleTheme")}
           className={iconBtn}
         >
-          {dark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-slate-700" />}
+          {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
-        <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-800 mx-1" aria-hidden="true" />
+        <div className="hidden sm:block h-5 w-px bg-line mx-1" aria-hidden="true" />
         {/* Account & MFA is reached via your own name (formerly a separate menu item). */}
         <button
           type="button"
           onClick={() => navigate("account")}
           title={t("app.accountMfa")}
           aria-label={t("app.accountMfa")}
-          className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
+          className={`${iconBtn} gap-1.5 text-xs font-medium`}
         >
           <UserCheck className="w-4 h-4" aria-hidden="true" />
           <span className="hidden xl:inline max-w-[8rem] truncate">{me?.username}</span>
@@ -124,7 +126,7 @@ export function Topbar({ dark, onToggleTheme, onOpenMenu, onOpenHelp, onOpenSear
           onClick={onLogout}
           title={t("app.signOut")}
           aria-label={t("app.signOut")}
-          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-rose-500/20 hover:text-rose-500 dark:hover:text-rose-300 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+          className={`${iconBtn} gap-1.5 text-xs font-medium hover:text-rose-600 dark:hover:text-rose-300`}
         >
           <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="hidden xl:inline">{t("app.signOut")}</span>

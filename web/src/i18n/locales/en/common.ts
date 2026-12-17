@@ -14,7 +14,7 @@ const common: Messages["common"] = {
   publicSslDns: "Public certificates",
   internalCa: "Internal CA",
   windowsAdGpo: "Windows AD / GPO",
-  rolloutAgents: "Distribution",
+  rolloutAgents: "Systems",
   contact: "Contact:",
   status: "Status",
   name: "Name",

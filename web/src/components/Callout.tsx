@@ -38,7 +38,7 @@ export function Callout({
         className={`w-5 h-5 mt-0.5 shrink-0 ${s.icon}`}
         aria-hidden="true"
       />
-      <div className="min-w-0 flex-1 space-y-1 break-words">
+      <div className="min-w-0 flex-1 basis-64 space-y-1 break-words">
         <div className="text-sm font-bold">{title}</div>
         {children && <div className="text-sm">{children}</div>}
       </div>

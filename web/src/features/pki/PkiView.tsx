@@ -15,6 +15,7 @@ import { usePkiState } from "./usePkiState";
 import { PkiContext } from "./PkiContext";
 import { RootBackupModal } from "./RootBackupModal";
 import { CrlBaseCallout } from "../../components/CrlBaseCallout";
+import { PageHeader } from "../../components/ui/PageHeader";
 
 export function PkiView() {
   const { t } = useI18n();
@@ -41,12 +42,7 @@ export function PkiView() {
         <div className="space-y-6">
           {/* Sub-navigation for the internal CA */}
           <div className="space-y-4">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-                <Award className="w-6 h-6 text-sky-500" /> {t("common.internalCa")}
-              </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t("pki.n2TierPkiManagement")}</p>
-            </div>
+            <PageHeader icon={<Award />} title={t("common.internalCa")} description={t("pki.n2TierPkiManagement")} />
             <SubTabBar
               activeId={pkiSubTab}
               onChange={setPkiSubTab}

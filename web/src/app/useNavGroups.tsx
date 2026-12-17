@@ -28,13 +28,16 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  title: string;
+  /** Without a title the group is part of the daily work block at the top. */
+  title?: string;
+  /** Administration: folded away unless the active page or an alert is inside. */
+  collapsible?: boolean;
   items: NavItem[];
 }
 
 /**
- * Navigation by goal: certificates → sources (where from) → operations (clients, deployment, monitoring) → administration.
- * Badges reflect module status and counts. Account & MFA is in the user menu at the top right.
+ * Navigation by daily work: today → certificates → systems → certificate authorities → devices → monitoring,
+ * administration folded away at the end. Badges reflect module status and counts. Account & MFA is in the user menu.
  */
 export function useNavGroups(): NavGroup[] {
   const { t } = useI18n();
@@ -49,7 +52,6 @@ export function useNavGroups(): NavGroup[] {
   const setupLeft = steps.filter((st) => !st.done && !st.skipped).length;
   const groups: NavGroup[] = [
     {
-      title: t("app.overview"),
       items: [
         { id: "dashboard", label: t("app.dashboardStatus"), icon: <LayoutDashboard className={icon} /> },
         ...(setupLeft > 0
@@ -62,39 +64,36 @@ export function useNavGroups(): NavGroup[] {
               },
             ]
           : []),
+        { id: "vault", label: t("vault.certificatesTitle"), icon: <FileKey2 className={icon} />, badge: String(certs.length) },
+        { id: "targets", label: t("common.rolloutAgents"), icon: <ServerCog className={icon} /> },
       ],
     },
     {
-      title: t("app.navCertificates"),
-      items: [{ id: "vault", label: t("vault.certificatesTitle"), icon: <FileKey2 className={icon} />, badge: String(certs.length) }],
-    },
-    {
-      title: t("app.navSources"),
+      title: t("app.navCas"),
       items: [
         {
           id: "public_acme",
-          label: t("common.publicSslDns"),
+          label: t("app.navCaPublic"),
           icon: <Globe className={icon} />,
           badge: sysSettings && !sysSettings.public_acme_enabled ? off : undefined,
         },
         {
           id: "pki",
-          label: t("common.internalCa"),
+          label: t("app.navCaInternal"),
           icon: <Award className={icon} />,
           badge: sysSettings && !sysSettings.internal_pki_enabled ? off : String(cas.length),
         },
       ],
     },
     {
-      title: t("app.navOperations"),
       items: [
         { id: "client_access", label: t("app.navClientAccess"), icon: <PlugZap className={icon} /> },
-        { id: "targets", label: t("common.rolloutAgents"), icon: <ServerCog className={icon} /> },
         { id: "monitoring", label: t("monitoring.monitoringAlerting"), icon: <Activity className={icon} /> },
       ],
     },
     {
       title: t("app.navAdministration"),
+      collapsible: true,
       items: [
         { id: "tenants", label: t("app.tenants"), icon: <Building2 className={icon} />, badge: String(tenants.length) },
         ...(can("manage_users") || isSuperAdmin

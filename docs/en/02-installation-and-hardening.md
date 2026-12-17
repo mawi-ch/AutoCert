@@ -24,7 +24,7 @@ For minimal maintenance at maximum security, **AutoCert** runs on a lean **Debia
 
 Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + loopback). In addition, a rate limiter (setting *Rate limit RPS*) throttles requests per source address and listener (`HTTP 429`).
 
-**Changing ports:** ports changed under *System › Access* are saved but only bound after the server **restarts**. Until then the dashboard, System and the firewall matrix show a hint; the matrix lists the new port with the status "After restart". In Docker, the port mapping in `docker-compose.yml` also decides what is reachable from outside – add the new port there as well. Allow-lists and the rate limit take effect immediately.
+**Changing ports:** ports changed under *System › Access* are saved but only bound after the server **restarts**. Until then Today, System and the firewall matrix show a hint; the matrix lists the new port with the status "After restart". In Docker, the port mapping in `docker-compose.yml` also decides what is reachable from outside – add the new port there as well. Allow-lists and the rate limit take effect immediately.
 
 ---
 
@@ -37,7 +37,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
    docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
    ```
 4. On first start a super admin is created (`AUTOCERT_BOOTSTRAP_ADMIN_*`) and must change the password on first login. If no password is set, a one-time password is written to `<data dir>/initial-admin-password.txt` (0600, deleted after the first change) – **change it immediately; TOTP MFA is recommended** (`AUTOCERT_REQUIRE_ADMIN_MFA=true` enforces it for administrators).
-5. **Basic setup on the dashboard:** server address (the DNS name clients resolve – it replaces `localhost` in ACME, EAB and CRL URLs), public CRL/OCSP base URL and modules (internal PKI, public ACME). A new server address takes effect after a restart; the self-generated TLS certificate is then recreated for the new name (your own certificates are left alone). A module can only be switched off while no valid (unexpired, unrevoked) certificates from that source exist.
+5. **Basic setup on the "Today" page:** server address (the DNS name clients resolve – it replaces `localhost` in ACME, EAB and CRL URLs), public CRL/OCSP base URL and modules (internal PKI, public ACME). A new server address takes effect after a restart; the self-generated TLS certificate is then recreated for the new name (your own certificates are left alone). A module can only be switched off while no valid (unexpired, unrevoked) certificates from that source exist.
 
 ---
 

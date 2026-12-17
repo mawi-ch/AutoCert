@@ -41,7 +41,7 @@ New-NetFirewallRule -DisplayName "WinRM HTTPS" -Direction Inbound -Protocol TCP 
 ```
 Ohne Maschinenzertifikat kann ein selbstsigniertes dienen (`New-SelfSignedCertificate -DnsName <fqdn> -CertStoreLocation Cert:\LocalMachine\My`, dann `winrm create winrm/config/Listener?Address=*+Transport=HTTPS '@{Hostname="<fqdn>";CertificateThumbprint="<thumbprint>"}'`). Dann im Zielsystem den **SHA-256-Fingerabdruck** dieses Zertifikats eintragen (`certutil -store My <thumbprint>` zeigt ihn als „Zertifikathash(sha256)“); AutoCert prüft die Verbindung dann gegen genau dieses Zertifikat.
 
-**In AutoCert:** Verteilung › Zielsysteme › Kategorie „Windows/Linux“ › „Windows Server per WinRM (ohne Agent)“. Zugangsdaten: ein Konto mit lokalen Administratorrechten auf dem Server (Domänenkonto `FIRMA\benutzer` bzw. `benutzer@firma.ch` oder lokales Konto). Die Anmeldung erfolgt per NTLM innerhalb von HTTPS; Basic-Anmeldung wird nie verwendet. Liegt der Server in einem anderen Netz, führt ein Site-Relay-Agent die Verbindung aus.
+**In AutoCert:** Systeme › Zielsysteme › Kategorie „Windows/Linux“ › „Windows Server per WinRM (ohne Agent)“. Zugangsdaten: ein Konto mit lokalen Administratorrechten auf dem Server (Domänenkonto `FIRMA\benutzer` bzw. `benutzer@firma.ch` oder lokales Konto). Die Anmeldung erfolgt per NTLM innerhalb von HTTPS; Basic-Anmeldung wird nie verwendet. Liegt der Server in einem anderen Netz, führt ein Site-Relay-Agent die Verbindung aus.
 
 **Agent oder WinRM?**
 - **Agent:** keine gespeicherten Zugangsdaten, keine eingehenden Ports auf dem Server, unterstützt zusätzlich Exchange, NPS und Domain Controller. Empfohlen für Tier-0-Systeme.
@@ -56,7 +56,7 @@ HAProxy (SSH) und eine signierte Cloud-/Webhook-Schnittstelle stehen als geführ
 
 ## 3. Windows Tier-0/Tier-1 Installation über `autocert-agent`
 
-Der einfachste Weg führt über die Oberfläche: **Verteilung › Agenten › Agent registrieren**. Danach bietet AutoCert drei Downloads an: das Programm, ein Installationsskript (`install-agent.ps1` bzw. `install-agent.sh` mit Zertifikat, Schlüssel und CA-Kette) und den passenden Befehl. Beide Dateien in einen Ordner legen und dort ausführen:
+Der einfachste Weg führt über die Oberfläche: **Systeme › Agenten › Agent registrieren**. Danach bietet AutoCert drei Downloads an: das Programm, ein Installationsskript (`install-agent.ps1` bzw. `install-agent.sh` mit Zertifikat, Schlüssel und CA-Kette) und den passenden Befehl. Beide Dateien in einen Ordner legen und dort ausführen:
 
 ```powershell
 # PowerShell als Administrator
@@ -89,7 +89,7 @@ Unterstützte lokale Windows-Module (Speicher-Import ohne Klartext-Keydateien au
 
 ## 4. Agent als Container
 
-Ein Linux-Agent kann auch als schlanker Container laufen (distroless, ohne Shell, Benutzer `nonroot`). Nach der Registrierung bietet *Verteilung › Agenten* unter „Als Docker-Container betreiben“ eine `docker-compose.yml` an. Sie enthält Zertifikat, Schlüssel und CA als Compose-Configs. Daneben gehört die Programmdatei `autocert-agent-linux-amd64`:
+Ein Linux-Agent kann auch als schlanker Container laufen (distroless, ohne Shell, Benutzer `nonroot`). Nach der Registrierung bietet *Systeme › Agenten* unter „Als Docker-Container betreiben“ eine `docker-compose.yml` an. Sie enthält Zertifikat, Schlüssel und CA als Compose-Configs. Daneben gehört die Programmdatei `autocert-agent-linux-amd64`:
 
 ```bash
 chmod +x autocert-agent-linux-amd64 && chmod 600 docker-compose.yml && docker compose up -d

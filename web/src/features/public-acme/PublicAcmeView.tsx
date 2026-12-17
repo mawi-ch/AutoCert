@@ -7,6 +7,7 @@ import { DnsProvidersTab } from "./tabs/DnsProvidersTab";
 import { AcmeAccountsTab } from "./tabs/AcmeAccountsTab";
 import { OrderCertificateTab } from "./tabs/OrderCertificateTab";
 import { PublicAcmeContext } from "./PublicAcmeContext";
+import { PageHeader } from "../../components/ui/PageHeader";
 
 export default function PublicAcmeView(props: Props) {
   const { t } = useI18n();
@@ -19,12 +20,7 @@ export default function PublicAcmeView(props: Props) {
       <div className="space-y-6">
         {/* Header & Sub-Navigation */}
         <div className="space-y-4">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <Globe className="w-6 h-6 text-sky-400" /> {t("common.publicSslDns")}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("publicAcme.n100OutboundOnlyInbound")}</p>
-          </div>
+          <PageHeader icon={<Globe />} title={t("common.publicSslDns")} description={t("publicAcme.n100OutboundOnlyInbound")} />
 
           <SubTabBar
             activeId={subTab}

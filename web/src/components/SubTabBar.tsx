@@ -14,13 +14,11 @@ interface SubTabBarProps<T extends string> {
   onChange: (id: T) => void;
 }
 
+/** Sections of a page as a quiet line of tabs; the active one is underlined in the accent color. */
 export function SubTabBar<T extends string>({ tabs, activeId, onChange }: SubTabBarProps<T>) {
   const visible = tabs.filter((t) => !t.hidden);
   return (
-    <div
-      role="tablist"
-      className="inline-flex flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-800 shadow-inner"
-    >
+    <div role="tablist" className="flex flex-wrap items-end gap-x-1 border-b border-line">
       {visible.map((tab) => {
         const active = tab.id === activeId;
         return (
@@ -30,24 +28,16 @@ export function SubTabBar<T extends string>({ tabs, activeId, onChange }: SubTab
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.id as T)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
+            className={`-mb-px inline-flex items-center gap-1.5 h-10 px-3 border-b-2 text-sm cursor-pointer transition-colors ${
               active
-                ? "bg-sky-600 text-white shadow-sm"
-                : "text-slate-700 dark:text-slate-300 hover:bg-white/75 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white"
+                ? "border-accent-ink text-ink font-semibold"
+                : "border-transparent text-ink-muted font-medium hover:text-ink hover:border-line-strong"
             }`}
           >
-            {tab.icon}
+            <span className={active ? "text-accent-ink" : "text-ink-faint"}>{tab.icon}</span>
             <span>{tab.label}</span>
             {typeof tab.count === "number" && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
-                  active
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-300/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                }`}
-              >
-                {tab.count}
-              </span>
+              <span className="text-xs tabular-nums font-medium text-ink-faint">{tab.count}</span>
             )}
           </button>
         );

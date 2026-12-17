@@ -6,6 +6,7 @@ import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 import { SsoView } from "../monitoring/SsoView";
 import { UsersAndRbacView } from "./UsersAndRbacView";
+import { PageHeader } from "../../components/ui/PageHeader";
 
 /** Users and their sign-in (local, AD, Entra ID) on one page. */
 export function UsersPage() {
@@ -21,12 +22,7 @@ export function UsersPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-            <Users className="w-6 h-6 text-sky-500" aria-hidden="true" /> {t("app.usersRbac")}
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{t("users.pageHint")}</p>
-        </div>
+        <PageHeader icon={<Users />} title={t("app.usersRbac")} description={t("users.pageHint")} />
         <SubTabBar
           activeId={active}
           onChange={setTab}

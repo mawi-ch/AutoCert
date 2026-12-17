@@ -6,6 +6,7 @@ import { Props, useTargetsState } from "./useTargetsState";
 import { TargetsTab } from "./tabs/TargetsTab";
 import { AgentsTab } from "./tabs/AgentsTab";
 import { TargetsContext } from "./TargetsContext";
+import { PageHeader } from "../../components/ui/PageHeader";
 
 export function TargetsAndAgentsView(props: Props) {
   const { t } = useI18n();
@@ -18,12 +19,7 @@ export function TargetsAndAgentsView(props: Props) {
       <div className="space-y-6">
         {/* Sub-navigation */}
         <div className="space-y-4">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <ServerCog className="w-6 h-6 text-sky-500" /> {t("common.rolloutAgents")}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("targets.targetConnectorsZeroInbound")}</p>
-          </div>
+          <PageHeader icon={<ServerCog />} title={t("common.rolloutAgents")} description={t("targets.targetConnectorsZeroInbound")} />
           <SubTabBar
             activeId={subTab}
             onChange={setSubTab}

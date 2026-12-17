@@ -12,7 +12,7 @@ export default {
   publicSslDns: "Öffentliche Zertifikate",
   internalCa: "Interne CA",
   windowsAdGpo: "Windows AD / GPO",
-  rolloutAgents: "Verteilung",
+  rolloutAgents: "Systeme",
   contact: "Kontakt:",
   status: "Status",
   name: "Name",

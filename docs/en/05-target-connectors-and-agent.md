@@ -36,7 +36,7 @@ New-NetFirewallRule -DisplayName "WinRM HTTPS" -Direction Inbound -Protocol TCP 
 ```
 Without a machine certificate a self-signed one works (`New-SelfSignedCertificate -DnsName <fqdn> -CertStoreLocation Cert:\LocalMachine\My`, then `winrm create winrm/config/Listener?Address=*+Transport=HTTPS '@{Hostname="<fqdn>";CertificateThumbprint="<thumbprint>"}'`). Enter that certificate's **SHA-256 fingerprint** in the target (`certutil -store My <thumbprint>` shows it as "Cert Hash(sha256)"); AutoCert then accepts exactly this certificate.
 
-**In AutoCert:** Distribution › Targets › category "Windows/Linux" › "Windows Server per WinRM (ohne Agent)". Credentials: an account with local administrator rights on the server (domain account `COMPANY\user` or `user@company.com`, or a local account). Sign-in uses NTLM inside HTTPS; Basic authentication is never used. If the server is in another network, a site-relay agent makes the connection.
+**In AutoCert:** Systems › Targets › category "Windows/Linux" › "Windows Server per WinRM (ohne Agent)". Credentials: an account with local administrator rights on the server (domain account `COMPANY\user` or `user@company.com`, or a local account). Sign-in uses NTLM inside HTTPS; Basic authentication is never used. If the server is in another network, a site-relay agent makes the connection.
 
 **Agent or WinRM?**
 - **Agent:** no stored credentials, no inbound ports on the server, additionally supports Exchange, NPS and domain controllers. Recommended for tier-0 systems.
@@ -51,7 +51,7 @@ HAProxy (SSH) and a signed cloud/webhook interface are available as guided templ
 
 ## 3. Windows Tier-0/Tier-1 Installation via `autocert-agent`
 
-The easiest way is the UI: **Distribution › Agents › Register agent**. AutoCert then offers three downloads: the program, an install script (`install-agent.ps1` or `install-agent.sh`, containing certificate, key and CA chain) and the matching command. Put both files in one folder and run it there:
+The easiest way is the UI: **Systems › Agents › Register agent**. AutoCert then offers three downloads: the program, an install script (`install-agent.ps1` or `install-agent.sh`, containing certificate, key and CA chain) and the matching command. Put both files in one folder and run it there:
 
 ```powershell
 # PowerShell as administrator

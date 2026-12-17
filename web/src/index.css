@@ -2,6 +2,56 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Semantic tokens (bg-canvas, text-ink-muted, border-line …): one class works in light and dark mode.
+   Depth strategy: lines only; shadows are reserved for overlays. One accent (blue) for actions,
+   status colors (ok/warn/bad) only where they carry meaning. */
+@theme inline {
+  --color-canvas: var(--ac-canvas);
+  --color-surface: var(--ac-surface);
+  --color-raised: var(--ac-raised);
+  --color-inset: var(--ac-inset);
+  --color-line: var(--ac-line);
+  --color-line-strong: var(--ac-line-strong);
+  --color-ink: var(--ac-ink);
+  --color-ink-muted: var(--ac-ink-muted);
+  --color-ink-faint: var(--ac-ink-faint);
+  --color-accent: var(--ac-accent);
+  --color-accent-hover: var(--ac-accent-hover);
+  --color-accent-ink: var(--ac-accent-ink);
+  --color-accent-soft: var(--ac-accent-soft);
+}
+:root {
+  --ac-canvas: #f6f7f9;
+  --ac-surface: #ffffff;
+  --ac-raised: #eef1f5;
+  --ac-inset: #f1f4f8;
+  --ac-line: rgb(15 23 42 / 0.1);
+  --ac-line-strong: rgb(15 23 42 / 0.18);
+  --ac-ink: #0f172a;
+  --ac-ink-muted: #475569;
+  --ac-ink-faint: #64748b;
+  /* Blue 700 keeps white button text above 4.5:1. */
+  --ac-accent: #0369a1;
+  --ac-accent-hover: #075985;
+  --ac-accent-ink: #0369a1;
+  --ac-accent-soft: rgb(3 105 161 / 0.09);
+}
+.dark {
+  --ac-canvas: #0a0f1a;
+  --ac-surface: #0f1623;
+  --ac-raised: #161f2e;
+  --ac-inset: #070b13;
+  --ac-line: rgb(255 255 255 / 0.08);
+  --ac-line-strong: rgb(255 255 255 / 0.14);
+  --ac-ink: #e7ecf3;
+  --ac-ink-muted: #9aa6b8;
+  --ac-ink-faint: #7b8799;
+  --ac-accent: #0369a1;
+  --ac-accent-hover: #0c7bbd;
+  --ac-accent-ink: #5cb8ec;
+  --ac-accent-soft: rgb(92 184 236 / 0.1);
+}
+
 /* Light mode: accent text colors 300–500 are chosen for a dark background and barely readable on white (contrast < 3:1).
    Outside always-dark blocks (code, toasts) they are darkened to level 700 or slate-500. */
 html:not(.dark) :is(.text-amber-300, .text-amber-400, .text-amber-500):not(#root :is(.bg-slate-950, .bg-slate-900, .bg-slate-800, .bg-emerald-950\/90, .bg-rose-950\/90) *, .bg-slate-950, .bg-slate-900) {

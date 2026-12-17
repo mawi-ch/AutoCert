@@ -104,7 +104,7 @@ Many systems can obtain certificates themselves via ACME: certbot, acme.sh, lego
 ### Internal certificates (your own sub-CA)
 
 - **Directory URL:** `https://<autocert>:8444/acme/<subca-slug>/directory`
-- **Access:** create an EAB token under *Client access › ACME & EAB tokens* (key ID and HMAC key), limited to the allowed names. With `allow_preauthorized` these names count as validated – useful for systems that can neither open port 80 nor set DNS records.
+- **Access:** create an EAB token under *Devices & clients › ACME & EAB tokens* (key ID and HMAC key), limited to the allowed names. With `allow_preauthorized` these names count as validated – useful for systems that can neither open port 80 nor set DNS records.
 - **Without EAB** (optional): only from defined source networks and only for defined domains; the client then validates every name via `http-01` or `dns-01`.
 - **Trust:** the client must trust the root CA, otherwise even the connection to `:8444` fails. The root CA is available at `http://<autocert>:8080/ca/<root-slug>.pem`.
 

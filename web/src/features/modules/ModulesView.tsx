@@ -9,7 +9,8 @@ import { useModulesState } from "./useModulesState";
 import { CatalogTab } from "./tabs/CatalogTab";
 import { InstalledTab } from "./tabs/InstalledTab";
 import { KeysTab } from "./tabs/KeysTab";
-import { btn } from "./labels";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Button } from "../../components/ui/Button";
 
 /** Install, review and approve extension modules (target systems and DNS providers) – GlobalSuperAdmin only. */
 export function ModulesView() {
@@ -22,21 +23,16 @@ export function ModulesView() {
   return (
     <ModulesContext.Provider value={state}>
       <div className="space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-80">
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5 break-words">
-              <Puzzle className="w-6 h-6 text-sky-500 shrink-0" aria-hidden="true" /> {t("system.modTitle")}
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 break-words">{t("system.modIntro")}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setManualOpen(true)}
-            className={`${btn} border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800`}
-          >
-            <PackagePlus className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modManualInstall")}
-          </button>
-        </div>
+        <PageHeader
+          icon={<Puzzle />}
+          title={t("system.modTitle")}
+          description={t("system.modIntro")}
+          actions={
+            <Button size="sm" onClick={() => setManualOpen(true)}>
+              <PackagePlus className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modManualInstall")}
+            </Button>
+          }
+        />
 
         <SubTabBar
           activeId={subTab}

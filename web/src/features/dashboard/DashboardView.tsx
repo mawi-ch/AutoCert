@@ -3,8 +3,8 @@ import {
   ChevronDown,
   Check,
   Circle,
+  LayoutDashboard,
   CircleSlash,
-  Plus,
   RotateCcw,
   SkipForward,
 } from "lucide-react";
@@ -12,7 +12,7 @@ import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { RestartHint } from "../../components/RestartHint";
 import { useOnboarding } from "../wizard/useOnboarding";
-import { NewCertificateMenu } from "../../components/NewCertificateMenu";
+import { PageHeader } from "../../components/ui/PageHeader";
 import { LocalhostHint } from "../wizard/LocalhostHint";
 import { CrlBaseCallout } from "../../components/CrlBaseCallout";
 import { expiry, expiryClass, expiryText } from "../../lib/labels";
@@ -76,28 +76,19 @@ export function DashboardView() {
       <RestartHint />
       <LocalhostHint />
       <CrlBaseCallout />
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-2xl font-bold tracking-tight break-words">
-            {activeTenant ? activeTenant.name : t("dashboard.systemOverview")}
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 break-words">
-            {t("dashboard.activeTenant")}{" "}
-            <code className="text-sky-500">{activeTenant?.slug}</code> ·{" "}
-            {t("common.contact")} {activeTenant?.contact_email}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            onClick={() => navigate("tenants")}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-medium cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />{" "}
-            {t("dashboard.newTenant")}
-          </button>
-          <NewCertificateMenu onImport={() => navigate("vault", "import")} />
-        </div>
-      </div>
+      <PageHeader
+        icon={<LayoutDashboard />}
+        title={t("app.dashboardStatus")}
+        description={
+          activeTenant ? (
+            <>
+              {activeTenant.name} · <code className="text-accent-ink">{activeTenant.slug}</code>
+            </>
+          ) : (
+            t("dashboard.systemOverview")
+          )
+        }
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Stat

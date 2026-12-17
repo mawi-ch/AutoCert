@@ -104,7 +104,7 @@ Viele Systeme können Zertifikate selbst per ACME beziehen: certbot, acme.sh, le
 ### Interne Zertifikate (eigene Sub-CA)
 
 - **Directory-URL:** `https://<autocert>:8444/acme/<subca-slug>/directory`
-- **Zugang:** Unter *Client-Zugang › ACME & EAB-Token* ein EAB-Token anlegen (Key-ID und HMAC-Schlüssel), beschränkt auf die erlaubten Namen. Mit `allow_preauthorized` gelten diese Namen als bestätigt – praktisch für Systeme, die weder Port 80 öffnen noch DNS-Einträge setzen können.
+- **Zugang:** Unter *Geräte & Clients › ACME & EAB-Token* ein EAB-Token anlegen (Key-ID und HMAC-Schlüssel), beschränkt auf die erlaubten Namen. Mit `allow_preauthorized` gelten diese Namen als bestätigt – praktisch für Systeme, die weder Port 80 öffnen noch DNS-Einträge setzen können.
 - **Ohne EAB** (optional): nur aus festgelegten Quell-Netzen und nur für festgelegte Domains; der Client bestätigt dann jeden Namen per `http-01` oder `dns-01`.
 - **Vertrauen:** Der Client muss der Root-CA vertrauen, sonst scheitert schon die Verbindung zu `:8444`. Die Root-CA steht unter `http://<autocert>:8080/ca/<root-slug>.pem`.
 

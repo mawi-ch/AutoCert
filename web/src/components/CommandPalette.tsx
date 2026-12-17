@@ -27,7 +27,8 @@ export function CommandPalette({ groups, onClose }: { groups: NavGroup[]; onClos
         g.items.map((it) => ({
           key: "p" + it.id,
           kind: "app.searchKindPage" as MessageKey,
-          label: it.label,
+          // "Public" alone is ambiguous in search results; the group names the context.
+          label: g.title ? `${g.title} › ${it.label}` : it.label,
           tab: it.id,
         })),
       ),

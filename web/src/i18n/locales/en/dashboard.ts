@@ -1,8 +1,6 @@
 import type { Messages } from "../../types";
 
 const dashboard: Messages["dashboard"] = {
-  activeTenant: "Active Tenant:",
-  newTenant: "New Tenant",
   validCertificates: "Valid Certificates",
   expiringWarning21d: "Expiring soon (≤ 21 days)",
   criticalMismatch: "Critical",

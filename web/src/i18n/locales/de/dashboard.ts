@@ -1,6 +1,4 @@
 export default {
-  activeTenant: "Aktiver Mandant:",
-  newTenant: "Neuer Mandant",
   validCertificates: "Gültige Zertifikate",
   expiringWarning21d: "Läuft bald ab (≤ 21 Tage)",
   criticalMismatch: "Kritisch",

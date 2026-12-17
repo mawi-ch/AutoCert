@@ -10,6 +10,7 @@ import { SystemLogsTab } from "./tabs/SystemLogsTab";
 import { FirewallMatrixView } from "../firewall/FirewallMatrixView";
 import { useSystemState } from "./useSystemState";
 import { SystemContext } from "./SystemContext";
+import { PageHeader } from "../../components/ui/PageHeader";
 
 export function SystemView() {
   const { t } = useI18n();
@@ -23,12 +24,7 @@ export function SystemView() {
     <SystemContext.Provider value={state}>
       <div className="space-y-6">
         <div className="space-y-4">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <Database className="w-6 h-6 text-sky-500" /> {t("app.systemAudit")}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("system.centralManagement5Listener")}</p>
-          </div>
+          <PageHeader icon={<Database />} title={t("app.systemAudit")} description={t("system.centralManagement5Listener")} />
           <SubTabBar
             activeId={sysSubTab}
             onChange={setSysSubTab}

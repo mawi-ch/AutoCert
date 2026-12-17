@@ -30,7 +30,7 @@ Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifika
 ## 3. Interner ACME-Server (`:8444`) & Sperrlisten (`:8080` + 5 CRL-Publisher)
 
 - **Interner ACME mit EAB-Policies:** Erlaubt Synology DSM, Windows (`win-acme`) und Linux (`certbot`) den automatischen Bezug interner Zertifikate – dank `allow_preauthorized` auch ohne geöffneten Port 80 auf dem Zielsystem. EAB-Tokens lassen sich jederzeit im Reiter *EAB-Tokens* einsehen und sperren.
-- **Zugang ohne EAB (optional, pro Quelle):** Unter *Client-Zugang* lässt sich pro Sub-CA und pro Public-Proxy (DNS-Provider) „EAB verlangen“ abschalten. Dann sind Konten ohne EAB erlaubt – aber nur aus den angegebenen Quell-Netzen (CIDR) und nur für die angegebenen Domains; beides ist Pflicht. Intern müssen solche Konten jeden Namen per `http-01` (Port 80 auf dem Ziel) oder `dns-01` beweisen, Wildcards per `dns-01`; Systeme, die keine Challenge erfüllen können, brauchen ein EAB-Token mit `allow_preauthorized`. Beim Public-Proxy prüft die öffentliche CA per DNS-01. Standard bleibt „EAB verlangen“.
+- **Zugang ohne EAB (optional, pro Quelle):** Unter *Geräte & Clients* lässt sich pro Sub-CA und pro Public-Proxy (DNS-Provider) „EAB verlangen“ abschalten. Dann sind Konten ohne EAB erlaubt – aber nur aus den angegebenen Quell-Netzen (CIDR) und nur für die angegebenen Domains; beides ist Pflicht. Intern müssen solche Konten jeden Namen per `http-01` (Port 80 auf dem Ziel) oder `dns-01` beweisen, Wildcards per `dns-01`; Systeme, die keine Challenge erfüllen können, brauchen ein EAB-Token mit `allow_preauthorized`. Beim Public-Proxy prüft die öffentliche CA per DNS-01. Standard bleibt „EAB verlangen“.
 - **Sicherheit der Konten & RFC-8555-Endpunkte:** Jede ACME-Anfrage ist per JWS mit dem Kontoschlüssel signiert (ES256/ES384/EdDSA/RS256/PS256), jede Nonce gilt einmal, ein Konto gilt nur für die Sub-CA bzw. den Proxy, unter dem es angelegt wurde. EAB-Tokens binden sich an den ersten Konto-Thumbprint und unterstützen `allow_wildcards`, Laufzeit sowie Stunden-Quota. Der interne ACME-Server unterstützt ausserdem **`revokeCert`** (§7.6, per Konto-`kid` oder Zertifikats-`jwk` mit sofortiger CRL-Aktualisierung) und **`keyChange`** (§7.3.5). Widerruf oder Ablauf eines EAB-Tokens wirken sofort.
 - **Challenges:** `http-01` (Weiterleitungen nur auf http/https an Port 80/443, höchstens 10) und `dns-01` (TXT `_acme-challenge.<name>`, abgefragt über den DNS-Server aus *System*, sonst den des Systems). `tls-alpn-01` (RFC 8737: TLS-Verbindung auf Port 443 mit SNI und ALPN `acme-tls/1`; das Zertifikat muss genau den Namen und die kritische acmeIdentifier-Erweiterung tragen). Wildcards nur per `dns-01`. Anleitungen für win-acme, certbot, acme.sh, Caddy und FortiGate: Abschnitt 5.
 - **dns-01 für interne Zonen – woher kommen die DNS-Daten?** Den TXT `_acme-challenge.<name>` setzt **der Client selbst** (certbot, lego, win-acme, acme.sh …) mit seinem eigenen DNS-Plugin, z. B. per RFC 2136 (TSIG) auf AD-DNS oder BIND. AutoCert speichert dafür keine DNS-Zugangsdaten und **liest den TXT nur**. Gelesen wird über *System › Zugangspunkte*: Unter **„DNS-Server pro Zone“** lässt sich je Zone ein Server eintragen (z. B. `corp.local` → `10.0.0.53`, gilt auch für alle Unterzonen; die längste passende Zone gewinnt). Für alle anderen Namen gilt „DNS-Server für dns-01-Prüfungen“, ist der leer, der Resolver des Systems. Dieselbe Zuordnung nutzen CAA-, Propagations- und DNS-Prüfungen öffentlicher Bestellungen (Split-DNS).
@@ -85,7 +85,7 @@ AutoCert bietet zwei Arten von ACME-Verzeichnissen auf Port `8444`:
 Gemeinsam für alle Clients:
 
 - **Vertrauen:** Der Client muss dem TLS-Zertifikat von Port `8444` vertrauen. Bei der internen CA braucht er zusätzlich die Root-CA (`http://<autocert>:8080/ca/<slug>.pem`), damit er die ausgestellte Kette prüfen kann.
-- **EAB:** Key-ID und HMAC-Schlüssel stammen aus *Client-Zugang › EAB-Tokens*. Ohne EAB geht es nur mit „Zugang ohne EAB“ für die Quelle, beschränkt auf Netze und Domains.
+- **EAB:** Key-ID und HMAC-Schlüssel stammen aus *Geräte & Clients › EAB-Tokens*. Ohne EAB geht es nur mit „Zugang ohne EAB“ für die Quelle, beschränkt auf Netze und Domains.
 - **Erneuern:** Die interne CA nennt im Directory `renewalInfo` (ARI, RFC 9773). Clients mit ARI-Unterstützung (z. B. Caddy/certmagic und aktuelle Versionen von certbot und win-acme) erneuern dann selbst im empfohlenen Fenster, nach einem Widerruf sofort. Andere erneuern nach ihrem eigenen Zeitplan.
 
 ### win-acme (Windows, IIS)
@@ -149,7 +149,7 @@ end
 
 Switches, Access Points, Drucker und andere Netzwerkgeräte, die kein ACME können, holen ihr Zertifikat oft über EST (*Enrollment over Secure Transport*). AutoCert bietet EST auf dem TLS-Listener `:8444` an.
 
-1. Unter **Client-Zugang → EST für Geräte** ein Profil anlegen: Bezeichnung (wird Teil der URL), ausstellende Sub-CA, Gültigkeit (höchstens 397 Tage) und erlaubte Domains (gleiche Muster wie bei EAB).
+1. Unter **Geräte & Clients → EST für Geräte** ein Profil anlegen: Bezeichnung (wird Teil der URL), ausstellende Sub-CA, Gültigkeit (höchstens 397 Tage) und erlaubte Domains (gleiche Muster wie bei EAB).
 2. AutoCert zeigt URL, Benutzer und ein erzeugtes Passwort **einmal** an. Gespeichert wird nur ein Hash des Passworts.
 3. Im Gerät eintragen:
    - EST-Server: `https://<server>:8444/.well-known/est/<bezeichnung>/`

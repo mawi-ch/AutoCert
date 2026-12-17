@@ -24,7 +24,7 @@ Für minimalen Wartungsaufwand bei maximaler Sicherheit wird **AutoCert** auf ei
 
 Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hinterlegen (Standard: RFC 1918 + Loopback). Zusätzlich begrenzt ein Rate-Limiter (Einstellung *Rate-Limit RPS*) die Anfragen pro Quelladresse und Listener (`HTTP 429`).
 
-**Ports ändern:** Unter *System › Zugriff* geänderte Ports werden gespeichert, aber erst nach einem **Neustart** des Servers gebunden. Bis dahin zeigen Dashboard, System und Firewall-Matrix einen Hinweis; die Matrix führt den neuen Port mit dem Status „Nach Neustart“. In Docker bestimmt zusätzlich die Port-Zuordnung in `docker-compose.yml`, was von aussen erreichbar ist – dort den neuen Port ebenfalls eintragen. Allowlists und Rate-Limit wirken dagegen sofort.
+**Ports ändern:** Unter *System › Zugriff* geänderte Ports werden gespeichert, aber erst nach einem **Neustart** des Servers gebunden. Bis dahin zeigen Heute, System und Firewall-Matrix einen Hinweis; die Matrix führt den neuen Port mit dem Status „Nach Neustart“. In Docker bestimmt zusätzlich die Port-Zuordnung in `docker-compose.yml`, was von aussen erreichbar ist – dort den neuen Port ebenfalls eintragen. Allowlists und Rate-Limit wirken dagegen sofort.
 
 ---
 
@@ -37,7 +37,7 @@ Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hint
    docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build
    ```
 4. Beim ersten Start wird ein Super-Admin angelegt (`AUTOCERT_BOOTSTRAP_ADMIN_*`), der beim ersten Login das Passwort ändern muss. Ist kein Passwort gesetzt, steht ein Einmal-Passwort in `<Datenverzeichnis>/initial-admin-password.txt` (0600, wird nach der ersten Änderung gelöscht) – **sofort ändern; TOTP-MFA wird empfohlen** (`AUTOCERT_REQUIRE_ADMIN_MFA=true` erzwingt sie für Administratoren).
-5. **Grundeinrichtung im Dashboard:** Server-Adresse (der DNS-Name, den Clients auflösen – er ersetzt `localhost` in ACME-, EAB- und CRL-URLs), öffentliche CRL-/OCSP-Basis-URL und Module (interne PKI, öffentliches ACME). Eine neue Server-Adresse gilt nach einem Neustart; das selbst erzeugte TLS-Zertifikat wird dann für den neuen Namen neu erstellt (eigene Zertifikate bleiben unangetastet). Ein Modul lässt sich nur ausschalten, solange es keine gültigen (nicht abgelaufenen, nicht gesperrten) Zertifikate aus dieser Quelle gibt.
+5. **Grundeinrichtung auf der Seite „Heute“:** Server-Adresse (der DNS-Name, den Clients auflösen – er ersetzt `localhost` in ACME-, EAB- und CRL-URLs), öffentliche CRL-/OCSP-Basis-URL und Module (interne PKI, öffentliches ACME). Eine neue Server-Adresse gilt nach einem Neustart; das selbst erzeugte TLS-Zertifikat wird dann für den neuen Namen neu erstellt (eigene Zertifikate bleiben unangetastet). Ein Modul lässt sich nur ausschalten, solange es keine gültigen (nicht abgelaufenen, nicht gesperrten) Zertifikate aus dieser Quelle gibt.
 
 ---
 
