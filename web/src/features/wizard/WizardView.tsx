@@ -1,4 +1,3 @@
-import { formWidth } from "../../components/ui/Section";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -157,7 +156,7 @@ function BasicStep({
   const input = fieldInput;
   const check = "flex items-start gap-2.5 text-sm cursor-pointer";
   return (
-    <form onSubmit={save} className={`${card} space-y-3 ${formWidth}`}>
+    <form onSubmit={save} className={`${card} space-y-3`}>
       {id === "address" && (
         <>
           <Field
@@ -369,7 +368,7 @@ export function WizardView() {
         ))}
       </ol>
 
-      <section aria-labelledby="wizard-step" className={formWidth}>
+      <section aria-labelledby="wizard-step">
         <h3 id="wizard-step" className="text-base font-semibold flex flex-wrap items-center gap-2">
           {step.label}
           {step.done && (

@@ -7,7 +7,7 @@ import { usePublicAcmeCtx } from "../PublicAcmeContext";
 import { DnsCheckPanel } from "../DnsCheckPanel";
 import { AcmeJobHistory, AcmeJobSteps, useAcmeJob, type AcmeJob } from "../AcmeJobLog";
 import { Button } from "../../../components/ui/Button";
-import { Section, formWidth } from "../../../components/ui/Section";
+import { Section } from "../../../components/ui/Section";
 import { fieldInput } from "../../../components/ui/Steps";
 
 export function OrderCertificateTab() {
@@ -92,7 +92,7 @@ export function OrderCertificateTab() {
   }
   const running = busy || job?.status === "running";
   return (
-    <div className={`space-y-4 ${formWidth}`}>
+    <div className="space-y-4">
       <Section
         title={t("publicAcme.requestPublicFqdnWildcard")}
         hint={

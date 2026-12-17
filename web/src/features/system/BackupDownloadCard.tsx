@@ -50,9 +50,11 @@ export function BackupDownloadCard() {
           <span className="block mb-1">{t("system.backupPassword")}</span>
           <PasswordConfirmFields minLength={12} placeholder={t("system.backupPassword")} value={password} onChange={setPassword} className={fieldInput} />
         </div>
-        <Field label={t("system.backupCurrentPassword")}>
+        <div className="grid gap-2 md:grid-cols-2">
+          <Field label={t("system.backupCurrentPassword")}>
           <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={fieldInput} />
         </Field>
+        </div>
         <div className="flex justify-end">
           <Button variant="primary" type="submit" disabled={busy}>
             {t("system.backupDownloadButton")}

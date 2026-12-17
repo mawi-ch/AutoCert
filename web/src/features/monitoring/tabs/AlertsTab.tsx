@@ -1,4 +1,3 @@
-import { formWidth } from "../../../components/ui/Section";
 import React, { useState } from "react";
 import { Send } from "lucide-react";
 import { apiRequest } from "../../../api";
@@ -153,7 +152,7 @@ export function AlertsTab() {
   ];
 
   return (
-    <form onSubmit={handleSave} className={`${formWidth} space-y-4`}>
+    <form onSubmit={handleSave} className="space-y-4">
       <div className="p-5 rounded-xl bg-surface border border-line">
         <h3 className="text-base font-bold">{t("monitoring.alertWhenTitle")}</h3>
         <ul className="mt-2 text-xs text-ink-muted list-disc pl-5 space-y-1">

@@ -8,7 +8,7 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { triggerBlobDownload } from "../../lib/download";
 import { secretInputProps } from "../../lib/noAutofill";
 import { Button } from "../../components/ui/Button";
-import { Section, formWidth } from "../../components/ui/Section";
+import { Section } from "../../components/ui/Section";
 import { fieldInput } from "../../components/ui/Steps";
 
 interface ArchiveFile {
@@ -72,7 +72,7 @@ export function AuditArchiveCard() {
         </>
       }
       hint={t("system.auditArchiveHint")}
-      className={formWidth}
+     
     >
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t("system.auditArchiveBefore")}>

@@ -1,4 +1,3 @@
-import { formWidth } from "../../../components/ui/Section";
 import React, { useState } from "react";
 import { Search } from "lucide-react";
 import { apiRequest } from "../../../api";
@@ -33,7 +32,7 @@ export function ProbeTab() {
     }
   }
   return (
-    <section className={`rounded-xl border border-line bg-surface min-w-0 ${formWidth}`}>
+    <section className="rounded-xl border border-line bg-surface min-w-0">
       <div className="px-5 py-3 border-b border-line">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Search className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("targets.liveTlsStarttlsLdaps")}

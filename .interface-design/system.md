@@ -55,10 +55,10 @@ danger button, tints with opacity: soft box `border-<s>/30 bg-<s>/5`, badge `bg-
 - **Radius:** controls `rounded-lg` (8 px), panels `rounded-xl` (12 px), badges `rounded-full`.
 - **Spacing:** 4 px base. Panel header `px-5 py-3`, list rows `px-5 py-2.5`–`py-3`, side panel body `px-6 py-5`,
   section gap `space-y-6`, field gap `space-y-3`/`gap-3`.
-- **Width:** `main` up to `max-w-[100rem]`, `xl:px-8`. Two widths only: lists, tables, matrices and logs use the full
-  width; every settings or form page uses `formWidth` (`max-w-5xl`, `components/ui/Section.tsx`) – no other `max-w-*` on
-  page blocks (a paragraph may keep `max-w-3xl` as reading width). Form sections stack in one column – never two form cards
-  side by side. Placeholders are always in the UI font, also in monospace fields. Long text in containers that can shrink (`min-w-0`,
+- **Width:** `main` up to `max-w-[100rem]`, `xl:px-8`. One width: every page – lists, settings and
+  forms – uses the full content width; no `max-w-*` on page blocks (a paragraph may keep `max-w-3xl` as reading width).
+  Form sections stack in one column – never two form cards side by side; inside a section the fields sit in a
+  `grid gap-3 md:grid-cols-2` (or `-3`) so inputs stay short, a single field takes the left column. Placeholders are always in the UI font, also in monospace fields. Long text in containers that can shrink (`min-w-0`,
   `break-words`).
 - **Type:** Inter with system fallbacks, JetBrains Mono for code, hierarchy by weight and colour more than size.
   Page title 22 px/600 (`PageHeader`), section title `text-base font-semibold`, body `text-sm`, meta `text-xs`

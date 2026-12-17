@@ -5,7 +5,7 @@ import { useMonitoringCtx } from "../MonitoringContext";
 import { secretInputProps } from "../../../lib/noAutofill";
 import { Field } from "../../../components/Field";
 import { Button } from "../../../components/ui/Button";
-import { Section, formWidth } from "../../../components/ui/Section";
+import { Section } from "../../../components/ui/Section";
 import { fieldInput } from "../../../components/ui/Steps";
 
 export function SsoTab() {
@@ -51,7 +51,7 @@ export function SsoTab() {
   return (
     <>
       {isSuperAdmin && (
-        <form onSubmit={handleSaveSSO} className={`space-y-4 ${formWidth}`}>
+        <form onSubmit={handleSaveSSO} className="space-y-4">
           <p role="note" className="p-4 rounded-xl border border-accent-ink/30 bg-accent-soft text-sm text-ink">
             {t("monitoring.ssoNotice")}
           </p>
@@ -65,6 +65,7 @@ export function SsoTab() {
               />
               {t("monitoring.enableAdLdapsSign")}
             </label>
+            <div className="grid gap-3 md:grid-cols-2">
             <Field label={t("monitoring.adLdapsHostLabel")}>
               <input
                 placeholder={t("common.ldapsHostPortE")}
@@ -81,6 +82,7 @@ export function SsoTab() {
                 className={fieldInput}
               />
             </Field>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("monitoring.defaultTenantLabel")}>
                 <select
@@ -148,6 +150,7 @@ export function SsoTab() {
               />
               {t("monitoring.enableMicrosoftEntraId")}
             </label>
+            <div className="grid gap-3 md:grid-cols-2">
             <Field label={t("monitoring.entraTenantIdLabel")}>
               <input
                 placeholder="Entra Directory (Tenant) ID"
@@ -181,6 +184,7 @@ export function SsoTab() {
                 className={fieldInput}
               />
             </Field>
+            </div>
 
           </Section>
           </div>

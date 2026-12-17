@@ -34,7 +34,7 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
 
   const type = show ? "text" : "password";
   return (
-    <div className="space-y-2">
+    <div className="grid gap-2 md:grid-cols-2">
       <div className="flex gap-2">
         <input
           type={type}
@@ -74,7 +74,7 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
         className={`${className} w-full`}
       />
       {touched && mismatch && (
-        <p id="pw-mismatch" role="alert" className="text-xs text-bad-ink">
+        <p id="pw-mismatch" role="alert" className="text-xs text-bad-ink md:col-span-2">
           {t("common.passwordMismatch")}
         </p>
       )}

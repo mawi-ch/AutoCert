@@ -1,4 +1,3 @@
-import { formWidth } from "../../../components/ui/Section";
 import { Button } from "../../../components/ui/Button";
 import React, { useState } from "react";
 import { apiRequest } from "../../../api";
@@ -30,7 +29,7 @@ export function VaultSubCaSigningTab() {
   }
   return (
     <>
-      <div className={`${formWidth} p-6 rounded-xl bg-surface border border-line space-y-5`}>
+      <div className="p-6 rounded-xl bg-surface border border-line space-y-5">
         <div>
           <h3 className="text-lg font-bold">{t("vault.activateExternalSubCa")}</h3>
           <p className="text-xs text-ink-muted mt-0.5">{t("vault.howSignAutocertSub")}</p>

@@ -8,7 +8,7 @@ import { useApp } from "../../app/AppContext";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 import { secretInputProps } from "../../lib/noAutofill";
 import { Button } from "../../components/ui/Button";
-import { Section, formWidth } from "../../components/ui/Section";
+import { Section } from "../../components/ui/Section";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Field } from "../../components/Field";
 import { fieldInput } from "../../components/ui/Steps";
@@ -105,7 +105,7 @@ export function AccountView() {
   }
   if (!me) return null;
   return (
-    <div className={`space-y-4 ${formWidth}`}>
+    <div className="space-y-4">
       <div>
         <PageHeader icon={<UserCog />} title={t("app.accountMfa")} />
       </div>
@@ -158,6 +158,7 @@ export function AccountView() {
         hint={t("account.hashedUsingArgon2id64")}
       >
         <form onSubmit={handleChangePassword} className="space-y-3">
+          <div className="grid gap-2 md:grid-cols-2">
           <Field label={t("account.currentPassword")}>
             <input
               type="password"
@@ -168,6 +169,7 @@ export function AccountView() {
               className={fieldInput}
             />
           </Field>
+          </div>
           <div className="text-xs font-medium">
             <span className="block mb-1">{t("account.newPasswordMin10")}</span>
             <PasswordConfirmFields

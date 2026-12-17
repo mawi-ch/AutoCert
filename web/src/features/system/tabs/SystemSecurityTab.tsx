@@ -6,7 +6,7 @@ import { useApp } from "../../../app/AppContext";
 import { useSystemCtx } from "../SystemContext";
 import { BackupDownloadCard } from "../BackupDownloadCard";
 import { Button } from "../../../components/ui/Button";
-import { Section, formWidth } from "../../../components/ui/Section";
+import { Section } from "../../../components/ui/Section";
 
 export function SystemSecurityTab() {
   const { t } = useI18n();
@@ -66,7 +66,7 @@ export function SystemSecurityTab() {
     }
   }
   return (
-    <div className={`space-y-4 ${formWidth}`}>
+    <div className="space-y-4">
       {schedStatus && (
         <Section
           title={

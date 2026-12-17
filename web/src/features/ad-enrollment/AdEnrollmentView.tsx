@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { secretInputProps } from "../../lib/noAutofill";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { Button } from "../../components/ui/Button";
-import { Section, formWidth } from "../../components/ui/Section";
+import { Section } from "../../components/ui/Section";
 
 interface Props {
   tenantId: string;
@@ -118,7 +118,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
   }
 
   return (
-    <div className={`space-y-6 ${formWidth}`}>
+    <div className="space-y-6">
       {/* Global module switch */}
       <div className="px-5 py-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-3xl space-y-1">
@@ -318,7 +318,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3 md:grid-cols-3">
                 <div>
                   <label className="block text-xs font-medium mb-1">{t("adEnrollment.validityDays")}</label>
                   <input
@@ -336,8 +336,6 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                     className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
                   />
                 </div>
-              </div>
-
               <div>
                 <label className="block text-xs font-medium mb-1">
                   {t("adEnrollment.provisionerPassword")}{" "}
@@ -351,6 +349,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   placeholder={t("adEnrollment.setStrongGpoCep")}
                   className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 />
+              </div>
               </div>
 
               <div className="flex justify-end">

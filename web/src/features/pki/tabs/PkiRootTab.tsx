@@ -8,7 +8,7 @@ import { PasswordConfirmFields } from "../../../components/PasswordConfirmFields
 import { Field } from "../../../components/Field";
 import { PkiHierarchy } from "./PkiHierarchy";
 import { Button } from "../../../components/ui/Button";
-import { Section, formWidth } from "../../../components/ui/Section";
+import { Section } from "../../../components/ui/Section";
 
 export const pkiInput = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 // Same rules as internal/api/validate.go (slugRe, countryRe).
@@ -74,7 +74,7 @@ export function PkiRootTab() {
     <>
       <p className="text-sm text-ink-muted max-w-3xl">{t("pki.rootPageIntro")}</p>
       <PkiHierarchy />
-      <Section title={t("pki.n1CreateOwnRoot")} hint={t("pki.lockedRootPassphraseArgon2id")} className={formWidth}>
+      <Section title={t("pki.n1CreateOwnRoot")} hint={t("pki.lockedRootPassphraseArgon2id")}>
         <form onSubmit={handleCreate} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={t("pki.fieldCommonName")}>

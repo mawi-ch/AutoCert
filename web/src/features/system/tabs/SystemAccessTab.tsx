@@ -12,7 +12,7 @@ import { Callout } from "../../../components/Callout";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { DnsZoneServers } from "../DnsZoneServers";
 import { Button } from "../../../components/ui/Button";
-import { Section, formWidth } from "../../../components/ui/Section";
+import { Section } from "../../../components/ui/Section";
 import { fieldInput } from "../../../components/ui/Steps";
 
 export function SystemAccessTab() {
@@ -106,7 +106,7 @@ export function SystemAccessTab() {
   return (
     <>
       {sysSettings && (
-        <form onSubmit={handleSaveSystemSettings} className={`space-y-4 ${formWidth}`}>
+        <form onSubmit={handleSaveSystemSettings} className="space-y-4">
           <p className="text-xs text-ink-muted">{t("system.togglePkiModulesGlobally")}</p>
           <RestartHint />
           <Section title={t("system.secAddress")}>
