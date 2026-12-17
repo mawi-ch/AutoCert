@@ -13,8 +13,10 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
-// Public ACME orders and DNS-01 tests run in the background; the UI reads the step history.
-// shortcut: in memory only (last 20 per tenant, 24 h) – gone after a restart; the final result is in the audit log.
+// Public ACME orders and DNS-01 tests run in the background; the UI polls the live step history here.
+// Steps of successful orders are also kept in the certificate's timeline (store.CertEvent).
+// shortcut: failed new orders and DNS tests stay in memory only (last 20 per tenant, 24 h) plus the audit log; persist
+// them too if operators need their steps after a restart.
 
 const (
 	jobsPerTenant  = 20

@@ -486,6 +486,11 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 	// In the background: the order takes time (propagation, validation) and must not depend on the browser tab.
 	tenantID, user, remote := scope.TenantID, claims.Username, r.RemoteAddr
 	job, ok := p.jobs.tryStart(tenantID, "order", req.CommonName, func(ctx context.Context) (string, error) {
+		// The certificate ID exists only at the end: collect the steps for its timeline until then.
+		var steps []store.CertEvent
+		ctx = acmeclient.WithProgress(ctx, func(code string, args map[string]string) {
+			steps = append(steps, store.CertEvent{Code: code, Args: args})
+		})
 		cert, err := p.ACMEClient.RequestOrRenewPublicCertWithOptions(ctx, scope, tenantID, req.Name, req.CommonName, req.SANDNS, req.KeyAlgorithm, acc, dp, acmeclient.OrderOptions{
 			Profile: req.ACMEProfile,
 		})
@@ -500,6 +505,9 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 			"profile":  req.ACMEProfile,
 		})
 		p.Repo.SyncAudit()
+		for _, s := range steps {
+			p.Repo.RecordCertEvent(tenantID, cert.ID, s.Code, s.Args)
+		}
 		return cert.ID, nil
 	})
 	if !ok {

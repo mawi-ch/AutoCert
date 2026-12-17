@@ -13,8 +13,15 @@ type ProgressFunc func(code string, args map[string]string)
 
 type progressKey struct{}
 
-// WithProgress attaches a receiver for the order steps to the context.
+// WithProgress attaches a receiver for the order steps to the context; a receiver attached earlier keeps receiving them.
 func WithProgress(ctx context.Context, fn ProgressFunc) context.Context {
+	if prev, ok := ctx.Value(progressKey{}).(ProgressFunc); ok && prev != nil {
+		next := fn
+		fn = func(code string, args map[string]string) {
+			prev(code, args)
+			next(code, args)
+		}
+	}
 	return context.WithValue(ctx, progressKey{}, fn)
 }
 

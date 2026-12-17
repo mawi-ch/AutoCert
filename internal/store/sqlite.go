@@ -73,7 +73,14 @@ CREATE TABLE IF NOT EXISTS autocert_system_store (
 CREATE TABLE IF NOT EXISTS autocert_audit (
     seq        INTEGER PRIMARY KEY,
     entry_json TEXT NOT NULL
-);`
+);
+CREATE TABLE IF NOT EXISTS autocert_cert_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id  TEXT NOT NULL,
+    lineage_id TEXT NOT NULL,
+    event_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS autocert_cert_events_lineage ON autocert_cert_events (tenant_id, lineage_id, id);`
 	if _, err := db.ExecContext(ctx, initSQL); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("initializing the SQLite schema failed: %w", err)
@@ -175,6 +182,47 @@ func (s *SQLiteBackend) SaveState(ctx context.Context, encryptionEnabled bool, s
 		}
 		return insertAudit(ctx, tx, newAudit)
 	})
+}
+
+// AppendCertEvent stores a timeline event and drops the oldest beyond certEventsPerLineage.
+func (s *SQLiteBackend) AppendCertEvent(ctx context.Context, tenantID, lineageID string, ev CertEvent) error {
+	b, err := json.Marshal(ev)
+	if err != nil {
+		return err
+	}
+	return s.withTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO autocert_cert_events (tenant_id, lineage_id, event_json) VALUES (?, ?, ?)`,
+			tenantID, lineageID, string(b)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `
+			DELETE FROM autocert_cert_events WHERE tenant_id = ? AND lineage_id = ? AND id <= (
+				SELECT id FROM autocert_cert_events WHERE tenant_id = ? AND lineage_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`,
+			tenantID, lineageID, tenantID, lineageID, certEventsPerLineage)
+		return err
+	})
+}
+
+// ListCertEvents returns up to limit events of a lineage, newest first.
+func (s *SQLiteBackend) ListCertEvents(ctx context.Context, tenantID, lineageID string, limit int) ([]CertEvent, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT event_json FROM autocert_cert_events WHERE tenant_id = ? AND lineage_id = ? ORDER BY id DESC LIMIT ?`,
+		tenantID, lineageID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CertEvent{}
+	for rows.Next() {
+		var raw string
+		var ev CertEvent
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		if json.Unmarshal([]byte(raw), &ev) == nil {
+			out = append(out, ev)
+		}
+	}
+	return out, rows.Err()
 }
 
 func (s *SQLiteBackend) withTx(ctx context.Context, fn func(*sql.Tx) error) error {

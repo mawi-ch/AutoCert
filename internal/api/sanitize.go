@@ -37,6 +37,11 @@ func scrubCert(cert *store.Certificate) *store.Certificate {
 	}
 	c := *cert
 	c.Renewable = scheduler.Renewable(cert)
+	c.NextRenewalAt = nil
+	if c.Renewable && scheduler.LiveStatus(cert) {
+		at := scheduler.NextRenewalAt(cert)
+		c.NextRenewalAt = &at
+	}
 	c.PrivateKeySealed = nil
 	return &c
 }

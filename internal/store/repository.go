@@ -34,6 +34,7 @@ type Repository struct {
 	auditRewrite         bool  // next save replaces all stored audit entries (MAC rekey, restore)
 	lastHeartbeatPersist map[string]time.Time
 	serialIndex          map[string]string // caID + "|" + serialHex -> certID for O(1) OCSP lookup
+	events               CertEventStore    // certificate timelines, outside the state document
 	state                persistedState
 }
 
@@ -149,6 +150,7 @@ func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, er
 	r := &Repository{
 		vault:       vault,
 		serialIndex: make(map[string]string),
+		events:      &memCertEvents{},
 		state:       newEmptyState(),
 	}
 	if dataDir != "" {
@@ -179,6 +181,9 @@ func (r *Repository) AttachBackend(ctx context.Context, b StateBackend, kind str
 	r.backend = b
 	r.backendType = kind
 	r.auditLog = auditLog
+	if ev, ok := b.(CertEventStore); ok {
+		r.events = ev
+	}
 
 	rawState, rawAudit, encEnabled, found, err := b.LoadState(ctx)
 	if err != nil {

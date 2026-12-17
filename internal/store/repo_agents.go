@@ -308,12 +308,18 @@ func (r *Repository) finishTargetDeployLocked(j *AgentJob, success bool, message
 		if !success {
 			tg.LastDeployStatus = "error: " + message
 			tg.DeployFailCount++
+			if j.CertID != "" {
+				r.recordCertEventLocked(tg.TenantID, j.CertID, "deploy_failed", map[string]string{"target": tg.Name, "error": message})
+			}
 			continue
 		}
 		tg.LastDeployStatus = "ok: " + message
 		tg.DeployedCertID, tg.DeployFailCount = j.CertID, 0
 		if c, ok := r.state.Certificates[j.CertID]; ok {
 			tg.DeployedThumbprint = c.ThumbprintSHA1
+		}
+		if j.CertID != "" {
+			r.recordCertEventLocked(tg.TenantID, j.CertID, "deployed", map[string]string{"target": tg.Name})
 		}
 	}
 }

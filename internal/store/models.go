@@ -160,6 +160,8 @@ type Certificate struct {
 	ManagedBy string `json:"managed_by,omitempty"`
 	// Renewable is not stored but only computed for API responses (scrubCert), because the key is missing there.
 	Renewable bool `json:"renewable,omitempty"`
+	// NextRenewalAt is computed like Renewable: when the scheduler renews this certificate (threshold or ARI window).
+	NextRenewalAt *time.Time `json:"next_renewal_at,omitempty"`
 }
 
 // ACMEServerAccount is a client account at the internal ACME server or public proxy (RFC 8555 §7.3).

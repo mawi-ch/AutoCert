@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -857,6 +858,7 @@ func (e *Engine) RevokeCertificate(scope store.AccessScope, certID string, reaso
 	if err := e.repo.SaveCertificate(scope, cert); err != nil {
 		return nil, err
 	}
+	e.repo.RecordCertEvent(cert.TenantID, cert.ID, "revoked", map[string]string{"reason": strconv.Itoa(reason), "by": scope.Actor})
 	return cert, nil
 }
 

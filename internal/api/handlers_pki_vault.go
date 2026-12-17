@@ -118,6 +118,16 @@ func (p *Platform) handleRenewCertificate(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusCreated, scrubCert(cert))
 }
 
+// handleCertificateEvents returns the timeline of a certificate and all its renewals, newest first.
+func (p *Platform) handleCertificateEvents(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	events, err := p.Repo.ListCertEvents(r.Context(), scope, r.PathValue("id"), 200)
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, events)
+}
+
 func (p *Platform) handleUpdateCertificateMetadata(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
 		Owner           string `json:"owner"`

@@ -186,6 +186,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		now := time.Now().UTC()
 		target.LastDeployStatus = "queued_for_agent:" + job.ID
 		_ = e.repo.SaveTarget(scope, target)
+		e.repo.RecordCertEvent(cert.TenantID, cert.ID, "deploy_queued", map[string]string{"target": target.Name})
 		e.audit.Record(target.TenantID, scope.Actor, "internal", "deploy.queued_agent", "target", target.ID, map[string]string{
 			"agent_id": target.AgentID,
 			"mode":     target.ExecutionMode,
@@ -210,6 +211,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		target.LastDeployStatus = "error: " + err.Error()
 		target.DeployFailCount++
 		_ = e.repo.SaveTarget(scope, target)
+		e.repo.RecordCertEvent(cert.TenantID, cert.ID, "deploy_failed", map[string]string{"target": target.Name, "error": err.Error()})
 		e.audit.Record(target.TenantID, scope.Actor, "internal", "deploy.failed", "target", target.ID, map[string]string{"error": err.Error()})
 		return nil, err
 	}
@@ -218,6 +220,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	target.LastDeployStatus = "ok: " + res.ObjectName
 	target.DeployedCertID, target.DeployedThumbprint, target.DeployFailCount = cert.ID, cert.ThumbprintSHA1, 0
 	_ = e.repo.SaveTarget(scope, target)
+	e.repo.RecordCertEvent(cert.TenantID, cert.ID, "deployed", map[string]string{"target": target.Name})
 	e.audit.Record(target.TenantID, scope.Actor, "internal", "deploy.succeeded", "target", target.ID, map[string]string{
 		"connector": target.ConnectorType,
 		"object":    res.ObjectName,

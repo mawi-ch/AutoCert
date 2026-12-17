@@ -24,8 +24,8 @@ const revocationSuperseded = 4
 // SetPublicACME connects the client for public CAs so public certificates are renewed automatically.
 func (s *Service) SetPublicACME(m *acmeclient.Manager) { s.acme = m }
 
-// liveStatus: certificates that are still in use (not replaced, revoked or failed).
-func liveStatus(c *store.Certificate) bool {
+// LiveStatus: certificates that are still in use (not replaced, revoked or failed).
+func LiveStatus(c *store.Certificate) bool {
 	switch c.Status {
 	case "issued", "active", "expiring_soon":
 		return true
@@ -86,20 +86,31 @@ func renewalBackoff(failCount int, err error) time.Duration {
 
 // ariShouldRenew evaluates an RFC 9773 suggested renewal window using deterministic per-certificate jitter.
 func ariShouldRenew(certID string, start, end, now time.Time) bool {
-	if !now.Before(end) {
-		return true
-	}
-	if now.Before(start) {
-		return false
-	}
+	return !now.Before(ariRenewAt(certID, start, end))
+}
+
+// ariRenewAt picks the renewal time inside an RFC 9773 window: a deterministic per-certificate point (RFC 9773 §4.2
+// recommends a random time in the window so clients do not renew all at once).
+func ariRenewAt(certID string, start, end time.Time) time.Time {
 	span := end.Sub(start)
 	if span <= 0 {
-		return true
+		return end
 	}
 	h := sha256.Sum256([]byte(certID))
 	frac := float64(binary.BigEndian.Uint64(h[:8])) / float64(^uint64(0))
-	jitter := time.Duration(float64(span) * frac)
-	return !now.Before(start.Add(jitter))
+	return start.Add(time.Duration(float64(span) * frac))
+}
+
+// NextRenewalAt is when the scheduler renews c: the renewal threshold before expiry, or earlier the
+// point in the CA's ARI window. It does not account for a pending retry after a failure (NextRenewalAttemptAt).
+func NextRenewalAt(c *store.Certificate) time.Time {
+	at := c.NotAfter.Add(-renewThreshold(c))
+	if c.ARIWindowStart != nil && c.ARIWindowEnd != nil {
+		if ari := ariRenewAt(c.ID, *c.ARIWindowStart, *c.ARIWindowEnd); ari.Before(at) {
+			at = ari
+		}
+	}
+	return at
 }
 
 func (s *Service) tryLockRenew(certID string) bool {
@@ -133,7 +144,7 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 	if err != nil {
 		return nil, err
 	}
-	if !Renewable(old) || !liveStatus(old) {
+	if !Renewable(old) || !LiveStatus(old) {
 		return nil, i18n.New("msg.api.cert_not_renewable")
 	}
 
@@ -155,7 +166,10 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 		if leaf, pErr := pki.ParseCertPEM(old.CertPEM); pErr == nil {
 			replacesCertID, _ = acmeclient.ComputeARICertID(leaf)
 		}
-		next, err = s.acme.RequestOrRenewPublicCertWithOptions(ctx, scope, old.TenantID, old.Name, old.CommonName, old.SANDNS, old.KeyAlgorithm, acc, dp, acmeclient.OrderOptions{
+		orderCtx := acmeclient.WithProgress(ctx, func(code string, args map[string]string) {
+			s.repo.RecordCertEvent(old.TenantID, old.ID, code, args)
+		})
+		next, err = s.acme.RequestOrRenewPublicCertWithOptions(orderCtx, scope, old.TenantID, old.Name, old.CommonName, old.SANDNS, old.KeyAlgorithm, acc, dp, acmeclient.OrderOptions{
 			Profile:        old.ACMEProfile,
 			ReplacesCertID: replacesCertID,
 		})
@@ -175,6 +189,7 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 		})
 	}
 	if err != nil {
+		s.repo.RecordCertEvent(old.TenantID, old.ID, "renew_failed", map[string]string{"error": err.Error()})
 		return nil, err
 	}
 	// Carry over metadata that the issuance does not know.
@@ -201,6 +216,9 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 	if s.audit != nil {
 		s.audit.Record(old.TenantID, scope.Actor, "internal", "cert.renewed", "certificate", next.ID, map[string]any{"replaces": old.ID, "cn": old.CommonName})
 	}
+	s.repo.RecordCertEvent(next.TenantID, next.ID, "renewed", map[string]string{
+		"serial": next.SerialNumber, "not_after": next.NotAfter.UTC().Format("2006-01-02"), "by": scope.Actor,
+	})
 
 	for _, tg := range s.repo.ListTargets(scope) {
 		if tg.TenantID != old.TenantID || tg.AssignedCertID != old.ID {
@@ -263,7 +281,7 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 	var order []string
 	for _, c := range s.repo.ListCertificates(super) {
 		expiryKey, renewKey := "cert-expiry-"+c.ID, "cert-renew-"+c.ID
-		if !liveStatus(c) {
+		if !LiveStatus(c) {
 			// Replaced or revoked: open alerts of this certificate are done.
 			if c.Status == "renewed" || c.Status == "revoked" {
 				s.resolve(ctx, super, c.TenantID, expiryKey, renewKey)
@@ -275,6 +293,11 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 				if leaf, pErr := pki.ParseCertPEM(c.CertPEM); pErr == nil {
 					if ari, ariErr := s.acme.FetchRenewalInfo(ctx, acc.DirectoryURL, leaf); ariErr == nil && ari != nil {
 						ws, we := ari.WindowStart, ari.WindowEnd
+						if c.ARIWindowStart == nil || !c.ARIWindowStart.Equal(ws) || c.ARIWindowEnd == nil || !c.ARIWindowEnd.Equal(we) {
+							s.repo.RecordCertEvent(c.TenantID, c.ID, "ari_window", map[string]string{
+								"start": ws.UTC().Format(time.RFC3339), "end": we.UTC().Format(time.RFC3339), "url": ari.ExplanationURL,
+							})
+						}
 						nextPoll := now.Add(ari.RetryAfter)
 						c.ARIWindowStart = &ws
 						c.ARIWindowEnd = &we

@@ -183,6 +183,10 @@ func TestReconcileDeploymentsRetriesWithBackoff(t *testing.T) {
 	if n, _ := repo.GetTarget(super, never.ID); n.LastDeployedAt != nil {
 		t.Fatal("a target that was never deployed must be left to the operator")
 	}
+	events, _ := repo.ListCertEvents(ctx, super, certB.ID, 0)
+	if len(events) != 2 || events[0].Code != "deployed" || events[1].Code != "deploy_failed" || events[1].Args["target"] != "web" {
+		t.Fatalf("timeline of the new certificate must show the failed and the successful rollout: %+v", events)
+	}
 }
 
 func TestCertLifecycleRenewsInParallel(t *testing.T) {
