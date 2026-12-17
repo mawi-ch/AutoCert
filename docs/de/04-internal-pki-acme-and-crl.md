@@ -159,9 +159,10 @@ Switches, Access Points, Drucker und andere Netzwerkgeräte, die kein ACME könn
 | Pfad | Zweck |
 | :--- | :--- |
 | `GET …/cacerts` | Kette der ausstellenden Sub-CA (ohne Anmeldung, RFC 7030 §4.1) |
+| `GET …/csrattrs` | Keine Vorgaben für die Anfrage: Antwort 204 (§4.5.2) |
 | `POST …/simpleenroll` | Neues Zertifikat aus einer PKCS#10-Anfrage (§4.2.1) |
 | `POST …/simplereenroll` | Erneuerung (§4.2.2): nur mit denselben Namen wie ein noch gültiges Zertifikat dieses Profils |
 
 Regeln: Die Anfrage darf nur DNS-Namen enthalten (keine IP-Adressen, E-Mail-Adressen oder Wildcards), jeder Name muss zu den erlaubten Domains passen, und die Grenzen der Sub-CA (Name Constraints, maximale Gültigkeit) gelten. Pro Profil wählst du die Zertifikatsart: TLS-Server (HTTPS-Verwaltung), Client für 802.1X/EAP-TLS (Drucker, Access Points, Telefone melden sich damit am RADIUS-Server an) oder beides. Der Besitzer ist `est:<bezeichnung>`. Fehlversuche bei der Anmeldung sperren die Quelle wie beim Login. Jede Ausstellung steht im Audit-Log (`est.enrolled`).
 
-Nicht unterstützt: serverseitige Schlüsselerzeugung (`serverkeygen`), CSR-Attribute (`csrattrs`), Full CMC und Anmeldung per TLS-Client-Zertifikat.
+Nicht unterstützt: serverseitige Schlüsselerzeugung (`serverkeygen`), Full CMC und Anmeldung per TLS-Client-Zertifikat.

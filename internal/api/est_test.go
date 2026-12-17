@@ -99,6 +99,9 @@ func TestESTEnrollment(t *testing.T) {
 	if rec := est("GET", "cacerts", "", "", nil); rec.Code != http.StatusOK {
 		t.Fatal("cacerts must stay public")
 	}
+	if rec := est("GET", "csrattrs", "", "", nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("csrattrs without prescribed attributes must answer 204, got %d", rec.Code)
+	}
 }
 
 func b64(t *testing.T, s string) []byte {

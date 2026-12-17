@@ -248,6 +248,7 @@ func (p *Platform) BuildEnrollmentHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/acme/", p.ACMEServer)
 	mux.HandleFunc("GET /.well-known/est/{label}/cacerts", p.handleESTCACerts)
+	mux.HandleFunc("GET /.well-known/est/{label}/csrattrs", p.handleESTCSRAttrs)
 	mux.HandleFunc("POST /.well-known/est/{label}/simpleenroll", p.handleESTEnroll)
 	mux.HandleFunc("POST /.well-known/est/{label}/simplereenroll", p.handleESTEnroll)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {

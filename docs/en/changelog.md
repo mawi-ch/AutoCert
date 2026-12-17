@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **EST server (RFC 7030):** Devices such as switches, access points and printers get certificates via `/.well-known/est/<label>/` on `:8444` (`cacerts`, `simpleenroll`, `simplereenroll`). Per profile: sub-CA, validity, allowed domains, own user with a generated password (chapter 4).
 - **dns-persist-01:** The public ACME client uses a persistent `_validation-persist` record when the CA offers it (drafts -01 to -03, recognised from the challenge object) and otherwise names the record to set once in the order log. The internal ACME server offers dns-persist-01 per draft -03 (chapters 3 and 4).
 - **EST: client certificates for 802.1X:** An EST profile issues TLS server, client (EAP-TLS) or combined certificates. Existing profiles stay with TLS server.
+- **EST `csrattrs`:** Devices that ask for the desired attributes before the request receive the RFC-compliant answer 204 (no requirements).
 
 ### Changed
 - **Scheduled backups include certificate timelines:** The automatic `.enc` backups now also contain the certificate timelines (field `cert_events`, visible with `autocert-cli backup-extract`).

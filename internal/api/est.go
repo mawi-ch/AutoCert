@@ -170,6 +170,16 @@ func (p *Platform) handleESTCACerts(w http.ResponseWriter, r *http.Request) {
 	writeESTBody(w, "application/pkcs7-mime", der)
 }
 
+// handleESTCSRAttrs answers /csrattrs (RFC 7030 §4.5): AutoCert prescribes no CSR attributes, so §4.5.2 allows
+// 204 No Content; the profile policy is enforced at enrollment.
+func (p *Platform) handleESTCSRAttrs(w http.ResponseWriter, r *http.Request) {
+	if _, err := p.Repo.FindESTProfileByLabel(r.PathValue("label")); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // handleESTEnroll serves simpleenroll and simplereenroll with HTTP Basic authentication (RFC 7030 §3.2.3).
 // Re-enrollment (§4.2.2) must keep subject and SubjectAltName of the certificate being renewed: it is only accepted
 // when the profile issued a valid certificate with exactly these names.
