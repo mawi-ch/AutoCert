@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Preferred chain:** A public ACME account can name a preferred certificate chain (common name of the issuer of the topmost certificate, like certbot's `--preferred-chain`). If the CA offers a matching alternate chain (RFC 8555 §7.4.2, `Link: rel="alternate"`), it is stored; otherwise the default chain.
 - **Issuer fallback:** A public certificate can have a second ACME account (*Details › Targets & Lifecycle*, `fallback_acme_account_id`). After three failed renewals in a row the scheduler orders there; afterwards the two accounts swap roles. The switch shows up in the timeline.
 - **Agent status:** The agent list shows the expiry of the mTLS certificate, open and failed jobs, a hint when the version differs from the server, and the last contact in the time zone and language of the UI. `GET /api/v1/agents` adds `mtls_not_after`, `jobs` and `outdated`.
+- **tls-alpn-01 in the internal ACME server (RFC 8737):** Besides `http-01` and `dns-01`, `tls-alpn-01` is offered (not for wildcards). A FortiGate, for example, can then get internal certificates directly from a sub-CA.
 
 ---
 

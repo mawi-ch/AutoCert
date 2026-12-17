@@ -52,7 +52,9 @@ type Server struct {
 	fetchHTTP01 func(ctx context.Context, domain, token string) (string, error)
 	// lookupTXT returns the TXT records of a name for dns-01; replaceable in tests.
 	lookupTXT func(ctx context.Context, name string) ([]string, error)
-	now       func() time.Time
+	// probeTLSALPN01 returns the certificate presented for tls-alpn-01; replaceable in tests.
+	probeTLSALPN01 func(ctx context.Context, domain string) (*x509.Certificate, error)
+	now            func() time.Time
 
 	mu             sync.Mutex
 	nonces         map[string]time.Time
@@ -101,6 +103,7 @@ type acmeAuthz struct {
 	Identifier  acmeIdentifier
 	Token       string // http-01
 	DNSToken    string // dns-01 (own token per challenge, RFC 8555 §8)
+	ALPNToken   string // tls-alpn-01 (RFC 8737)
 	Status      string // pending, valid, invalid
 	Tried       string // challenge type that was validated
 	Error       string // reason when invalid (RFC 8555 §8: error in the challenge object)
@@ -108,8 +111,9 @@ type acmeAuthz struct {
 }
 
 const (
-	challHTTP01 = "http-01"
-	challDNS01  = "dns-01"
+	challHTTP01    = "http-01"
+	challDNS01     = "dns-01"
+	challTLSALPN01 = "tls-alpn-01"
 )
 
 type acmeIdentifier struct {
@@ -146,19 +150,20 @@ type EABTokenOptions struct {
 
 func NewServer(baseURL string, repo *store.Repository, vault *acrypto.EnvelopeVault, pkiEngine *pki.Engine, auditLog *audit.Logger) *Server {
 	return &Server{
-		baseURL:     strings.TrimRight(baseURL, "/"),
-		repo:        repo,
-		vault:       vault,
-		pki:         pkiEngine,
-		audit:       auditLog,
-		fetchHTTP01: fetchHTTP01,
-		lookupTXT:   lookupTXTVia(repo),
-		now:         time.Now,
-		nonces:      make(map[string]time.Time),
-		accounts:    make(map[string]*acmeAccountSession),
-		orders:      make(map[string]*acmeOrderSession),
-		authzs:      make(map[string]*acmeAuthz),
-		issuedAt:    make(map[string][]time.Time),
+		baseURL:        strings.TrimRight(baseURL, "/"),
+		repo:           repo,
+		vault:          vault,
+		pki:            pkiEngine,
+		audit:          auditLog,
+		fetchHTTP01:    fetchHTTP01,
+		lookupTXT:      lookupTXTVia(repo),
+		probeTLSALPN01: probeTLSALPN01,
+		now:            time.Now,
+		nonces:         make(map[string]time.Time),
+		accounts:       make(map[string]*acmeAccountSession),
+		orders:         make(map[string]*acmeOrderSession),
+		authzs:         make(map[string]*acmeAuthz),
+		issuedAt:       make(map[string][]time.Time),
 	}
 }
 
@@ -616,7 +621,7 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 		return
 	}
 	for _, ident := range body.Identifiers {
-		a := &acmeAuthz{ID: store.NewUUID(), OrderID: order.ID, Identifier: ident, Token: newToken(), DNSToken: newToken(), Status: authzStatus}
+		a := &acmeAuthz{ID: store.NewUUID(), OrderID: order.ID, Identifier: ident, Token: newToken(), DNSToken: newToken(), ALPNToken: newToken(), Status: authzStatus}
 		s.authzs[a.ID] = a
 		order.AuthzIDs = append(order.AuthzIDs, a.ID)
 	}
@@ -706,7 +711,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		if aid, t, ok := strings.Cut(id, "."); ok {
 			id, challType = aid, t
 		}
-		if challType != challHTTP01 && challType != challDNS01 {
+		if challType != challHTTP01 && challType != challDNS01 && challType != challTLSALPN01 {
 			notFound()
 			return
 		}
@@ -781,7 +786,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 	}
 }
 
-// validateChallenge checks http-01 (RFC 8555 §8.3) or dns-01 (§8.4) synchronously; the client then polls the authz.
+// validateChallenge checks http-01 (RFC 8555 §8.3), dns-01 (§8.4) or tls-alpn-01 (RFC 8737 §3) synchronously; the client then polls the authz.
 func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *acmeOrderSession, az *acmeAuthz, challType string, pol *accountPolicy) {
 	now := s.now()
 	s.mu.Lock()
@@ -818,7 +823,15 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 			status, reason = "invalid", "dns-01: no matching TXT record at "+name
 		}
 	} else if strings.HasPrefix(az.Identifier.Value, "*.") {
-		status, reason = "invalid", "http-01 does not support wildcard identifiers"
+		status, reason = "invalid", challType+" does not support wildcard identifiers"
+	} else if challType == challTLSALPN01 {
+		cert, err := s.probeTLSALPN01(ctx, az.Identifier.Value)
+		if err == nil {
+			err = checkTLSALPN01Cert(cert, az.Identifier.Value, az.ALPNToken+"."+req.thumbprint)
+		}
+		if err != nil {
+			status, reason = "invalid", err.Error()
+		}
 	} else {
 		got, err := s.fetchHTTP01(ctx, az.Identifier.Value, az.Token)
 		if err != nil {
@@ -1375,14 +1388,14 @@ func (s *Server) authzJSONLocked(a *acmeAuthz) map[string]any {
 	return out
 }
 
-// offers: wildcards only via dns-01 (RFC 8555 §7.1.3), otherwise http-01 and dns-01.
+// offers: wildcards only via dns-01 (RFC 8555 §7.1.3; RFC 8737 §3 rules out tls-alpn-01), otherwise all three.
 func offers(a *acmeAuthz, challType string) bool {
 	return challType == challDNS01 || !strings.HasPrefix(a.Identifier.Value, "*.")
 }
 
 func (s *Server) challengesJSONLocked(a *acmeAuthz) []map[string]any {
 	out := []map[string]any{}
-	for _, t := range []string{challHTTP01, challDNS01} {
+	for _, t := range []string{challHTTP01, challDNS01, challTLSALPN01} {
 		if offers(a, t) {
 			out = append(out, s.challengeJSONLocked(a, t))
 		}
@@ -1392,8 +1405,11 @@ func (s *Server) challengesJSONLocked(a *acmeAuthz) []map[string]any {
 
 func (s *Server) challengeJSONLocked(a *acmeAuthz, challType string) map[string]any {
 	status, token := a.Status, a.Token
-	if challType == challDNS01 {
+	switch challType {
+	case challDNS01:
 		token = a.DNSToken
+	case challTLSALPN01:
+		token = a.ALPNToken
 	}
 	if a.Tried != "" && a.Tried != challType {
 		status = "pending" // the other type was validated

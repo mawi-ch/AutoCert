@@ -495,6 +495,25 @@ func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
 		t.Fatalf("challenge: %d %v", code, res)
 	}
 
+	// tls-alpn-01 (RFC 8737): offered next to http-01 and dns-01, validated against the presented certificate.
+	_, alpnOrd := c.order("fw.alpha.intern")
+	_, alpnAz := c.post(alpnOrd["authorizations"].([]any)[0].(string), nil)
+	var alpnCh map[string]any
+	for _, x := range alpnAz["challenges"].([]any) {
+		if m := x.(map[string]any); m["type"] == "tls-alpn-01" {
+			alpnCh = m
+		}
+	}
+	if alpnCh == nil {
+		t.Fatalf("tls-alpn-01 not offered: %v", alpnAz["challenges"])
+	}
+	s.probeTLSALPN01 = func(_ context.Context, domain string) (*x509.Certificate, error) {
+		return tlsALPNCert(t, []string{domain}, alpnCh["token"].(string)+"."+thumb, true), nil
+	}
+	if code, res := c.post(alpnCh["url"].(string), map[string]any{}); code != http.StatusOK || res["status"] != "valid" {
+		t.Fatalf("tls-alpn-01 challenge: %d %v", code, res)
+	}
+
 	// Weak 1024-bit RSA CSR must be rejected (and order must remain ready, not stuck in "processing")
 	weakKey, _ := rsa.GenerateKey(rand.Reader, 1024)
 	weakCSR, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{

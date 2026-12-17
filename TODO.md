@@ -9,10 +9,6 @@ Open items from the repo audit of 2026-12-11 and the comparison with certmagic, 
   memory at startup. Fine for years at normal load; if it ever matters, add archiving (export + signed checkpoint) rather than deleting rows.
 - **Certificate timeline gaps:** steps of failed *new* public orders and DNS tests stay in memory only (`internal/api/acme_jobs.go`); timeline rows are not part of backups.
 
-## Next (RFC fidelity and interoperability)
-
-- **tls-alpn-01 (RFC 8737) in the internal ACME server:** the FortiGate ACME client prefers it; today only http-01 and dns-01.
-
 ## Later, only on demand
 
 dns-persist-01 (draft; once Let's Encrypt offers it in production), EST server (RFC 7030) for network devices,
