@@ -15,8 +15,8 @@ import (
 
 // Public ACME orders and DNS-01 tests run in the background; the UI polls the live step history here.
 // Steps of successful orders are also kept in the certificate's timeline (store.CertEvent).
-// shortcut: failed new orders and DNS tests stay in memory only (last 20 per tenant, 24 h) plus the audit log; persist
-// them too if operators need their steps after a restart.
+// Failed new orders and DNS tests have no certificate: their steps stay in memory (last 20 per tenant, 24 h); the
+// audit log keeps the outcome, the error and, for orders, the step where they stopped.
 
 const (
 	jobsPerTenant  = 20

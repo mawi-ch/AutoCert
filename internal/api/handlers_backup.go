@@ -53,7 +53,17 @@ func (p *Platform) handleBackupDownload(w http.ResponseWriter, r *http.Request, 
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	file, err := p.Vault.SealPortableBackup(state, auditJSON, version.Version, req.Password)
+	events, err := p.Repo.ExportCertEvents(r.Context())
+	if err != nil {
+		p.failErr(w, r, http.StatusInternalServerError, err)
+		return
+	}
+	eventsJSON, err := json.Marshal(events)
+	if err != nil {
+		p.failErr(w, r, http.StatusInternalServerError, err)
+		return
+	}
+	file, err := p.Vault.SealPortableBackup(state, auditJSON, eventsJSON, version.Version, req.Password)
 	if err != nil {
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return

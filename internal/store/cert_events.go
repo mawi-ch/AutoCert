@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"log"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,6 +18,13 @@ type CertEvent struct {
 	Args   map[string]string `json:"args,omitempty"`
 }
 
+// StoredCertEvent is an event with its keys, as written to and read from backups.
+type StoredCertEvent struct {
+	TenantID  string `json:"tenant_id"`
+	LineageID string `json:"lineage_id"`
+	CertEvent
+}
+
 // certEventsPerLineage caps the timeline of a certificate together with all its renewals.
 const certEventsPerLineage = 500
 
@@ -24,6 +33,8 @@ const certEventsPerLineage = 500
 type CertEventStore interface {
 	AppendCertEvent(ctx context.Context, tenantID, lineageID string, ev CertEvent) error
 	ListCertEvents(ctx context.Context, tenantID, lineageID string, limit int) ([]CertEvent, error)
+	// ExportCertEvents returns all events, oldest first (backups).
+	ExportCertEvents(ctx context.Context) ([]StoredCertEvent, error)
 }
 
 // memCertEvents is the timeline store without a backend (unit tests, file mode); it is lost on restart.
@@ -106,4 +117,43 @@ func (r *Repository) ListCertEvents(ctx context.Context, scope AccessScope, cert
 		limit = certEventsPerLineage
 	}
 	return events.ListCertEvents(ctx, c.TenantID, lineage, limit)
+}
+
+func (m *memCertEvents) ExportCertEvents(_ context.Context) ([]StoredCertEvent, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []StoredCertEvent{}
+	for k, list := range m.events {
+		tenantID, lineageID, _ := strings.Cut(k, "|")
+		for _, ev := range list {
+			out = append(out, StoredCertEvent{TenantID: tenantID, LineageID: lineageID, CertEvent: ev})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
+	return out, nil
+}
+
+// ExportCertEvents returns all timelines for a backup, oldest first.
+func (r *Repository) ExportCertEvents(ctx context.Context) ([]StoredCertEvent, error) {
+	r.mu.RLock()
+	events := r.events
+	r.mu.RUnlock()
+	return events.ExportCertEvents(ctx)
+}
+
+// ImportCertEvents restores timelines from a backup in their original order and with their original times.
+// Only intended for offline restore into an empty data directory.
+func (r *Repository) ImportCertEvents(ctx context.Context, list []StoredCertEvent) error {
+	r.mu.RLock()
+	events := r.events
+	r.mu.RUnlock()
+	for _, ev := range list {
+		if ev.TenantID == "" || ev.LineageID == "" {
+			continue
+		}
+		if err := events.AppendCertEvent(ctx, ev.TenantID, ev.LineageID, ev.CertEvent); err != nil {
+			return err
+		}
+	}
+	return nil
 }

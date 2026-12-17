@@ -83,6 +83,15 @@ func backupRestore(path, dataDir, password string) error {
 	if err := repo.RestoreSnapshot(b.State); err != nil {
 		return err
 	}
+	var events []store.StoredCertEvent
+	if len(b.CertEvents) > 0 {
+		if err := json.Unmarshal(b.CertEvents, &events); err != nil {
+			return fmt.Errorf("certificate timelines not readable: %w", err)
+		}
+		if err := repo.ImportCertEvents(ctx, events); err != nil {
+			return err
+		}
+	}
 	// Master key last: without it the server does not start with half-restored data.
 	if err := os.MkdirAll(filepath.Dir(keyFile), 0o700); err != nil {
 		return err
@@ -90,7 +99,7 @@ func backupRestore(path, dataDir, password string) error {
 	if err := os.WriteFile(keyFile, []byte(hex.EncodeToString(b.MasterKey)+"\n"), 0o600); err != nil {
 		return err
 	}
-	fmt.Printf("Restored: state from %s (version %s, %d audit entries) to %s, master key to %s.\n",
-		b.CreatedAt.Format(time.RFC3339), b.Version, len(entries), sqlitePath, keyFile)
+	fmt.Printf("Restored: state from %s (version %s, %d audit entries, %d timeline events) to %s, master key to %s.\n",
+		b.CreatedAt.Format(time.RFC3339), b.Version, len(entries), len(events), sqlitePath, keyFile)
 	return nil
 }

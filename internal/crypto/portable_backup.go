@@ -19,6 +19,7 @@ type PortableBackup struct {
 	DBEncryption bool            `json:"db_encryption"`
 	State        json.RawMessage `json:"state"`
 	Audit        json.RawMessage `json:"audit"`
+	CertEvents   json.RawMessage `json:"cert_events,omitempty"` // certificate timelines; absent in older backups
 }
 
 type portableKDF struct {
@@ -41,12 +42,12 @@ func portableAADv4(kdf portableKDF) []byte {
 	return []byte(fmt.Sprintf("autocert-portable-backup:v4:%s:%x:%d:%d:%d", kdf.Alg, kdf.Salt, kdf.T, kdf.M, kdf.P))
 }
 
-// SealPortableBackup encrypts state, audit chain and master key with a password (Argon2id + AES-256-GCM).
+// SealPortableBackup encrypts state, audit chain, certificate timelines and master key with a password (Argon2id + AES-256-GCM).
 // The file can be restored without the server and without a master key file – the password is the only key.
-func (v *EnvelopeVault) SealPortableBackup(state, auditJSON []byte, version, password string) ([]byte, error) {
+func (v *EnvelopeVault) SealPortableBackup(state, auditJSON, certEventsJSON []byte, version, password string) ([]byte, error) {
 	payload, err := json.Marshal(PortableBackup{
 		CreatedAt: time.Now().UTC(), Version: version, MasterKey: v.masterKEK,
-		DBEncryption: v.IsEncryptionEnabled(), State: state, Audit: auditJSON,
+		DBEncryption: v.IsEncryptionEnabled(), State: state, Audit: auditJSON, CertEvents: certEventsJSON,
 	})
 	if err != nil {
 		return nil, err

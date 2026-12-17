@@ -504,7 +504,11 @@ func (p *Platform) handleOrderPublicCertificate(w http.ResponseWriter, r *http.R
 			Profile: req.ACMEProfile,
 		})
 		if err != nil {
-			p.Audit.Record(tenantID, user, remote, "cert.public_acme_failed", "certificate", req.CommonName, map[string]string{"error": err.Error()})
+			details := map[string]string{"error": err.Error()}
+			if len(steps) > 0 {
+				details["last_step"] = steps[len(steps)-1].Code // where the order stopped, kept beyond the in-memory job
+			}
+			p.Audit.Record(tenantID, user, remote, "cert.public_acme_failed", "certificate", req.CommonName, details)
 			p.Repo.SyncAudit()
 			return "", err
 		}

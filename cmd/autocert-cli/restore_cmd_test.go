@@ -20,15 +20,19 @@ func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 	kek := bytes.Repeat([]byte{7}, 32)
 	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
-	if _, err := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "rt-kunde", "RT", "rt@test.ch"); err != nil {
+	tenant, err := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "rt-kunde", "RT", "rt@test.ch")
+	if err != nil {
 		t.Fatal(err)
 	}
+	repo.RecordCertEvent(tenant.ID, "cert-1", "renewed", map[string]string{"serial": "01"})
 	src := audit.NewLogger("", "cef")
 	src.SetMACKey(audit.DeriveAuditMACKey(kek))
 	src.Record("", "admin", "127.0.0.1", "test.event", "test", "x", nil)
 	state, _ := repo.ExportSnapshot()
 	auditJSON, _ := json.Marshal(src.All())
-	file, err := vault.SealPortableBackup(state, auditJSON, "test", "Backup-Passwort-2026")
+	events, _ := repo.ExportCertEvents(context.Background())
+	eventsJSON, _ := json.Marshal(events)
+	file, err := vault.SealPortableBackup(state, auditJSON, eventsJSON, "test", "Backup-Passwort-2026")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,5 +73,8 @@ func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 	}
 	if n := len(log2.All()); n != 1 {
 		t.Errorf("audit chain: %d entries instead of 1", n)
+	}
+	if evs, err := r2.ExportCertEvents(context.Background()); err != nil || len(evs) != 1 || evs[0].Code != "renewed" || evs[0].Args["serial"] != "01" {
+		t.Errorf("timeline not restored: %+v %v", evs, err)
 	}
 }

@@ -203,6 +203,27 @@ func (s *SQLiteBackend) AppendCertEvent(ctx context.Context, tenantID, lineageID
 	})
 }
 
+// ExportCertEvents returns all timeline events, oldest first.
+func (s *SQLiteBackend) ExportCertEvents(ctx context.Context) ([]StoredCertEvent, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT tenant_id, lineage_id, event_json FROM autocert_cert_events ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []StoredCertEvent{}
+	for rows.Next() {
+		var ev StoredCertEvent
+		var raw string
+		if err := rows.Scan(&ev.TenantID, &ev.LineageID, &raw); err != nil {
+			return nil, err
+		}
+		if json.Unmarshal([]byte(raw), &ev.CertEvent) == nil {
+			out = append(out, ev)
+		}
+	}
+	return out, rows.Err()
+}
+
 // ListCertEvents returns up to limit events of a lineage, newest first.
 func (s *SQLiteBackend) ListCertEvents(ctx context.Context, tenantID, lineageID string, limit int) ([]CertEvent, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT event_json FROM autocert_cert_events WHERE tenant_id = ? AND lineage_id = ? ORDER BY id DESC LIMIT ?`,
