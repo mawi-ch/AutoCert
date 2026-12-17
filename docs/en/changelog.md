@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Parallel renewal:** Due certificates are renewed in up to four parallel runs; one slow order (DNS propagation, deployment) no longer holds up the others. Orders over the same DNS provider still run one after another so they cannot delete each other's TXT records.
 - **IIS: remove the replaced certificate (optional):** New option on IIS targets (agent and WinRM). After rebinding, the previously deployed certificate and its key are deleted from `LocalMachine\My` if AutoCert imported it and no HTTPS binding still uses it. NPS targets take the previous thumbprint automatically when none is configured.
 
+### Added
+- **Certificate timeline:** Every certificate has a lasting timeline across all its renewals (*Certificates › Details › Targets & Lifecycle*): ACME order steps – now also for automatic renewals –, renewals and failures, ARI window changes, deployments per target and revocations. Stored in the new SQLite table `autocert_cert_events` (at most 500 entries per certificate chain), available via `GET /api/v1/certificates/{id}/events`. Not part of backups.
+- **Next renewal:** The detail view shows when the scheduler renews the certificate (threshold or point in the ARI window), failed attempts with the next attempt, and per target whether the current certificate is rolled out. The API adds `next_renewal_at` to certificates and `deployed_cert_id` and `deploy_fail_count` to targets.
+
 ---
 
 ## [0.9.10-alpha] – 2026-12-11

@@ -23,6 +23,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Parallele Erneuerung:** Fällige Zertifikate werden mit bis zu vier parallelen Abläufen erneuert; eine langsame Bestellung (DNS-Propagation, Deployment) hält die anderen nicht mehr auf. Bestellungen über denselben DNS-Provider laufen weiterhin nacheinander, damit sich ihre TXT-Records nicht gegenseitig löschen.
 - **IIS: ersetztes Zertifikat entfernen (optional):** Neue Option an IIS-Zielen (Agent und WinRM). Nach dem Umbinden wird das zuvor ausgerollte Zertifikat samt Schlüssel aus `LocalMachine\My` gelöscht, wenn AutoCert es importiert hat und kein HTTPS-Binding es mehr nutzt. NPS-Ziele übernehmen den bisherigen Thumbprint automatisch, wenn keiner eingetragen ist.
 
+### Hinzugefügt
+- **Zertifikats-Verlauf:** Jedes Zertifikat hat einen dauerhaften Verlauf über alle seine Erneuerungen (*Zertifikate › Details › Ziele & Lifecycle*): ACME-Bestellschritte – jetzt auch bei automatischen Erneuerungen –, Erneuerungen und Fehlschläge, Änderungen des ARI-Fensters, Deployments pro Ziel und Widerrufe. Gespeichert in der neuen SQLite-Tabelle `autocert_cert_events` (höchstens 500 Einträge pro Zertifikatskette), abrufbar über `GET /api/v1/certificates/{id}/events`. Nicht Teil von Backups.
+- **Nächste Erneuerung:** Die Detailansicht zeigt, wann der Scheduler das Zertifikat erneuert (Schwellwert oder Zeitpunkt im ARI-Fenster), Fehlversuche mit nächstem Versuch und pro Ziel, ob das aktuelle Zertifikat ausgerollt ist. Die API liefert dazu `next_renewal_at` am Zertifikat sowie `deployed_cert_id` und `deploy_fail_count` am Ziel.
+
 ---
 
 ## [0.9.10-alpha] – 2026-12-11

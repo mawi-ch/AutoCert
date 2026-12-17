@@ -163,6 +163,7 @@ export interface CertItem {
   ari_explanation_url?: string;
   renewal_fail_count?: number;
   next_renewal_attempt_at?: string;
+  next_renewal_at?: string;
   last_error?: string;
 }
 
@@ -198,6 +199,8 @@ export interface TargetItem {
   assigned_cert_id?: string;
   last_deployed_at?: string;
   last_deploy_status?: string;
+  deployed_cert_id?: string;
+  deploy_fail_count?: number;
 }
 
 export interface TargetFieldSpec {

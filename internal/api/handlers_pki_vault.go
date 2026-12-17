@@ -81,6 +81,7 @@ func (p *Platform) handleGetCertificateDetail(w http.ResponseWriter, r *http.Req
 		"owner":                   cert.Owner,
 		"notes":                   cert.Notes,
 		"renewable":               scheduler.Renewable(cert),
+		"next_renewal_at":         scrubCert(cert).NextRenewalAt,
 		"renewed_by_id":           cert.RenewedByID,
 		"revoke_at":               cert.RevokeAt,
 		"ari_window_start":        cert.ARIWindowStart,

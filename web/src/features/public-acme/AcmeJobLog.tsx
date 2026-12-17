@@ -16,7 +16,7 @@ export interface AcmeJob {
 }
 
 // Step codes from internal/acmeclient -> texts (literals so the i18n check recognizes them as used).
-const stepTexts: Record<string, MessageKey> = {
+export const stepTexts: Record<string, MessageKey> = {
   directory: "publicAcme.stepDirectory",
   caa_ok: "publicAcme.stepCaaOk",
   cname_ok: "publicAcme.stepCnameOk",

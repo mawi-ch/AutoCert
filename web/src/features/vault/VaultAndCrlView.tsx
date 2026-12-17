@@ -10,6 +10,7 @@ import { VaultCertificatesTab } from "./tabs/VaultCertificatesTab";
 import { VaultContext } from "./VaultContext";
 import { CertMetaForm } from "./CertMetaForm";
 import { CertRenewForm } from "./CertRenewForm";
+import { CertTimeline } from "./CertTimeline";
 import {
   CertChecksSection,
   CertDetailsSection,
@@ -389,6 +390,24 @@ export default function VaultAndCrlView(props: Props) {
                         )}
                       </div>
                     </div>
+                    {selectedCert.next_renewal_at && (
+                      <div>
+                        <span className="text-slate-500 block">{t("vault.nextRenewalLabel")}</span>
+                        <span className="font-semibold">
+                          {new Date(selectedCert.next_renewal_at) <= new Date()
+                            ? t("vault.nextRenewalDue")
+                            : fmtTimestamp(selectedCert.next_renewal_at, lang).local}
+                        </span>
+                        {!!selectedCert.renewal_fail_count && (
+                          <span className="block text-rose-700 dark:text-rose-300">
+                            {t("vault.renewalRetry", {
+                              count: selectedCert.renewal_fail_count,
+                              date: fmtTimestamp(selectedCert.next_renewal_attempt_at, lang).local,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div>
                       <span className="text-slate-500 block">{t("vault.serialNumber")}</span>
                       <div className="flex items-center gap-1.5">
@@ -495,7 +514,16 @@ export default function VaultAndCrlView(props: Props) {
                                 {tg.name}
                               </button>
                               <span className="min-w-0 break-words text-slate-500">
-                                {tg.last_deploy_status || t("vault.notDeployedYet")}
+                                {tg.deployed_cert_id === selectedCert.id
+                                  ? t("vault.deployUpToDate")
+                                  : !tg.last_deployed_at
+                                    ? t("vault.notDeployedYet")
+                                    : tg.deploy_fail_count
+                                      ? t("vault.deployRetry", { count: tg.deploy_fail_count })
+                                      : t("vault.deployPending")}
+                                {tg.last_deploy_status && (
+                                  <span className="block break-all text-[11px]">{tg.last_deploy_status}</span>
+                                )}
                               </span>
                             </li>
                           ))}
@@ -504,6 +532,8 @@ export default function VaultAndCrlView(props: Props) {
                       <p className="text-xs text-slate-500">{t("vault.notAssignedToTarget")}</p>
                     )}
                   </div>
+
+                  <CertTimeline certId={selectedCert.id} />
 
                   <CertMetaForm key={selectedCert.id} cert={selectedCert} onSaved={setSelectedCert} />
 
