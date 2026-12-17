@@ -1,0 +1,80 @@
+// Run with `npm test` (node --test, Node 22 strips the types).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { CertItem, TargetItem } from "../api/types.ts";
+import { attention, errorHint, groupRepeats, lifeline } from "./certState.ts";
+
+const day = 86_400_000;
+const now = Date.parse("2026-12-17T00:00:00Z");
+const iso = (offsetDays: number) => new Date(now + offsetDays * day).toISOString();
+const cert = (over: Partial<CertItem>): CertItem => ({
+  id: "c",
+  name: "web",
+  common_name: "web.example",
+  profile: "tls_server",
+  serial_number: "1",
+  thumbprint_sha256: "x",
+  status: "issued",
+  not_before: iso(-80),
+  not_after: iso(10),
+  renewable: true,
+  ...over,
+});
+
+test("attention lists failures and manual expiries, not certificates that renew themselves", () => {
+  const items = attention(
+    [
+      cert({ id: "auto" }),
+      cert({ id: "manual", renewable: false, not_after: iso(5) }),
+      cert({ id: "failing", renewal_fail_count: 2, last_error: "dial tcp: i/o timeout" }),
+      cert({ id: "gone", not_after: iso(-1) }),
+      cert({ id: "old", status: "renewed", not_after: iso(-30) }),
+      cert({ id: "mtls", name: "Agent mTLS: web01", renewable: false, not_after: iso(2) }),
+    ],
+    [{ id: "t", name: "iis", assigned_cert_id: "auto", last_deploy_status: "error: access is denied" } as TargetItem],
+    { unhealthy_targets: 0, open_incidents: 1, agents_offline: 0 },
+    now,
+  );
+  assert.deepEqual(
+    items.map((a) => [a.kind, a.certId ?? a.count]),
+    [
+      ["expired", "gone"],
+      ["expiring_manual", "manual"],
+      ["renew_failed", "failing"],
+      ["deploy_failed", "auto"],
+      ["incidents", 1],
+    ],
+  );
+  assert.equal(items[3].error, "access is denied");
+});
+
+test("lifeline places today and the renewal in percent of the lifetime", () => {
+  const l = lifeline({ not_before: iso(-50), not_after: iso(50), next_renewal_at: iso(25) }, now);
+  assert.ok(l);
+  assert.equal(l.today, 50);
+  assert.equal(l.renew, 75);
+  assert.equal(l.at(now + 500 * day), 100);
+  assert.equal(lifeline({ not_before: "0001-01-01T00:00:00Z", not_after: iso(5) }, now), null);
+});
+
+test("groupRepeats collapses directly repeated entries only", () => {
+  const g = groupRepeats(["a1", "a2", "b3", "a4"], (s) => s[0]);
+  assert.deepEqual(
+    g.map((x) => [x.item, x.count, x.oldest]),
+    [
+      ["a1", 2, "a2"],
+      ["b3", 1, "b3"],
+      ["a4", 1, "a4"],
+    ],
+  );
+});
+
+test("errorHint recognizes the common connection failures", () => {
+  assert.equal(errorHint("dial tcp: lookup web01.lan on 127.0.0.11:53: no such host"), "dns");
+  assert.equal(errorHint("dial tcp 10.0.0.5:5986: connect: connection refused"), "refused");
+  assert.equal(errorHint("winrm: http response 401"), "auth");
+  assert.equal(errorHint("x509: certificate signed by unknown authority"), "tls");
+  assert.equal(errorHint("context deadline exceeded"), "timeout");
+  assert.equal(errorHint("something else"), null);
+  assert.equal(errorHint(undefined), null);
+});

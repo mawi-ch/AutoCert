@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "check": "npm run typecheck && npm run check:i18n"
+    "test": "node --test \"src/**/*.test.ts\"",
+    "check": "npm run typecheck && npm run check:i18n && npm test"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

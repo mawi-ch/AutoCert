@@ -1,9 +1,6 @@
 import type { Messages } from "../../types";
 
 const dashboard: Messages["dashboard"] = {
-  validCertificates: "Valid Certificates",
-  expiringWarning21d: "Expiring soon (≤ 21 days)",
-  criticalMismatch: "Critical",
   entriesSelectedContextYet: "No entries in the selected context yet.",
   by: "by",
   systemOverview: "System overview",
@@ -37,7 +34,20 @@ const dashboard: Messages["dashboard"] = {
   allCertificates: "All certificates",
   noCertificatesYet: "No certificates in this tenant yet.",
   recentAuditEvents: "Recent audit events",
-  unhealthyTargets: "Unhealthy endpoints",
+  needsYou: "Needs you",
+  statLine: "{valid} valid · {soon} in the renewal window",
+  allGood: "All clear",
+  allGoodHint: "Failed renewals and rollouts, certificates without automatic renewal close to expiry, offline agents and unhealthy endpoints show up here.",
+  attExpired: "“{name}” has expired",
+  attRenewFailed: "Renewal of “{name}” keeps failing",
+  attExpiringManual: "“{name}” expires in {days} days and is not renewed automatically",
+  attDeployFailed: "Rollout to “{name}” failed",
+  attAgentsOffline: "{count} agent(s) offline",
+  attEndpoints: "{count} monitored endpoint(s) unhealthy",
+  attIncidents: "{count} open incident(s)",
+  actSystems: "Go to systems",
+  actAgents: "Go to agents",
+  actMonitoring: "Go to monitoring",
 };
 
 export default dashboard;

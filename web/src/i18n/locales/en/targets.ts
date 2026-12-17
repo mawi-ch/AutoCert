@@ -50,7 +50,6 @@ const targets: Messages["targets"] = {
   precompiledAutocertAgentBinaries: "Agent program",
   inboundFirewallPortsRequired:
     "No inbound ports needed in the target network – the agent only connects outbound on port 8446.",
-  oneClickAgentOnboarding: "One-click agent onboarding",
   agentNameEG: "Agent name (e.g. DC01 Zurich or site relay Bern)",
   enableSiteRelayRuns:
     "Enable as site relay (runs FortiGate/NetScaler/AD CRL locally in the other network)",
@@ -137,7 +136,7 @@ const targets: Messages["targets"] = {
   connectSumPath: "Connection",
   statusQueued: "Waiting for the agent",
   statusOk: "Rolled out: {detail}",
-  statusError: "Failed: {detail}",
+  statusFailed: "Failed",
   connectSavedTitle: "Saved",
   connectTestHint: "Roll the certificate out once now to see right away whether connection and settings are correct.",
   connectTest: "Roll out once now",

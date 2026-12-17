@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Bot, Download, ShieldCheck, Trash2, Wifi } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Bot, Download, Plus, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { apiRequest, downloadAuthorizedFile } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
@@ -8,12 +8,16 @@ import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { fmtTimestamp } from "../../vault/CertInspectPanel";
 import { AgentInstallSteps, registerAgent, type AgentOnboarding } from "../AgentInstallSteps";
+import { Button, buttonClass } from "../../../components/ui/Button";
+import { SidePanel } from "../../../components/ui/SidePanel";
+
+const field = "w-full min-w-0 h-9 px-3 rounded-lg bg-inset border border-line-strong text-sm font-normal";
 
 export function AgentsTab() {
   const { t, lang } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
-  const { navigate } = useApp();
+  const { navigate, subTab } = useApp();
   const {
     cas,
     onRefresh,
@@ -31,6 +35,17 @@ export function AgentsTab() {
   const [agentRelay, setAgentRelay] = useState(false);
   const [agentCAId, setAgentCAId] = useState("");
   const [onboardingResult, setOnboardingResult] = useState<AgentOnboarding | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  // #/targets/agents/new (from "New") opens the registration directly.
+  useEffect(() => {
+    if (subTab !== "agents/new") return;
+    setPanelOpen(true);
+    navigate("targets", "agents");
+  }, [subTab, navigate]);
+  const closePanel = () => {
+    setPanelOpen(false);
+    setOnboardingResult(null);
+  };
   const issuingCAs = cas.filter(
     (c) => c.ca_type !== "root" && c.status === "active",
   );
@@ -95,7 +110,7 @@ export function AgentsTab() {
         {/* Graphic agent explanation (local vs. site relay) */}
         <details
           open={agents.length === 0}
-          className="group p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4"
+          className="group p-6 rounded-xl bg-surface border border-line space-y-4"
         >
           <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer list-none">
             <div>
@@ -339,7 +354,7 @@ export function AgentsTab() {
         </details>
 
         {/* Binary download bar */}
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <div className="p-5 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />{" "}
@@ -352,14 +367,14 @@ export function AgentsTab() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => downloadBinary("autocert-agent-windows-amd64.exe")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+              className={buttonClass("secondary", "sm")}
             >
               <Download className="w-3.5 h-3.5" /> Windows Agent (.exe)
             </button>
             <button
               type="button"
               onClick={() => downloadBinary("autocert-agent-linux-amd64")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+              className={buttonClass("secondary", "sm")}
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
               Agent (amd64)
@@ -367,7 +382,7 @@ export function AgentsTab() {
             <button
               type="button"
               onClick={() => downloadBinary("autocert-agent-linux-arm64")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+              className={buttonClass("secondary", "sm")}
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
               Agent (arm64)
@@ -375,35 +390,37 @@ export function AgentsTab() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 className="text-base font-bold">
-              {t("targets.oneClickAgentOnboarding")}
-            </h3>
+        {panelOpen && (
+          <SidePanel title={t("targets.connectAgentNew")} onClose={closePanel}>
+            <div className="space-y-5">
             <form onSubmit={handleCreateAgent} className="space-y-3">
-              <input
-                value={agentName}
-                onChange={(e) => setAgentName(e.target.value)}
-                required
-                placeholder={t("targets.agentNameEG")}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-              />
-              <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs font-medium">
+                {t("common.name")}
                 <input
-                  value={agentHost}
-                  onChange={(e) => setAgentHost(e.target.value)}
-                  placeholder="Hostname / FQDN"
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  value={agentName}
+                  onChange={(e) => setAgentName(e.target.value)}
+                  required
+                  placeholder={t("targets.agentNameEG")}
+                  className={`${field} mt-1`}
                 />
-                <select
-                  value={agentOS}
-                  onChange={(e) => setAgentOS(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-                >
-                  <option value="windows/amd64">Windows Server (amd64)</option>
-                  <option value="linux/amd64">Linux (amd64)</option>
-                  <option value="linux/arm64">Linux (arm64)</option>
-                </select>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-medium min-w-0">
+                  {t("targets.connectAgentHost")}
+                  <input
+                    value={agentHost}
+                    onChange={(e) => setAgentHost(e.target.value)}
+                    className={`${field} mt-1`}
+                  />
+                </label>
+                <label className="block text-xs font-medium min-w-0">
+                  {t("targets.connectAgentOs")}
+                  <select value={agentOS} onChange={(e) => setAgentOS(e.target.value)} className={`${field} mt-1`}>
+                    <option value="windows/amd64">Windows Server (amd64)</option>
+                    <option value="linux/amd64">Linux (amd64)</option>
+                    <option value="linux/arm64">Linux (arm64)</option>
+                  </select>
+                </label>
               </div>
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                 <input
@@ -438,7 +455,7 @@ export function AgentsTab() {
                       value={caId}
                       required
                       onChange={(e) => setAgentCAId(e.target.value)}
-                      className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      className={field}
                     >
                       <option value="">
                         {t("targets.selectCaAgentCertificate")}
@@ -455,29 +472,36 @@ export function AgentsTab() {
               <button
                 type="submit"
                 disabled={busy || !caId}
-                className="w-full py-2.5 disabled:opacity-50 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+                className={`${buttonClass("primary")} w-full`}
               >
                 {t("targets.registerAgentGenerateStart")}
               </button>
             </form>
 
             {onboardingResult && <AgentInstallSteps result={onboardingResult} onError={(m) => pushToast("err", m)} />}
-          </div>
+            </div>
+          </SidePanel>
+        )}
 
-          <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <h3 className="text-base font-bold mb-3">
-              {t("targets.registeredAgents", { count: agents.length })}
-            </h3>
+          <div className="p-6 rounded-xl bg-surface border border-line">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <h3 className="text-base font-semibold">
+                {t("targets.registeredAgents", { count: agents.length })}
+              </h3>
+              <Button variant="primary" onClick={() => setPanelOpen(true)}>
+                <Plus className="w-4 h-4" aria-hidden="true" /> {t("targets.connectAgentNew")}
+              </Button>
+            </div>
             {agents.length === 0 ? (
               <p className="text-sm text-slate-500">
                 {t("targets.agentRegisteredTenantYet")}
               </p>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-line border-t border-line">
                 {agents.map((a) => (
                   <div
                     key={a.id}
-                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4"
+                    className="py-3 flex items-center justify-between gap-4"
                   >
                     <div>
                       <div className="font-semibold text-sm flex items-center gap-2">
@@ -545,7 +569,6 @@ export function AgentsTab() {
               </div>
             )}
           </div>
-        </div>
       </div>
     </>
   );

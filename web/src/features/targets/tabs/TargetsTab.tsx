@@ -7,6 +7,7 @@ import { useCan } from "../../../lib/permissions";
 import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { Button } from "../../../components/ui/Button";
+import { ErrorText } from "../../../components/ErrorText";
 import { ConnectSystemPanel, MODE_LABEL, deployable } from "../ConnectSystemPanel";
 
 
@@ -165,7 +166,7 @@ function DeployStatus({ status }: { status?: string }) {
     : status.startsWith("queued_for_agent:")
       ? [t("targets.statusQueued"), "text-ink-muted"]
       : status.startsWith("error: ")
-        ? [t("targets.statusError", { detail: status.slice(7) }), "text-rose-700 dark:text-rose-300"]
+        ? [<ErrorText prefix={t("targets.statusFailed")} text={status.slice(7)} />, "text-rose-700 dark:text-rose-300"]
         : status.startsWith("ok: ")
           ? [t("targets.statusOk", { detail: status.slice(4) }), "text-emerald-700 dark:text-emerald-300"]
           : [status, "text-ink-faint"];

@@ -166,6 +166,7 @@ export interface CertItem {
   next_renewal_attempt_at?: string;
   next_renewal_at?: string;
   last_error?: string;
+  managed_by?: string;
 }
 
 export interface EABTokenItem {
@@ -363,6 +364,7 @@ export interface MonitoringSummary {
   min_days_remaining: number;
   open_incidents: number;
   unhealthy_targets: number;
+  agents_offline?: number;
 }
 
 export interface ProviderField {

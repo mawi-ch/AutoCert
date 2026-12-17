@@ -31,8 +31,8 @@ const vault: Messages["vault"] = {
   matchingCertificatesFoundVault: "No matching certificates found.",
   name: "Name",
   sourceProfile: "Source / Profile",
-  detailsExport: "Details / Export",
-  detailsPfx: "Details & .pfx",
+  lifetime: "Lifetime",
+  actions: "Actions",
   addNewCrlPublisher: "Add New CRL Publisher",
   automaticallyPushesUpdatedCrls:
     "Automatically pushes updated CRLs (DER, PEM, JSON, CSV) to external systems on every certificate revocation.",
@@ -103,7 +103,6 @@ const vault: Messages["vault"] = {
   sourcePublic: "Public CA",
   sourceInternal: "Internal CA",
   sourceImported: "Imported",
-  closeDetails: "Close details",
   owner: "Owner",
   notes: "Notes",
   saveMeta: "Save notes",
@@ -242,6 +241,7 @@ const vault: Messages["vault"] = {
   deployRetry: "not rolled out yet – {count} failed attempts, the scheduler retries with backoff",
   timelineTitle: "Timeline (including predecessors)",
   timelineEmpty: "No events recorded yet.",
+  timelineRepeat: "({count}× since {time})",
   evRenewed: "Renewed: serial number {serial}, valid until {not_after}",
   evRenewFailed: "Renewal failed: {error}",
   evAriWindow: "Renewal window from the CA (ARI): {start} – {end}",
@@ -267,6 +267,8 @@ const vault: Messages["vault"] = {
   chkOcspOnlineFail: "OCSP responder reports REVOKED ({url}).",
   chkOcspOnlineWarn: "OCSP query failed ({url}): {error}",
   chkOcspOnlineNone: "No reachable OCSP responder or issuer available.",
+  lifelineRenew: "renewal from {date}",
+  lifelineSystems: "{count} system(s)",
 };
 
 export default vault;

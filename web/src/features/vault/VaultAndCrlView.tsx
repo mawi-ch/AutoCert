@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FileKey2, Download, ShieldAlert, CheckCircle2, X, AlertTriangle, RefreshCw } from "lucide-react";
+import { FileKey2, Download, ShieldAlert, AlertTriangle, RefreshCw } from "lucide-react";
 import { apiRequest, asArray, isAbortError, type ACMEAccountItem, type CertItem, type DNSProviderItem } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
@@ -12,6 +12,11 @@ import { CertMetaForm } from "./CertMetaForm";
 import { CertRenewForm } from "./CertRenewForm";
 import { CertTimeline } from "./CertTimeline";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { SidePanel } from "../../components/ui/SidePanel";
+import { buttonClass } from "../../components/ui/Button";
+import { Lifeline } from "../../components/Lifeline";
+import { ErrorText } from "../../components/ErrorText";
+import { attention, attentionTitle } from "../../lib/certState";
 import {
   CertChecksSection,
   CertDetailsSection,
@@ -109,6 +114,7 @@ export default function VaultAndCrlView(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setters are stable, pushToast is not necessarily
   }, [subTab, props.certs]);
   const closeDetail = () => navigate("vault");
+  const assignedTargets = selectedCert ? targets.filter((tg) => tg.assigned_cert_id === selectedCert.id) : [];
   const [revokeReason, setRevokeReason] = useState(1);
   const [legacyPfx, setLegacyPfx] = useState(false);
   const [impMode, setImpMode] = useState<"pfx" | "pem">("pfx");
@@ -244,29 +250,36 @@ export default function VaultAndCrlView(props: Props) {
 
         <VaultCertificatesTab />
 
-        {/* ==================== MODAL: CERT DETAILS & .PFX EXPORT ==================== */}
+        {/* Certificate detail: side panel next to the list, lifeline and what needs doing on top. */}
         {selectedCert && (
-          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-lg font-bold break-words">{selectedCert.name}</h3>
-                    {inspection && <PqcBadge readiness={inspection.pqc_readiness} />}
-                  </div>
-                  <p className="text-xs font-mono text-sky-600 dark:text-sky-400 break-all">{selectedCert.common_name}</p>
+          <SidePanel title={selectedCert.name} onClose={closeDetail}>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-mono text-accent-ink break-all">{selectedCert.common_name}</p>
+                  {inspection && <PqcBadge readiness={inspection.pqc_readiness} />}
                 </div>
-                <button
-                  onClick={closeDetail}
-                  aria-label={t("vault.closeDetails")}
-                  className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <Lifeline cert={selectedCert} targets={assignedTargets} />
+                {attention([selectedCert], assignedTargets, null).map((a) => (
+                  <div
+                    key={`${a.kind}-${a.targetId ?? ""}`}
+                    className={`p-3 rounded-lg border text-xs flex items-start gap-2 ${
+                      a.severity === "bad" ? "border-rose-500/30 bg-rose-500/5" : "border-amber-500/30 bg-amber-500/5"
+                    }`}
+                  >
+                    <AlertTriangle
+                      className={`w-4 h-4 shrink-0 ${a.severity === "bad" ? "text-rose-500" : "text-amber-500"}`}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="font-semibold">{attentionTitle(t, a)}</div>
+                      {a.error && <ErrorText text={a.error} />}
+                    </div>
+                  </div>
+                ))}
               </div>
 
-              {/* Detail Modal Tabs */}
-              <div role="tablist" className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+              <div role="tablist" className="flex flex-wrap gap-x-5 border-b border-line">
                 {(
                   [
                     ["overview", t("vault.tabOverview")],
@@ -282,10 +295,8 @@ export default function VaultAndCrlView(props: Props) {
                     role="tab"
                     aria-selected={detailTab === id}
                     onClick={() => setDetailTab(id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
-                      detailTab === id
-                        ? "bg-sky-600 text-white"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    className={`-mb-px py-2 border-b-2 text-sm font-medium cursor-pointer transition-colors ${
+                      detailTab === id ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"
                     }`}
                   >
                     {label}
@@ -330,13 +341,6 @@ export default function VaultAndCrlView(props: Props) {
                           </a>
                         )}
                       </div>
-                    </div>
-                  )}
-
-                  {selectedCert.last_error && (
-                    <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/5 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span className="break-words">{selectedCert.last_error}</span>
                     </div>
                   )}
 
@@ -514,8 +518,10 @@ export default function VaultAndCrlView(props: Props) {
                                     : tg.deploy_fail_count
                                       ? t("vault.deployRetry", { count: tg.deploy_fail_count })
                                       : t("vault.deployPending")}
-                                {tg.last_deploy_status && (
-                                  <span className="block break-all text-[11px]">{tg.last_deploy_status}</span>
+                                {tg.last_deploy_status?.startsWith("error") && (
+                                  <span className="block text-[11px]">
+                                    <ErrorText text={tg.last_deploy_status.replace(/^error:\s*/, "")} />
+                                  </span>
                                 )}
                               </span>
                             </li>
@@ -635,25 +641,12 @@ export default function VaultAndCrlView(props: Props) {
                 </div>
               )}
             </div>
-          </div>
+          </SidePanel>
         )}
 
-        {/* ==================== MODAL: IMPORT CERTIFICATE ==================== */}
         {showImport && (
-          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-sky-500" /> {t("vault.importExistingCertificate")}
-                </h3>
-                <button
-                  onClick={() => setShowImport(false)}
-                  className="p-1.5 rounded-lg hover:bg-slate-800 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
+          <SidePanel title={t("vault.importExistingCertificate")} onClose={() => setShowImport(false)}>
+            <div className="space-y-4">
               <div className="inline-flex p-1 rounded-xl bg-slate-200 dark:bg-slate-950">
                 <button
                   type="button"
@@ -732,13 +725,13 @@ export default function VaultAndCrlView(props: Props) {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+                  className={`${buttonClass("primary")} w-full`}
                 >
                   {t("vault.importCertificateNow")}
                 </button>
               </form>
             </div>
-          </div>
+          </SidePanel>
         )}
       </div>
     </VaultContext.Provider>

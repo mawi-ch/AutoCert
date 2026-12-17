@@ -9,6 +9,7 @@ import { SidePanel } from "../../components/ui/SidePanel";
 import { ModuleCatalogHint } from "../modules/ModuleCatalogHint";
 import { CATEGORY_ORDER, useModuleLabels } from "../modules/labels";
 import { AgentInstallSteps, registerAgent, type AgentOnboarding } from "./AgentInstallSteps";
+import { ErrorText } from "../../components/ErrorText";
 import { IISSitePicker } from "./IISSitePicker";
 import { useTargetsCtx } from "./TargetsContext";
 
@@ -513,7 +514,7 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
                       ) : (
                         <CircleAlert className="w-4 h-4 mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                       )}
-                      <span className="min-w-0">{test.text}</span>
+                      <span className="min-w-0">{test.ok ? test.text : <ErrorText text={test.text} />}</span>
                     </p>
                   )}
                 </div>

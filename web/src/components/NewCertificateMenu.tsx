@@ -27,7 +27,7 @@ export function NewMenu() {
   const items = [
     ...useCertificateItems(() => navigate("vault", "import")),
     { icon: <Server />, label: t("app.newSystem"), hint: t("app.newSystemHint"), onSelect: () => navigate("targets", "targets/new") },
-    { icon: <Bot />, label: t("app.newAgent"), hint: t("app.newAgentHint"), onSelect: () => navigate("targets", "agents") },
+    { icon: <Bot />, label: t("app.newAgent"), hint: t("app.newAgentHint"), onSelect: () => navigate("targets", "agents/new") },
   ];
   // Secondary: the main action of the current page keeps the single accent.
   return <ActionMenu label={t("app.newMenu")} icon={<Plus className="w-4 h-4" aria-hidden="true" />} items={items} variant="secondary" />;

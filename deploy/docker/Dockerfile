@@ -11,7 +11,7 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
-RUN mkdir -p /internal/ui/dist && npm run check:i18n && npm run build
+RUN mkdir -p /internal/ui/dist && npm run check:i18n && npm test && npm run build
 
 FROM golang:1.26-alpine@sha256:d34389256c71ba781b9caf896befc399bc5327885fe91de8d3edf449a6c04b2c AS builder
 

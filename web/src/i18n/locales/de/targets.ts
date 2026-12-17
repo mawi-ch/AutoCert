@@ -50,7 +50,6 @@ export default {
   precompiledAutocertAgentBinaries: "Agent-Programm",
   inboundFirewallPortsRequired:
     "Im Zielnetz sind keine eingehenden Ports nötig – der Agent verbindet sich nur ausgehend über Port 8446.",
-  oneClickAgentOnboarding: "1-Klick Agent-Onboarding",
   agentNameEG: "Agent-Name (z. B. DC01 Zürich oder Site-Relay Bern)",
   enableSiteRelayRuns:
     "Als Site-Relay aktivieren (führt FortiGate/NetScaler/AD-CRL lokal im anderen Netz aus)",
@@ -140,7 +139,7 @@ export default {
   connectSumPath: "Verbindung",
   statusQueued: "Wartet auf den Agent",
   statusOk: "Ausgerollt: {detail}",
-  statusError: "Fehlgeschlagen: {detail}",
+  statusFailed: "Fehlgeschlagen",
   connectSavedTitle: "Gespeichert",
   connectTestHint: "Rolle das Zertifikat jetzt einmal aus. So siehst du sofort, ob Verbindung und Einstellungen stimmen.",
   connectTest: "Jetzt testweise ausrollen",

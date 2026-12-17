@@ -30,8 +30,8 @@ export default {
   matchingCertificatesFoundVault: "Keine passenden Zertifikate gefunden.",
   name: "Bezeichnung",
   sourceProfile: "Quelle / Profil",
-  detailsExport: "Details / Export",
-  detailsPfx: "Details & .pfx",
+  lifetime: "Laufzeit",
+  actions: "Aktionen",
   addNewCrlPublisher: "Neuen Sperrlisten-Publisher anlegen",
   automaticallyPushesUpdatedCrls:
     "Pusht bei jedem Zertifikatswiderruf automatisch die frische CRL (DER, PEM, JSON, CSV) an Drittsysteme.",
@@ -103,7 +103,6 @@ export default {
   sourcePublic: "Öffentliche CA",
   sourceInternal: "Interne CA",
   sourceImported: "Importiert",
-  closeDetails: "Details schliessen",
   owner: "Verantwortlich",
   notes: "Notiz",
   saveMeta: "Notiz speichern",
@@ -242,6 +241,7 @@ export default {
   deployRetry: "noch nicht ausgerollt – {count} Fehlversuche, der Scheduler wiederholt mit Backoff",
   timelineTitle: "Verlauf (inkl. Vorgänger)",
   timelineEmpty: "Noch keine Ereignisse erfasst.",
+  timelineRepeat: "({count}× seit {time})",
   evRenewed: "Erneuert: Seriennummer {serial}, gültig bis {not_after}",
   evRenewFailed: "Erneuerung fehlgeschlagen: {error}",
   evAriWindow: "Erneuerungsfenster der CA (ARI): {start} – {end}",
@@ -267,4 +267,6 @@ export default {
   chkOcspOnlineFail: "OCSP-Responder meldet WIDERRUFEN ({url}).",
   chkOcspOnlineWarn: "OCSP-Abfrage fehlgeschlagen ({url}): {error}",
   chkOcspOnlineNone: "Keine abrufbare OCSP-Adresse oder Aussteller im Zertifikat.",
+  lifelineRenew: "Erneuerung ab {date}",
+  lifelineSystems: "{count} System(e)",
 } as const;

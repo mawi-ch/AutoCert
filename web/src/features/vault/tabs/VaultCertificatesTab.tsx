@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { NewCertificateMenu } from "../../../components/NewCertificateMenu";
 import { useApp } from "../../../app/AppContext";
 import { apiRequest, asArray } from "../../../api";
@@ -7,23 +7,21 @@ import { useConfirm } from "../../../components/ConfirmDialog";
 import { useI18n } from "../../../i18n";
 import { useVaultCtx } from "../VaultContext";
 import { useCan } from "../../../lib/permissions";
-import {
-  expiry,
-  expiryClass,
-  expiryText,
-  statusLabel,
-} from "../../../lib/labels";
+import { expiry, statusLabel } from "../../../lib/labels";
+import { Button } from "../../../components/ui/Button";
+import { Lifeline } from "../../../components/Lifeline";
 
 const SOURCES = ["public_acme", "internal_ca", "imported"] as const;
 // Target of the dashboard tiles: only what expires in ≤21 days or has expired.
 const EXPIRING = "expiring";
+const control = "h-9 px-3 rounded-lg bg-inset border border-line-strong text-sm";
 
 export function VaultCertificatesTab() {
   const { t } = useI18n();
   const { certs, setShowImport, busy, setBusy, onChanged, pushToast } =
     useVaultCtx();
   const confirm = useConfirm();
-  const { subTab, navigate } = useApp();
+  const { subTab, navigate, targets } = useApp();
   const can = useCan();
   const isActive = (c: { status: string }) =>
     c.status !== "revoked" && c.status !== "renewed";
@@ -100,161 +98,131 @@ export function VaultCertificatesTab() {
     onChanged();
   }
   return (
-    <>
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("vault.searchFqdnNameSerial")}
-              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-            />
-          </div>
-          <select
-            aria-label={t("vault.sourceFilter")}
-            value={source}
-            onChange={(e) => navigate("vault", e.target.value || undefined)}
-            className="min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
-          >
-            <option value="">{t("vault.sourceAll")}</option>
-            <option value="public_acme">{t("vault.sourcePublic")}</option>
-            <option value="internal_ca">{t("vault.sourceInternal")}</option>
-            <option value="imported">{t("vault.sourceImported")}</option>
-            <option value={EXPIRING}>{t("vault.filterExpiring")}</option>
-          </select>
-          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={hideInactive}
-              onChange={(e) => setHideInactive(e.target.checked)}
-              className="rounded"
-            />
-            <span>{t("vault.hideInactive")}</span>
-          </label>
-          {renewable.length > 0 && can("issue_cert") && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={renewAll}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" />{" "}
-              {t("vault.renewAll", { count: renewable.length })}
-            </button>
-          )}
-          <NewCertificateMenu onImport={() => setShowImport(true)} />
+    <div className="rounded-xl bg-surface border border-line">
+      <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line">
+        <div className="relative flex-1 min-w-[240px] max-w-md">
+          <Search className="w-4 h-4 text-ink-faint absolute left-3 top-2.5" aria-hidden="true" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("vault.searchFqdnNameSerial")}
+            aria-label={t("vault.searchFqdnNameSerial")}
+            className={`${control} w-full pl-9`}
+          />
         </div>
-
-        {filteredCerts.length === 0 ? (
-          <p className="text-sm text-slate-500 py-6 text-center">
-            {t("vault.matchingCertificatesFoundVault")}
-          </p>
-        ) : (
-          <div className="sm:overflow-x-auto">
-            <table className="block sm:table w-full text-sm">
-              <thead className="hidden sm:table-header-group">
-                <tr className="text-left text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                  <th className="py-2.5">{t("vault.name")}</th>
-                  <th className="py-2.5">{t("common.commonName")}</th>
-                  <th className="py-2.5">{t("vault.sourceProfile")}</th>
-                  <th className="py-2.5">{t("common.validUntil")}</th>
-                  <th className="py-2.5">{t("common.status")}</th>
-                  <th className="py-2.5">{t("vault.detailsExport")}</th>
-                </tr>
-              </thead>
-              <tbody className="block sm:table-row-group divide-y divide-slate-200 dark:divide-slate-800">
-                {filteredCerts.map((c) => (
-                  <tr
-                    key={c.id}
-                    className="block sm:table-row py-3 sm:py-0 space-y-1 sm:space-y-0 hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                  >
-                    <td className="block sm:table-cell sm:py-3 font-semibold sm:max-w-[16rem] break-words">
-                      {c.name}
-                      {(c.owner || c.notes) && (
-                        <span
-                          className="block text-[11px] font-normal text-slate-500 truncate"
-                          title={c.notes}
-                        >
-                          {[c.owner, c.notes].filter(Boolean).join(" · ")}
-                        </span>
-                      )}
-                    </td>
-                    <td className="block sm:table-cell sm:py-3 font-mono text-xs text-sky-600 dark:text-sky-400 [overflow-wrap:anywhere]">
-                      <div>{c.common_name}</div>
-                      {(c.key_algorithm || asArray(c.san_dns).length + asArray(c.san_ips).length > 1) && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-sans mt-0.5 flex flex-wrap gap-1.5">
-                          {c.key_algorithm && <span className="font-mono">{c.key_algorithm}</span>}
-                          {asArray(c.san_dns).length + asArray(c.san_ips).length > 1 && (
-                            <span>· {t("vault.sanCount", { count: asArray(c.san_dns).length + asArray(c.san_ips).length })}</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="block sm:table-cell sm:py-3 text-xs">
-                      {statusLabel(t, c.source_type || "internal_ca")} ·{" "}
-                      {c.profile}
-                    </td>
-                    <td className="block sm:table-cell sm:py-3 text-xs">
-                      <span className="font-mono">
-                        {(c.not_after || "").slice(0, 10)}
-                      </span>
-                      {isActive(c) && (
-                        <span
-                          className={`ml-2 sm:ml-0 sm:block ${expiryClass[expiry(c.not_after, Date.now(), c.not_before).level]}`}
-                        >
-                          {expiryText(t, expiry(c.not_after, Date.now(), c.not_before).days)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="inline-block sm:table-cell sm:py-3 mr-2 sm:mr-0">
-                      <span
-                        className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
-                          c.status === "revoked" ||
-                          c.status === "expired" ||
-                          c.status === "error"
-                            ? "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300"
-                            : c.status === "renewed" || c.status === "pending"
-                              ? "bg-slate-200 text-slate-700 dark:bg-slate-700/50 dark:text-slate-300"
-                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
-                        }`}
-                      >
-                        {statusLabel(t, c.status)}
-                      </span>
-                    </td>
-                    <td className="inline-block sm:table-cell sm:py-3">
-                      <button
-                        onClick={() => openCertDetails(c.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-sky-600 hover:text-white text-xs font-semibold transition cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />{" "}
-                        {t("vault.detailsPfx")}
-                      </button>
-                      {/* Renewal runs via the detail view (delay until the old certificate is revoked). */}
-                      {c.renewable &&
-                        isActive(c) &&
-                        expiry(c.not_after, Date.now(), c.not_before).level !== "ok" &&
-                        can("issue_cert") && (
-                          <button
-                            onClick={() => openCertDetails(c.id)}
-                            className="ml-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition cursor-pointer"
-                          >
-                            <RefreshCw
-                              className="w-3.5 h-3.5"
-                              aria-hidden="true"
-                            />{" "}
-                            {t("vault.renew")}
-                          </button>
-                        )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <select
+          aria-label={t("vault.sourceFilter")}
+          value={source}
+          onChange={(e) => navigate("vault", e.target.value || undefined)}
+          className={`${control} min-w-0`}
+        >
+          <option value="">{t("vault.sourceAll")}</option>
+          <option value="public_acme">{t("vault.sourcePublic")}</option>
+          <option value="internal_ca">{t("vault.sourceInternal")}</option>
+          <option value="imported">{t("vault.sourceImported")}</option>
+          <option value={EXPIRING}>{t("vault.filterExpiring")}</option>
+        </select>
+        <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={hideInactive}
+            onChange={(e) => setHideInactive(e.target.checked)}
+            className="rounded"
+          />
+          <span>{t("vault.hideInactive")}</span>
+        </label>
+        <span className="flex-1" />
+        {renewable.length > 0 && can("issue_cert") && (
+          <Button disabled={busy} onClick={renewAll}>
+            <RefreshCw className="w-4 h-4" aria-hidden="true" /> {t("vault.renewAll", { count: renewable.length })}
+          </Button>
         )}
+        <NewCertificateMenu onImport={() => setShowImport(true)} />
       </div>
-    </>
+
+      {filteredCerts.length === 0 ? (
+        <p className="text-sm text-ink-muted py-10 text-center">{t("vault.matchingCertificatesFoundVault")}</p>
+      ) : (
+        <table className="block lg:table w-full text-sm">
+          <thead className="hidden lg:table-header-group">
+            <tr className="text-left text-xs text-ink-muted border-b border-line">
+              <th className="font-medium py-2 pl-5 pr-3">{t("vault.name")}</th>
+              <th className="font-medium py-2 px-3">{t("common.commonName")}</th>
+              <th className="font-medium py-2 px-3">{t("vault.sourceProfile")}</th>
+              <th className="font-medium py-2 px-3 w-72">{t("vault.lifetime")}</th>
+              <th className="font-medium py-2 px-3">{t("common.status")}</th>
+              <th className="py-2 pl-3 pr-5">
+                <span className="sr-only">{t("vault.actions")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="block lg:table-row-group divide-y divide-line">
+            {filteredCerts.map((c) => {
+              const due =
+                c.renewable &&
+                isActive(c) &&
+                expiry(c.not_after, Date.now(), c.not_before).level !== "ok" &&
+                can("issue_cert");
+              return (
+                <tr key={c.id} className="block lg:table-row px-5 py-3 lg:p-0 space-y-1 lg:space-y-0 hover:bg-raised">
+                  <td className="block lg:table-cell lg:py-2.5 lg:pl-5 lg:pr-3 lg:max-w-[18rem]">
+                    <button
+                      type="button"
+                      onClick={() => openCertDetails(c.id)}
+                      className="font-semibold text-left break-words hover:text-accent-ink hover:underline cursor-pointer"
+                    >
+                      {c.name}
+                    </button>
+                    {(c.owner || c.notes) && (
+                      <span className="block text-xs text-ink-faint truncate" title={c.notes}>
+                        {[c.owner, c.notes].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </td>
+                  <td className="block lg:table-cell lg:py-2.5 lg:px-3 font-mono text-xs [overflow-wrap:anywhere]">
+                    <div>{c.common_name}</div>
+                    {(c.key_algorithm || asArray(c.san_dns).length + asArray(c.san_ips).length > 1) && (
+                      <div className="text-ink-faint font-sans mt-0.5 flex flex-wrap gap-1.5">
+                        {c.key_algorithm && <span className="font-mono">{c.key_algorithm}</span>}
+                        {asArray(c.san_dns).length + asArray(c.san_ips).length > 1 && (
+                          <span>· {t("vault.sanCount", { count: asArray(c.san_dns).length + asArray(c.san_ips).length })}</span>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  <td className="block lg:table-cell lg:py-2.5 lg:px-3 text-xs text-ink-muted">
+                    {statusLabel(t, c.source_type || "internal_ca")} · {c.profile}
+                  </td>
+                  <td className="block lg:table-cell lg:py-2.5 lg:px-3 max-w-sm">
+                    <Lifeline cert={c} targets={targets.filter((tg) => tg.assigned_cert_id === c.id)} />
+                  </td>
+                  <td className="inline-block lg:table-cell lg:py-2.5 lg:px-3 mr-2 lg:mr-0">
+                    <span
+                      className={`px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap ${
+                        c.status === "revoked" || c.status === "expired" || c.status === "error"
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                          : c.status === "renewed" || c.status === "pending"
+                            ? "bg-raised text-ink-muted"
+                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      }`}
+                    >
+                      {statusLabel(t, c.status)}
+                    </span>
+                  </td>
+                  <td className="inline-block lg:table-cell lg:py-2.5 lg:pl-3 lg:pr-5 lg:text-right">
+                    {/* Renewal runs via the detail view (delay until the old certificate is revoked). */}
+                    {due && (
+                      <Button size="sm" onClick={() => openCertDetails(c.id)}>
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {t("vault.renew")}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

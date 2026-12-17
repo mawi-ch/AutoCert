@@ -20,7 +20,6 @@ const common: Messages["common"] = {
   status: "Status",
   name: "Name",
   commonName: "Common Name",
-  validUntil: "Valid Until",
   action: "Action",
   enabled: "Enabled",
   delete: "Delete",
@@ -73,6 +72,17 @@ const common: Messages["common"] = {
   unexpectedErrorTitle: "Unexpected UI error",
   unexpectedErrorHint: "A rendering error occurred. You can safely reload the page.",
   reloadPage: "Reload page",
+  errDns: "The name cannot be resolved.",
+  errDnsFix: "Check the host name and whether the DNS server of AutoCert or the agent knows it.",
+  errRefused: "The system refuses the connection.",
+  errRefusedFix: "Check port and service (e.g. WinRM, SSH) and whether the firewall allows the connection.",
+  errTimeout: "The system does not answer.",
+  errTimeoutFix: "Check firewall and routing between AutoCert or the relay and the system.",
+  errAuth: "The sign-in was rejected.",
+  errAuthFix: "Check user, password or key and the permissions of the account.",
+  errTls: "The certificate of the other side is not trusted.",
+  errTlsFix: "Check whether the issuing CA is known and the name matches the certificate.",
+  errTechnical: "Technical message",
 };
 
 export default common;

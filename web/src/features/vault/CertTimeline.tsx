@@ -3,6 +3,8 @@ import { apiRequest, isAbortError } from "../../api";
 import { useI18n, type MessageKey } from "../../i18n";
 import { stepTexts } from "../public-acme/AcmeJobLog";
 import { fmtTimestamp } from "./CertInspectPanel";
+import { groupRepeats } from "../../lib/certState";
+import { ErrorHintLine } from "../../components/ErrorText";
 
 interface CertEvent {
   at: string;
@@ -61,10 +63,11 @@ export function CertTimeline({ certId }: { certId: string }) {
       {!error && events === null && <p className="text-xs text-slate-500">{t("vault.chkLoading")}</p>}
       {events?.length === 0 && <p className="text-xs text-slate-500">{t("vault.timelineEmpty")}</p>}
       {!!events?.length && (
-        <ol className="text-xs divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
-          {events.map((ev, i) => (
+        <ol className="text-xs divide-y divide-line rounded-lg border border-line">
+          {/* Retries repeat the same failure every cycle: one line with a count instead of a wall of copies. */}
+          {groupRepeats(events, (ev) => ev.cert_id + text(ev)).map(({ item: ev, count, oldest }, i) => (
             <li key={i} className="px-3 py-2 flex flex-wrap gap-x-3 gap-y-0.5 min-w-0">
-              <span className="shrink-0 font-mono text-slate-500 dark:text-slate-400">{fmtTimestamp(ev.at, lang).local}</span>
+              <span className="shrink-0 font-mono tabular-nums text-ink-faint">{fmtTimestamp(ev.at, lang).local}</span>
               <span
                 className={`min-w-0 break-words ${
                   ev.code.endsWith("_failed")
@@ -75,6 +78,12 @@ export function CertTimeline({ certId }: { certId: string }) {
                 }`}
               >
                 {text(ev)}
+                {count > 1 && (
+                  <span className="ml-1.5 text-ink-faint">
+                    {t("vault.timelineRepeat", { count, time: fmtTimestamp(oldest.at, lang).local })}
+                  </span>
+                )}
+                <ErrorHintLine text={ev.args?.error} />
               </span>
             </li>
           ))}

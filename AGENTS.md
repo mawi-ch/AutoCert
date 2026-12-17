@@ -11,12 +11,12 @@ Guidance for AI coding agents (and humans) working in this repository. Human-ori
 Local Go/Node toolchains may be missing (they are on the maintainer's Windows machine). Docker is always available:
 
 ```bash
-make docker-check     # gofmt, go vet, staticcheck, go test, tsc, i18n check – Docker only
+make docker-check     # gofmt, go vet, staticcheck, go test, tsc, i18n check, web unit tests – Docker only
 make check            # same with local Go + Node
 make build            # docker image build; runs ALL tests, tsc and the i18n check inside the build
 ```
 
-- Fast iteration without `make`: `docker run -v <repo>:/repo -w /repo golang:1.26-alpine go test ./...` and `npm run check` in `web/` (Node 22).
+- Fast iteration without `make`: `docker run -v <repo>:/repo -w /repo golang:1.26-alpine go test ./...` and `npm run check` (tsc, i18n, `node --test` on `src/**/*.test.ts`) in `web/` (Node 22).
 - A change is not done until `make docker-check` (or the equivalent) passes. State clearly if you could not run it.
 
 ## Layout
