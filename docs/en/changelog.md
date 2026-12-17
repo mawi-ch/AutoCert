@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Internal ACME:** The hourly issuance quota of an account can no longer be exceeded with parallel finalize requests; account updates no longer race with parallel requests of the same account.
 - **Password confirmation:** Blocked attempts are no longer audited per request; the failure that starts the lock is.
 - **IPv6 lockouts:** Brute-force protection, password confirmation and the audit throttle count IPv6 sources per /64 prefix (like the rate limiter). A client with its own /64 can no longer escape a lockout by rotating addresses.
+- **Agent installers:** A malformed target configuration aborts the deployment. Before, it was ignored and an IIS target silently fell back to "Default Web Site" – it could change the binding of the wrong site.
+- **IIS without SNI:** An IIS target (agent or WinRM) without host header is rejected when another target without host header on the same server and port has a different certificate. Without SNI all sites share `0.0.0.0:port`, and each deployment would have overwritten the other site's certificate.
 
 ### Changed
 - **Audit storage:** The audit chain is stored in its own SQLite table `autocert_audit` (one row per entry); each save appends only new entries instead of rewriting the whole chain. Existing data is moved once at startup.

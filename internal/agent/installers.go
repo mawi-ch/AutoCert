@@ -50,12 +50,26 @@ func (li *LocalInstaller) Install(ctx context.Context, connectorType string, bun
 	}
 }
 
+// decodeConfig parses a target config. An empty config means defaults; a malformed one aborts the deployment, so a
+// broken target never falls back to defaults such as "Default Web Site" and changes the wrong binding.
+func decodeConfig(raw json.RawMessage, cfg any) error {
+	if len(strings.TrimSpace(string(raw))) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(raw, cfg); err != nil {
+		return fmt.Errorf("invalid target configuration: %w", err)
+	}
+	return nil
+}
+
 // 1. Windows domain controller (LDAPS port 636 & KDC Kerberos including an immediate RootDSE reload without reboot)
 func (li *LocalInstaller) installWindowsDomainController(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
 		EnableNTDSStore bool `json:"enable_ntds_store"`
 	}
-	_ = json.Unmarshal(rawCfg, &cfg)
+	if err := decodeConfig(rawCfg, &cfg); err != nil {
+		return nil, err
+	}
 
 	env, prelude, err := buildWinCertImportPrelude(bundle)
 	if err != nil {
@@ -114,7 +128,9 @@ func (li *LocalInstaller) installMicrosoftExchange(ctx context.Context, bundle d
 	var cfg struct {
 		Services string `json:"services"` // default: "SMTP,IIS"
 	}
-	_ = json.Unmarshal(rawCfg, &cfg)
+	if err := decodeConfig(rawCfg, &cfg); err != nil {
+		return nil, err
+	}
 	services, err := validateExchangeServices(cfg.Services)
 	if err != nil {
 		return nil, err
@@ -182,7 +198,9 @@ func (li *LocalInstaller) installWindowsNPS(ctx context.Context, bundle deploy.C
 	var cfg struct {
 		PreviousThumbprint string `json:"previous_thumbprint"`
 	}
-	_ = json.Unmarshal(rawCfg, &cfg)
+	if err := decodeConfig(rawCfg, &cfg); err != nil {
+		return nil, err
+	}
 
 	env, prelude, err := buildWinCertImportPrelude(bundle)
 	if err != nil {
@@ -234,7 +252,9 @@ func (li *LocalInstaller) installWindowsRDS(ctx context.Context, bundle deploy.C
 		Roles            json.RawMessage `json:"roles"` // []string or comma-separated string
 		ConnectionBroker string          `json:"connection_broker"`
 	}
-	_ = json.Unmarshal(rawCfg, &cfg)
+	if err := decodeConfig(rawCfg, &cfg); err != nil {
+		return nil, err
+	}
 	var roles []string
 	if len(cfg.Roles) > 0 {
 		if err := json.Unmarshal(cfg.Roles, &roles); err != nil {
@@ -272,7 +292,9 @@ func (li *LocalInstaller) installWindowsIIS(ctx context.Context, bundle deploy.C
 		HostHeader string `json:"host_header"`
 		Port       int    `json:"port"`
 	}
-	_ = json.Unmarshal(rawCfg, &cfg)
+	if err := decodeConfig(rawCfg, &cfg); err != nil {
+		return nil, err
+	}
 	env, prelude, err := buildWinCertImportPrelude(bundle)
 	if err != nil {
 		return nil, err

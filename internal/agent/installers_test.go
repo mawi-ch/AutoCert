@@ -188,3 +188,16 @@ func TestBlockCInstallerHardening(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowsInstallersRejectMalformedConfig(t *testing.T) {
+	li := NewLocalInstaller(t.TempDir())
+	for _, ct := range []string{"agent_windows_dc", "agent_exchange", "agent_windows_nps", "agent_windows_rds", "agent_windows_iis"} {
+		_, err := li.Install(context.Background(), ct, deploy.CertBundle{}, json.RawMessage(`{"site_name": 42`))
+		if err == nil || !strings.Contains(err.Error(), "invalid target configuration") {
+			t.Fatalf("%s: malformed config must abort before any script runs, got %v", ct, err)
+		}
+	}
+	if err := decodeConfig(nil, &struct{}{}); err != nil {
+		t.Fatalf("empty config must mean defaults: %v", err)
+	}
+}

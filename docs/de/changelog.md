@@ -14,6 +14,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Internes ACME:** Die stündliche Ausstellungsquote eines Kontos lässt sich nicht mehr mit parallelen Finalize-Anfragen überschreiten; Kontoänderungen kollidieren nicht mehr mit parallelen Anfragen desselben Kontos.
 - **Passwortbestätigung:** Gesperrte Versuche werden nicht mehr pro Anfrage protokolliert, sondern der Fehlversuch, der die Sperre auslöst.
 - **IPv6-Sperren:** Brute-Force-Schutz, Passwortbestätigung und die Audit-Drosselung zählen IPv6-Quellen pro /64-Präfix (wie das Rate-Limit). Ein Client mit eigenem /64 kann die Sperren nicht mehr durch Adresswechsel umgehen.
+- **Agent-Installer:** Eine fehlerhafte Ziel-Konfiguration bricht das Deployment ab. Bisher wurde sie ignoriert, und ein IIS-Ziel fiel still auf „Default Web Site“ zurück – es konnte das Binding der falschen Site ändern.
+- **IIS ohne SNI:** Ein IIS-Ziel (Agent oder WinRM) ohne Host-Header wird abgelehnt, wenn auf demselben Server und Port schon ein anderes Ziel ohne Host-Header mit einem anderen Zertifikat liegt. Ohne SNI teilen sich alle Sites `0.0.0.0:Port`, und jedes Deployment hätte das Zertifikat der anderen Site überschrieben.
 
 ### Geändert
 - **Audit-Speicherung:** Die Audit-Hashkette liegt in einer eigenen SQLite-Tabelle `autocert_audit` (eine Zeile pro Eintrag); jede Speicherung hängt nur neue Einträge an, statt die ganze Kette neu zu schreiben. Bestehende Daten werden beim Start einmalig übernommen.

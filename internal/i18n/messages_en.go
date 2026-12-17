@@ -16,6 +16,7 @@ var en = map[string]string{
 	"msg.api.import_name_required":              "Please enter a name for the imported certificate",
 	"msg.api.agent_ca_required":                 "Please select an issuing CA: every agent needs an mTLS client certificate",
 	"msg.api.relay_agent_required":              "A valid site-relay agent is required for site_relay mode.",
+	"msg.api.iis_binding_conflict":              "Target \"%s\" already uses an HTTPS binding without host header on the same server and port with a different certificate. Without SNI all sites share one certificate – set a host header (SNI) or use another port.",
 	"msg.api.domain_invalid":                    "Please enter a valid domain (e.g. company.ch)",
 	"msg.api.agent_name_required":               "Please enter an agent name",
 	"msg.api.ad_subca_required":                 "Please save an issuing sub-CA for AD auto-enrollment first",

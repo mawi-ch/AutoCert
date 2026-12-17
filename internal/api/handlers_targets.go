@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -113,6 +114,10 @@ func (p *Platform) handleCreateTarget(w http.ResponseWriter, r *http.Request, cl
 		AssignedCertID:    req.AssignedCertID,
 		Enabled:           true,
 	}
+	if other := p.iisBindingConflict(scope, tg); other != "" {
+		p.fail(w, r, http.StatusConflict, "msg.api.iis_binding_conflict", other)
+		return
+	}
 	if err := p.Repo.SaveTarget(scope, tg); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
@@ -166,6 +171,10 @@ func (p *Platform) handleAssignTargetCert(w http.ResponseWriter, r *http.Request
 		}
 	}
 	tg.AssignedCertID = req.AssignedCertID
+	if other := p.iisBindingConflict(scope, tg); other != "" {
+		p.fail(w, r, http.StatusConflict, "msg.api.iis_binding_conflict", other)
+		return
+	}
 	if err := p.Repo.SaveTarget(scope, tg); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
@@ -176,3 +185,48 @@ func (p *Platform) handleAssignTargetCert(w http.ResponseWriter, r *http.Request
 }
 
 // --- Agenten & Site-Relay 1-Klick-Onboarding ---
+
+// iisNonSNIKey identifies the http.sys binding an IIS target writes when it has no host header: without SNI all sites on
+// one server share the binding 0.0.0.0:port and therefore one certificate. Returns "" for SNI bindings and other targets.
+func iisNonSNIKey(tg *store.Target) string {
+	var cfg struct {
+		Role       string `json:"role"`
+		Host       string `json:"host"`
+		HostHeader string `json:"host_header"`
+		Port       int    `json:"port"`
+		IISPort    int    `json:"iis_port"`
+	}
+	if json.Unmarshal(tg.ConfigJSON, &cfg) != nil || strings.TrimSpace(cfg.HostHeader) != "" {
+		return ""
+	}
+	switch {
+	case tg.ConnectorType == "agent_windows_iis" && tg.AgentID != "":
+		return fmt.Sprintf("agent:%s:%d", tg.AgentID, defaultPort(cfg.Port))
+	case tg.ConnectorType == "winrm" && cfg.Role == "iis":
+		return fmt.Sprintf("winrm:%s:%d", strings.ToLower(strings.TrimSpace(cfg.Host)), defaultPort(cfg.IISPort))
+	}
+	return ""
+}
+
+func defaultPort(p int) int {
+	if p <= 0 || p > 65535 {
+		return 443
+	}
+	return p
+}
+
+// iisBindingConflict returns the name of another enabled target that shares tg's non-SNI binding with a different
+// certificate: each deployment would overwrite the other's certificate.
+func (p *Platform) iisBindingConflict(scope store.AccessScope, tg *store.Target) string {
+	key := iisNonSNIKey(tg)
+	if key == "" || tg.AssignedCertID == "" {
+		return ""
+	}
+	for _, other := range p.Repo.ListTargets(scope) {
+		if other.ID != tg.ID && other.Enabled && other.TenantID == tg.TenantID && other.AssignedCertID != "" &&
+			other.AssignedCertID != tg.AssignedCertID && iisNonSNIKey(other) == key {
+			return other.Name
+		}
+	}
+	return ""
+}
