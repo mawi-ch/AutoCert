@@ -700,7 +700,7 @@ export function AgentsTab() {
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5">
                         {t("common.status2")} {a.status}{" "}
-                        {a.last_seen_at
+                        {a.last_seen_at && !a.last_seen_at.startsWith("0001-")
                           ? `· ${t("targets.lastSeen", { time: fmtTimestamp(a.last_seen_at, lang).local })}`
                           : ""}
                       </div>
