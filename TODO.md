@@ -8,10 +8,10 @@ Open items from the repo audit of 2026-12-11 and the comparison with certmagic, 
 CT log monitoring of own domains, PKCS#11/HSM for CA keys.
 
 Follow-ups of the 0.9.12 features (build when a real setup needs them):
-- EST: `serverkeygen`, `csrattrs`, TLS client certificate authentication, client-auth certificate profile.
+- EST: `serverkeygen` (server-side key generation; only if a device requires it), IDevID (IEEE 802.1AR) sign-in for
+  simpleenroll.
 - dns-persist-01: IP identifiers (`_ip-validation-persist`) and just-in-time validation in the internal server;
   follow the draft (now -03) until it becomes an RFC.
-- IIS CCS: remove PFX files of DNS names dropped from a certificate.
 - Field tests: IIS site discovery and CCS on a Windows Server, EST with a real device, dns-persist-01 against
   Google Trust Services / Let's Encrypt staging.
 

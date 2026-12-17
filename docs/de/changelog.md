@@ -21,6 +21,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **dns-persist-01:** Der Public-ACME-Client nutzt einen dauerhaften `_validation-persist`-Eintrag, wenn die CA es anbietet (Entwurf -01 bis -03, Erkennung am Challenge-Objekt), und nennt sonst im Bestell-Log den einmalig zu setzenden Eintrag. Der interne ACME-Server bietet dns-persist-01 nach Entwurf -03 an (Kapitel 3 und 4).
 - **EST: Client-Zertifikate für 802.1X:** Ein EST-Profil stellt wahlweise TLS-Server-, Client- (EAP-TLS) oder kombinierte Zertifikate aus. Bestehende Profile bleiben bei TLS-Server.
 - **EST `csrattrs`:** Geräte, die vor der Anfrage die gewünschten Attribute abfragen, erhalten die RFC-konforme Antwort 204 (keine Vorgaben).
+- **EST-Erneuerung mit dem Gerätezertifikat:** `simplereenroll` akzeptiert das aktuelle Zertifikat des Geräts als TLS-Client-Authentisierung; ein Passwort ist dann nicht nötig. Port 8444 fragt dafür optional nach einem Client-Zertifikat; ACME-Clients sind nicht betroffen.
 
 ### Geändert
 - **Geplante Backups mit Zertifikats-Zeitleiste:** Die automatischen `.enc`-Backups enthalten jetzt auch die Zeitleisten der Zertifikate (Feld `cert_events`, sichtbar mit `autocert-cli backup-extract`).

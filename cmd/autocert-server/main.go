@@ -273,6 +273,11 @@ func runServer(ctx context.Context) {
 		GetCertificate: reloader.GetCertificate,
 	}
 
+	// EST re-enrollment may authenticate with the device certificate (RFC 7030 §3.3.2). Request it without verifying here:
+	// ACME clients send none, and the EST handler checks it against the profile's sub-CA.
+	enrollTLS := hardenedTLS.Clone()
+	enrollTLS.ClientAuth = tls.RequestClientCert
+
 	adminSrv := &http.Server{
 		Addr:              cfg.AdminListenAddr,
 		Handler:           http.MaxBytesHandler(platform.BuildAdminHandler(), maxRequestBody),
@@ -286,7 +291,7 @@ func runServer(ctx context.Context) {
 	enrollSrv := &http.Server{
 		Addr:              cfg.EnrollListenAddr,
 		Handler:           http.MaxBytesHandler(platform.BuildEnrollmentHandler(), maxRequestBody),
-		TLSConfig:         hardenedTLS.Clone(),
+		TLSConfig:         enrollTLS,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      3 * time.Minute,

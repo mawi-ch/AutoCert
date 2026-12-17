@@ -163,6 +163,8 @@ Switches, Access Points, Drucker und andere Netzwerkgeräte, die kein ACME könn
 | `POST …/simpleenroll` | Neues Zertifikat aus einer PKCS#10-Anfrage (§4.2.1) |
 | `POST …/simplereenroll` | Erneuerung (§4.2.2): nur mit denselben Namen wie ein noch gültiges Zertifikat dieses Profils |
 
+**Erneuern ohne Passwort:** Bei `simplereenroll` darf sich das Gerät mit seinem aktuellen Zertifikat per TLS-Client-Authentisierung anmelden (§3.3.2). AutoCert akzeptiert es nur, wenn es von der Sub-CA des Profils stammt, gültig und nicht widerrufen ist und von genau diesem Profil ausgestellt wurde; es darf nur seine eigenen Namen erneuern. So brauchst du das Passwort nur beim ersten Einrichten und kannst es später wechseln, ohne dass Erneuerungen scheitern. Ohne Zertifikat gilt weiter Benutzer und Passwort.
+
 Regeln: Die Anfrage darf nur DNS-Namen enthalten (keine IP-Adressen, E-Mail-Adressen oder Wildcards), jeder Name muss zu den erlaubten Domains passen, und die Grenzen der Sub-CA (Name Constraints, maximale Gültigkeit) gelten. Pro Profil wählst du die Zertifikatsart: TLS-Server (HTTPS-Verwaltung), Client für 802.1X/EAP-TLS (Drucker, Access Points, Telefone melden sich damit am RADIUS-Server an) oder beides. Der Besitzer ist `est:<bezeichnung>`. Fehlversuche bei der Anmeldung sperren die Quelle wie beim Login. Jede Ausstellung steht im Audit-Log (`est.enrolled`).
 
-Nicht unterstützt: serverseitige Schlüsselerzeugung (`serverkeygen`), Full CMC und Anmeldung per TLS-Client-Zertifikat.
+Nicht unterstützt: serverseitige Schlüsselerzeugung (`serverkeygen`) und Full CMC.

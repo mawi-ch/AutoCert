@@ -2,8 +2,10 @@ package api
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"io"
@@ -181,8 +183,9 @@ func (p *Platform) handleESTCSRAttrs(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleESTEnroll serves simpleenroll and simplereenroll with HTTP Basic authentication (RFC 7030 §3.2.3).
-// Re-enrollment (§4.2.2) must keep subject and SubjectAltName of the certificate being renewed: it is only accepted
-// when the profile issued a valid certificate with exactly these names.
+// simplereenroll also accepts the device's current certificate as TLS client authentication (§3.3.2) and then needs
+// no password; without a usable certificate HTTP Basic applies. Re-enrollment must keep subject and SubjectAltName
+// of the certificate being renewed (§4.2.2).
 func (p *Platform) handleESTEnroll(w http.ResponseWriter, r *http.Request) {
 	label := strings.ToLower(r.PathValue("label"))
 	ip := auth.ExtractRemoteIP(r).String()
@@ -192,15 +195,22 @@ func (p *Platform) handleESTEnroll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too many failed attempts", http.StatusTooManyRequests)
 		return
 	}
+	reenroll := strings.HasSuffix(r.URL.Path, "/simplereenroll")
 	prof, err := p.Repo.FindESTProfileByLabel(label)
-	user, pass, ok := r.BasicAuth()
-	if err != nil || !ok || !strings.EqualFold(user, prof.Label) || !acrypto.VerifyPassword(pass, prof.PasswordHash) {
-		p.Bruteforce.RecordFailure(ip, guardKey)
-		w.Header().Set("WWW-Authenticate", `Basic realm="EST", charset="UTF-8"`)
-		http.Error(w, "authentication required", http.StatusUnauthorized)
-		return
+	var current *store.Certificate // the device's certificate when it authenticated with it
+	if err == nil && reenroll {
+		current = p.estClientCert(r, prof)
 	}
-	p.Bruteforce.RecordSuccess(ip, guardKey)
+	if current == nil {
+		user, pass, ok := r.BasicAuth()
+		if err != nil || !ok || !strings.EqualFold(user, prof.Label) || !acrypto.VerifyPassword(pass, prof.PasswordHash) {
+			p.Bruteforce.RecordFailure(ip, guardKey)
+			w.Header().Set("WWW-Authenticate", `Basic realm="EST", charset="UTF-8"`)
+			http.Error(w, "authentication required", http.StatusUnauthorized)
+			return
+		}
+		p.Bruteforce.RecordSuccess(ip, guardKey)
+	}
 
 	// RFC 7030 §4.2.1: base64-encoded PKCS#10; line breaks are allowed.
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 64*1024))
@@ -226,7 +236,8 @@ func (p *Platform) handleESTEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := store.AccessScope{TenantID: prof.TenantID, Actor: "est:" + prof.Label}
-	if strings.HasSuffix(r.URL.Path, "/simplereenroll") && !p.estHasCurrentCert(scope, prof.Label, csr) {
+	renewable := current != nil && estSameNames(current, csr) || current == nil && p.estHasCurrentCert(scope, prof.Label, csr)
+	if reenroll && !renewable {
 		http.Error(w, "no valid certificate of this profile with the same subject and names to renew", http.StatusForbidden)
 		return
 	}
@@ -237,7 +248,7 @@ func (p *Platform) handleESTEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.Audit.Record(prof.TenantID, "est:"+prof.Label, ip, "est.enrolled", "certificate", cert.ID,
-		map[string]any{"path": r.URL.Path, "common_name": cert.CommonName, "san_dns": cert.SANDNS, "serial": cert.SerialNumber})
+		map[string]any{"path": r.URL.Path, "client_certificate": current != nil, "common_name": cert.CommonName, "san_dns": cert.SANDNS, "serial": cert.SerialNumber})
 	out, err := pki.BuildPKCS7DegenerateDER(cert.CertPEM, "")
 	if err != nil {
 		http.Error(w, "certificate encoding failed", http.StatusInternalServerError)
@@ -266,25 +277,56 @@ func estPolicyError(csr *x509.CertificateRequest, allowed []string) string {
 	return ""
 }
 
-// estHasCurrentCert reports whether the profile issued a valid, unrevoked certificate with the CSR's common name and
-// exactly its DNS names (RFC 7030 §4.2.2).
+// estHasCurrentCert reports whether the profile issued a valid, unrevoked certificate with the CSR's names
+// (RFC 7030 §4.2.2).
 func (p *Platform) estHasCurrentCert(scope store.AccessScope, label string, csr *x509.CertificateRequest) bool {
-	want := append([]string(nil), csr.DNSNames...)
-	slices.Sort(want)
-	cn := strings.TrimSpace(csr.Subject.CommonName)
-	if cn == "" && len(csr.DNSNames) > 0 {
-		cn = csr.DNSNames[0] // as SignExternalCSR stores it
-	}
 	now := time.Now()
 	for _, c := range p.Repo.ListCertificates(scope) {
-		if c.Owner != "est:"+label || c.Status == "revoked" || now.After(c.NotAfter) || c.CommonName != cn {
-			continue
-		}
-		have := append([]string(nil), c.SANDNS...)
-		slices.Sort(have)
-		if slices.Equal(have, want) {
+		if c.Owner == "est:"+label && c.Status != "revoked" && !now.After(c.NotAfter) && estSameNames(c, csr) {
 			return true
 		}
 	}
 	return false
+}
+
+// estSameNames compares the CSR's common name and DNS names with a certificate record (§4.2.2: identical subject
+// and SubjectAltName).
+func estSameNames(c *store.Certificate, csr *x509.CertificateRequest) bool {
+	cn := strings.TrimSpace(csr.Subject.CommonName)
+	if cn == "" && len(csr.DNSNames) > 0 {
+		cn = csr.DNSNames[0] // as SignExternalCSR stores it
+	}
+	want := append([]string(nil), csr.DNSNames...)
+	have := append([]string(nil), c.SANDNS...)
+	slices.Sort(want)
+	slices.Sort(have)
+	return c.CommonName == cn && slices.Equal(have, want)
+}
+
+// estClientCert returns the certificate record of the TLS client certificate when it is a valid, unrevoked
+// certificate this profile issued from its sub-CA; otherwise nil (HTTP Basic applies).
+func (p *Platform) estClientCert(r *http.Request, prof *store.ESTProfile) *store.Certificate {
+	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
+		return nil
+	}
+	leaf := r.TLS.PeerCertificates[0]
+	ca, err := p.Repo.GetCA(store.AccessScope{TenantID: prof.TenantID, Actor: "est"}, prof.IssuingCAID)
+	if err != nil {
+		return nil
+	}
+	caCert, err := pki.ParseCertPEM(ca.CertPEM)
+	now := time.Now()
+	if err != nil || leaf.CheckSignatureFrom(caCert) != nil || now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {
+		return nil
+	}
+	rec, err := p.Repo.FindCertBySerial(ca.ID, strings.ToUpper(hex.EncodeToString(leaf.SerialNumber.Bytes())))
+	if err != nil || rec.Owner != "est:"+prof.Label || rec.Status == "revoked" || rec.ThumbprintSHA256 != sha256Hex(leaf.Raw) {
+		return nil
+	}
+	return rec
+}
+
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }

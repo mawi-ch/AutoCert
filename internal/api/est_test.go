@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
@@ -89,6 +90,33 @@ func TestESTEnrollment(t *testing.T) {
 	leaf, _ := pem.Decode([]byte(issued.CertPEM))
 	if !bytes.Contains(b64(t, rec.Body.String()), leaf.Bytes) {
 		t.Fatal("response must contain the issued certificate")
+	}
+	// Re-enrollment with the device certificate as TLS client authentication needs no password (RFC 7030 §3.3.2).
+	issuedLeaf, _ := x509.ParseCertificate(leaf.Bytes)
+	foreignKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	foreignTmpl := &x509.Certificate{SerialNumber: issuedLeaf.SerialNumber, Subject: issuedLeaf.Subject, DNSNames: issuedLeaf.DNSNames,
+		NotBefore: issuedLeaf.NotBefore, NotAfter: issuedLeaf.NotAfter}
+	foreignDER, _ := x509.CreateCertificate(rand.Reader, foreignTmpl, foreignTmpl, &foreignKey.PublicKey, foreignKey)
+	foreignLeaf, _ := x509.ParseCertificate(foreignDER)
+	withCert := func(c *x509.Certificate, names ...string) int {
+		req := httptest.NewRequest("POST", "/.well-known/est/switches/simplereenroll", bytes.NewReader(csr(names...)))
+		req.RemoteAddr = "10.0.0.9:5555"
+		req.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{c}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := withCert(issuedLeaf, "sw1.net.test.intern"); code != 200 {
+		t.Fatalf("re-enrollment with the device certificate: %d", code)
+	}
+	if code := withCert(issuedLeaf, "sw9.net.test.intern"); code != 403 {
+		t.Fatalf("device certificate may only renew its own names: %d", code)
+	}
+	if code := withCert(foreignLeaf, "sw1.net.test.intern"); code != 401 {
+		t.Fatalf("a self-made certificate with the same serial must not authenticate: %d", code)
+	}
+	if code := est("POST", "simpleenroll", "", "", csr("sw1.net.test.intern")).Code; code != 401 {
+		t.Fatalf("simpleenroll still needs the password: %d", code)
 	}
 	if rec := est("POST", "simplereenroll", "switches", created.Password, csr("sw1.net.test.intern")); rec.Code != 200 {
 		t.Fatalf("re-enrollment with the same names: %d %s", rec.Code, rec.Body)
