@@ -35,7 +35,7 @@ func TestSessionRevokedWhenUserChangedDisabledOrDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := m.VerifyToken(tok); err != nil {
-		t.Fatalf("frisches Token muss gültig sein: %v", err)
+		t.Fatalf("a fresh token must be valid: %v", err)
 	}
 
 	cur, _ := repo.GetUserByID(u.ID)
@@ -44,20 +44,20 @@ func TestSessionRevokedWhenUserChangedDisabledOrDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := m.VerifyToken(tok); err == nil {
-		t.Fatal("Token muss nach Passwortwechsel ungültig sein")
+		t.Fatal("token must be invalid after a password change")
 	}
 
 	cur, _ = repo.GetUserByID(u.ID)
 	_, tok2, _ := m.issueSessionUntil(cur, 0)
 	if _, err := m.VerifyToken(tok2); err != nil {
-		t.Fatalf("neu ausgestelltes Token muss gültig sein: %v", err)
+		t.Fatalf("a newly issued token must be valid: %v", err)
 	}
 	cur.Disabled = true
 	if err := repo.SaveUser(super, cur); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.VerifyToken(tok2); err == nil {
-		t.Fatal("Token eines gesperrten Benutzers muss abgelehnt werden")
+		t.Fatal("token of a disabled user must be rejected")
 	}
 
 	cur, _ = repo.GetUserByID(u.ID)
@@ -69,7 +69,7 @@ func TestSessionRevokedWhenUserChangedDisabledOrDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := m.VerifyToken(tok3); err == nil {
-		t.Fatal("Token eines gelöschten Benutzers muss abgelehnt werden")
+		t.Fatal("token of a deleted user must be rejected")
 	}
 }
 
@@ -78,10 +78,10 @@ func TestLogoutRevokesAndRefreshKeepsAbsoluteLimit(t *testing.T) {
 
 	claims, tok, _ := m.issueSessionUntil(u, 0)
 	if claims.ExpiresAt-claims.IssuedAt != int64(SessionIdleTTL/time.Second) {
-		t.Fatalf("Idle-TTL erwartet %v", SessionIdleTTL)
+		t.Fatalf("expected idle TTL %v", SessionIdleTTL)
 	}
 	if claims.SessionExp-claims.IssuedAt != int64(SessionMaxTTL/time.Second) {
-		t.Fatalf("absolute Obergrenze erwartet %v", SessionMaxTTL)
+		t.Fatalf("expected absolute limit %v", SessionMaxTTL)
 	}
 
 	refreshed, tok2, err := m.ReissueSession(claims)
@@ -89,24 +89,24 @@ func TestLogoutRevokesAndRefreshKeepsAbsoluteLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	if refreshed.SessionExp != claims.SessionExp || refreshed.JTI == claims.JTI {
-		t.Fatal("Refresh darf die absolute Grenze nicht verlängern und muss eine neue JTI vergeben")
+		t.Fatal("refresh must not extend the absolute limit and must issue a new JTI")
 	}
 
 	m.RevokeSession(claims)
 	if _, err := m.VerifyToken(tok); err == nil || !strings.Contains(err.Error(), "abgemeldet") {
-		t.Fatalf("abgemeldetes Token muss abgelehnt werden: %v", err)
+		t.Fatalf("logged-out token must be rejected: %v", err)
 	}
 	if _, err := m.VerifyToken(tok2); err != nil {
-		t.Fatalf("anderes Token derselben Person bleibt gültig: %v", err)
+		t.Fatalf("another token of the same person stays valid: %v", err)
 	}
 
 	// Absolute limit: a refresh close to the limit shortens the token to the remainder; after that it ends.
 	nearEnd := time.Now().Add(5 * time.Minute).Unix()
 	c3, _, _ := m.issueSessionUntil(u, nearEnd)
 	if c3.ExpiresAt != nearEnd {
-		t.Fatal("Token darf die absolute Sitzungsgrenze nicht überschreiten")
+		t.Fatal("token must not exceed the absolute session limit")
 	}
 	if _, _, err := m.ReissueSession(&SessionClaims{Subject: u.ID, SessionExp: time.Now().Add(-time.Second).Unix()}); err == nil {
-		t.Fatal("Refresh nach Ablauf der absoluten Grenze muss scheitern")
+		t.Fatal("refresh after the absolute limit must fail")
 	}
 }

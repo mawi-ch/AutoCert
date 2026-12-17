@@ -16,22 +16,22 @@ func TestAgentInstallScripts(t *testing.T) {
 	for name, s := range map[string]string{"windows": win, "linux": linux} {
 		for _, want := range []string{"https://ac.example:8446", "1111-2222", "REVG", "QUJD"} {
 			if !strings.Contains(s, want) {
-				t.Errorf("%s: %q fehlt", name, want)
+				t.Errorf("%s: %q missing", name, want)
 			}
 		}
 		if strings.Contains(s, "\r") || strings.Contains(s, "web\n01") {
-			t.Errorf("%s: CR oder Zeilenumbruch aus dem Namen im Skript", name)
+			t.Errorf("%s: CR or line break from the name in the script", name)
 		}
 		// Without a chain the client certificate serves as ca.crt so the file is never empty.
 		if strings.Count(s, "QUJD") != 2 {
-			t.Errorf("%s: Zertifikat sollte als agent.crt und ca.crt erscheinen", name)
+			t.Errorf("%s: certificate should appear as agent.crt and ca.crt", name)
 		}
 	}
 	if !strings.Contains(win, "--service install") || !strings.Contains(win, `C:\ProgramData\AutoCert`) {
-		t.Error("windows: Dienstinstallation oder Pfad fehlt")
+		t.Error("windows: service installation or path missing")
 	}
 	if !strings.Contains(linux, "systemctl enable autocert-agent") || !strings.Contains(linux, "install -d -m 700 /etc/autocert") {
-		t.Error("linux: systemd-Einrichtung oder Rechte fehlen")
+		t.Error("linux: systemd setup or permissions missing")
 	}
 }
 
@@ -42,14 +42,14 @@ func TestAgentComposeFile(t *testing.T) {
 	for _, want := range []string{`AUTOCERT_SERVER_URL: "https://ac.example:8446"`, `AUTOCERT_AGENT_ID: "1111-2222"`,
 		`AUTOCERT_AGENT_CONTAINER: "1"`, "      REVG\n", "      -----END EC PRIVATE KEY-----\n", "./autocert-agent-linux-amd64:/autocert-agent:ro"} {
 		if !strings.Contains(y, want) {
-			t.Errorf("%q fehlt", want)
+			t.Errorf("%q missing", want)
 		}
 	}
 	if strings.Contains(y, "\r") || strings.Contains(y, "\t") || strings.Contains(y, "relay\n1") {
-		t.Error("CR, Tabulator oder Zeilenumbruch aus dem Namen in der YAML-Datei")
+		t.Error("CR, tab or line break from the name in the YAML file")
 	}
 	if strings.Count(y, "QUJD") != 2 {
-		t.Error("ohne Kette sollte das Zertifikat als ca.crt dienen")
+		t.Error("without a chain the certificate should serve as ca.crt")
 	}
 }
 
@@ -72,9 +72,9 @@ func TestAgentCAIncludesServerTLSCert(t *testing.T) {
 	}
 	_ = json.Unmarshal([]byte(body), &out)
 	if !strings.Contains(out.Chain, strings.TrimSpace(srv.pem)) || strings.Count(out.Chain, "BEGIN CERTIFICATE") < 2 {
-		t.Errorf("ca.crt ohne Server-Zertifikat oder ohne Mandanten-Kette:\n%s", out.Chain)
+		t.Errorf("ca.crt without server certificate or tenant chain:\n%s", out.Chain)
 	}
 	if !strings.Contains(out.Compose, "AUTOCERT_AGENT_CONTAINER") {
-		t.Error("docker_compose fehlt")
+		t.Error("docker_compose missing")
 	}
 }

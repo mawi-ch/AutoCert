@@ -63,10 +63,10 @@ func TestSQLiteBackendPersistenceAndAudit(t *testing.T) {
 		t.Fatalf("AttachBackend reload: %v", err)
 	}
 	if len(repo2.ListTenants(super)) != 1 {
-		t.Fatalf("erwartete 1 Mandanten nach SQLite-Reload, bekam %d", len(repo2.ListTenants(super)))
+		t.Fatalf("expected 1 tenant after SQLite reload, got %d", len(repo2.ListTenants(super)))
 	}
 	if ok, cnt, vErr := audit.VerifyChain(auditLog2.All()); !ok || cnt != 1 || vErr != nil {
-		t.Fatalf("Audit-Hashkette nach SQLite-Reload ungültig: ok=%v cnt=%d err=%v", ok, cnt, vErr)
+		t.Fatalf("audit hash chain invalid after SQLite reload: ok=%v cnt=%d err=%v", ok, cnt, vErr)
 	}
 }
 

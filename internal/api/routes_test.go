@@ -57,7 +57,7 @@ func TestListenerIsolation(t *testing.T) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
-			t.Fatalf("Sicherheitsverstoss: Admin-Route antwortete auf %s mit Status %d statt 404", name, rec.Code)
+			t.Fatalf("security violation: admin route answered on %s with status %d instead of 404", name, rec.Code)
 		}
 	}
 }
@@ -98,11 +98,11 @@ func TestFirewallRuleGeneration(t *testing.T) {
 
 	mOff := BuildFirewallMatrix(cfg, repo, scope, false, i18n.DE)
 	if mOff.InboundCount != 5 || mOff.OutboundCount != 1 || mOff.AgentsCount != 1 {
-		t.Fatalf("unerwartete Regelzahl bei winCA=false: inbound=%d outbound=%d agents=%d", mOff.InboundCount, mOff.OutboundCount, mOff.AgentsCount)
+		t.Fatalf("unexpected rule count with winCA=false: inbound=%d outbound=%d agents=%d", mOff.InboundCount, mOff.OutboundCount, mOff.AgentsCount)
 	}
 	mOn := BuildFirewallMatrix(cfg, repo, scope, true, i18n.DE)
 	if mOn.InboundCount != 6 {
-		t.Fatalf("erwartet 6 aktive Inbound-Regeln bei winCA=true + 1 Agent (5-Port-Isolation), erhalten: %d", mOn.InboundCount)
+		t.Fatalf("expected 6 active inbound rules with winCA=true + 1 agent (5-port isolation), got: %d", mOn.InboundCount)
 	}
 	// A saved, not yet bound port appears with restart_pending.
 	if err := repo.UpdateSystemSettings(store.AccessScope{IsSuperAdmin: true, Actor: "test"}, store.SystemRuntimeSettings{
@@ -122,7 +122,7 @@ func TestFirewallRuleGeneration(t *testing.T) {
 		found = found || pending
 	}
 	if !found {
-		t.Fatal("Port 9444 fehlt in der Matrix")
+		t.Fatal("port 9444 missing in the matrix")
 	}
 }
 

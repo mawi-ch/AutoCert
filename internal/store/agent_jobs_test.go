@@ -43,22 +43,22 @@ func TestAgentJobPayloadSealedAtRestAndScrubbedAfterAck(t *testing.T) {
 
 	raw, _ := json.Marshal(repo.state)
 	if bytes.Contains(raw, []byte("TOPSECRET")) {
-		t.Fatal("Private Key darf im gespeicherten Zustand nicht im Klartext stehen")
+		t.Fatal("stored private key must not be plaintext")
 	}
 
 	if got := repo.LeaseAgentJobs("agent-other"); len(got) != 0 {
-		t.Fatal("fremder Agent darf keine Jobs erhalten")
+		t.Fatal("another agent must not receive jobs")
 	}
 	leased := repo.LeaseAgentJobs("agent-1")
 	if len(leased) != 1 || !bytes.Equal(leased[0].PayloadJSON, secret) {
-		t.Fatalf("Agent muss die entschlüsselte Nutzlast erhalten, got %d Jobs", len(leased))
+		t.Fatalf("agent must receive the decrypted payload, got %d jobs", len(leased))
 	}
 	if again := repo.LeaseAgentJobs("agent-1"); len(again) != 0 {
-		t.Fatal("bereits geleaster Job darf nicht erneut ausgeliefert werden")
+		t.Fatal("an already leased job must not be delivered again")
 	}
 
 	if err := repo.CompleteAgentJob("agent-other", job.ID, true, "ok"); err == nil {
-		t.Fatal("fremder Agent darf den Job nicht quittieren")
+		t.Fatal("another agent must not acknowledge the job")
 	}
 	tg := &Target{ID: "tg-1", TenantID: tn.ID, LastDeployStatus: "queued_for_agent:" + job.ID}
 	repo.state.Targets[tg.ID] = tg
@@ -66,14 +66,14 @@ func TestAgentJobPayloadSealedAtRestAndScrubbedAfterAck(t *testing.T) {
 		t.Fatal(err)
 	}
 	if tg.LastDeployStatus != "ok: ok" || tg.LastDeployedAt == nil || tg.DeployedCertID != "cert-1" || tg.DeployedThumbprint != "ABC123" {
-		t.Fatalf("Zielsystem nicht aus der Quittung aktualisiert: %q", tg.LastDeployStatus)
+		t.Fatalf("target system not updated from the acknowledgement: %q", tg.LastDeployStatus)
 	}
 	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok"); err == nil {
-		t.Fatal("doppelte Quittierung muss abgelehnt werden")
+		t.Fatal("a duplicate acknowledgement must be rejected")
 	}
 	stored := repo.state.AgentJobs[job.ID]
 	if len(stored.PayloadJSON) != 0 || stored.PayloadSealed != nil {
-		t.Fatal("Nutzlast muss nach Abschluss gelöscht sein")
+		t.Fatal("payload must be deleted after completion")
 	}
 }
 
@@ -84,12 +84,12 @@ func TestAgentJobOrphanedLeaseIsRedeliveredAndStaleJobsExpire(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(repo.LeaseAgentJobs("agent-1")) != 1 {
-		t.Fatal("Job muss geleast werden")
+		t.Fatal("job must be leased")
 	}
 	old := time.Now().UTC().Add(-agentJobLeaseTimeout - time.Minute)
 	repo.state.AgentJobs[job.ID].LeasedAt = &old
 	if len(repo.LeaseAgentJobs("agent-1")) != 1 {
-		t.Fatal("verwaister Lease muss erneut ausgeliefert werden")
+		t.Fatal("an orphaned lease must be delivered again")
 	}
 
 	tg := &Target{ID: "tg-1", TenantID: tn.ID, LastDeployStatus: "queued_for_agent:" + job.ID}
@@ -97,10 +97,10 @@ func TestAgentJobOrphanedLeaseIsRedeliveredAndStaleJobsExpire(t *testing.T) {
 	repo.state.AgentJobs[job.ID].CreatedAt = time.Now().UTC().Add(-agentJobMaxAge - time.Hour)
 	repo.state.AgentJobs[job.ID].LeasedAt = &old
 	if len(repo.LeaseAgentJobs("agent-1")) != 0 {
-		t.Fatal("abgelaufener Job darf nicht mehr ausgeliefert werden")
+		t.Fatal("an expired job must no longer be delivered")
 	}
 	if j := repo.state.AgentJobs[job.ID]; j.State != "expired" || j.PayloadSealed != nil {
-		t.Fatalf("abgelaufener Job muss 'expired' und bereinigt sein, state=%s", j.State)
+		t.Fatalf("an expired job must be 'expired' and scrubbed, state=%s", j.State)
 	}
 	if !strings.HasPrefix(tg.LastDeployStatus, "error: ") || tg.DeployFailCount != 1 || tg.LastDeployedAt == nil {
 		t.Fatalf("an expired job must mark its target as failed, got %q", tg.LastDeployStatus)
@@ -122,7 +122,7 @@ func TestTokenVersionBumpsOnSecurityRelevantChanges(t *testing.T) {
 	u.Email = "neu@example.ch"
 	_ = repo.SaveUser(super, u)
 	if got, _ := repo.GetUserByID(a1.ID); got.TokenVersion != 0 {
-		t.Fatalf("E-Mail-Änderung darf Sitzungen nicht entwerten (Version %d)", got.TokenVersion)
+		t.Fatalf("email change must not invalidate sessions (version %d)", got.TokenVersion)
 	}
 
 	u, _ = repo.GetUserByID(a1.ID)
@@ -130,13 +130,13 @@ func TestTokenVersionBumpsOnSecurityRelevantChanges(t *testing.T) {
 	u.TokenVersion = 99 // Client-side manipulation must be ignored
 	_ = repo.SaveUser(super, u)
 	if got, _ := repo.GetUserByID(a1.ID); got.TokenVersion != 1 {
-		t.Fatalf("Passwortwechsel muss Version auf 1 setzen, ist %d", got.TokenVersion)
+		t.Fatalf("password change must set the version to 1, is %d", got.TokenVersion)
 	}
 
 	u, _ = repo.GetUserByID(a1.ID)
 	u.Disabled = true
 	_ = repo.SaveUser(super, u)
 	if got, _ := repo.GetUserByID(a1.ID); got.TokenVersion != 2 {
-		t.Fatalf("Sperren muss Version erhöhen, ist %d", got.TokenVersion)
+		t.Fatalf("locking must bump the version, is %d", got.TokenVersion)
 	}
 }

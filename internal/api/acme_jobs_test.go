@@ -18,12 +18,12 @@ func TestRedundantWildcardAndAlias(t *testing.T) {
 		{[]string{"*.scadox.ch", "nas01.scadox.ch"}, "nas01.scadox.ch"},
 		{[]string{"*.scadox.ch", "scadox.ch"}, ""},       // the apex is not covered
 		{[]string{"*.scadox.ch", "a.b.scadox.ch"}, ""},   // nor two levels deeper
-		{[]string{"www.scadox.ch", "nas.scadox.ch"}, ""}, // kein Wildcard
+		{[]string{"www.scadox.ch", "nas.scadox.ch"}, ""}, // no wildcard
 		{[]string{"*.a.scadox.ch", "x.a.scadox.ch"}, "x.a.scadox.ch"},
 	}
 	for _, c := range cases {
 		if _, got := redundantWithWildcard(c.names); got != c.want {
-			t.Errorf("%v: erhalten %q, erwartet %q", c.names, got, c.want)
+			t.Errorf("%v: got %q, expected %q", c.names, got, c.want)
 		}
 	}
 	for alias, ok := range map[string]bool{"": true, "acme-auth.example.com": true, "admin": false, "bad_zone.example.com": false} {
@@ -51,10 +51,10 @@ func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 	}
 	other := startJob(&e.plat.jobs, "anderer-mandant", "order", "x", func(context.Context) (string, error) { return "", errors.New("x") })
 	if code, _ := e.do("tauditor", "GET", "/api/v1/acme-jobs/"+other.ID, nil); code != 404 {
-		t.Errorf("fremder Job: erwartet 404, erhalten %d", code)
+		t.Errorf("foreign job: expected 404, got %d", code)
 	}
 	if _, body := e.do("tauditor", "GET", "/api/v1/acme-jobs", nil); strings.Contains(body, other.ID) {
-		t.Error("Liste enthält fremden Job")
+		t.Error("list contains another tenant's job")
 	}
 	for range jobsPerTenant + 5 {
 		startJob(&e.plat.jobs, e.tenant.ID, "dns_test", "y", func(context.Context) (string, error) { return "", nil })
@@ -68,7 +68,7 @@ func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 	}
 	e.plat.jobs.mu.Unlock()
 	if n > jobsPerTenant {
-		t.Errorf("%d Jobs behalten, höchstens %d erwartet", n, jobsPerTenant)
+		t.Errorf("kept %d jobs, expected at most %d", n, jobsPerTenant)
 	}
 }
 

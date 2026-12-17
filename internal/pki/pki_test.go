@@ -44,22 +44,22 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	// 1. Create an own root CA with a passphrase (stays locked_offline)
 	rootCA, err := engine.CreateRootCA(tScope, tenant.ID, "alpha-root", "Alpha Root CA G1", "Kunde Alpha AG", "ECDSA-P384", "RootOfflinePass#2026!", 15)
 	if err != nil {
-		t.Fatalf("CreateRootCA fehlgeschlagen: %v", err)
+		t.Fatalf("CreateRootCA failed: %v", err)
 	}
 	if rootCA.Status != "locked_offline" {
-		t.Fatalf("Root-CA muss im Status locked_offline sein, erhalten: %s", rootCA.Status)
+		t.Fatalf("root CA must be locked_offline, got: %s", rootCA.Status)
 	}
 
 	// 2. Derive an issuing sub-CA from the root CA
 	subCA, err := engine.CreateIssuingSubCAFromRoot(tScope, tenant.ID, rootCA.ID, "RootOfflinePass#2026!", "alpha-subca", "Alpha Issuing CA 01", "Kunde Alpha AG", "ECDSA-P256", 5, []string{"alpha.intern"})
 	if err != nil {
-		t.Fatalf("CreateIssuingSubCAFromRoot fehlgeschlagen: %v", err)
+		t.Fatalf("CreateIssuingSubCAFromRoot failed: %v", err)
 	}
 
 	// 3. Issue a domain controller LDAPS/KDC certificate & check the chain
 	dcCert, err := engine.IssueCertificate(tScope, tenant.ID, subCA.ID, "DC01 LDAPS", "domain_controller", "dc01.alpha.intern", []string{"dc01.alpha.intern"}, []string{"10.0.1.10"}, "ECDSA-P256", 90)
 	if err != nil {
-		t.Fatalf("IssueCertificate fehlgeschlagen: %v", err)
+		t.Fatalf("IssueCertificate failed: %v", err)
 	}
 
 	leaf, err := pki.ParseCertPEM(dcCert.CertPEM)
@@ -78,7 +78,7 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		Roots:         roots,
 		Intermediates: inters,
 	}); err != nil {
-		t.Fatalf("X.509 Chain-Verifikation fehlgeschlagen: %v", err)
+		t.Fatalf("X.509 chain verification failed: %v", err)
 	}
 
 	// 4. Revoke the certificate and check the RFC 5280 CRL (DER, PEM, JSON, CSV) + OCSP
@@ -88,18 +88,18 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	revSvc := revocation.NewService(repo, engine)
 	crlBundle, err := revSvc.GenerateCRL(subCA.Slug)
 	if err != nil {
-		t.Fatalf("GenerateCRL fehlgeschlagen: %v", err)
+		t.Fatalf("GenerateCRL failed: %v", err)
 	}
 
 	parsedCRL, err := x509.ParseRevocationList(crlBundle.DER)
 	if err != nil {
-		t.Fatalf("ParseRevocationList DER fehlgeschlagen: %v", err)
+		t.Fatalf("ParseRevocationList DER failed: %v", err)
 	}
 	if err := parsedCRL.CheckSignatureFrom(subX509); err != nil {
-		t.Fatalf("CRL-Signatur ungültig: %v", err)
+		t.Fatalf("CRL signature invalid: %v", err)
 	}
 	if len(parsedCRL.RevokedCertificateEntries) != 1 {
-		t.Fatalf("erwartet 1 widerrufenes Zertifikat in CRL, gefunden: %d", len(parsedCRL.RevokedCertificateEntries))
+		t.Fatalf("expected 1 revoked certificate in the CRL, found: %d", len(parsedCRL.RevokedCertificateEntries))
 	}
 
 	// test an OCSP request
@@ -128,26 +128,26 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	ocspReq.TBSRequest.RequestList = append(ocspReq.TBSRequest.RequestList, reqItem)
 	reqDER, mErr := asn1.Marshal(ocspReq)
 	if mErr != nil {
-		t.Fatalf("asn1.Marshal OCSP request fehlgeschlagen: %v", mErr)
+		t.Fatalf("asn1.Marshal OCSP request failed: %v", mErr)
 	}
 
 	ocspResp, err := revSvc.HandleOCSPRequestWithMeta(subCA.Slug, reqDER)
 	if err != nil || len(ocspResp.DER) == 0 {
-		t.Fatalf("OCSP-Responder fehlgeschlagen: %v", err)
+		t.Fatalf("OCSP responder failed: %v", err)
 	}
 
 	// check the EAB domain policy
 	if !acmeserver.MatchesDomainPolicy("nas01.app.alpha.intern", []string{"*.app.alpha.intern"}) {
-		t.Fatal("Wildcard-EAB-Policy nicht erkannt")
+		t.Fatal("wildcard EAB policy not detected")
 	}
 	if acmeserver.MatchesDomainPolicy("dc01.alpha.intern", []string{"*.app.alpha.intern"}) {
-		t.Fatal("nicht erlaubte Domain fälschlich akzeptiert")
+		t.Fatal("a disallowed domain was accepted")
 	}
 
 	// 5. Check the PKCS#12 (.pfx) export & re-import roundtrip (0.4.0-alpha)
 	srvCert, err := engine.IssueCertificate(tScope, tenant.ID, subCA.ID, "Web Portal", "tls_server", "portal.alpha.intern", []string{"portal.alpha.intern"}, nil, "ECDSA-P256", 90)
 	if err != nil {
-		t.Fatalf("IssueCertificate für PFX-Test fehlgeschlagen: %v", err)
+		t.Fatalf("IssueCertificate for the PFX test failed: %v", err)
 	}
 	privPEM, err := vault.OpenTenantSecret(tenant.ID, tenant.WrappedDEK, "cert_key", srvCert.ID, srvCert.PrivateKeySealed)
 	if err != nil {
@@ -155,14 +155,14 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	}
 	pfxBytes, err := pki.ExportPKCS12WithOptions(srvCert.CertPEM, srvCert.ChainPEM, string(privPEM), "SwissPfx#2026", false)
 	if err != nil || len(pfxBytes) == 0 {
-		t.Fatalf("ExportPKCS12 fehlgeschlagen: %v", err)
+		t.Fatalf("ExportPKCS12 failed: %v", err)
 	}
 	reimported, err := engine.ImportCertificate(tScope, tenant.ID, "Reimported PFX", pfxBytes, "SwissPfx#2026", "", "", "")
 	if err != nil {
-		t.Fatalf("ImportCertificate (PFX) fehlgeschlagen: %v", err)
+		t.Fatalf("ImportCertificate (PFX) failed: %v", err)
 	}
 	if reimported.ThumbprintSHA256 != srvCert.ThumbprintSHA256 || reimported.PrivateKeySealed == nil {
-		t.Fatalf("PFX-Roundtrip Thumbprint oder PrivateKey stimmt nicht überein")
+		t.Fatalf("PFX round trip: thumbprint or private key does not match")
 	}
 }
 
@@ -170,14 +170,14 @@ func TestResolveRevocationURLs(t *testing.T) {
 	ca := &store.CertificateAuthority{Slug: "issuing-01"}
 	crl, ocsp, aia := pki.ResolveRevocationURLs("http://pki1.intern:8080/, http://pki2.intern:8080", ca)
 	if len(crl) != 2 || len(ocsp) != 2 || aia[1] != "http://pki2.intern:8080/ca/issuing-01.crt" {
-		t.Fatalf("Standard aus Basis-URLs falsch: %v %v %v", crl, ocsp, aia)
+		t.Fatalf("wrong defaults from base URLs: %v %v %v", crl, ocsp, aia)
 	}
 	// Own URLs replace the default per list; empty lists keep it.
 	ca.CustomCRLURLs = []string{"ldap:///CN=issuing-01,CN=CDP"}
 	ca.CustomAIAURLs = []string{"http://aia.intern/issuing-01.crt"}
 	crl, ocsp, aia = pki.ResolveRevocationURLs("http://pki1.intern:8080", ca)
 	if len(crl) != 1 || crl[0] != ca.CustomCRLURLs[0] || aia[0] != ca.CustomAIAURLs[0] || ocsp[0] != "http://pki1.intern:8080/ocsp/issuing-01" {
-		t.Fatalf("Ersetzen falsch: %v %v %v", crl, ocsp, aia)
+		t.Fatalf("wrong replacement: %v %v %v", crl, ocsp, aia)
 	}
 }
 
@@ -216,10 +216,10 @@ func TestKeyUsagePerAlgorithmAndCodeSigning(t *testing.T) {
 		return leaf
 	}
 	if ku := issue("tls_server", "ec.test", "ECDSA-P256").KeyUsage; ku != x509.KeyUsageDigitalSignature {
-		t.Errorf("ECDSA: KeyUsage %b, erwartet nur DigitalSignature", ku)
+		t.Errorf("ECDSA: KeyUsage %b, expected DigitalSignature only", ku)
 	}
 	if ku := issue("tls_server", "rsa.test", "RSA-2048").KeyUsage; ku != x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment {
-		t.Errorf("RSA: KeyUsage %b, erwartet DigitalSignature|KeyEncipherment", ku)
+		t.Errorf("RSA: KeyUsage %b, expected DigitalSignature|KeyEncipherment", ku)
 	}
 	cs := issue("code_signing", "KU IT Publisher", "RSA-2048")
 	if cs.KeyUsage != x509.KeyUsageDigitalSignature || len(cs.ExtKeyUsage) != 1 || cs.ExtKeyUsage[0] != x509.ExtKeyUsageCodeSigning || len(cs.DNSNames) != 0 {

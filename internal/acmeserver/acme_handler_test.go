@@ -183,25 +183,25 @@ func TestACMEServerFlows(t *testing.T) {
 		}
 	}
 
-	t.Run("ohne EAB und ohne Richtlinie abgelehnt", func(t *testing.T) {
+	t.Run("rejected without EAB and without policy", func(t *testing.T) {
 		c := newClient(t, ts, "alpha-subca")
 		if code := c.register(nil); code != http.StatusUnauthorized || c.last != "externalAccountRequired" {
-			t.Fatalf("erwartet externalAccountRequired, erhalten %d %s", code, c.last)
+			t.Fatalf("expected externalAccountRequired, got %d %s", code, c.last)
 		}
 	})
 
-	t.Run("falsche Signatur und wiederverwendete Nonce", func(t *testing.T) {
+	t.Run("wrong signature and reused nonce", func(t *testing.T) {
 		c := newClient(t, ts, "alpha-subca")
 		url := c.dir + "/new-account"
 		body := c.signed(url, map[string]any{}, "")
 		bad := bytes.Replace(body, []byte(`"signature":"`), []byte(`"signature":"AA`), 1)
 		if code, _, _ := c.send(url, bad); code != http.StatusUnauthorized && code != http.StatusBadRequest {
-			t.Fatalf("manipulierte Signatur akzeptiert: %d", code)
+			t.Fatalf("tampered signature accepted: %d", code)
 		}
 		n := c.nonce()
 		c.send(url, c.signed(url, map[string]any{}, n))
 		if code, _, _ := c.send(url, c.signed(url, map[string]any{}, n)); code != http.StatusBadRequest || c.last != "badNonce" {
-			t.Fatalf("Nonce-Wiederverwendung nicht erkannt: %d %s", code, c.last)
+			t.Fatalf("nonce reuse not detected: %d %s", code, c.last)
 		}
 	})
 
@@ -212,24 +212,24 @@ func TestACMEServerFlows(t *testing.T) {
 
 	var owner *testClient
 	var issued map[string]any
-	t.Run("EAB: Konto, Order, Finalize, Download", func(t *testing.T) {
+	t.Run("EAB: account, order, finalize, download", func(t *testing.T) {
 		c := newClient(t, ts, "alpha-subca")
 		other := newClient(t, ts, "alpha-subca")
 		if code := c.register(other.eab(tok.KID, hmacKey)); code != http.StatusUnauthorized {
-			t.Fatalf("EAB mit fremdem Schlüssel akzeptiert: %d", code)
+			t.Fatalf("EAB with a foreign key accepted: %d", code)
 		}
 		if code := c.register(c.eab(tok.KID, hmacKey)); code != http.StatusCreated {
-			t.Fatalf("Registrierung mit EAB: %d %s", code, c.last)
+			t.Fatalf("registration with EAB: %d %s", code, c.last)
 		}
 		if code, _ := c.order("evil.example"); code != http.StatusBadRequest {
-			t.Fatalf("fremde Domain akzeptiert: %d", code)
+			t.Fatalf("foreign domain accepted: %d", code)
 		}
 		code, o := c.order("www.alpha.intern")
 		if code != http.StatusCreated || o["status"] != "ready" {
 			t.Fatalf("Order: %d %v", code, o)
 		}
 		if code, _ := c.finalize(o, "www.alpha.intern", "extra.alpha.intern"); code != http.StatusBadRequest {
-			t.Fatalf("CSR mit Zusatznamen akzeptiert: %d", code)
+			t.Fatalf("CSR with extra names accepted: %d", code)
 		}
 		code, o = c.finalize(o, "www.alpha.intern")
 		if code != http.StatusOK || o["status"] != "valid" {
@@ -301,15 +301,15 @@ func TestACMEServerFlows(t *testing.T) {
 		}
 	})
 
-	t.Run("Konto übersteht einen Neustart", func(t *testing.T) {
+	t.Run("account survives a restart", func(t *testing.T) {
 		if owner == nil {
-			t.Skip("vorheriger Test fehlgeschlagen")
+			t.Skip("previous test failed")
 		}
 		s.mu.Lock()
 		s.accounts = map[string]*acmeAccountSession{} // drop the cache like after a restart
 		s.mu.Unlock()
 		if code, _ := owner.order("www.alpha.intern"); code != http.StatusCreated {
-			t.Fatalf("Order nach Neustart: %d %s", code, owner.last)
+			t.Fatalf("order after restart: %d %s", code, owner.last)
 		}
 		s.mu.Lock()
 		s.accounts = map[string]*acmeAccountSession{}
@@ -317,13 +317,13 @@ func TestACMEServerFlows(t *testing.T) {
 		kid := owner.kid
 		owner.kid = "" // new-account with jwk: the same key must return the stored account
 		if code := owner.register(nil); code != http.StatusOK || owner.kid != kid {
-			t.Fatalf("bestehendes Konto nach Neustart nicht gefunden: %d %s", code, owner.last)
+			t.Fatalf("existing account not found after restart: %d %s", code, owner.last)
 		}
 	})
 
-	t.Run("fremdes Konto sieht weder Zertifikat noch andere CA", func(t *testing.T) {
+	t.Run("a foreign account sees neither the certificate nor another CA", func(t *testing.T) {
 		if owner == nil {
-			t.Skip("vorheriger Test fehlgeschlagen")
+			t.Skip("previous test failed")
 		}
 		tok2, key2, _ := s.CreateEABProvisionerTokenWithOptions(ts0, tenant.ID, subA.ID, "", "t2", []string{"*.alpha.intern"}, nil, true, EABTokenOptions{AllowWildcards: true})
 		c := newClient(t, ts, "alpha-subca")
@@ -332,11 +332,11 @@ func TestACMEServerFlows(t *testing.T) {
 		}
 		u := issued["certificate"].(string)
 		if code, _, _ := c.send(u, c.signed(u, nil, "")); code != http.StatusNotFound {
-			t.Fatalf("fremder Download erlaubt: %d", code)
+			t.Fatalf("foreign download allowed: %d", code)
 		}
 		owner.dir = ts.URL + "/acme/beta-subca"
 		if code, _ := owner.order("www.alpha.intern"); code != http.StatusUnauthorized {
-			t.Fatalf("Konto von CA A bestellt bei CA B: %d", code)
+			t.Fatalf("account of CA A orders at CA B: %d", code)
 		}
 		owner.dir = ts.URL + "/acme/alpha-subca"
 	})
@@ -349,27 +349,27 @@ func TestACMEServerFlows(t *testing.T) {
 		}
 		c := newClient(t, ts, "alpha-subca")
 		if code := c.register(c.eab(tok.KID, hmacKey)); code != http.StatusUnauthorized {
-			t.Fatalf("abgelaufenes Token akzeptiert: %d", code)
+			t.Fatalf("expired token accepted: %d", code)
 		}
 		if owner != nil {
 			if code, _ := owner.order("www.alpha.intern"); code != http.StatusUnauthorized {
-				t.Fatalf("Konto mit abgelaufenem Token bestellt weiter: %d", code)
+				t.Fatalf("account with an expired token still orders: %d", code)
 			}
 		}
 	})
 
-	t.Run("ohne EAB mit Richtlinie: Netz, Domain, http-01", func(t *testing.T) {
+	t.Run("without EAB with policy: network, domain, http-01", func(t *testing.T) {
 		setOpen(&store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"10.0.0.0/8"}})
 		c := newClient(t, ts, "alpha-subca")
 		if code := c.register(nil); code != http.StatusForbidden {
-			t.Fatalf("Quell-IP ausserhalb CIDR akzeptiert: %d", code)
+			t.Fatalf("source IP outside the CIDR accepted: %d", code)
 		}
 		setOpen(&store.ACMEOpenAccess{AllowedDomains: []string{"*.alpha.intern"}, AllowedCIDRs: []string{"127.0.0.0/8", "::1/128"}, AllowWildcards: true})
 		if code := c.register(nil); code != http.StatusCreated {
-			t.Fatalf("Registrierung ohne EAB: %d %s", code, c.last)
+			t.Fatalf("registration without EAB: %d %s", code, c.last)
 		}
 		if code, _ := c.order("evil.example"); code != http.StatusBadRequest {
-			t.Fatalf("fremde Domain akzeptiert: %d", code)
+			t.Fatalf("foreign domain accepted: %d", code)
 		}
 		// wildcard: dns-01 only; wrong TXT → invalid, correct TXT → valid
 		thumbJSON0, _ := json.Marshal(c.jwk())
@@ -383,7 +383,7 @@ func TestACMEServerFlows(t *testing.T) {
 			chs := waz["challenges"].([]any)
 			wch := chs[0].(map[string]any)
 			if len(chs) != 1 || wch["type"] != "dns-01" || waz["wildcard"] != true {
-				t.Fatalf("Wildcard muss genau dns-01 anbieten: %v", waz)
+				t.Fatalf("wildcard must offer exactly dns-01: %v", waz)
 			}
 			sum := sha256.Sum256([]byte(wch["token"].(string) + "." + thumb0))
 			txt := base64.RawURLEncoding.EncodeToString(sum[:])
@@ -411,7 +411,7 @@ func TestACMEServerFlows(t *testing.T) {
 			t.Fatalf("Order: %d %v", code, o)
 		}
 		if code, _ := c.finalize(o, "app.alpha.intern"); code != http.StatusForbidden {
-			t.Fatalf("Finalize vor Challenge erlaubt: %d", code)
+			t.Fatalf("finalize before challenge allowed: %d", code)
 		}
 		_, az := c.post(o["authorizations"].([]any)[0].(string), nil)
 		if _, hasWildcard := az["wildcard"]; hasWildcard {
@@ -433,11 +433,11 @@ func TestACMEServerFlows(t *testing.T) {
 			t.Fatalf("expected /acct/{id}/orders list, got %d %v", code, ords)
 		}
 		if code, res := c.finalize(o, "app.alpha.intern"); code != http.StatusOK || res["status"] != "valid" {
-			t.Fatalf("Finalize nach Challenge: %d %v", code, res)
+			t.Fatalf("finalize after challenge: %d %v", code, res)
 		}
 		setOpen(nil)
 		if code, _ := c.order("app.alpha.intern"); code != http.StatusUnauthorized {
-			t.Fatalf("Konto ohne EAB bestellt nach Abschalten weiter: %d", code)
+			t.Fatalf("account without EAB still orders after disabling: %d", code)
 		}
 	})
 }

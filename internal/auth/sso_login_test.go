@@ -84,20 +84,20 @@ func TestADLogin(t *testing.T) {
 	)
 	ctx := context.Background()
 	if _, tok, err := m.AuthenticatePassword(ctx, "anna", "Richtig-1", ""); err != nil || tok == "" {
-		t.Fatalf("AD-Login mit Suffix-Ergänzung: %v", err)
+		t.Fatalf("AD login with suffix completion: %v", err)
 	}
 	if _, _, err := m.AuthenticatePassword(ctx, "anna@firma.local", "Falsch-1", ""); err == nil {
-		t.Fatal("falsches AD-Passwort akzeptiert")
+		t.Fatal("wrong AD password accepted")
 	}
 	if _, _, err := m.AuthenticatePassword(ctx, "anna@firma.local", "", ""); err == nil {
-		t.Fatal("leeres Passwort (anonymer Bind) akzeptiert")
+		t.Fatal("empty password (anonymous bind) accepted")
 	}
 	if _, _, err := m.AuthenticatePassword(ctx, "fremd@firma.local", "Richtig-1", ""); err == nil {
-		t.Fatal("nicht angelegtes AD-Konto akzeptiert")
+		t.Fatal("AD account without a local user accepted")
 	}
 	// A local account is never checked against AD.
 	if _, _, err := m.AuthenticatePassword(ctx, "lokal", "Richtig-1", ""); err == nil {
-		t.Fatal("lokales Konto per AD-Passwort angemeldet")
+		t.Fatal("local account signed in with the AD password")
 	}
 }
 
@@ -171,7 +171,7 @@ func TestEntraLogin(t *testing.T) {
 		}
 		u, _ := url.Parse(raw)
 		if u.Query().Get("code_challenge_method") != "S256" {
-			t.Fatalf("PKCE fehlt: %s", raw)
+			t.Fatalf("PKCE missing: %s", raw)
 		}
 		idp.setNonce(u.Query().Get("nonce"))
 		return u.Query().Get("state")
@@ -180,13 +180,13 @@ func TestEntraLogin(t *testing.T) {
 	state := start()
 	code, user, err := m.EntraCallback(ctx, cfg, state, "good-code")
 	if err != nil || user != "max@firma.ch" {
-		t.Fatalf("gültiges Token abgelehnt: %v", err)
+		t.Fatalf("valid token rejected: %v", err)
 	}
 	if _, tok, err := m.RedeemSSOCode(code); err != nil || tok == "" {
 		t.Fatalf("Einmal-Code: %v", err)
 	}
 	if _, _, err := m.RedeemSSOCode(code); err == nil {
-		t.Fatal("Einmal-Code zweimal eingelöst")
+		t.Fatal("one-time code redeemed twice")
 	}
 	if _, _, err := m.EntraCallback(ctx, cfg, state, "good-code"); err == nil {
 		t.Fatal("State wiederverwendet")
@@ -194,12 +194,12 @@ func TestEntraLogin(t *testing.T) {
 
 	orig := idp.claims
 	bad := map[string]func(c map[string]any){
-		"falsche Audience": func(c map[string]any) { c["aud"] = "andere-app" },
+		"wrong audience":   func(c map[string]any) { c["aud"] = "andere-app" },
 		"abgelaufen":       func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() },
 		"falscher Nonce":   func(c map[string]any) { c["nonce"] = "x" },
-		"fremder Tenant":   func(c map[string]any) { c["tid"] = "99999999-2222-3333-4444-555555555555" },
+		"foreign tenant":   func(c map[string]any) { c["tid"] = "99999999-2222-3333-4444-555555555555" },
 		"unbekannter User": func(c map[string]any) { c["preferred_username"] = "niemand@firma.ch" },
-		"lokales Konto":    func(c map[string]any) { c["preferred_username"] = "lokal@firma.ch" },
+		"local account":    func(c map[string]any) { c["preferred_username"] = "lokal@firma.ch" },
 		"missing sub":      func(c map[string]any) { delete(c, "sub") },
 		"multi aud no azp": func(c map[string]any) { c["aud"] = []string{idp.appID, "other-app"} },
 		"multi aud bad azp": func(c map[string]any) {
@@ -210,22 +210,22 @@ func TestEntraLogin(t *testing.T) {
 	for name, mutate := range bad {
 		idp.claims = func(n string) map[string]any { c := orig(n); mutate(c); return c }
 		if _, _, err := m.EntraCallback(ctx, cfg, start(), "good-code"); err == nil {
-			t.Errorf("%s: akzeptiert", name)
+			t.Errorf("%s: accepted", name)
 		}
 	}
 	idp.claims = orig
 	other, _ := rsa.GenerateKey(rand.Reader, 2048)
 	idp.signWith = other
 	if _, _, err := m.EntraCallback(ctx, cfg, start(), "good-code"); err == nil {
-		t.Error("falsche Signatur akzeptiert")
+		t.Error("wrong signature accepted")
 	}
 	idp.signWith = idp.key
 	if _, _, err := m.EntraCallback(ctx, cfg, start(), "bad-code"); err == nil {
-		t.Error("abgelehnter Code akzeptiert")
+		t.Error("rejected code accepted")
 	}
 	cfg.EntraTenantID = "common"
 	if _, err := m.EntraLoginURL(cfg); err == nil {
-		t.Error("Tenant 'common' muss abgelehnt werden")
+		t.Error("tenant 'common' must be rejected")
 	}
 	cfg.EntraTenantID = idp.tenant
 

@@ -47,7 +47,7 @@ func TestModuleSolverCleansUpEveryRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	for _, v := range []string{"a", "b"} { // Wildcard + Apex: gleicher Name, zwei Werte
+	for _, v := range []string{"a", "b"} { // wildcard + apex: same name, two values
 		if err := s.PresentTXT(ctx, "_acme-challenge.example.ch", v); err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +59,7 @@ func TestModuleSolverCleansUpEveryRecord(t *testing.T) {
 		_ = s.CleanUpTXT(ctx, "_acme-challenge.example.ch", v)
 	}
 	if strings.Join(deleted, ",") != "rec-1,rec-2" {
-		t.Errorf("gelöscht: %v, erwartet rec-1,rec-2", deleted)
+		t.Errorf("deleted: %v, expected rec-1,rec-2", deleted)
 	}
 }
 
@@ -99,6 +99,6 @@ func TestModuleSolverRRsetValues(t *testing.T) {
 	}
 	want := `["\"a\""]|["\"a\"","\"b\""]|["\"b\""]|[]`
 	if got := strings.Join(bodies, "|"); got != want {
-		t.Errorf("Bodies %s, erwartet %s", got, want)
+		t.Errorf("bodies %s, expected %s", got, want)
 	}
 }

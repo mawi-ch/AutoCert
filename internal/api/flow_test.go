@@ -47,13 +47,13 @@ func TestRevocationFlow(t *testing.T) {
 		rec := pub("POST", "/ocsp/s", der)
 		resp, err := ocsp.ParseResponseForCert(rec.Body.Bytes(), leaf, issuer)
 		if err != nil {
-			t.Fatalf("OCSP-Antwort (HTTP %d) nicht lesbar: %v", rec.Code, err)
+			t.Fatalf("OCSP response (HTTP %d) not readable: %v", rec.Code, err)
 		}
 		return resp
 	}
 
 	if s := query(reqDER).Status; s != ocsp.Good {
-		t.Fatalf("vor dem Sperren: OCSP-Status %d statt good", s)
+		t.Fatalf("before revocation: OCSP status %d instead of good", s)
 	}
 	// Nonce (RFC 8954): the same request with requestExtensions [2] must return the nonce unchanged.
 	var parsed struct {
@@ -93,30 +93,30 @@ func TestRevocationFlow(t *testing.T) {
 	_, err2 := asn1.Unmarshal(outer.Bytes.Basic, &basic)
 	_, err3 := asn1.Unmarshal(basic.TBS.FullBytes, &data)
 	if err := errors.Join(err1, err2, err3); err != nil || len(data.Ext) != 1 || !data.Ext[0].Id.Equal(nonce.Id) || !bytes.Equal(data.Ext[0].Value, nonce.Value) {
-		t.Errorf("Nonce nicht zurückgegeben: %v %+v", err, data.Ext)
+		t.Errorf("nonce not returned: %v %+v", err, data.Ext)
 	}
 	// Foreign issuer in the CertID -> "unauthorized" instead of a response for the wrong CA.
 	foreign, _ := ocsp.CreateRequest(leaf, leaf, nil)
 	var respErr ocsp.ResponseError
 	if _, err := ocsp.ParseResponse(pub("POST", "/ocsp/s", foreign).Body.Bytes(), nil); !errors.As(err, &respErr) || respErr.Status != ocsp.Unauthorized {
-		t.Errorf("fremder Aussteller: erwartet unauthorized, erhalten %v", err)
+		t.Errorf("foreign issuer: expected unauthorized, got %v", err)
 	}
 	if code, body := e.do("pki", "POST", "/api/v1/certificates/"+e.certID+"/revoke", map[string]int{"reason": 1}); code != 200 {
 		t.Fatalf("Sperren: %d %s", code, body)
 	}
 	if r := query(reqDER); r.Status != ocsp.Revoked || r.RevocationReason != ocsp.KeyCompromise {
-		t.Fatalf("nach dem Sperren: OCSP-Status %d / Grund %d statt revoked / keyCompromise", r.Status, r.RevocationReason)
+		t.Fatalf("after revocation: OCSP status %d / reason %d instead of revoked / keyCompromise", r.Status, r.RevocationReason)
 	}
 	rec := pub("GET", "/crl/s.crl", nil)
 	crl, err := x509.ParseRevocationList(rec.Body.Bytes())
 	if err != nil || crl.CheckSignatureFrom(issuer) != nil {
-		t.Fatalf("CRL ungültig: HTTP %d %v", rec.Code, err)
+		t.Fatalf("CRL invalid: HTTP %d %v", rec.Code, err)
 	}
 	found := false
 	for _, r := range crl.RevokedCertificateEntries {
 		found = found || r.SerialNumber.Cmp(leaf.SerialNumber) == 0
 	}
 	if !found {
-		t.Fatal("gesperrte Seriennummer fehlt in der CRL")
+		t.Fatal("revoked serial number missing in the CRL")
 	}
 }

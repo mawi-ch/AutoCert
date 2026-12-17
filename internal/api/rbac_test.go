@@ -76,7 +76,7 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 		t.Fatal(err)
 	}
 	if cert.PrivateKeySealed == nil || sub.PrivateKeySealed == nil || tn.WrappedDEK == nil {
-		t.Fatal("Testaufbau: versiegelte Schlüssel erwartet")
+		t.Fatal("test setup: expected sealed keys")
 	}
 
 	hash, _ := acrypto.HashPassword("Passwort-Testbenutzer-1")
@@ -145,7 +145,7 @@ func TestRBACPrivateKeyExportIsSeparatePermission(t *testing.T) {
 	for _, c := range cases {
 		code, body := e.do(c.role, "POST", path, map[string]string{"format": c.format, "pfx_password": "Export-Passwort-1"})
 		if code != c.want {
-			t.Errorf("%s/%s: erwartet %d, erhalten %d (%s)", c.role, c.format, c.want, code, body)
+			t.Errorf("%s/%s: expected %d, got %d (%s)", c.role, c.format, c.want, code, body)
 		}
 	}
 }
@@ -165,12 +165,12 @@ func TestRBACResponsesNeverContainSealedSecrets(t *testing.T) {
 		for _, path := range []string{"/api/v1/certificates", "/api/v1/pki/cas", "/api/v1/tenants", "/api/v1/targets", "/api/v1/crl-publishers", "/api/v1/agents"} {
 			code, body := e.do(role, "GET", path, nil)
 			if code != 200 {
-				t.Errorf("%s %s: erwartet 200, erhalten %d", role, path, code)
+				t.Errorf("%s %s: expected 200, got %d", role, path, code)
 				continue
 			}
 			for label, secret := range map[string]string{"cert-key": e.certKey, "ca-key": e.caKey, "tenant-dek": e.dek, "pub-hmac": "TopSecretWebhook#2026"} {
 				if secret != "" && strings.Contains(body, secret) {
-					t.Errorf("%s %s: Antwort enthält versiegeltes Geheimnis (%s)", role, path, label)
+					t.Errorf("%s %s: response contains a sealed secret (%s)", role, path, label)
 				}
 			}
 		}
@@ -178,7 +178,7 @@ func TestRBACResponsesNeverContainSealedSecrets(t *testing.T) {
 	// The GUI still needs the information "tenant encrypted" (wrapped_dek.v)
 	_, body := e.do("tadmin", "GET", "/api/v1/tenants", nil)
 	if !strings.Contains(body, `"wrapped_dek":{"v":1`) {
-		t.Errorf("wrapped_dek.v muss erhalten bleiben: %s", body)
+		t.Errorf("wrapped_dek.v must be kept: %s", body)
 	}
 }
 
@@ -187,10 +187,10 @@ func TestRBACProbeAndSystemSettings(t *testing.T) {
 	probe := map[string]any{"host": "169.254.169.254", "port": 80, "protocol": "https"}
 
 	if code, _ := e.do("tauditor", "POST", "/api/v1/monitoring/probe", probe); code != 403 {
-		t.Errorf("TenantAuditor darf nicht proben, erhalten %d", code)
+		t.Errorf("TenantAuditor must not probe, got %d", code)
 	}
 	if code, _ := e.do("gauditor", "POST", "/api/v1/monitoring/probe", probe); code != 403 {
-		t.Errorf("GlobalAuditor darf nicht proben, erhalten %d", code)
+		t.Errorf("GlobalAuditor must not probe, got %d", code)
 	}
 	if code, _ := e.do("tauditor", "POST", "/api/v1/monitoring/endpoints/nonexistent/check", nil); code != 403 {
 		t.Errorf("TenantAuditor must not trigger endpoint checks, got %d", code)
@@ -201,13 +201,13 @@ func TestRBACProbeAndSystemSettings(t *testing.T) {
 	for _, role := range []string{"deploy", "pki", "tadmin", "super"} {
 		code, body := e.do(role, "POST", "/api/v1/monitoring/probe", probe)
 		if code != 200 || !strings.Contains(body, "nicht zulässig") {
-			t.Errorf("%s: Probe erlaubt, aber Metadaten-Adresse muss vom Dial-Guard verweigert werden (HTTP %d: %s)", role, code, body)
+			t.Errorf("%s: probe allowed, but the dial guard must refuse the metadata address (HTTP %d: %s)", role, code, body)
 		}
 	}
 
 	for role, want := range map[string]int{"super": 200, "gauditor": 200, "tadmin": 403, "pki": 403, "deploy": 403, "tauditor": 403} {
 		if code, _ := e.do(role, "GET", "/api/v1/system/settings", nil); code != want {
-			t.Errorf("system/settings als %s: erwartet %d, erhalten %d", role, want, code)
+			t.Errorf("system/settings as %s: expected %d, got %d", role, want, code)
 		}
 	}
 }
@@ -233,7 +233,7 @@ func TestRBACPermissionMatrix(t *testing.T) {
 		{mk("GlobalSuperAdmin", ""), auth.PermExportKey, true},
 	} {
 		if got := r.claims.HasPermission("t1", r.perm); got != r.want {
-			t.Errorf("Zeile %d: %s/%s %s: erwartet %v, erhalten %v", i, r.claims.GlobalRole, r.claims.TenantRole, r.perm, r.want, got)
+			t.Errorf("row %d: %s/%s %s: expected %v, got %v", i, r.claims.GlobalRole, r.claims.TenantRole, r.perm, r.want, got)
 		}
 	}
 }
@@ -244,14 +244,14 @@ func TestCertificateMetadata(t *testing.T) {
 	body := map[string]string{"owner": "Team Netz", "notes": "läuft auf FW01"}
 	for role, want := range map[string]int{"tauditor": 403, "deploy": 200, "gauditor": 403, "pki": 200, "tadmin": 200, "super": 200} {
 		if code, out := e.do(role, "PATCH", path, body); code != want {
-			t.Errorf("PATCH als %s: erwartet %d, erhalten %d (%s)", role, want, code, out)
+			t.Errorf("PATCH as %s: expected %d, got %d (%s)", role, want, code, out)
 		}
 	}
 	if code, _ := e.do("pki", "PATCH", path, map[string]string{"notes": strings.Repeat("x", 2001)}); code != 400 {
-		t.Errorf("zu lange Notiz: erwartet 400, erhalten %d", code)
+		t.Errorf("note too long: expected 400, got %d", code)
 	}
 	if _, out := e.do("tauditor", "GET", path, nil); !strings.Contains(out, `"notes":"läuft auf FW01"`) || strings.Contains(out, e.certKey) {
-		t.Errorf("Detail ohne Notiz oder mit Schlüssel: %s", out)
+		t.Errorf("detail without note or with key: %s", out)
 	}
 }
 
@@ -280,16 +280,16 @@ func TestRBACACMEOpenAccess(t *testing.T) {
 	open := map[string]any{"open_access": map[string]any{"allowed_domains": []string{"*.test.intern"}, "allowed_cidrs": []string{"10.0.0.0/8"}}}
 	for role, want := range map[string]int{"tauditor": 403, "deploy": 403, "gauditor": 403, "pki": 200, "tadmin": 200, "super": 200} {
 		if code, body := e.do(role, "PUT", path, open); code != want {
-			t.Errorf("acme-access als %s: erwartet %d, erhalten %d (%s)", role, want, code, body)
+			t.Errorf("acme-access as %s: expected %d, got %d (%s)", role, want, code, body)
 		}
 	}
 	// Without a source network anyone in the listener ACL would be allowed – must be rejected.
 	noCIDR := map[string]any{"open_access": map[string]any{"allowed_domains": []string{"*.test.intern"}}}
 	if code, _ := e.do("pki", "PUT", path, noCIDR); code != 400 {
-		t.Errorf("open_access ohne CIDR: erwartet 400, erhalten %d", code)
+		t.Errorf("open_access without CIDR: expected 400, got %d", code)
 	}
 	if code, body := e.do("pki", "PUT", path, map[string]any{"open_access": nil}); code != 200 || strings.Contains(body, "acme_open_access") {
-		t.Errorf("EAB-Pflicht zurücksetzen: %d %s", code, body)
+		t.Errorf("reset EAB requirement: %d %s", code, body)
 	}
 }
 
@@ -298,15 +298,15 @@ func TestCRLURLValidation(t *testing.T) {
 	path := "/api/v1/pki/cas/" + e.subID + "/crl-urls"
 	for _, bad := range []string{"javascript:alert(1)", "/relative.crl", "ftp://x/y.crl"} {
 		if code, _ := e.do("pki", "PUT", path, map[string]any{"custom_crl_urls": []string{bad}}); code != 400 {
-			t.Errorf("%q: erwartet 400, erhalten %d", bad, code)
+			t.Errorf("%q: expected 400, got %d", bad, code)
 		}
 	}
 	ok := []string{"http://crl.test.intern/sub.crl", "ldap:///CN=sub,CN=CDP?certificateRevocationList", " https://pki.example/sub.crl "}
 	if code, body := e.do("pki", "PUT", path, map[string]any{"custom_crl_urls": ok}); code != 200 {
-		t.Errorf("gültige URLs abgelehnt: %d %s", code, body)
+		t.Errorf("valid URLs rejected: %d %s", code, body)
 	}
 	if code, _ := e.do("pki", "PUT", path, map[string]any{"custom_ocsp_urls": []string{"ldap:///CN=x"}}); code != 400 {
-		t.Errorf("OCSP als ldap: erwartet 400, erhalten %d", code)
+		t.Errorf("OCSP as ldap: expected 400, got %d", code)
 	}
 
 	// Custom CRL and AIA URLs replace the default, OCSP stays at the default of the base URL.
@@ -330,7 +330,7 @@ func TestCRLURLValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if fmt.Sprint(c.CRLDistributionPoints, c.OCSPServer, c.IssuingCertificateURL) != "[http://cdp.intern/s.crl] [http://crl.test/ocsp/s] [http://aia.intern/s.crt]" {
-		t.Errorf("URLs im Zertifikat: CDP=%v OCSP=%v AIA=%v", c.CRLDistributionPoints, c.OCSPServer, c.IssuingCertificateURL)
+		t.Errorf("URLs in the certificate: CDP=%v OCSP=%v AIA=%v", c.CRLDistributionPoints, c.OCSPServer, c.IssuingCertificateURL)
 	}
 
 	// The default AIA route returns the CA certificate as DER.

@@ -36,23 +36,23 @@ func TestAPIErrorsFollowAcceptLanguage(t *testing.T) {
 		t.Errorf("Token-Meldung: %d de=%q en=%q", code, de["error"], en["error"])
 	}
 	if de["code"] != "msg.api.token_required" || en["code"] != de["code"] {
-		t.Errorf("der Fehlercode muss sprachunabhängig stabil sein: %q / %q", de["code"], en["code"])
+		t.Errorf("the error code must be stable across languages: %q / %q", de["code"], en["code"])
 	}
 
 	// 2) RBAC-Verweigerung (Handler)
 	_, de = apiError(t, e, "tauditor", "POST", "/api/v1/certificates/"+e.certID+"/export", "de")
 	_, en = apiError(t, e, "tauditor", "POST", "/api/v1/certificates/"+e.certID+"/export", "en")
 	if de["error"] == en["error"] || en["error"] == "" {
-		t.Errorf("Export-Verweigerung muss je Sprache unterschiedlich sein: %q / %q", de["error"], en["error"])
+		t.Errorf("export refusal must differ per language: %q / %q", de["error"], en["error"])
 	}
 
 	// 3) Errors from the data layer (localizable error from the store)
 	_, de = apiError(t, e, "super", "PUT", "/api/v1/users/does-not-exist", "de")
 	_, en = apiError(t, e, "super", "PUT", "/api/v1/users/does-not-exist", "en")
 	if de["error"] != "Benutzer nicht gefunden" || en["error"] != "User not found" {
-		t.Errorf("Store-Fehler: de=%q en=%q", de["error"], en["error"])
+		t.Errorf("store error: de=%q en=%q", de["error"], en["error"])
 	}
 	if en["code"] != "msg.store.user_not_found" {
-		t.Errorf("Code des Store-Fehlers: %q", en["code"])
+		t.Errorf("code of the store error: %q", en["code"])
 	}
 }

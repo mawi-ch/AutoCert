@@ -15,6 +15,6 @@ func TestScrubCertKeepsRenewable(t *testing.T) {
 		t.Fatalf("scrubCert: key=%v renewable=%v", out.PrivateKeySealed, out.Renewable)
 	}
 	if in.Renewable || in.PrivateKeySealed == nil {
-		t.Fatal("scrubCert darf das Original nicht ändern")
+		t.Fatal("scrubCert must not change the original")
 	}
 }

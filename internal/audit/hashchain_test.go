@@ -11,14 +11,14 @@ func TestAuditHashChainTamperDetection(t *testing.T) {
 	chain := log.All()
 	ok, count, err := VerifyChain(chain)
 	if !ok || count != 3 || err != nil {
-		t.Fatalf("intakte Kette als fehlerhaft gemeldet: ok=%v count=%d err=%v", ok, count, err)
+		t.Fatalf("intact chain reported as broken: ok=%v count=%d err=%v", ok, count, err)
 	}
 
 	// Simulate tampering with an entry in the middle
 	chain[1].Actor = "attacker"
 	ok, badSeq, err := VerifyChain(chain)
 	if ok || badSeq != 2 || err == nil {
-		t.Fatalf("Manipulation bei Seq 2 wurde nicht erkannt: ok=%v seq=%d err=%v", ok, badSeq, err)
+		t.Fatalf("tampering at seq 2 not detected: ok=%v seq=%d err=%v", ok, badSeq, err)
 	}
 }
 
@@ -30,7 +30,7 @@ func TestKeyedChainDetectsRecomputedChain(t *testing.T) {
 	l.Record("", "a", "1.1.1.1", "y", "r", "2", nil)
 	all := l.All()
 	if ok, _, err := VerifyChainKeyed(all, key); !ok {
-		t.Fatalf("gültige Kette abgelehnt: %v", err)
+		t.Fatalf("valid chain rejected: %v", err)
 	}
 	// The attacker changes entry 1 and recomputes the hash chain without the key
 	forged := append([]Entry(nil), all...)
@@ -39,10 +39,10 @@ func TestKeyedChainDetectsRecomputedChain(t *testing.T) {
 	forged[1].PrevHash = forged[0].EntryHash
 	forged[1].EntryHash = ComputeEntryHash(forged[1])
 	if ok, _, _ := VerifyChain(forged); !ok {
-		t.Fatal("Testaufbau: unkeyed Kette müsste gültig sein")
+		t.Fatal("test setup: unkeyed chain should be valid")
 	}
 	if ok, _, _ := VerifyChainKeyed(forged, key); ok {
-		t.Fatal("neu berechnete Kette ohne Schlüssel nicht erkannt")
+		t.Fatal("recomputed chain without the key not detected")
 	}
 	// Stripping all MACs from every entry must also be rejected when a key is supplied.
 	stripped := append([]Entry(nil), forged...)
@@ -50,7 +50,7 @@ func TestKeyedChainDetectsRecomputedChain(t *testing.T) {
 		stripped[i].MAC = ""
 	}
 	if ok, _, _ := VerifyChainKeyed(stripped, key); ok {
-		t.Fatal("Strippen aller MACs mit neu berechneter Kette nicht erkannt")
+		t.Fatal("stripping all MACs with a recomputed chain not detected")
 	}
 	// FormatCEF must neutralize CR/LF and backslash to prevent log injection.
 	cef := FormatCEF(Entry{Action: "login", ResourceType: "user", Actor: "alice\r\nevil\\user|bad=1"})

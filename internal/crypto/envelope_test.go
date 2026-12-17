@@ -35,21 +35,21 @@ func TestEnvelopeVaultTenantIsolationAndRootPassphrase(t *testing.T) {
 		t.Fatal(err)
 	}
 	if sealed.Version != BlobVersionAES256GCM {
-		t.Fatalf("erwartet Version 1 (AES-256-GCM), erhalten: %d", sealed.Version)
+		t.Fatalf("expected version 1 (AES-256-GCM), got: %d", sealed.Version)
 	}
 
 	// Regular decryption for tenant A must work
 	opened, err := vault.OpenTenantSecret(tenantA, dekA, "target_cred", "fg-01", sealed)
 	if err != nil || !bytes.Equal(opened, secret) {
-		t.Fatalf("erwartet exaktes Klartextgeheimnis, Fehler=%v", err)
+		t.Fatalf("expected the exact plaintext secret, error=%v", err)
 	}
 
 	// Cross-tenant attack (same blob under tenant B or another object ID) MUST fail!
 	if _, err := vault.OpenTenantSecret(tenantB, dekB, "target_cred", "fg-01", sealed); err == nil {
-		t.Fatal("Sicherheitslücke: Cross-Tenant-Entschlüsselung hätte fehlschlagen müssen")
+		t.Fatal("security hole: cross-tenant decryption should have failed")
 	}
 	if _, err := vault.OpenTenantSecret(tenantA, dekA, "target_cred", "fg-02", sealed); err == nil {
-		t.Fatal("Sicherheitslücke: AAD-Objekt-ID-Manipulation hätte fehlschlagen müssen")
+		t.Fatal("security hole: AAD object ID tampering should have failed")
 	}
 
 	// Check root CA passphrase protection
@@ -59,11 +59,11 @@ func TestEnvelopeVaultTenantIsolationAndRootPassphrase(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := vault.OpenRootCAKey(tenantA, dekA, "root-ca-1", rootSealed, "WrongPassphrase123!"); err == nil {
-		t.Fatal("falsche Root-CA-Passphrase hätte abgelehnt werden müssen")
+		t.Fatal("a wrong root CA passphrase should have been rejected")
 	}
 	unlockedRoot, err := vault.OpenRootCAKey(tenantA, dekA, "root-ca-1", rootSealed, "CorrectHorseBatteryStaple!")
 	if err != nil || !bytes.Equal(unlockedRoot, rootPEM) {
-		t.Fatalf("Root-CA-Entsperrung fehlgeschlagen: %v", err)
+		t.Fatalf("root CA unlock failed: %v", err)
 	}
 }
 
@@ -83,7 +83,7 @@ func TestToggleableDBEncryptionAndLosslessRewrap(t *testing.T) {
 	origSecret := []byte("infomaniak-api-token-swiss-123")
 	blobV1, err := vault.SealTenantSecret(tenantID, dekEnc, "dns_creds", "dns-1", origSecret)
 	if err != nil || blobV1.Version != BlobVersionAES256GCM {
-		t.Fatalf("v1 seal fehlgeschlagen: %v", err)
+		t.Fatalf("v1 seal failed: %v", err)
 	}
 
 	// Test live switching to unencrypted (v=0)
@@ -94,23 +94,23 @@ func TestToggleableDBEncryptionAndLosslessRewrap(t *testing.T) {
 	}
 	dekPlain, err := vault.WrapTenantDEK(tenantID, rawDEK)
 	if err != nil || dekPlain.Version != BlobVersionPlaintext {
-		t.Fatalf("erwartet DEK v=0, erhalten %+v err=%v", dekPlain, err)
+		t.Fatalf("expected DEK v=0, got %+v err=%v", dekPlain, err)
 	}
 
 	blobV0, err := vault.RewrapTenantSecret(tenantID, dekEnc, dekPlain, "dns_creds", "dns-1", blobV1)
 	if err != nil || blobV0.Version != BlobVersionPlaintext || blobV0.Ciphertext != string(origSecret) {
-		t.Fatalf("erwartet Klartext in v=0, erhalten %+v err=%v", blobV0, err)
+		t.Fatalf("expected plaintext in v=0, got %+v err=%v", blobV0, err)
 	}
 
 	// And migrate back to AES-256-GCM (v=1)!
 	vault.SetEncryptionEnabled(true)
 	dekReEnc, err := vault.WrapTenantDEK(tenantID, rawDEK)
 	if err != nil || dekReEnc.Version != BlobVersionAES256GCM {
-		t.Fatal("re-wrap DEK nach v=1 fehlgeschlagen")
+		t.Fatal("re-wrap of the DEK to v=1 failed")
 	}
 	blobReV1, err := vault.RewrapTenantSecret(tenantID, dekPlain, dekReEnc, "dns_creds", "dns-1", blobV0)
 	if err != nil || blobReV1.Version != BlobVersionAES256GCM || blobReV1.Ciphertext == string(origSecret) {
-		t.Fatalf("re-wrap nach v=1 fehlgeschlagen: %+v err=%v", blobReV1, err)
+		t.Fatalf("re-wrap to v=1 failed: %+v err=%v", blobReV1, err)
 	}
 	// Reject forged plaintext v=0 blobs while encryption is enabled!
 	if _, err := vault.OpenTenantSecret(tenantID, dekReEnc, "dns_creds", "dns-1", blobV0); err == nil {
@@ -122,7 +122,7 @@ func TestToggleableDBEncryptionAndLosslessRewrap(t *testing.T) {
 
 	recovered, err := vault.OpenTenantSecret(tenantID, dekReEnc, "dns_creds", "dns-1", blobReV1)
 	if err != nil || !bytes.Equal(recovered, origSecret) {
-		t.Fatalf("wiederhergestelltes Geheimnis stimmt nicht überein: %v", err)
+		t.Fatalf("restored secret does not match: %v", err)
 	}
 }
 
@@ -132,10 +132,10 @@ func TestArgon2idAndEd25519ReleaseSigning(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !VerifyPassword("UltraStrongAdmin#2026", hash) {
-		t.Fatal("gültiges Passwort wurde nicht akzeptiert")
+		t.Fatal("valid password was not accepted")
 	}
 	if VerifyPassword("WrongAdmin#2026", hash) {
-		t.Fatal("falsches Passwort wurde fälschlich akzeptiert")
+		t.Fatal("wrong password was accepted")
 	}
 
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -145,11 +145,11 @@ func TestArgon2idAndEd25519ReleaseSigning(t *testing.T) {
 	binary := []byte("fake-autocert-agent-windows-amd64-binary")
 	sig := SignReleaseArtifact(priv, "0.2.0-alpha", "windows/amd64", binary)
 	if !VerifyReleaseArtifact(pub, "0.2.0-alpha", "windows/amd64", binary, sig) {
-		t.Fatal("gültige Ed25519-Agent-Signatur abgelehnt")
+		t.Fatal("valid Ed25519 agent signature rejected")
 	}
 	binary[0] ^= 0xff
 	if VerifyReleaseArtifact(pub, "0.2.0-alpha", "windows/amd64", binary, sig) {
-		t.Fatal("manipuliertes Agent-Binary hätte abgelehnt werden müssen")
+		t.Fatal("a tampered agent binary should have been rejected")
 	}
 }
 

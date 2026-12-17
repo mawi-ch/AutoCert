@@ -108,18 +108,18 @@ func TestCAA(t *testing.T) {
 	for _, c := range cases {
 		r := CheckCAA(ctx, srv, c.name, c.issuer)
 		if r.Status != c.status || r.Code != c.code {
-			t.Errorf("%s/%s: erhalten %s/%s %v, erwartet %s/%s", c.name, c.issuer, r.Status, r.Code, r.Args, c.status, c.code)
+			t.Errorf("%s/%s: got %s/%s %v, expected %s/%s", c.name, c.issuer, r.Status, r.Code, r.Args, c.status, c.code)
 		}
 	}
 	if r := CheckDNSSEC(ctx, srv, "example.test"); r.Status != OK {
-		t.Errorf("AD-Bit nicht erkannt: %+v", r)
+		t.Errorf("AD bit not detected: %+v", r)
 	}
 	// Without resolvable name servers (no SOA/NS in the fake) the recursive server decides.
 	if _, missing := TXTVisible(ctx, srv, "_acme-challenge.example.test", "token-123"); len(missing) != 0 {
-		t.Errorf("TXT nicht erkannt: fehlend %v", missing)
+		t.Errorf("TXT not detected: missing %v", missing)
 	}
 	if _, missing := TXTVisible(ctx, srv, "_acme-challenge.example.test", "anders"); len(missing) != 1 {
-		t.Error("falscher TXT-Wert als sichtbar gemeldet")
+		t.Error("wrong TXT value reported as visible")
 	}
 	if IssuerForDirectory("https://acme-staging-v02.api.letsencrypt.org/directory") != "letsencrypt.org" || IssuerForDirectory("https://pebble:14000/dir") != "" {
 		t.Error("IssuerForDirectory")
@@ -130,7 +130,7 @@ func TestZoneOfWithoutAuthoritySection(t *testing.T) {
 	srv := fakeDNS(t, nil, nil, false)
 	zone, err := zoneOf(context.Background(), srv, "_acme-challenge.www.zone.test")
 	if err != nil || zone != "zone.test" {
-		t.Fatalf("zoneOf = %q, %v; erwartet zone.test", zone, err)
+		t.Fatalf("zoneOf = %q, %v; expected zone.test", zone, err)
 	}
 }
 

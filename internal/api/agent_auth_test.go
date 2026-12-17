@@ -72,27 +72,27 @@ func TestVerifyAgentChain(t *testing.T) {
 
 	good := testLeaf(t, sub, subKey, x509.ExtKeyUsageClientAuth)
 	if err := verifyAgentChain(good, nil, cas, time.Now()); err != nil {
-		t.Fatalf("gültiges Agent-Zertifikat abgelehnt: %v", err)
+		t.Fatalf("valid agent certificate rejected: %v", err)
 	}
 
 	serverOnly := testLeaf(t, sub, subKey, x509.ExtKeyUsageServerAuth)
 	if err := verifyAgentChain(serverOnly, nil, cas, time.Now()); err == nil {
-		t.Fatal("Zertifikat ohne clientAuth-EKU muss abgelehnt werden")
+		t.Fatal("certificate without clientAuth EKU must be rejected")
 	}
 
 	// A foreign CA (not in the tenant) must not be trusted – not even if the client sends it along.
 	otherRoot, otherKey, _ := testCA(t, "Evil Root", nil, nil)
 	evil := testLeaf(t, otherRoot, otherKey, x509.ExtKeyUsageClientAuth)
 	if err := verifyAgentChain(evil, []*x509.Certificate{otherRoot}, cas, time.Now()); err == nil {
-		t.Fatal("Zertifikat einer fremden CA muss abgelehnt werden")
+		t.Fatal("certificate of a foreign CA must be rejected")
 	}
 
 	if err := verifyAgentChain(good, nil, nil, time.Now()); err == nil {
-		t.Fatal("ohne Mandanten-CA darf kein Agent akzeptiert werden")
+		t.Fatal("without a tenant CA no agent may be accepted")
 	}
 
 	if err := verifyAgentChain(good, nil, cas, time.Now().Add(48*time.Hour)); err == nil {
-		t.Fatal("abgelaufenes Zertifikat muss abgelehnt werden")
+		t.Fatal("expired certificate must be rejected")
 	}
 }
 

@@ -64,7 +64,7 @@ func TestCertLifecycle(t *testing.T) {
 		t.Fatalf("RenewCertificate: %v", err)
 	}
 	if old, _ := repo.GetCertificate(super, replaced.ID); old.Status != "revoked" || old.RevocationReason != revocationSuperseded || old.RenewedByID == "" {
-		t.Fatalf("ersetztes Zertifikat nicht sofort gesperrt: %+v", old)
+		t.Fatalf("replaced certificate not revoked immediately: %+v", old)
 	}
 
 	if n, _ := svc.runCertLifecycle(context.Background(), super); n != 1 {
@@ -72,14 +72,14 @@ func TestCertLifecycle(t *testing.T) {
 	}
 	old, _ := repo.GetCertificate(super, cert.ID)
 	if old.Status != "renewed" || old.RenewedByID == "" || old.RevokeAt != nil {
-		t.Fatalf("altes Zertifikat: %+v", old)
+		t.Fatalf("old certificate: %+v", old)
 	}
 	next, _ := repo.GetCertificate(super, old.RenewedByID)
 	if next.CommonName != "web.t.test" || next.Owner != "ops" || next.Notes != "n" || len(next.SANEmails) != 1 || next.Status != "issued" {
-		t.Fatalf("Werte nicht übernommen: %+v", next)
+		t.Fatalf("values not applied: %+v", next)
 	}
 	if d := next.NotAfter.Sub(next.NotBefore); d < 89*24*time.Hour || d > 91*24*time.Hour {
-		t.Fatalf("Laufzeit nicht übernommen: %v", d)
+		t.Fatalf("validity not applied: %v", d)
 	}
 
 	open := map[string]string{}
@@ -89,15 +89,15 @@ func TestCertLifecycle(t *testing.T) {
 		}
 	}
 	if open["cert-expiry-"+imported.ID] != "critical" || len(open) != 1 {
-		t.Fatalf("erwartete genau den Ablaufalarm des importierten Zertifikats: %v", open)
+		t.Fatalf("expected exactly the expiry alert of the imported certificate: %v", open)
 	}
 
 	// A second cycle renews nothing more and creates no new alerts.
 	if n, _ := svc.runCertLifecycle(context.Background(), super); n != 0 {
-		t.Fatalf("zweiter Zyklus erneuerte %d", n)
+		t.Fatalf("second cycle renewed %d", n)
 	}
 	if got := len(repo.ListIncidents(super)); got != 1 {
-		t.Fatalf("Vorfälle nach zweitem Zyklus: %d", got)
+		t.Fatalf("incidents after the second cycle: %d", got)
 	}
 
 	// Agent mTLS client certificates must never be renewed/revoked by the generic leaf scheduler.

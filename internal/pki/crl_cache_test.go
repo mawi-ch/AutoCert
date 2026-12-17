@@ -44,7 +44,7 @@ func TestCRLCacheAndMonotonicCRLNumber(t *testing.T) {
 	}
 	again, _ := svc.GenerateCRL(sub.Slug)
 	if again != first || again.CRLNumber != first.CRLNumber {
-		t.Fatal("zweiter Abruf muss aus dem Cache kommen (keine erneute Signatur, gleiche CRL-Nummer)")
+		t.Fatal("the second fetch must come from the cache (no new signature, same CRL number)")
 	}
 
 	if _, err := engine.RevokeCertificate(scope, cert.ID, 1); err != nil {
@@ -55,16 +55,16 @@ func TestCRLCacheAndMonotonicCRLNumber(t *testing.T) {
 		t.Fatal(err)
 	}
 	if refreshed.CRLNumber <= first.CRLNumber {
-		t.Fatalf("CRL-Nummer muss streng monoton steigen: %d -> %d", first.CRLNumber, refreshed.CRLNumber)
+		t.Fatalf("CRL number must increase strictly: %d -> %d", first.CRLNumber, refreshed.CRLNumber)
 	}
 	parsed, err := x509.ParseRevocationList(refreshed.DER)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if parsed.Number.Int64() != refreshed.CRLNumber || len(parsed.RevokedCertificateEntries) != 1 {
-		t.Fatalf("CRL muss Nummer %d und 1 Eintrag enthalten (hat %d / %d)", refreshed.CRLNumber, parsed.Number.Int64(), len(parsed.RevokedCertificateEntries))
+		t.Fatalf("CRL must have number %d and 1 entry (has %d / %d)", refreshed.CRLNumber, parsed.Number.Int64(), len(parsed.RevokedCertificateEntries))
 	}
 	if cur, _ := svc.GenerateCRL(sub.Slug); cur.CRLNumber != refreshed.CRLNumber {
-		t.Fatal("nach Refresh muss der Abruf die neue CRL liefern")
+		t.Fatal("after a refresh the fetch must return the new CRL")
 	}
 }

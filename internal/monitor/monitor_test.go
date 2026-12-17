@@ -27,7 +27,7 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 
 	res, err := ProbeEndpoint(context.Background(), host, port, "https", "wrong.host.invalid", "")
 	if err != nil {
-		t.Fatalf("ProbeEndpoint fehlgeschlagen: %v", err)
+		t.Fatalf("ProbeEndpoint failed: %v", err)
 	}
 	if res.ObservedThumbprint == "" || res.ChainLength == 0 || res.ChainValid || res.HostnameValid {
 		t.Fatalf("expected untrusted self-signed wrong.host.invalid cert to fail ChainValid/HostnameValid: %+v", res)
@@ -44,7 +44,7 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 	// check mismatch detection
 	mismatchRes, err := ProbeEndpoint(context.Background(), host, port, "https", "example.com", "0000000000000000")
 	if err != nil || mismatchRes.ThumbprintMatches || mismatchRes.HealthState != "critical" {
-		t.Fatalf("Thumbprint-Abweichung wurde nicht als critical erkannt: %+v", mismatchRes)
+		t.Fatalf("thumbprint mismatch not detected as critical: %+v", mismatchRes)
 	}
 
 	// check PSA/ticket deduplication & auto-resolve
@@ -61,12 +61,12 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 	}
 	inc2, err := alerts.ReportProblem(context.Background(), super, ten.ID, "ep:fw01", "critical", store.Text("msg.alert.cert_expiring", "fw01"), store.Text("msg.alert.error", "Port 443 Check 2"))
 	if err != nil || inc1.ID != inc2.ID {
-		t.Fatal("Incident-Deduplizierung fehlgeschlagen: Duplikat erzeugt!")
+		t.Fatal("incident deduplication failed: duplicate created")
 	}
 	alerts.ReportRecovery(context.Background(), super, ten.ID, "ep:fw01")
 	sum := BuildMonitoringSummary(repo, super)
 	if sum.OpenIncidents != 0 {
-		t.Fatalf("Incident hätte nach ReportRecovery geschlossen sein müssen, offen=%d", sum.OpenIncidents)
+		t.Fatalf("incident should be closed after ReportRecovery, open=%d", sum.OpenIncidents)
 	}
 }
 
@@ -87,14 +87,14 @@ func TestAlertChannelTest(t *testing.T) {
 	a := NewAlertDispatcher(repo)
 	inc := &store.Incident{TenantID: "t1", Title: "Test", Severity: "info"}
 	if err := a.SendTest(context.Background(), "teams", inc); err != nil || got != 1 {
-		t.Fatalf("Teams-Test: err=%v Aufrufe=%d", err, got)
+		t.Fatalf("Teams test: err=%v calls=%d", err, got)
 	}
 	status = http.StatusInternalServerError
 	if err := a.SendTest(context.Background(), "teams", inc); err == nil {
-		t.Fatal("HTTP 500 vom Webhook muss als Fehler gemeldet werden")
+		t.Fatal("HTTP 500 from the webhook must be reported as an error")
 	}
 	if err := a.SendTest(context.Background(), "smtp", inc); err != ErrChannelNotConfigured {
-		t.Fatalf("SMTP nicht eingerichtet: %v", err)
+		t.Fatalf("SMTP not configured: %v", err)
 	}
 }
 

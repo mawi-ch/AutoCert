@@ -21,12 +21,12 @@ func TestPruneBackups(t *testing.T) {
 	_ = os.Chtimes(old, past, past)
 	_ = os.Chtimes(other, past, past)
 	if n := pruneBackups(dir, 30, time.Now()); n != 1 {
-		t.Fatalf("1 gelöscht erwartet, %d", n)
+		t.Fatalf("expected 1 deleted, %d", n)
 	}
 	if _, err := os.Stat(old); err == nil {
-		t.Fatal("altes Backup noch vorhanden")
+		t.Fatal("old backup still present")
 	}
 	if _, err := os.Stat(other); err != nil {
-		t.Fatal("fremde Datei darf nicht gelöscht werden")
+		t.Fatal("a foreign file must not be deleted")
 	}
 }

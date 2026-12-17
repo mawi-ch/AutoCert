@@ -15,7 +15,7 @@ func TestQuote(t *testing.T) {
 	}
 	for in, want := range cases {
 		if got := Quote(in); got != want {
-			t.Errorf("Quote(%q) = %s, erwartet %s", in, got, want)
+			t.Errorf("Quote(%q) = %s, expected %s", in, got, want)
 		}
 	}
 }
@@ -26,14 +26,14 @@ func TestBindingScripts(t *testing.T) {
 		t.Errorf("IIS-Standardwerte fehlen:\n%s", iis)
 	}
 	if !strings.Contains(IISBinding("Site", "app.firma.ch", 8443), "-SslFlags 1") {
-		t.Error("mit Host-Header muss SNI aktiv sein")
+		t.Error("with a host header SNI must be on")
 	}
 	rds := RDSRoles([]string{"RDGateway", "Unbekannt'; evil"}, "cb'01")
 	if strings.Contains(rds, "evil") || !strings.Contains(rds, "-ConnectionBroker 'cb''01'") {
-		t.Errorf("RDS-Rollen nicht sauber:\n%s", rds)
+		t.Errorf("RDS roles not clean:\n%s", rds)
 	}
 	if !strings.Contains(RDSRoles(nil, ""), "Win32_TSGeneralSetting") {
-		t.Error("ohne Rollen gilt RDSessionHost")
+		t.Error("without roles RDSessionHost applies")
 	}
 	if !strings.Contains(RDSRoles(nil, ""), "NETWORK SERVICE") {
 		t.Error("RDSessionHost must grant private key read ACL to NETWORK SERVICE")

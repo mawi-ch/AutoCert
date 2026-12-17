@@ -57,32 +57,32 @@ func step(m map[string]any, i int) map[string]any {
 
 func TestParseRejects(t *testing.T) {
 	if _, err := Parse([]byte(targetManifest)); err != nil {
-		t.Fatalf("gültiges Manifest abgelehnt: %v", err)
+		t.Fatalf("valid manifest rejected: %v", err)
 	}
 	cases := map[string]func(m map[string]any){
-		"unbekanntes Feld":        func(m map[string]any) { m["exec"] = "rm -rf /" },
-		"fremder Host im Pfad":    func(m map[string]any) { step(m, 0)["path"] = "//evil.example/x" },
-		"absolute URL":            func(m map[string]any) { step(m, 0)["path"] = "https://evil.example/x" },
-		"Pfad mit ..":             func(m map[string]any) { step(m, 0)["path"] = "/a/../b" },
-		"undeklariertes Feld":     func(m map[string]any) { step(m, 0)["body"] = "{{cred.nope|json}}" },
-		"unbekannter Filter":      func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|shell}}" },
-		"raw im Body":             func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|raw}}" },
-		"Platzhalter ohne Filter": func(m map[string]any) { step(m, 0)["body"] = "{{cred.user}}" },
-		"Schlüssel ohne Freigabe": func(m map[string]any) { step(m, 1)["body"] = "{{cert.key|json}}" },
-		"var vor dem Extrahieren": func(m map[string]any) { step(m, 0)["body"] = "{{var.token|json}}" },
-		"verbotener Header":       func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"Host": "x"} },
-		"unbekannte Aktion":       func(m map[string]any) { m["actions"].(map[string]any)["present"] = []any{} },
-		"falsche Methode":         func(m map[string]any) { step(m, 0)["method"] = "CONNECT" },
-		"http-base_url":           func(m map[string]any) { m["base_url"] = "http://x.example"; m["config_fields"] = []any{} },
-		"ungültige id":            func(m map[string]any) { m["id"] = "Bad_ID" },
-		"rec in target":           func(m map[string]any) { step(m, 0)["body"] = "{{rec.value|json}}" },
-		"pem für Feldwert":        func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|pem}}" },
-		"pem für cert.name":       func(m map[string]any) { step(m, 1)["body"] = "{{cert.name|pem}}" },
-		"pem im Header":           func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"X-C": "{{cert.pem|pem}}"} },
+		"unbekanntes Feld":           func(m map[string]any) { m["exec"] = "rm -rf /" },
+		"foreign host in the path":   func(m map[string]any) { step(m, 0)["path"] = "//evil.example/x" },
+		"absolute URL":               func(m map[string]any) { step(m, 0)["path"] = "https://evil.example/x" },
+		"path with ..":               func(m map[string]any) { step(m, 0)["path"] = "/a/../b" },
+		"undeklariertes Feld":        func(m map[string]any) { step(m, 0)["body"] = "{{cred.nope|json}}" },
+		"unbekannter Filter":         func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|shell}}" },
+		"raw im Body":                func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|raw}}" },
+		"placeholder without filter": func(m map[string]any) { step(m, 0)["body"] = "{{cred.user}}" },
+		"key without permission":     func(m map[string]any) { step(m, 1)["body"] = "{{cert.key|json}}" },
+		"var before extraction":      func(m map[string]any) { step(m, 0)["body"] = "{{var.token|json}}" },
+		"verbotener Header":          func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"Host": "x"} },
+		"unbekannte Aktion":          func(m map[string]any) { m["actions"].(map[string]any)["present"] = []any{} },
+		"wrong method":               func(m map[string]any) { step(m, 0)["method"] = "CONNECT" },
+		"http-base_url":              func(m map[string]any) { m["base_url"] = "http://x.example"; m["config_fields"] = []any{} },
+		"invalid id":                 func(m map[string]any) { m["id"] = "Bad_ID" },
+		"rec in target":              func(m map[string]any) { step(m, 0)["body"] = "{{rec.value|json}}" },
+		"pem for a field value":      func(m map[string]any) { step(m, 0)["body"] = "{{cred.user|pem}}" },
+		"pem for cert.name":          func(m map[string]any) { step(m, 1)["body"] = "{{cert.name|pem}}" },
+		"pem im Header":              func(m map[string]any) { step(m, 1)["headers"] = map[string]any{"X-C": "{{cert.pem|pem}}"} },
 		"geheimes Konfigurationsfeld": func(m map[string]any) {
 			m["config_fields"].([]any)[0].(map[string]any)["secret"] = true
 		},
-		"zu viele Schritte": func(m map[string]any) {
+		"too many steps": func(m map[string]any) {
 			s := deploySteps(m)
 			for len(s) <= maxSteps {
 				s = append(s, s[0])
@@ -92,7 +92,7 @@ func TestParseRejects(t *testing.T) {
 	}
 	for name, f := range cases {
 		if _, err := Parse(mutate(t, f)); err == nil {
-			t.Errorf("%s: nicht abgelehnt", name)
+			t.Errorf("%s: not rejected", name)
 		}
 	}
 }
@@ -137,17 +137,17 @@ func TestRunTarget(t *testing.T) {
 		t.Fatalf("Deploy: %v", err)
 	}
 	if gotAuth != "Bearer tok-12345" || gotPath != "/api/certs/web%2F01" || !strings.HasPrefix(gotPEM, "-----BEGIN") {
-		t.Errorf("Anfrage: auth=%q path=%q pem=%q", gotAuth, gotPath, gotPEM)
+		t.Errorf("request: auth=%q path=%q pem=%q", gotAuth, gotPath, gotPEM)
 	}
 	_, err = m.Run(context.Background(), "deploy", vars("wrong-pass-123"))
 	if err == nil || strings.Contains(err.Error(), "wrong-pass-123") || !strings.Contains(err.Error(), "401") {
-		t.Errorf("Fehler ohne Geheimnis erwartet: %v", err)
+		t.Errorf("expected an error without the secret: %v", err)
 	}
 	// Without a TLS exception the test certificate is rejected.
 	v := vars("s3cret-pass")
 	v["cfg"]["insecure_skip_tls"] = "false"
 	if _, err := m.Run(context.Background(), "deploy", v); err == nil {
-		t.Error("unbekanntes Zertifikat akzeptiert")
+		t.Error("unknown certificate accepted")
 	}
 	// A redirect to a foreign host is not followed.
 	rm, err := Parse(mutate(t, func(x map[string]any) {
@@ -157,7 +157,7 @@ func TestRunTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := rm.Run(context.Background(), "deploy", vars("s3cret-pass")); err == nil || !strings.Contains(err.Error(), "nicht erlaubt") {
-		t.Errorf("Weiterleitung auf fremden Host: %v", err)
+		t.Errorf("redirect to a foreign host: %v", err)
 	}
 	// expect_text: HTTP 200 with an error message in the body (e.g. PAN-OS) counts as an error.
 	for text, wantErr := range map[string]bool{`"token"`: false, `status="success"`: true} {
@@ -166,7 +166,7 @@ func TestRunTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := em.Run(context.Background(), "deploy", vars("s3cret-pass")); (err != nil) != wantErr {
-			t.Errorf("expect_text %s: Fehler %v", text, err)
+			t.Errorf("expect_text %s: error %v", text, err)
 		}
 	}
 }
@@ -175,7 +175,7 @@ func TestRunTarget(t *testing.T) {
 func TestExampleModulesParse(t *testing.T) {
 	files, _ := filepath.Glob("../../docs/examples/*/module.json")
 	if len(files) < 2 {
-		t.Fatalf("nur %d Beispielmodule gefunden", len(files))
+		t.Fatalf("only %d example modules found", len(files))
 	}
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
@@ -209,25 +209,25 @@ func TestReadZipAndSignature(t *testing.T) {
 	sig := Sign(priv, manifest)
 	p, err := ReadZip(zipOf(t, map[string][]byte{"module.json": manifest, "module.json.sig": []byte(sig), "README.md": []byte("# x")}))
 	if err != nil || !Verify(hex.EncodeToString(pub), p.Manifest, p.Signature) {
-		t.Fatalf("gültiges Paket: %v", err)
+		t.Fatalf("valid package: %v", err)
 	}
 	if Verify(hex.EncodeToString(pub), append(manifest, ' '), sig) {
-		t.Error("veränderte module.json als gültig signiert erkannt")
+		t.Error("modified module.json accepted as validly signed")
 	}
 	other, _, _ := ed25519.GenerateKey(nil)
 	if Verify(hex.EncodeToString(other), manifest, sig) {
-		t.Error("fremder Schlüssel akzeptiert")
+		t.Error("foreign key accepted")
 	}
 	bad := map[string]map[string][]byte{
-		"Pfad nach oben": {"../module.json": manifest},
-		"Unterordner":    {"x/module.json": manifest},
-		"fremde Datei":   {"module.json": manifest, "run.sh": []byte("x")},
-		"ohne Manifest":  {"README.md": []byte("x")},
-		"Zip-Bombe":      {"module.json": bytes.Repeat([]byte(" "), 3<<20)},
+		"path upwards":     {"../module.json": manifest},
+		"Unterordner":      {"x/module.json": manifest},
+		"foreign file":     {"module.json": manifest, "run.sh": []byte("x")},
+		"without manifest": {"README.md": []byte("x")},
+		"Zip-Bombe":        {"module.json": bytes.Repeat([]byte(" "), 3<<20)},
 	}
 	for name, files := range bad {
 		if _, err := ReadZip(zipOf(t, files)); err == nil {
-			t.Errorf("%s: nicht abgelehnt", name)
+			t.Errorf("%s: not rejected", name)
 		}
 	}
 }
@@ -250,9 +250,9 @@ const dnsManifest = `{
 
 func TestParseDNS(t *testing.T) {
 	if _, err := Parse([]byte(dnsManifest)); err != nil {
-		t.Fatalf("DNS-Manifest abgelehnt: %v", err)
+		t.Fatalf("DNS manifest rejected: %v", err)
 	}
 	if _, err := Parse([]byte(strings.Replace(dnsManifest, `{"key": "zone", "label": {"de": "Zone"}, "required": true},`, "", 1))); err == nil {
-		t.Error("rec.name ohne Feld zone akzeptiert")
+		t.Error("rec.name without field zone accepted")
 	}
 }

@@ -17,15 +17,15 @@ func TestBackupAlwaysEncrypted(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bytes.Contains(f, []byte("PLAINTEXT-MARKER")) {
-		t.Fatal("Backup enthält Klartext")
+		t.Fatal("backup contains plaintext")
 	}
 	got, err := v.OpenBackup(f)
 	if err != nil || !bytes.Equal(got, secret) {
-		t.Fatalf("Roundtrip fehlgeschlagen: %v", err)
+		t.Fatalf("round trip failed: %v", err)
 	}
 	f[len(f)/2] ^= 0x01
 	if _, err := v.OpenBackup(f); err == nil {
-		t.Fatal("manipuliertes Backup akzeptiert")
+		t.Fatal("tampered backup accepted")
 	}
 }
 

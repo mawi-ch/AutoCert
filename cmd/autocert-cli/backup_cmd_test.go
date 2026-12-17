@@ -36,11 +36,11 @@ func TestBackupVerifyAndExtract(t *testing.T) {
 		t.Fatalf("extract: %v", err)
 	}
 	if err := backupExtract(f, out); err == nil {
-		t.Fatal("Überschreiben hätte abgelehnt werden müssen")
+		t.Fatal("overwriting should have been rejected")
 	}
 	enc[len(enc)-5] ^= 1
 	_ = os.WriteFile(f, enc, 0o600)
 	if backupVerify(f) == nil {
-		t.Fatal("manipuliertes Backup akzeptiert")
+		t.Fatal("tampered backup accepted")
 	}
 }

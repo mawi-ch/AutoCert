@@ -40,18 +40,18 @@ func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 	t.Setenv("AUTOCERT_SQLITE_PATH", "")
 
 	if err := backupRestore(path, dataDir, "falsches-Passwort-1"); err == nil {
-		t.Fatal("falsches Passwort akzeptiert")
+		t.Fatal("wrong password accepted")
 	}
 	if err := backupRestore(path, dataDir, "Backup-Passwort-2026"); err != nil {
 		t.Fatal(err)
 	}
 	if err := backupRestore(path, dataDir, "Backup-Passwort-2026"); err == nil {
-		t.Fatal("vorhandene Daten überschrieben")
+		t.Fatal("existing data overwritten")
 	}
 
 	loadedKEK, err := config.LoadOrInitMasterKey(keyFile, false)
 	if err != nil || !bytes.Equal(loadedKEK, kek) {
-		t.Fatalf("Master-Key nicht wiederhergestellt: %v", err)
+		t.Fatalf("master key not restored: %v", err)
 	}
 	v2, _ := acrypto.NewConfigurableEnvelopeVault(loadedKEK, true)
 	r2, _ := store.NewRepository(v2, dataDir)
@@ -65,9 +65,9 @@ func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := r2.GetTenantBySlug("rt-kunde"); err != nil {
-		t.Errorf("Mandant fehlt nach Restore: %v", err)
+		t.Errorf("tenant missing after restore: %v", err)
 	}
 	if n := len(log2.All()); n != 1 {
-		t.Errorf("Audit-Kette: %d Einträge statt 1", n)
+		t.Errorf("audit chain: %d entries instead of 1", n)
 	}
 }

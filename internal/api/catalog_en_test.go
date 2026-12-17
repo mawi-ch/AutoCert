@@ -31,7 +31,7 @@ func TestCatalogTextsHaveEnglish(t *testing.T) {
 	for _, s := range texts {
 		if s != "" && looksGerman.MatchString(s) {
 			if _, ok := catalogEN[s]; !ok {
-				t.Errorf("ohne englische Übersetzung in catalogEN: %q", s)
+				t.Errorf("without an English translation in catalogEN: %q", s)
 			}
 		}
 	}
@@ -42,10 +42,10 @@ func TestCatalogTextsHaveEnglish(t *testing.T) {
 	}
 	for k := range catalogEN {
 		if !used[k] {
-			t.Errorf("veralteter Eintrag in catalogEN: %q", k)
+			t.Errorf("stale entry in catalogEN: %q", k)
 		}
 	}
 	if got := localizeTargetTemplates(buildTargetTemplates(), "en")[0].Description; looksGerman.MatchString(got) {
-		t.Errorf("Englische Vorlage noch deutsch: %q", got)
+		t.Errorf("English template still German: %q", got)
 	}
 }

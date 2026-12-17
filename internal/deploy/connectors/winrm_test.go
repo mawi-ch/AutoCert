@@ -82,11 +82,11 @@ func fakeWSMan(t *testing.T, scripts *[]string, exitCode int) http.HandlerFunc {
 			_, _ = io.WriteString(w, `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:rsp="x"><s:Body><rsp:Shell><rsp:ShellId>SHELL-1</rsp:ShellId></rsp:Shell></s:Body></s:Envelope>`)
 		case wsmanActCommand:
 			if !strings.Contains(string(body), "SHELL-1") {
-				t.Error("Command ohne ShellId")
+				t.Error("command without ShellId")
 			}
 			a := reArgs.FindSubmatch(body)
 			if a == nil {
-				t.Fatal("kein EncodedCommand")
+				t.Fatal("no EncodedCommand")
 			}
 			*scripts = append(*scripts, decodePS(t, string(a[1])))
 			_, _ = io.WriteString(w, `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:rsp="x"><s:Body><rsp:CommandResponse><rsp:CommandId>CMD-1</rsp:CommandId></rsp:CommandResponse></s:Body></s:Envelope>`)
@@ -141,21 +141,21 @@ func TestWinRMDeploy(t *testing.T) {
 		t.Errorf("Meldung: %q (%s)", res.Text(i18n.Default), res.MessageKey)
 	}
 	if len(scripts) < 2 {
-		t.Fatalf("erwartet Stück- und Abschlussbefehl, bekommen %d", len(scripts))
+		t.Fatalf("expected chunk and final commands, got %d", len(scripts))
 	}
 	final := scripts[len(scripts)-1]
 	for _, want := range []string{"Remove-Item -LiteralPath $tmp", "X509Certificate2Collection", "AddSslCertificate", "'Web''s Site'", "AUTOCERT_OK:"} {
 		if !strings.Contains(final, want) {
-			t.Errorf("Abschlussskript ohne %q", want)
+			t.Errorf("final script without %q", want)
 		}
 	}
 	all := strings.Join(scripts, "\n")
 	if strings.Contains(all, "PRIVATE KEY") {
-		t.Error("Klartext-Schlüssel darf nie übertragen werden")
+		t.Error("plaintext key must never be transmitted")
 	}
 	for _, s := range scripts[:len(scripts)-1] {
 		if !strings.HasPrefix(s, "[IO.File]::AppendAllText") || len(s) > winrmChunk+200 {
-			t.Errorf("unerwarteter Stückbefehl (%d Zeichen)", len(s))
+			t.Errorf("unexpected chunk command (%d characters)", len(s))
 		}
 	}
 }
@@ -174,12 +174,12 @@ func TestWinRMErrors(t *testing.T) {
 	}
 	// Without a thumbprint the normal certificate check applies (the test certificate is not trusted).
 	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, "", "store"), creds); err == nil {
-		t.Error("unbekanntes Zertifikat ohne Fingerabdruck muss abgelehnt werden")
+		t.Error("an unknown certificate without fingerprint must be rejected")
 	}
 	// Exit code ≠ 0: readable error message from CLIXML.
 	_, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, pinOf(srv), "store"), creds)
 	if err == nil || !strings.Contains(err.Error(), "Zugriff verweigert") {
-		t.Errorf("PowerShell-Fehler: %v", err)
+		t.Errorf("PowerShell error: %v", err)
 	}
 
 	unauth := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(401) }))
@@ -193,13 +193,13 @@ func TestWinRMValidateConfig(t *testing.T) {
 	c := &WinRMConnector{}
 	for _, bad := range []string{`{}`, `{"host":"a b"}`, `{"host":"x","port":70000}`, `{"host":"x","role":"exchange"}`, `{"host":"x","cert_sha256":"abc"}`} {
 		if c.ValidateConfig(json.RawMessage(bad)) == nil {
-			t.Errorf("%s sollte abgelehnt werden", bad)
+			t.Errorf("%s should be rejected", bad)
 		}
 	}
 	if err := c.ValidateConfig(json.RawMessage(`{"host":"iis01.firma.intern","cert_sha256":"` + strings.Repeat("AB:", 31) + `AB"}`)); err != nil {
-		t.Errorf("gültige Konfiguration abgelehnt: %v", err)
+		t.Errorf("valid configuration rejected: %v", err)
 	}
 	if (&WinRMJEAConnector{}).ValidateConfig(json.RawMessage(`{"host":"x"}`)) == nil {
-		t.Error("winrm_jea muss mit Hinweis abgelehnt werden")
+		t.Error("winrm_jea must be rejected with a hint")
 	}
 }

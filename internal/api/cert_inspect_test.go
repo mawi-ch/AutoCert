@@ -60,7 +60,7 @@ func checkOf(t *testing.T, res *certInspection, id string) certCheck {
 			return c
 		}
 	}
-	t.Fatalf("Prüfung %q fehlt: %+v", id, res.Checks)
+	t.Fatalf("check %q missing: %+v", id, res.Checks)
 	return certCheck{}
 }
 
@@ -72,7 +72,7 @@ func TestInspectCertificate(t *testing.T) {
 	other := mkCert(t, "other", sub, false, far, nil)
 	now := time.Now()
 
-	t.Run("vollständige Kette, passender Schlüssel", func(t *testing.T) {
+	t.Run("full chain, matching key", func(t *testing.T) {
 		res, err := inspectCertificate(inspectInput{CertPEM: leaf.pem, ChainPEM: sub.pem, TenantCAPEMs: []string{root.pem}, KeyPEM: leaf.keyPEM, Internal: true, Now: now})
 		if err != nil {
 			t.Fatal(err)
@@ -83,25 +83,25 @@ func TestInspectCertificate(t *testing.T) {
 			}
 		}
 		if len(res.Chain) != 2 || !res.Chain[1].SelfSigned {
-			t.Errorf("Kette: %+v", res.Chain)
+			t.Errorf("chain: %+v", res.Chain)
 		}
 	})
-	t.Run("Zwischenzertifikat fehlt", func(t *testing.T) {
+	t.Run("intermediate certificate missing", func(t *testing.T) {
 		res, _ := inspectCertificate(inspectInput{CertPEM: leaf.pem, TenantCAPEMs: []string{root.pem}, Now: now})
 		if c := checkOf(t, res, "chain"); c.Status != "fail" {
 			t.Errorf("chain: %s", c.Status)
 		}
 		if c := checkOf(t, res, "key_match"); c.Status != "info" {
-			t.Errorf("ohne Schlüssel: %s", c.Status)
+			t.Errorf("without key: %s", c.Status)
 		}
 	})
-	t.Run("falscher Schlüssel", func(t *testing.T) {
+	t.Run("wrong key", func(t *testing.T) {
 		res, _ := inspectCertificate(inspectInput{CertPEM: leaf.pem, ChainPEM: sub.pem + root.pem, KeyPEM: other.keyPEM, Now: now})
 		if c := checkOf(t, res, "key_match"); c.Status != "fail" {
 			t.Errorf("key_match: %s", c.Status)
 		}
 	})
-	t.Run("localhost-CDP und bald abgelaufen", func(t *testing.T) {
+	t.Run("localhost CDP and expiring soon", func(t *testing.T) {
 		lh := mkCert(t, "lh", sub, false, time.Now().Add(5*24*time.Hour), []string{"http://localhost:8080/crl/s.crl"})
 		res, _ := inspectCertificate(inspectInput{CertPEM: lh.pem, ChainPEM: sub.pem + root.pem, Now: lh.cert.NotAfter.Add(-36 * time.Hour)})
 		if c := checkOf(t, res, "revocation_urls"); c.Status != "warn" || !strings.Contains(c.Args["url"], "localhost") {
@@ -111,7 +111,7 @@ func TestInspectCertificate(t *testing.T) {
 			t.Errorf("validity: %+v", c)
 		}
 	})
-	t.Run("abgelaufen, Kette trotzdem gültig", func(t *testing.T) {
+	t.Run("expired, chain still valid", func(t *testing.T) {
 		res, _ := inspectCertificate(inspectInput{CertPEM: leaf.pem, ChainPEM: sub.pem + root.pem, Now: now.Add(200 * 24 * time.Hour)})
 		if c := checkOf(t, res, "validity"); c.Status != "fail" {
 			t.Errorf("validity: %+v", c)
@@ -120,9 +120,9 @@ func TestInspectCertificate(t *testing.T) {
 			t.Errorf("chain: %+v", c)
 		}
 	})
-	t.Run("kein PEM", func(t *testing.T) {
+	t.Run("no PEM", func(t *testing.T) {
 		if _, err := inspectCertificate(inspectInput{CertPEM: "x", Now: now}); err == nil {
-			t.Error("Fehler erwartet")
+			t.Error("expected an error")
 		}
 	})
 }
@@ -135,7 +135,7 @@ func TestInspectCertificateAPI(t *testing.T) {
 		t.Fatalf("inspect: %d %s", code, body)
 	}
 	if strings.Contains(body, "PRIVATE KEY") || strings.Contains(body, e.certKey) {
-		t.Fatal("Antwort enthält Schlüsselmaterial")
+		t.Fatal("response contains key material")
 	}
 	var res certInspection
 	if err := json.Unmarshal([]byte(body), &res); err != nil {
@@ -146,7 +146,7 @@ func TestInspectCertificateAPI(t *testing.T) {
 			t.Errorf("%s: %s %v", id, c.Status, c.Args)
 		}
 	}
-	if code, _ := e.do("tauditor", "GET", "/api/v1/certificates/gibt-es-nicht/inspect", nil); code != 404 {
+	if code, _ := e.do("tauditor", "GET", "/api/v1/certificates/does-not-exist/inspect", nil); code != 404 {
 		t.Errorf("unbekannte ID: %d", code)
 	}
 }

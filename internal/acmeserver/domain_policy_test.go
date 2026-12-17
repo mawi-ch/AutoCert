@@ -27,7 +27,7 @@ func TestMatchesDomainPolicy(t *testing.T) {
 	}
 	for _, c := range cases {
 		if got := MatchesDomainPolicy(c.name, []string{c.pattern}); got != c.want {
-			t.Errorf("MatchesDomainPolicy(%q, %q) = %v, erwartet %v", c.name, c.pattern, got, c.want)
+			t.Errorf("MatchesDomainPolicy(%q, %q) = %v, expected %v", c.name, c.pattern, got, c.want)
 		}
 	}
 }
@@ -35,12 +35,12 @@ func TestMatchesDomainPolicy(t *testing.T) {
 func TestValidDomainPattern(t *testing.T) {
 	for _, ok := range []string{"*", "www.example.com", "*.example.com", "nas*.example.com", "nas*", "a-b.example.com"} {
 		if !ValidDomainPattern(ok) {
-			t.Errorf("%q abgelehnt", ok)
+			t.Errorf("%q rejected", ok)
 		}
 	}
 	for _, bad := range []string{"", "www.*.example.com", "example.*", "a..b", "-a.example.com", "a_b.example.com", "exa mple.com", "[a-z].example.com", "a?.example.com"} {
 		if ValidDomainPattern(bad) {
-			t.Errorf("%q akzeptiert", bad)
+			t.Errorf("%q accepted", bad)
 		}
 	}
 }

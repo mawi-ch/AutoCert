@@ -68,7 +68,7 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 	recOff := httptest.NewRecorder()
 	h.ServeHTTP(recOff, reqOff)
 	if recOff.Code != http.StatusServiceUnavailable {
-		t.Fatalf("erwartet HTTP 503 bei deaktiviertem WinCA-Modul, erhalten: %d", recOff.Code)
+		t.Fatalf("expected HTTP 503 with the WinCA module disabled, got: %d", recOff.Code)
 	}
 
 	// 2. Enable the module globally -> CEP GetPolicies returns AD templates
@@ -78,7 +78,7 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 	recCEP := httptest.NewRecorder()
 	h.ServeHTTP(recCEP, reqCEP)
 	if recCEP.Code != http.StatusOK || !strings.Contains(recCEP.Body.String(), "AutoCert-Computer") {
-		t.Fatalf("CEP GetPolicies fehlgeschlagen (%d): %s", recCEP.Code, recCEP.Body.String())
+		t.Fatalf("CEP GetPolicies failed (%d): %s", recCEP.Code, recCEP.Body.String())
 	}
 
 	// 3. Echtes PKCS#10 CSR per MS-WSTEP RequestSecurityToken signieren inkl. Strong-SID Extension
@@ -94,13 +94,13 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 	recCES := httptest.NewRecorder()
 	h.ServeHTTP(recCES, reqCES)
 	if recCES.Code != http.StatusOK || !strings.Contains(recCES.Body.String(), "RequestedSecurityToken") {
-		t.Fatalf("CES WSTEP fehlgeschlagen (%d): %s", recCES.Code, recCES.Body.String())
+		t.Fatalf("CES WSTEP failed (%d): %s", recCES.Code, recCES.Body.String())
 	}
 
 	// Check that the SID extension 1.3.6.1.4.1.311.25.2 is in the certificate
 	certs := repo.ListCertificates(tScope)
 	if len(certs) != 1 || !strings.Contains(certs[0].CommonName, "ws01.corp.intern") {
-		t.Fatalf("erwartet 1 ausgestelltes AD-Zertifikat, gefunden: %d", len(certs))
+		t.Fatalf("expected 1 issued AD certificate, found: %d", len(certs))
 	}
 	parsedCert, err := pki.ParseCertPEM(certs[0].CertPEM)
 	if err != nil {
@@ -113,7 +113,7 @@ func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 		}
 	}
 	if !foundSID {
-		t.Fatal("Microsoft Strong Certificate Mapping SID Extension (1.3.6.1.4.1.311.25.2) fehlt im Zertifikat")
+		t.Fatal("Microsoft strong certificate mapping SID extension (1.3.6.1.4.1.311.25.2) missing in the certificate")
 	}
 	if !parsedCert.BasicConstraintsValid || parsedCert.IsCA {
 		t.Fatalf("issued AD cert must have BasicConstraintsValid=true and IsCA=false")

@@ -46,12 +46,12 @@ func TestCNAMEDelegationAndDNS01DigestAndEAB(t *testing.T) {
 	}
 	txt, keyAuth, err := ComputeDNS01KeyAuthDigest("challenge-token-123", &priv.PublicKey)
 	if err != nil || len(txt) != 43 || keyAuth == "" {
-		t.Fatalf("ungültiger DNS-01 Digest: txt=%q err=%v", txt, err)
+		t.Fatalf("invalid DNS-01 digest: txt=%q err=%v", txt, err)
 	}
 
 	eab, err := BuildEABJWS("kid-swisssign-1", []byte("0123456789abcdef0123456789abcdef"), &priv.PublicKey, LetsEncryptProductionURL)
 	if err != nil || eab["signature"] == "" {
-		t.Fatalf("BuildEABJWS fehlgeschlagen: %v", err)
+		t.Fatalf("BuildEABJWS failed: %v", err)
 	}
 }
 
