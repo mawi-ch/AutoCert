@@ -4,7 +4,7 @@
 
 ## 1. Active Live TLS & STARTTLS Validation
 
-AutoCert does not rely on an API upload having reported `HTTP 200`, but actively probes the real network port of the target system:
+AutoCert does not rely on an API upload having reported `HTTP 200`, but actively probes the real network port of the system:
 - **HTTPS / SSL-VPN / web interfaces** (`443`, `8443`, `10443`)
 - **Active Directory LDAPS** (`636`)
 - **Mail servers SMTP + STARTTLS & SMTPS** (`25`, `587`, `465`)

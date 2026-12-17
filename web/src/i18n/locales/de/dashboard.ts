@@ -14,7 +14,7 @@ export default {
   stepAcmeAccount: "ACME-Konto bei einer öffentlichen CA anlegen",
   stepDnsProvider: "DNS-Provider für DNS-01 hinterlegen",
   stepOrder: "Erstes öffentliches Zertifikat bestellen",
-  stepDeploy: "Zielsystem oder Agent anbinden und verteilen",
+  stepDeploy: "System oder Agent anbinden und ausrollen",
   stepRoot: "Root-CA erstellen",
   stepSubCa: "Ausstellende Sub-CA aktivieren",
   stepClientAccess: "EAB-Token für ACME-Clients erzeugen",

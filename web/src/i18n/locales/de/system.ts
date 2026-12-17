@@ -19,7 +19,7 @@ export default {
   automatedBackgroundScheduler: "Automatisierter Hintergrund-Scheduler",
   everyMin: "Alle {interval_minutes} Min.",
   automaticallyRunsLiveTls:
-    "Führt automatisch TLS-Prüfungen (mit Alarmierung), Erneuerungen (mit erneuter Verteilung auf die Zielsysteme) und CRL-Aktualisierungen aus.",
+    "Führt automatisch TLS-Prüfungen (mit Alarmierung), Erneuerungen (mit erneutem Ausrollen auf die Systeme) und CRL-Aktualisierungen aus.",
   runs: "Läufe:",
   probes: "· Prüfungen:",
   renewals: "· Erneuerungen:",
@@ -130,7 +130,7 @@ export default {
   dnsZoneAdd: "Zone hinzufügen",
   modTitle: "Erweiterungsmodule",
   modIntro:
-    "Zielsysteme und DNS-Provider kommen als Module: Die offiziellen Module sind signiert und mitgeliefert, weitere installierst du aus dem Katalog oder als ZIP. Ein Modul beschreibt Formularfelder und eine feste Folge von HTTPS-Aufrufen – ohne Code. Neue Module und Versionen bleiben inaktiv, bis du sie geprüft und freigegeben hast.",
+    "Systeme und DNS-Provider kommen als Module: Die offiziellen Module sind signiert und mitgeliefert, weitere installierst du aus dem Katalog oder als ZIP. Ein Modul beschreibt Formularfelder und eine feste Folge von HTTPS-Aufrufen – ohne Code. Neue Module und Versionen bleiben inaktiv, bis du sie geprüft und freigegeben hast.",
   modUpload: "ZIP hochladen",
   modUploadHint:
     "autocert-module.zip mit module.json, optional module.json.sig und README.md (höchstens 1 MB).",
@@ -145,7 +145,7 @@ export default {
   modInstalledTitle: "Installierte Module",
   modEmpty: "Noch keine Module installiert.",
   modKindDns: "DNS-Provider",
-  modKindTarget: "Zielsystem",
+  modKindTarget: "System",
   modStatusInactive: "inaktiv",
   modStatusActive: "aktiv",
   modStatusUpdate: "neue Version wartet",
@@ -154,7 +154,7 @@ export default {
   modUpdateHint:
     "Aktiv ist Version {active}; Version {next} läuft erst nach erneuter Freigabe.",
   modPrivateKeyWarning:
-    "Dieses Modul sendet den privaten Schlüssel des Zertifikats an das Zielsystem.",
+    "Dieses Modul sendet den privaten Schlüssel des Zertifikats an das System.",
   modUnsignedWarning:
     "Das Modul ist nicht von einem vertrauenswürdigen Herausgeber signiert. Aktiviere es nur, wenn du die Aufrufe geprüft hast.",
   modPublisher: "Herausgeber",
@@ -176,10 +176,10 @@ export default {
   modRemove: "Entfernen",
   modRemoveTitle: "{name} entfernen?",
   modDeactivateMessage:
-    "Das Modul steht danach nicht mehr für neue Ziele oder DNS-Provider zur Verfügung.",
+    "Das Modul steht danach nicht mehr für neue Systeme oder DNS-Provider zur Verfügung.",
   modDeactivated: "{name} deaktiviert",
   modRemoved: "{name} entfernt",
-  modInUse: "Von {count} Zielen oder DNS-Providern verwendet",
+  modInUse: "Von {count} Systemen oder DNS-Providern verwendet",
   modKeysHint:
     "Ed25519-Schlüssel (64 Hex-Zeichen). Module mit gültiger Signatur eines dieser Schlüssel gelten als signiert; erzeugen und signieren mit autocert-cli module-keygen / module-sign.",
   modKeyName: "Herausgeber",
@@ -191,7 +191,7 @@ export default {
     "Module mit dieser Signatur gelten danach als nicht signiert; laufende Module bleiben aktiv.",
   modKeyRemoved: "Schlüssel von {name} entfernt",
   modActivateMessageField:
-    "Das Modul führt {count} HTTPS-Aufrufe gegen die Adresse aus, die pro Zielsystem bzw. DNS-Provider eingetragen wird. Danach steht es allen Mandanten zur Verfügung.",
+    "Das Modul führt {count} HTTPS-Aufrufe gegen die Adresse aus, die pro System bzw. DNS-Provider eingetragen wird. Danach steht es allen Mandanten zur Verfügung.",
   modUnused: "nicht verwendet",
   modTabInstalled: "Installiert",
   modTabCatalog: "Katalog",
@@ -211,7 +211,7 @@ export default {
   modStepAuthHost: "Token-Host",
   modUpdateAvailable: "Update {version}",
   modVendor: "Hersteller",
-  modCatalogIntro: "Offizielle Module für Zielsysteme und DNS-Provider. Nach der Installation prüfst und aktivierst du sie im Tab „Installiert“.",
+  modCatalogIntro: "Offizielle Module für Systeme und DNS-Provider. Nach der Installation prüfst und aktivierst du sie im Tab „Installiert“.",
   modCatalogSourceRemote: "Katalog von {url}. Nach der Installation prüfst und aktivierst du ein Modul im Tab „Installiert“.",
   modCatalogSourceBundled: "Katalog nicht erreichbar – angezeigt wird die mit AutoCert mitgelieferte Version ({error}).",
   modCatalogReload: "Neu laden",
@@ -270,7 +270,7 @@ export default {
   riskAdminAccess:
     "Port oder IP-Freigabe der Verwaltungsoberfläche geändert: Stimmt der Wert nicht, sperrst du dich nach dem Neustart aus.",
   riskModuleOff:
-    "Wird abgeschaltet: {modules}. Clients und Zielsysteme, die es nutzen, erhalten keine Zertifikate mehr.",
+    "Wird abgeschaltet: {modules}. Clients und Systeme, die es nutzen, erhalten keine Zertifikate mehr.",
   riskConfirmTitle: "Folgenschwere Änderung speichern?",
   riskConfirmSave: "Trotzdem speichern",
   modulePublicAcme: "Öffentliche Zertifikate",

@@ -2,7 +2,7 @@
 
 AutoCert manages certificates in one central place: it orders, issues, deploys, renews, revokes and monitors them. This chapter shows how AutoCert fits into a segmented network, which connections it needs and where its limits are.
 
-> In short: AutoCert sits in an internal server segment, needs no inbound ports from the internet and reaches target systems in three ways: directly (push), through an agent, or by letting standard ACME clients fetch their certificates themselves.
+> In short: AutoCert sits in an internal server segment, needs no inbound ports from the internet and reaches systems in three ways: directly (push), through an agent, or by letting standard ACME clients fetch their certificates themselves.
 
 ## 1. What AutoCert covers
 

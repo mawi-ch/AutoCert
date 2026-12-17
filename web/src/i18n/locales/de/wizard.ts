@@ -21,7 +21,7 @@ export default {
   helpOrder:
     "Bestelle das erste Zertifikat, gerne auch als Wildcard (*.firma.ch). AutoCert erneuert es danach automatisch.",
   helpDeploy:
-    "Verteilziele (Firewalls, Webserver, Windows-Server …) bekommen erneuerte Zertifikate automatisch. Ziele ohne Direktzugriff erreichst du über den Agenten.",
+    "Systeme (Firewalls, Webserver, Windows-Server …) bekommen erneuerte Zertifikate automatisch. Systeme ohne Direktzugriff erreichst du über einen Agenten.",
   helpCrlBase:
     "Diese URL schreibt AutoCert in jedes Zertifikat (Sperrliste, OCSP, CA-Zertifikat). Sie muss für alle Clients erreichbar sein, z. B. http://pki.firma.ch:8080. Spätere Änderungen gelten nur für neue Zertifikate.",
   helpRoot:

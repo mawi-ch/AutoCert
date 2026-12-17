@@ -2,7 +2,7 @@
 
 AutoCert verwaltet Zertifikate an einem zentralen Ort: Es bestellt, stellt aus, verteilt, erneuert, sperrt und überwacht sie. Dieses Kapitel zeigt, wie AutoCert in ein segmentiertes Netzwerk passt, welche Verbindungen nötig sind und wo die Grenzen liegen.
 
-> Kurz gesagt: AutoCert steht in einem internen Server-Segment, braucht keine eingehenden Ports aus dem Internet und erreicht Zielsysteme auf drei Wegen: direkt (Push), über einen Agent oder indem Standard-ACME-Clients ihre Zertifikate selbst abholen.
+> Kurz gesagt: AutoCert steht in einem internen Server-Segment, braucht keine eingehenden Ports aus dem Internet und erreicht Systeme auf drei Wegen: direkt (Push), über einen Agent oder indem Standard-ACME-Clients ihre Zertifikate selbst abholen.
 
 ## 1. Was AutoCert abdeckt
 
@@ -20,7 +20,7 @@ Die Karte zeigt ein typisches Netz: Jede Zone ist ein eigenes Netzwerk (VLAN/Sub
 
 ```diagram network
           Internet                Filiale (VPN)        Anderes Netz ohne VPN       Management
-   [ACME-CA]  [DNS-API]       [Appliances/Server]      [Agent] -> [Zielsysteme]     [Admin-PC]
+   [ACME-CA]  [DNS-API]       [Appliances/Server]      [Agent] -> [Systeme]         [Admin-PC]
           ^ 443 ausgehend          <-> VPN-Tunnel           | :8446 mTLS                | :8443
 ==================================== Firewall (Perimeter & Segmentierung) ====================================
           |                        | Push 443/22             ^ :8446 mTLS              ^ :8444 ACME
@@ -29,7 +29,7 @@ Die Karte zeigt ein typisches Netz: Jede Zone ist ein eigenes Netzwerk (VLAN/Sub
 ```
 
 **So liest man die Karte:**
-- **Push (AutoCert → Zielsystem):** AutoCert meldet sich per API, SSH oder WinRM am Zielsystem an und installiert das Zertifikat. Die Firewall muss Verbindungen vom AutoCert-Server in das Ziel-Segment erlauben.
+- **Push (AutoCert → System):** AutoCert meldet sich per API, SSH oder WinRM am System an und installiert das Zertifikat. Die Firewall muss Verbindungen vom AutoCert-Server in das Ziel-Segment erlauben.
 - **Agent (Agent → AutoCert :8446):** Der Agent fragt regelmässig nach Aufträgen. Die Verbindung geht immer vom Agent aus; im Netz des Agents ist kein eingehender Port nötig.
 - **ACME-Client (Client → AutoCert :8444):** Server und Appliances mit eigenem ACME-Client holen und erneuern ihre Zertifikate selbst.
 - **Filiale mit VPN:** verhält sich wie ein weiteres Segment. Push und ACME laufen durch den Tunnel.
@@ -47,7 +47,7 @@ Die Karte zeigt ein typisches Netz: Jede Zone ist ein eigenes Netzwerk (VLAN/Sub
 | Alle Clients | AutoCert | `8080` HTTP | Sperrlisten (CRL), OCSP, CA-Zertifikate |
 | Windows-Clients (optional) | AutoCert | `8445` HTTPS | Windows Auto-Enrollment (nur wenn das Modul aktiv ist) |
 | AutoCert | Internet | `443` HTTPS | Öffentliche CA und DNS-API – **nur** für öffentliche Zertifikate |
-| AutoCert | Zielsysteme | `443`, `22`, `5986` … | Push per API, SSH oder WinRM (je nach Zielsystem) |
+| AutoCert | Systeme | `443`, `22`, `5986` … | Push per API, SSH oder WinRM (je nach System) |
 
 Eingehend aus dem Internet ist **kein Port** nötig. Ausnahme: Ein Agent in einem Netz ohne VPN muss Port `8446` erreichen (siehe Abschnitt 4). Die genauen Regeln für deine Konfiguration zeigt *System › Netzwerk & Firewall*; dort lassen sie sich auch als CSV exportieren. Die Ports sind unter *System* änderbar (Kapitel 2).
 
@@ -55,7 +55,7 @@ Eingehend aus dem Internet ist **kein Port** nötig. Ausnahme: Ein Agent in eine
 
 Wer AutoCert erreichen darf, legst du auf zwei Ebenen fest. Beide ergänzen sich:
 
-- **Extern – Segmentierungsfirewall:** Sie bestimmt, aus welchen Segmenten überhaupt Verbindungen ins Server-Segment kommen, und lässt pro Quelle nur die nötigen Ports durch. Ausgehend erlaubt sie AutoCert nur, was gebraucht wird: `443` zur CA und DNS-API sowie die Ports der Zielsysteme in deren Segmente.
+- **Extern – Segmentierungsfirewall:** Sie bestimmt, aus welchen Segmenten überhaupt Verbindungen ins Server-Segment kommen, und lässt pro Quelle nur die nötigen Ports durch. Ausgehend erlaubt sie AutoCert nur, was gebraucht wird: `443` zur CA und DNS-API sowie die Ports der Systeme in deren Segmente.
 - **Intern – IP-Allowlist in AutoCert:** Unter *System* hat jeder Port eine eigene Liste erlaubter Netze (CIDR, Standard: private Netze und Loopback). Anfragen von anderen Adressen lehnt AutoCert ab – auch wenn die Firewall sie durchlässt. Zusätzlich begrenzt ein Rate-Limit die Anfragen pro Adresse.
 
 | Port | Firewall (welche Segmente) | Allowlist in AutoCert (Beispiel) |
@@ -78,8 +78,8 @@ Der `autocert-agent` läuft als Windows-Dienst, als systemd-Dienst unter Linux o
 | Braucht der Agent Internetzugang? | **Nein.** Er braucht nur eine ausgehende HTTPS-Verbindung zu AutoCert auf Port `8446`. |
 | Braucht er eingehende Ports? | **Nein.** Er baut die Verbindung selbst auf und fragt nach Aufträgen. |
 | Wie meldet er sich an? | Mit einem eigenen Client-Zertifikat (mTLS), das AutoCert bei der Registrierung ausstellt und an die Agent-ID bindet. Kein Passwort. |
-| Welche Rechte braucht er? | Als lokaler Agent: lokale Administratorrechte auf dem eigenen Server (Dienst als LocalSystem bzw. root), um Zertifikate zu importieren und Dienste neu zu laden. Als Site-Relay: Netzzugriff auf die Zielsysteme im lokalen LAN. |
-| Was speichert AutoCert dafür? | Für lokale Agenten keine Zugangsdaten. Für Site-Relay die Zugangsdaten der Zielsysteme – verschlüsselt, und nur im Auftrag an den Agent übergeben. |
+| Welche Rechte braucht er? | Als lokaler Agent: lokale Administratorrechte auf dem eigenen Server (Dienst als LocalSystem bzw. root), um Zertifikate zu importieren und Dienste neu zu laden. Als Site-Relay: Netzzugriff auf die Systeme im lokalen LAN. |
+| Was speichert AutoCert dafür? | Für lokale Agenten keine Zugangsdaten. Für Site-Relay die Zugangsdaten der Systeme – verschlüsselt, und nur im Auftrag an den Agent übergeben. |
 
 **Netz ohne VPN:** Steht der Agent in einem Netz, das AutoCert nur über das Internet erreicht, muss Port `8446` von dort erreichbar sein – am besten nur für die feste öffentliche Adresse dieses Standorts freigegeben. Ohne gültiges Client-Zertifikat lehnt AutoCert jede Verbindung auf diesem Port ab. Der Agent selbst braucht weiterhin keinen allgemeinen Internetzugang, nur diese eine Verbindung.
 
@@ -87,9 +87,9 @@ Der `autocert-agent` läuft als Windows-Dienst, als systemd-Dienst unter Linux o
 
 | Betriebsart | Geeignet für | Firewall |
 | :--- | :--- | :--- |
-| `direct` (Push ohne Agent) | Appliances und Server im eigenen Netz oder über VPN | AutoCert → Zielsystem |
+| `direct` (Push ohne Agent) | Appliances und Server im eigenen Netz oder über VPN | AutoCert → System |
 | `agent_local` | Domain Controller, Exchange, NPS, RDS, IIS, Linux-Server | Agent → AutoCert `:8446` |
-| `site_relay` | Ganze Netze ohne VPN oder ohne Freigabe vom AutoCert-Server | Agent → AutoCert `:8446`, Agent → Zielsysteme im LAN |
+| `site_relay` | Ganze Netze ohne VPN oder ohne Freigabe vom AutoCert-Server | Agent → AutoCert `:8446`, Agent → Systeme im LAN |
 
 Details zu Installation und Konnektoren: Kapitel 5.
 
@@ -99,7 +99,7 @@ Details zu Installation und Konnektoren: Kapitel 5.
 
 Viele Systeme können Zertifikate selbst per ACME beziehen: certbot, acme.sh, lego, win-acme, Caddy, Traefik, Kubernetes cert-manager und Appliances wie Proxmox VE, OPNsense/pfSense (ACME-Paket) oder Synology DSM. Für sie ist AutoCert einfach eine ACME-CA im eigenen Netz.
 
-**Vorteile:** AutoCert braucht keine Zugangsdaten zum Zielsystem und keine Freigabe in dessen Segment. Der Client erneuert selbst und lädt seine Dienste selbst neu.
+**Vorteile:** AutoCert braucht keine Zugangsdaten zum System und keine Freigabe in dessen Segment. Der Client erneuert selbst und lädt seine Dienste selbst neu.
 
 ### Interne Zertifikate (eigene Sub-CA)
 

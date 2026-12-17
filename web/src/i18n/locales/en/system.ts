@@ -21,7 +21,7 @@ const system: Messages["system"] = {
   automatedBackgroundScheduler: "Automated Background Scheduler",
   everyMin: "Every {interval_minutes} min",
   automaticallyRunsLiveTls:
-    "Automatically runs TLS checks (with alerting), renewals (redeploying to the targets) and CRL refreshes.",
+    "Automatically runs TLS checks (with alerting), renewals (redeploying to the systems) and CRL refreshes.",
   runs: "Runs:",
   probes: "· Probes:",
   renewals: "· Renewals:",
@@ -131,7 +131,7 @@ const system: Messages["system"] = {
   dnsZoneAdd: "Add zone",
   modTitle: "Extension modules",
   modIntro:
-    "Target systems and DNS providers come as modules: the official modules are signed and bundled, more can be installed from the catalog or as a ZIP. A module describes form fields and a fixed sequence of HTTPS calls – no code. New modules and versions stay inactive until you have reviewed and approved them.",
+    "Systems and DNS providers come as modules: the official modules are signed and bundled, more can be installed from the catalog or as a ZIP. A module describes form fields and a fixed sequence of HTTPS calls – no code. New modules and versions stay inactive until you have reviewed and approved them.",
   modUpload: "Upload ZIP",
   modUploadHint:
     "autocert-module.zip with module.json, optionally module.json.sig and README.md (at most 1 MB).",
@@ -146,7 +146,7 @@ const system: Messages["system"] = {
   modInstalledTitle: "Installed modules",
   modEmpty: "No modules installed yet.",
   modKindDns: "DNS provider",
-  modKindTarget: "Target",
+  modKindTarget: "System",
   modStatusInactive: "inactive",
   modStatusActive: "active",
   modStatusUpdate: "new version waiting",
@@ -155,12 +155,12 @@ const system: Messages["system"] = {
   modUpdateHint:
     "Version {active} is active; version {next} runs only after you approve it.",
   modPrivateKeyWarning:
-    "This module sends the certificate's private key to the target.",
+    "This module sends the certificate's private key to the system.",
   modUnsignedWarning:
     "The module is not signed by a trusted publisher. Only activate it if you have reviewed its calls.",
   modPublisher: "Publisher",
   modHost: "Target host",
-  modHostFromField: "from the base_url field (per target/provider)",
+  modHostFromField: "from the base_url field (per system/provider)",
   modFields: "Fields",
   modSource: "Origin",
   modUsage: "Used by",
@@ -177,10 +177,10 @@ const system: Messages["system"] = {
   modRemove: "Remove",
   modRemoveTitle: "Remove {name}?",
   modDeactivateMessage:
-    "The module will no longer be available for new targets or DNS providers.",
+    "The module will no longer be available for new systems or DNS providers.",
   modDeactivated: "{name} deactivated",
   modRemoved: "{name} removed",
-  modInUse: "Used by {count} targets or DNS providers",
+  modInUse: "Used by {count} systems or DNS providers",
   modKeysHint:
     "Ed25519 keys (64 hex characters). Modules with a valid signature from one of these keys count as signed; create and sign with autocert-cli module-keygen / module-sign.",
   modKeyName: "Publisher",
@@ -192,7 +192,7 @@ const system: Messages["system"] = {
     "Modules with this signature then count as unsigned; running modules stay active.",
   modKeyRemoved: "Key of {name} removed",
   modActivateMessageField:
-    "The module makes {count} HTTPS calls to the address entered per target or DNS provider. Afterwards it is available to all tenants.",
+    "The module makes {count} HTTPS calls to the address entered per system or DNS provider. Afterwards it is available to all tenants.",
   modUnused: "not used",
   modTabInstalled: "Installed",
   modTabCatalog: "Catalog",
@@ -212,7 +212,7 @@ const system: Messages["system"] = {
   modStepAuthHost: "Token host",
   modUpdateAvailable: "Update {version}",
   modVendor: "Vendor",
-  modCatalogIntro: "Official modules for target systems and DNS providers. After installing, review and activate them in the “Installed” tab.",
+  modCatalogIntro: "Official modules for systems and DNS providers. After installing, review and activate them in the “Installed” tab.",
   modCatalogSourceRemote: "Catalog from {url}. After installing, review and activate a module in the “Installed” tab.",
   modCatalogSourceBundled: "Catalog not reachable – showing the version bundled with AutoCert ({error}).",
   modCatalogReload: "Reload",
@@ -271,7 +271,7 @@ const system: Messages["system"] = {
   riskAdminAccess:
     "Port or IP allowlist of the admin UI changed: if the value is wrong, you lock yourself out after the restart.",
   riskModuleOff:
-    "Being turned off: {modules}. Clients and targets that use it no longer get certificates.",
+    "Being turned off: {modules}. Clients and systems that use it no longer get certificates.",
   riskConfirmTitle: "Save a far-reaching change?",
   riskConfirmSave: "Save anyway",
   modulePublicAcme: "Public certificates",

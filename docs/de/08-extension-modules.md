@@ -1,4 +1,4 @@
-# Erweiterungsmodule: Zielsysteme und DNS-Provider
+# Erweiterungsmodule: Systeme und DNS-Provider
 
 Firewalls, Load Balancer, Hypervisoren, Storage, Cloud-Dienste und die meisten DNS-Provider bindet AutoCert über **Module** an. Ein Modul ist eine Datei `module.json`: Formularfelder plus eine feste Folge von HTTPS-Aufrufen – kein Code. So lassen sich Integrationen unabhängig von einem AutoCert-Release korrigieren und ergänzen.
 
@@ -31,7 +31,7 @@ Feldbeschreibungen und nötige Rechte stehen im README jedes Moduls (Detailansic
 
 ## 2. Umstieg von den eingebauten Integrationen (bis 0.9.x)
 
-Beim ersten Start einer neuen Version stellt AutoCert bestehende Zielsysteme und DNS-Provider automatisch auf das passende Modul um und aktiviert die Module, die verwendet werden. Jede Umstellung steht im Audit-Log (`module.type_migrated`). Die Felder heissen gleich wie bisher, die gespeicherten Zugangsdaten bleiben gültig.
+Beim ersten Start einer neuen Version stellt AutoCert bestehende Systeme und DNS-Provider automatisch auf das passende Modul um und aktiviert die Module, die verwendet werden. Jede Umstellung steht im Audit-Log (`module.type_migrated`). Die Felder heissen gleich wie bisher, die gespeicherten Zugangsdaten bleiben gültig.
 
 | Bisher | Jetzt |
 | :--- | :--- |
@@ -49,7 +49,7 @@ Gegenüber den eingebauten Versionen sind mehrere Fehler behoben (u. a. F5-Uploa
 1. **Installieren:** aus dem Katalog oder über *Manuell installieren* (ZIP hochladen, höchstens 1 MB, oder Repository und Release-Tag mit dem Asset `autocert-module.zip`).
 2. **Prüfen:** Ein Klick auf ein Modul im Tab „Installiert“ zeigt Hersteller, Herausgeber, Ziel-Host, Felder, SHA-256 von `module.json`, Herkunft, Signatur, alle Aufrufe (Methode, Pfad, Header-Namen, verwendete Werte) und das README.
 3. **Aktivieren:** Signierte Module eines vertrauenswürdigen Herausgebers gibst du mit einem Klick frei; unsignierte nur, wenn du die Modul-ID zur Bestätigung eintippst.
-4. **Verwenden:** Aktive Zielsystem-Module erscheinen im Formular für Zielsysteme in ihrer Kategorie (z. B. „Appliances & Server › Firewalls“), DNS-Module bei den DNS-Providern. Sie laufen direkt vom Server, über einen Site-Relay-Agent oder einen lokalen Agent.
+4. **Verwenden:** Aktive System-Module erscheinen im Formular für Systeme in ihrer Kategorie (z. B. „Appliances & Server › Firewalls“), DNS-Module bei den DNS-Providern. Sie laufen direkt vom Server, über einen Site-Relay-Agent oder einen lokalen Agent.
 5. **Aktualisieren:** Eine neue Version wird inaktiv installiert; bis zur erneuten Freigabe läuft die bisherige weiter. Deaktivieren und Entfernen gehen erst, wenn kein Ziel und kein DNS-Provider das Modul mehr nutzt.
 
 Audit-Log: `module.installed`, `module.activated`, `module.deactivated`, `module.removed`, `module.key_added`, `module.key_removed`, `module.catalog_url_changed`, `module.type_migrated`.
@@ -98,7 +98,7 @@ Audit-Log: `module.installed`, `module.activated`, `module.deactivated`, `module
 | :--- | :--- |
 | `kind` | `dns` (Aktionen `present`, `cleanup`) oder `target` (Aktion `deploy`) |
 | `id` | `herausgeber.modul`, Kleinbuchstaben, Ziffern, Bindestrich; Code wird `module:<id>` |
-| `vendor`, `category` | Hersteller und Kategorie für Katalog und Formulare. Zielsysteme: `firewall`, `loadbalancer`, `network`, `hypervisor`, `server`, `storage`, `cloud`, `devops`, `webserver`, `other`; DNS: `global`, `ch_dach`, `other` |
+| `vendor`, `category` | Hersteller und Kategorie für Katalog und Formulare. Systeme: `firewall`, `loadbalancer`, `network`, `hypervisor`, `server`, `storage`, `cloud`, `devops`, `webserver`, `other`; DNS: `global`, `ch_dach`, `other` |
 | `base_url` | fester HTTPS-Host; sonst muss ein Feld `base_url` existieren |
 | `auth` | Anmeldung für alle Schritte (siehe unten); ein Schritt kann sie mit eigenem `auth` ersetzen oder mit `{"type": "none"}` abschalten |
 | `fields` | Zugangsdaten (`secret: true` = Passwortfeld, verschlüsselt). Typen: `text`, `textarea`, `number`, `checkbox`; `default` gilt auch zur Laufzeit, wenn das Feld leer ist |
@@ -126,7 +126,7 @@ Audit-Log: `module.installed`, `module.activated`, `module.deactivated`, `module
 | `cred.<feld>`, `cfg.<feld>` | Felder aus `fields` bzw. `config_fields`; Listenwerte erscheinen zeilenweise |
 | `var.<name>` | in einem früheren Schritt extrahiert; `cleanup` sieht die Werte aus `present` desselben TXT |
 | `rec.fqdn`, `rec.name`, `rec.value`, `rec.values` | nur DNS: voller Name, Name relativ zum Feld `zone` oder `zone_name` (`@` für die Zone), TXT-Wert, alle TXT-Werte, die gerade unter diesem Namen stehen sollen |
-| `cert.pem`, `cert.chain`, `cert.fullchain`, `cert.key`, `cert.fullchain_key`, `cert.name`, `cert.slug`, `cert.cn`, `cert.serial`, `cert.sha256`, `cert.sha1` | nur Zielsysteme |
+| `cert.pem`, `cert.chain`, `cert.fullchain`, `cert.key`, `cert.fullchain_key`, `cert.name`, `cert.slug`, `cert.cn`, `cert.serial`, `cert.sha256`, `cert.sha1` | nur Systeme |
 | `run.timestamp`, `run.timestamp_compact`, `run.date`, `run.unix` | Zeitpunkt des Laufs (z. B. für eindeutige Objektnamen) |
 | `item` | aktuelle Zeile bei `foreach` |
 
@@ -150,4 +150,4 @@ autocert-cli module-catalog dist/                     # dist/catalog.json für e
 
 Den öffentlichen Schlüssel tragen Betreiber im Tab *Herausgeber-Schlüssel* ein. Für den GitHub-Import hängst du das ZIP als Asset `autocert-module.zip` an ein Release; für einen eigenen Katalog legst du `catalog.json` und die ZIPs in ein Verzeichnis und trägst dessen Adresse als Katalog-Adresse ein.
 
-Allgemeine Beispiele: `docs/examples/module-dns-generic-rest/` (DNS) und `docs/examples/module-target-generic-rest/` (Zielsystem mit Anmeldung, Token und Upload). Beide laufen in der End-to-End-Suite (`make e2e`).
+Allgemeine Beispiele: `docs/examples/module-dns-generic-rest/` (DNS) und `docs/examples/module-target-generic-rest/` (System mit Anmeldung, Token und Upload). Beide laufen in der End-to-End-Suite (`make e2e`).

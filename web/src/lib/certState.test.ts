@@ -82,6 +82,14 @@ test("errorHint recognizes the common connection failures", () => {
   assert.equal(errorHint("winrm: http response 401"), "auth");
   assert.equal(errorHint("x509: certificate signed by unknown authority"), "tls");
   assert.equal(errorHint("context deadline exceeded"), "timeout");
+  assert.equal(errorHint("ssh_nginx rollout failed (automatic rollback done): SSH handshake with h failed: SSH host key fingerprint mismatch (got a, want b) ()"), "hostkey");
+  assert.equal(errorHint("agent_linux path outside allowed directories: /tmp/x.pem"), "path");
+  assert.equal(errorHint("remote test/reload command is not in the allowed command list"), "command");
+  assert.equal(errorHint("reload failed (rolled back): exit status 1 (nginx: [emerg] open() failed: permission denied)"), "reload");
+  assert.equal(errorHint("ssh_nginx rollout failed (automatic rollback done): Process exited with status 1 (nginx -t failed)"), "reload");
+  assert.equal(errorHint("ssh_nginx rollout failed (automatic rollback done): SSH TCP dial h:22 failed: dial tcp: lookup h: no such host ()"), "dns");
+  assert.equal(errorHint("target system credentials could not be decrypted: cipher: message authentication failed"), "decrypt");
+  assert.equal(errorHint("write /etc/ssl/x.pem: no space left on device"), "disk");
   assert.equal(errorHint("something else"), null);
   assert.equal(errorHint(undefined), null);
 });

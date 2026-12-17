@@ -1,20 +1,20 @@
 import type { Messages } from "../../types";
 
 const targets: Messages["targets"] = {
-  targetSavedSecurely: "Target “{targetName}” saved securely.",
+  targetSavedSecurely: "System “{targetName}” saved securely.",
   certificateAssignmentUpdated: "Certificate assignment updated.",
-  deleteTarget: "Delete target?",
+  deleteTarget: "Delete system?",
   removedStoredCredentialsLost:
-    '"{name}" will be removed. Stored credentials are lost and the certificate there will no longer be renewed automatically. The certificate on the target itself is not touched.',
-  targetRemoved: "Target removed.",
+    '"{name}" will be removed. Stored credentials are lost and the certificate there will no longer be renewed automatically. The certificate on the system itself is not touched.',
+  targetRemoved: "System removed.",
   agentCreatedStartCommand: "Agent “{name}” created – install script ready.",
   deleteAgent: "Delete agent?",
   agentLongerSignTargets:
-    "The agent “{name}” can no longer sign in; targets using it no longer receive certificates. It must be recreated and reinstalled.",
+    "The agent “{name}” can no longer sign in; systems using it no longer receive certificates. It must be recreated and reinstalled.",
   agentRemoved: "Agent removed.",
   targetConnectorsZeroInbound:
     "Deploy certificates to firewalls, servers and services – directly or through agents.",
-  targetsRollout: "Targets",
+  targetsRollout: "Systems",
   agentsSiteRelay: "Agents",
   liveTlsScanner: "Check once",
   firewallsHypervisors: "Appliances & servers",
@@ -24,11 +24,11 @@ const targets: Messages["targets"] = {
   connectionPath: "Connection path",
   executingAgent: "Executing agent *",
   selectRegisteredAgent: "— Select a registered agent —",
-  assignLaterTarget: "— Assign later in the target —",
-  saveTarget: "Save target",
-  configuredTargetSystems: "Configured Target Systems",
+  assignLaterTarget: "— Assign later in the system —",
+  saveTarget: "Save system",
+  configuredTargetSystems: "Configured Systems",
   targetSystemConfiguredYet:
-    "No target system yet. Connect e.g. a FortiGate, Proxmox, VMware vCenter, NGINX or a Windows server – step by step.",
+    "No system yet. Connect e.g. a FortiGate, Proxmox, VMware vCenter, NGINX or a Windows server – step by step.",
   readyDeployedYet: "Ready (not deployed yet)",
   deployNow: "Deploy now",
   certificate: "Certificate:",
@@ -46,7 +46,7 @@ const targets: Messages["targets"] = {
   modeBSiteRelay: "Mode B: Site-Relay (LAN Proxy)",
   oneAgentPerRemote: "One agent per network or site, even without VPN",
   pushesInsideCustomerLan: "Pushes to appliances in the local LAN",
-  targetsCustomerLan: "Targets in the Other Network",
+  targetsCustomerLan: "Systems in the Other Network",
   precompiledAutocertAgentBinaries: "Agent program",
   inboundFirewallPortsRequired:
     "No inbound ports needed in the target network – the agent only connects outbound on port 8446.",
@@ -67,7 +67,7 @@ const targets: Messages["targets"] = {
   liveMeasurementResult: "Live measurement result",
   probeEmpty: "No check yet. Enter host, port and protocol, e.g. github.com:443.",
   deploymentTriggered: "Deployment started.",
-  firewallHintTarget: "Target {name}",
+  firewallHintTarget: "System {name}",
   firewallHintAgent: "Agent {name}",
   installTitle: "Agent “{name}” registered – how to install it",
   installStep1: "Download the program:",

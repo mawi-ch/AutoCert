@@ -2,6 +2,12 @@ import { useI18n, type MessageKey } from "../i18n";
 import { errorHint, type ErrorHint } from "../lib/certState";
 
 const texts: Record<ErrorHint, [MessageKey, MessageKey]> = {
+  hostkey: ["common.errHostKey", "common.errHostKeyFix"],
+  path: ["common.errPath", "common.errPathFix"],
+  command: ["common.errCommand", "common.errCommandFix"],
+  reload: ["common.errReload", "common.errReloadFix"],
+  decrypt: ["common.errDecrypt", "common.errDecryptFix"],
+  disk: ["common.errDisk", "common.errDiskFix"],
   dns: ["common.errDns", "common.errDnsFix"],
   refused: ["common.errRefused", "common.errRefusedFix"],
   timeout: ["common.errTimeout", "common.errTimeoutFix"],

@@ -4,7 +4,7 @@
 
 ## 1. Aktive Live-TLS- & STARTTLS-Validierung
 
-AutoCert verlässt sich nicht allein darauf, dass ein API-Upload `HTTP 200` gemeldet hat, sondern prüft aktiv den echten Netzwerk-Port des Zielsystems:
+AutoCert verlässt sich nicht allein darauf, dass ein API-Upload `HTTP 200` gemeldet hat, sondern prüft aktiv den echten Netzwerk-Port des Systems:
 - **HTTPS / SSL-VPN / Webinterfaces** (`443`, `8443`, `10443`)
 - **Active Directory LDAPS** (`636`)
 - **Mailserver SMTP + STARTTLS & SMTPS** (`25`, `587`, `465`)

@@ -1,4 +1,4 @@
-# 05 – Zielsystem-Konnektoren, Windows/Linux-Agent & Site-Relay
+# 05 – System-Konnektoren, Windows/Linux-Agent & Site-Relay
 
 > **Konnektoren, Module & Agent:** Eingebaute Konnektoren (SSH für NGINX/Apache/HAProxy nativ über `golang.org/x/crypto/ssh`, WinRM, Webhook, Agent) sowie aktivierte Erweiterungsmodule und das Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe`, `autocert-agent-linux-amd64` & `autocert-agent-linux-arm64`) und mTLS-Client-Zertifikatserzeugung stehen unter **„Ziele & Agenten“** bereit.
 
@@ -43,7 +43,7 @@ Installiert das Zertifikat über WinRM (WS-Management über HTTPS, Port 5986) di
 winrm quickconfig -transport:https    # HTTPS-Listener mit dem Maschinenzertifikat
 New-NetFirewallRule -DisplayName "WinRM HTTPS" -Direction Inbound -Protocol TCP -LocalPort 5986 -Action Allow
 ```
-Ohne Maschinenzertifikat kann ein selbstsigniertes dienen (`New-SelfSignedCertificate -DnsName <fqdn> -CertStoreLocation Cert:\LocalMachine\My`, dann `winrm create winrm/config/Listener?Address=*+Transport=HTTPS '@{Hostname="<fqdn>";CertificateThumbprint="<thumbprint>"}'`). Dann im Zielsystem den **SHA-256-Fingerabdruck** dieses Zertifikats eintragen (`certutil -store My <thumbprint>` zeigt ihn als „Zertifikathash(sha256)“); AutoCert prüft die Verbindung dann gegen genau dieses Zertifikat.
+Ohne Maschinenzertifikat kann ein selbstsigniertes dienen (`New-SelfSignedCertificate -DnsName <fqdn> -CertStoreLocation Cert:\LocalMachine\My`, dann `winrm create winrm/config/Listener?Address=*+Transport=HTTPS '@{Hostname="<fqdn>";CertificateThumbprint="<thumbprint>"}'`). Dann im System den **SHA-256-Fingerabdruck** dieses Zertifikats eintragen (`certutil -store My <thumbprint>` zeigt ihn als „Zertifikathash(sha256)“); AutoCert prüft die Verbindung dann gegen genau dieses Zertifikat.
 
 **In AutoCert:** Systeme › System anbinden › „Windows/Linux“ › „Windows Server per WinRM (ohne Agent)“. Zugangsdaten: ein Konto mit lokalen Administratorrechten auf dem Server (Domänenkonto `FIRMA\benutzer` bzw. `benutzer@firma.ch` oder lokales Konto). Die Anmeldung erfolgt per NTLM innerhalb von HTTPS; Basic-Anmeldung wird nie verwendet. Liegt der Server in einem anderen Netz, führt ein Site-Relay-Agent die Verbindung aus.
 
@@ -103,7 +103,7 @@ Wer lieber ein eigenes Image baut: `docker build -f deploy/docker/Dockerfile --t
 
 **Geeignet für:**
 - **Site-Relay:** Der Container verteilt in einer anderen Netzzone per SSH, WinRM oder API (FortiGate, NetScaler …). Das funktioniert vollständig.
-- **Dateiablage:** Das Zielsystem „Linux-Server“ schreibt Zertifikat und Schlüssel in einen eingebundenen Ordner, z. B. das Zertifikatsverzeichnis eines nginx-Containers (`- /srv/nginx/certs:/certs` in der Compose-Datei). Der Ordner muss für den Container-Benutzer beschreibbar sein: `chown 65532 /srv/nginx/certs`.
+- **Dateiablage:** Das System „Linux-Server“ schreibt Zertifikat und Schlüssel in einen eingebundenen Ordner, z. B. das Zertifikatsverzeichnis eines nginx-Containers (`- /srv/nginx/certs:/certs` in der Compose-Datei). Der Ordner muss für den Container-Benutzer beschreibbar sein: `chown 65532 /srv/nginx/certs`.
 
 **Grenzen:**
 - Reload-Befehle (`systemctl reload nginx` …) wirken nur im Container, nicht auf dem Host. Den Dienst neu laden muss der Zielcontainer selbst (z. B. nginx mit Dateiüberwachung) oder ein Host-Job.

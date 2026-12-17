@@ -16,7 +16,7 @@ const dashboard: Messages["dashboard"] = {
   stepAcmeAccount: "Create an ACME account at a public CA",
   stepDnsProvider: "Add a DNS provider for DNS-01",
   stepOrder: "Order the first public certificate",
-  stepDeploy: "Connect a target or agent and deploy",
+  stepDeploy: "Connect a system or agent and deploy",
   stepRoot: "Create the root CA",
   stepSubCa: "Activate an issuing sub-CA",
   stepClientAccess: "Create an EAB token for ACME clients",

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- **Consistent terms:** The UI, server messages and manual now say “system” instead of “target” (and “target system”) throughout.
+- **More errors with cause and remedy:** Besides DNS, refused connection, timeout, sign-in and TLS, the UI now also recognizes a changed host key, a disallowed target path, a command not on the allowlist, a failed test/reload with rollback, credentials that cannot be decrypted and a full disk.
 - **Deployment and publication status in the UI language:** The outcome of the last deployment (systems) and the last CRL publication (publishers) is stored as a message key and shown to each person in their language – also when an agent deployed. Agents report the key and values instead of a finished sentence; the server accepts only known deployment messages. Existing entries are not converted, their status is right again after the next deployment; agents need an update, otherwise their result appears as raw text.
 - **Deleting an ACME account also deactivates it at the CA:** The account is first deactivated at the CA (RFC 8555 §7.3.6) so it does not stay active there with its contact address. If the CA cannot be reached, the account is still removed; the notice says so and the audit log records why.
 - **Understandable deployment errors:** Missing settings and credentials (SSH key, WinRM user, host, paths, webhook URL), a rejected WinRM sign-in and a wrong thumbprint appear in incidents, notices and alerts in the UI language instead of English technical text. Known network errors in incidents show cause and action, the raw text can be expanded.

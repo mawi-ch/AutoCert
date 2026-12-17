@@ -82,6 +82,6 @@ export default {
   searchKindNew: "Neu",
   searchKindPage: "Seite",
   searchKindCert: "Zertifikat",
-  searchKindTarget: "Zielsystem",
+  searchKindTarget: "System",
   searchKindCa: "CA",
 } as const;

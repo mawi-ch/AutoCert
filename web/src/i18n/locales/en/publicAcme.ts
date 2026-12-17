@@ -101,7 +101,7 @@ const publicAcme: Messages["publicAcme"] = {
   runningAcmeDns01: "Running ACME DNS-01 validation…",
   obtainCertificateNowVia: "Obtain certificate now via DNS-01 (outbound)",
   issuedNextStep:
-    "Certificate for {cn} issued. Next step: deploy it to a target.",
+    "Certificate for {cn} issued. Next step: deploy it to a system.",
   deployNow: "Deploy now",
   dnsCheck: "Check DNS (CAA, DNSSEC, name servers)",
   dnsChecking: "Checking DNS …",

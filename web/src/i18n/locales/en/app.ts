@@ -83,7 +83,7 @@ const app: Messages["app"] = {
   searchKindNew: "New",
   searchKindPage: "Page",
   searchKindCert: "Certificate",
-  searchKindTarget: "Target",
+  searchKindTarget: "System",
   searchKindCa: "CA",
 };
 

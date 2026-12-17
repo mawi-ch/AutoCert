@@ -100,8 +100,8 @@ export default {
   runningAcmeDns01: "Führe ACME DNS-01 Validierung durch...",
   obtainCertificateNowVia: "Zertifikat jetzt ausgehend per DNS-01 beziehen",
   issuedNextStep:
-    "Zertifikat für {cn} ausgestellt. Nächster Schritt: an ein Zielsystem verteilen.",
-  deployNow: "Jetzt verteilen",
+    "Zertifikat für {cn} ausgestellt. Nächster Schritt: auf ein System ausrollen.",
+  deployNow: "Jetzt ausrollen",
   dnsCheck: "DNS prüfen (CAA, DNSSEC, Nameserver)",
   dnsChecking: "Prüfe DNS …",
   dnsStatusOk: "In Ordnung",

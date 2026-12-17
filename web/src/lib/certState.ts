@@ -100,14 +100,21 @@ export function groupRepeats<T>(items: T[], key: (x: T) => string): { item: T; c
   return out;
 }
 
+// Specific causes first: their texts often wrap a generic one (e.g. a reload failing with "permission denied").
 const hints: [ErrorHint, RegExp][] = [
+  ["hostkey", /host key fingerprint mismatch|host key mismatch/i],
+  ["path", /outside allowed directories|refuses (overwriting|symlink)|path must (be absolute|not contain)|target is a directory/i],
+  ["command", /not in the allowed command list|reload_command is not allowed/i],
+  ["reload", /(reload|test_command) failed \(rolled back\)|rollback done\): process exited/i],
+  ["decrypt", /could not be decrypted/i],
+  ["disk", /no space left on device|disk (is )?full|not enough space/i],
   ["dns", /no such host|could not resolve|name resolution|nxdomain|name or service not known/i],
   ["refused", /connection refused|actively refused|econnrefused/i],
   ["timeout", /i\/o timeout|timed out|deadline exceeded|no route to host/i],
   ["auth", /unauthori[sz]ed|\b40[13]\b|authentication failed|access (is )?denied|permission denied|invalid credentials|unable to authenticate/i],
   ["tls", /x509:|unknown authority|tls: |handshake failure/i],
 ];
-export type ErrorHint = "dns" | "refused" | "timeout" | "auth" | "tls";
+export type ErrorHint = "hostkey" | "path" | "command" | "reload" | "decrypt" | "disk" | "dns" | "refused" | "timeout" | "auth" | "tls";
 
 /** Recognizes the most frequent causes of failed connections in a technical error text. */
 export function errorHint(raw: string | undefined): ErrorHint | null {

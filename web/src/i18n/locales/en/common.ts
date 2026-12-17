@@ -83,6 +83,18 @@ const common: Messages["common"] = {
   errAuthFix: "Check user, password or key and the permissions of the account.",
   errTls: "The certificate of the other side is not trusted.",
   errTlsFix: "Check whether the issuing CA is known and the name matches the certificate.",
+  errHostKey: "The system's host key has changed.",
+  errHostKeyFix: "If the system was reinstalled, enter the new fingerprint; otherwise check whether someone is redirecting the connection.",
+  errPath: "The target path is not allowed on the agent.",
+  errPathFix: "Choose an absolute path in an allowed directory, without “..” and without symbolic links.",
+  errCommand: "The command is not allowed.",
+  errCommandFix: "Use a command from the allowlist or allow it on the agent (AUTOCERT_AGENT_ALLOWED_RELOAD).",
+  errReload: "The service did not accept the new certificate; the old one is active again.",
+  errReloadFix: "Check the test and reload command and the service configuration; the output is in the technical message.",
+  errDecrypt: "Stored keys or credentials cannot be decrypted.",
+  errDecryptFix: "Check whether the server runs with the right master key; otherwise enter the credentials again.",
+  errDisk: "There is no free disk space left on the system.",
+  errDiskFix: "Free up space on the drive with the certificate path, then deploy again.",
   errTechnical: "Technical message",
 };
 

@@ -70,7 +70,7 @@ const monitoring: Messages["monitoring"] = {
   alertWhenEndpoint: "A monitored TLS endpoint is unreachable.",
   alertWhenExpiry:
     "The certificate of a monitored endpoint expires soon, is invalid or is not the expected one (fingerprint).",
-  alertWhenFailure: "An automatic renewal or a deployment to a target failed.",
+  alertWhenFailure: "An automatic renewal or a deployment to a system failed.",
   alertWhenInventory:
     "A certificate in AutoCert expires soon and is not renewed automatically (imported or obtained by an ACME client) – from the renewal window on, critical from 3 days.",
   channelConfigured: "configured",

@@ -1,4 +1,4 @@
-# Extension modules: target systems and DNS providers
+# Extension modules: systems and DNS providers
 
 AutoCert connects to firewalls, load balancers, hypervisors, storage, cloud services and most DNS providers through **modules**. A module is a `module.json` file: form fields plus a fixed sequence of HTTPS calls, with no code. Integrations can therefore be fixed and added independently of an AutoCert release.
 
