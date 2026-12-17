@@ -32,6 +32,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Agenten-Status:** Die Agenten-Liste zeigt das Ablaufdatum des mTLS-Zertifikats, offene und fehlgeschlagene Jobs, einen Hinweis bei abweichender Version und den letzten Kontakt in der Zeitzone und Sprache der Oberfläche. `GET /api/v1/agents` liefert dazu `mtls_not_after`, `jobs` und `outdated`.
 - **tls-alpn-01 im internen ACME-Server (RFC 8737):** Neben `http-01` und `dns-01` wird `tls-alpn-01` angeboten (nicht für Wildcards). Damit kann z. B. eine FortiGate interne Zertifikate direkt bei einer Sub-CA beziehen.
 
+### Behoben
+- **Agenten:** Neue Agenten werden mit Erstellungsdatum gespeichert (`created_at` war `0001-01-01`). Die Agenten-Liste zeigt bei Agenten, die sich noch nie gemeldet haben, keinen letzten Kontakt mehr.
+
 ---
 
 ## [0.9.10-alpha] – 2026-12-11

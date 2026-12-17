@@ -140,3 +140,23 @@ func TestTokenVersionBumpsOnSecurityRelevantChanges(t *testing.T) {
 		t.Fatalf("locking must bump the version, is %d", got.TokenVersion)
 	}
 }
+
+func TestSaveAgentSetsCreatedAtOnce(t *testing.T) {
+	repo, _ := NewRepository(nil, "")
+	super := AccessScope{IsSuperAdmin: true}
+	r := &Agent{ID: "preset-id", TenantID: "t1", Name: "a"}
+	if err := repo.SaveAgent(super, r); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := repo.GetAgent(super, "preset-id")
+	if first.CreatedAt.IsZero() {
+		t.Fatal("created_at not set for an agent with a preset ID")
+	}
+	update := *first
+	update.CreatedAt = time.Time{}
+	update.Name = "b"
+	_ = repo.SaveAgent(super, &update)
+	if got, _ := repo.GetAgent(super, "preset-id"); !got.CreatedAt.Equal(first.CreatedAt) {
+		t.Fatalf("update changed created_at: %v -> %v", first.CreatedAt, got.CreatedAt)
+	}
+}

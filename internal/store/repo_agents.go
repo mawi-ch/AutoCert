@@ -19,11 +19,14 @@ func (r *Repository) SaveAgent(scope AccessScope, a *Agent) error {
 	defer r.mu.Unlock()
 	if a.ID == "" {
 		a.ID = NewUUID()
-		a.CreatedAt = time.Now().UTC()
-	} else if prev, exists := r.state.Agents[a.ID]; exists {
+	}
+	if prev, exists := r.state.Agents[a.ID]; exists {
 		if err := AssertScope(scope, prev.TenantID); err != nil {
 			return err
 		}
+		a.CreatedAt = prev.CreatedAt
+	} else {
+		a.CreatedAt = time.Now().UTC() // new agent; callers may preset the ID (the agent handler does)
 	}
 	cp := *a
 	r.state.Agents[a.ID] = &cp
