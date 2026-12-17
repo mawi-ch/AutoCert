@@ -203,6 +203,7 @@ export interface TargetItem {
   last_deploy_status?: string;
   deployed_cert_id?: string;
   deploy_fail_count?: number;
+  config_json?: Record<string, string | number | boolean>;
 }
 
 export interface TargetFieldSpec {

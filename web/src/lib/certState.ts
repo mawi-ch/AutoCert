@@ -26,6 +26,8 @@ export const isLive = (c: CertItem) => c.status !== "revoked" && c.status !== "r
 
 // Agent mTLS certificates are rotated by the agent itself and never need a person.
 const selfManaged = (c: CertItem) => c.managed_by === "agent_mtls" || c.name.startsWith("Agent mTLS: ");
+// Certificates nobody renews automatically need a person in time, however short-lived they are.
+const MANUAL_DAYS = 21;
 
 /**
  * The work list of "Today". Certificates that renew on their own are deliberately missing:
@@ -45,8 +47,8 @@ export function attention(
     if (e.level === "expired") out.push({ ...base, kind: "expired", severity: "bad", error: c.last_error });
     else if (c.renewal_fail_count || c.last_error)
       out.push({ ...base, kind: "renew_failed", severity: "bad", error: c.last_error });
-    else if (e.level !== "ok" && !c.renewable)
-      out.push({ ...base, kind: "expiring_manual", severity: e.level === "critical" ? "bad" : "warn" });
+    else if (!c.renewable && (e.level !== "ok" || e.days <= MANUAL_DAYS))
+      out.push({ ...base, kind: "expiring_manual", severity: e.level === "critical" || e.days <= 7 ? "bad" : "warn" });
   }
   for (const tg of targets) {
     if (!tg.last_deploy_status?.startsWith("error")) continue;
@@ -132,14 +134,15 @@ export const attentionTitle = (t: TFunction, a: Attention) =>
  * ".example.com" only subdomains (as Go's crypto/x509 reads it). Excluded wins; no permitted list allows all.
  * A wildcard "*.example.com" is checked like a subdomain of example.com.
  */
-export function dnsAllowed(name: string, permitted: string[] = [], excluded: string[] = []) {
+// The API sends unset lists as null (Go nil slices), so both lists accept null.
+export function dnsAllowed(name: string, permitted?: string[] | null, excluded?: string[] | null) {
   const n = name.trim().toLowerCase().replace(/^\*\./, "x.").replace(/\.$/, "");
   const within = (raw: string) => {
     const c = raw.toLowerCase();
     return c.startsWith(".") ? n.endsWith(c) : n === c || n.endsWith("." + c);
   };
-  if (excluded.some(within)) return false;
-  return permitted.length === 0 || permitted.some(within);
+  if ((excluded ?? []).some(within)) return false;
+  return !permitted?.length || permitted.some(within);
 }
 
 /** "a.example, b.example" -> unique, trimmed names. */

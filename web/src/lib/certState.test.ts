@@ -48,6 +48,13 @@ test("attention lists failures and manual expiries, not certificates that renew 
   assert.equal(items[3].error, "access is denied");
 });
 
+test("manual certificates show up 21 days before expiry, also when short-lived", () => {
+  const short = { renewable: false, not_before: iso(-1), not_after: iso(5) };
+  const items = attention([cert({ id: "short", ...short }), cert({ id: "far", renewable: false, not_before: iso(-300), not_after: iso(60) })], [], null, now);
+  assert.deepEqual(items.map((a) => [a.certId, a.severity]), [["short", "bad"]]);
+  assert.deepEqual(attention([cert({ id: "mid", renewable: false, not_before: iso(-300), not_after: iso(20) })], [], null, now).map((a) => a.severity), ["warn"]);
+});
+
 test("lifeline places today and the renewal in percent of the lifetime", () => {
   const l = lifeline({ not_before: iso(-50), not_after: iso(50), next_renewal_at: iso(25) }, now);
   assert.ok(l);
@@ -87,5 +94,6 @@ test("dnsAllowed follows RFC 5280 dNSName constraints", () => {
   assert.equal(dnsAllowed("*.Muster.LAN", ["muster.lan"]), true);
   assert.equal(dnsAllowed("dmz.muster.lan", ["muster.lan"], ["dmz.muster.lan"]), false);
   assert.equal(dnsAllowed("any.example", []), true);
+  assert.equal(dnsAllowed("any.example", null, null), true);
   assert.deepEqual(splitNames(" a.example, ,b.example,a.example "), ["a.example", "b.example"]);
 });

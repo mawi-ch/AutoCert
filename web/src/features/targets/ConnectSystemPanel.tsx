@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Bot, Check, CircleAlert, Network, Play, Server, ShieldCheck } from "lucide-react";
-import { apiRequest, type CertItem, type TargetFieldSpec, type TargetTemplate } from "../../api";
+import { apiRequest, type CertItem, type TargetFieldSpec, type TargetItem, type TargetTemplate } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { plainInputProps, secretInputProps } from "../../lib/noAutofill";
@@ -35,8 +35,10 @@ export const modesOf = (tpl?: TargetTemplate): Mode[] =>
 /**
  * Guided way to connect a system: what → connection → settings → certificate → save and test.
  * One hint per step; the path diagram on top shows where the step sits between AutoCert and the system.
+ * With `edit` the same steps change an existing system: the type stays, the certificate step is left out
+ * (assigning needs another permission) and empty credential fields keep the stored values.
  */
-export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?: string; onClose: () => void }) {
+export function ConnectSystemPanel({ initialCertId, edit, onClose }: { initialCertId?: string; edit?: TargetItem; onClose: () => void }) {
   const { t } = useI18n();
   const { navigate, setHelpOpen } = useApp();
   const {
@@ -59,14 +61,24 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
   } = useTargetsCtx();
   const moduleLabels = useModuleLabels();
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
-  const [agentId, setAgentId] = useState("");
-  const [certId, setCertId] = useState(initialCertId ?? "");
+  const [name, setName] = useState(edit?.name ?? "");
+  const [agentId, setAgentId] = useState(edit?.agent_id ?? "");
+  const [certId, setCertId] = useState(edit?.assigned_cert_id ?? initialCertId ?? "");
   const [busy, setBusy] = useState(false);
   const [newAgent, setNewAgent] = useState<{ name: string; host: string; os: string; caId: string } | null>(null);
   const [onboarding, setOnboarding] = useState<AgentOnboarding | null>(null);
   const [savedId, setSavedId] = useState("");
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Editing starts from the stored settings of the system.
+  const editTpl = edit && templates.find((x) => x.type === edit.connector_type);
+  useEffect(() => {
+    if (!edit || !editTpl) return;
+    applyTemplateDefaults(editTpl);
+    setCategory(editTpl.category);
+    setExecMode(edit.execution_mode as Mode);
+    setCfgValues((v) => ({ ...v, ...edit.config_json }));
+  }, [edit?.id, !!editTpl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tpl = templates.find((x) => x.type === selectedType);
   const [category, setCategory] = useState<TargetTemplate["category"]>(tpl?.category ?? "appliance");
@@ -103,10 +115,13 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
     setAgentId("");
   }
 
-  const steps = [t("targets.connectStepWhat"), t("targets.connectStepLink"), t("targets.connectStepWhere"), t("targets.connectStepCert"), t("targets.connectStepTest")];
+  const allSteps = [t("targets.connectStepWhat"), t("targets.connectStepLink"), t("targets.connectStepWhere"), t("targets.connectStepCert"), t("targets.connectStepTest")];
+  const order = edit ? [0, 1, 2, 4] : [0, 1, 2, 3, 4];
+  const pos = order.indexOf(step);
+  const steps = order.map((i) => allSteps[i]);
   const valid = [
     !!tpl && name.trim() !== "",
-    (!usesAgent || !!agentId) && !missing(tpl?.credential_fields ?? [], credValues),
+    (!usesAgent || !!agentId) && (!!edit || !missing(tpl?.credential_fields ?? [], credValues)),
     !missing(tpl?.config_fields ?? [], cfgValues),
     true,
     true,
@@ -139,8 +154,8 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
     if (!tpl) return;
     setBusy(true);
     try {
-      const res = await apiRequest<{ id: string }>("/api/v1/targets", {
-        method: "POST",
+      const res = await apiRequest<{ id: string }>(edit ? `/api/v1/targets/${edit.id}` : "/api/v1/targets", {
+        method: edit ? "PUT" : "POST",
         body: {
           name,
           connector_type: tpl.type,
@@ -154,7 +169,7 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
       setSavedId(res.id);
       setCredValues({});
       pushToast("ok", t("targets.targetSavedSecurely", { targetName: name }));
-      onFirewallChange?.(t("targets.firewallHintTarget", { name }));
+      if (!edit) onFirewallChange?.(t("targets.firewallHintTarget", { name }));
       await onRefresh();
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -186,11 +201,11 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
     </>
   ) : (
     <>
-      <Button variant="ghost" onClick={() => (step === 0 ? onClose() : setStep(step - 1))}>
-        <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {step === 0 ? t("confirm.cancel") : t("wizard.back")}
+      <Button variant="ghost" onClick={() => (pos === 0 ? onClose() : setStep(order[pos - 1]))}>
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {pos === 0 ? t("confirm.cancel") : t("wizard.back")}
       </Button>
-      {step < steps.length - 1 ? (
-        <Button variant="primary" disabled={!valid[step]} onClick={() => setStep(step + 1)}>
+      {pos < steps.length - 1 ? (
+        <Button variant="primary" disabled={!valid[step]} onClick={() => setStep(order[pos + 1])}>
           {t("wizard.next")} <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </Button>
       ) : (
@@ -202,16 +217,16 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
   );
 
   return (
-    <SidePanel title={t("targets.connectTitle")} onClose={onClose} footer={footer}>
+    <SidePanel title={edit ? t("targets.editTitle", { name: edit.name }) : t("targets.connectTitle")} onClose={onClose} footer={footer}>
       <div className="space-y-6">
-        <StepBar steps={steps} step={step} onStep={setStep} locked={!!savedId} />
+        <StepBar steps={steps} step={pos} onStep={(i) => setStep(order[i])} locked={!!savedId} />
 
         <ConnectionPath mode={execMode} system={name || t("targets.connectSystem")} agent={agent?.name} focus={step} />
 
         {step === 0 && (
           <section className="space-y-4">
             <h3 className="text-base font-semibold">{t("targets.connectWhatQ")}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className={edit ? "hidden" : "grid grid-cols-1 sm:grid-cols-3 gap-2"}>
               {(
                 [
                   ["appliance", t("targets.firewallsHypervisors"), <Network key="a" />],
@@ -241,7 +256,8 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
               </label>
               <select
                 id="cs-tpl"
-                value={tpl?.category === category ? tpl.type : ""}
+                value={edit ? edit.connector_type : tpl?.category === category ? tpl.type : ""}
+                disabled={!!edit}
                 onChange={(e) => {
                   const found = templates.find((x) => x.type === e.target.value);
                   if (found) applyTemplateDefaults(found);
@@ -267,7 +283,9 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
                   ),
                 )}
               </select>
-              {inCategory.length === 0 ? (
+              {edit ? (
+                <p className="mt-1.5 text-sm text-ink-muted">{t("targets.editTypeFixed")}</p>
+              ) : inCategory.length === 0 ? (
                 <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">{t("system.modNoTemplates")}</p>
               ) : (
                 tpl?.category === category && <p className="mt-1.5 text-sm text-ink-muted">{tpl.description}</p>
@@ -426,7 +444,7 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
                 <h4 className="text-sm font-semibold flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-ink-faint" aria-hidden="true" /> {t("targets.connectCredsTitle")}
                 </h4>
-                <p className="text-sm text-ink-muted">{t("targets.connectCredsHint")}</p>
+                <p className="text-sm text-ink-muted">{t(edit ? "targets.editCredsHint" : "targets.connectCredsHint")}</p>
                 {tpl.credential_fields.map((f) => (
                   <Field key={f.key} f={f} value={credValues[f.key] ?? ""} onChange={(v) => setCredValues({ ...credValues, [f.key]: String(v) })} secret />
                 ))}

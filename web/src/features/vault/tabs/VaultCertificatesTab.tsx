@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { Play, RefreshCw, Search, UserRound, X } from "lucide-react";
 import { NewCertificateMenu } from "../../../components/NewCertificateMenu";
 import { useApp } from "../../../app/AppContext";
 import { apiRequest, asArray } from "../../../api";
@@ -21,12 +21,14 @@ export function VaultCertificatesTab() {
   const { certs, setShowImport, busy, setBusy, onChanged, pushToast } =
     useVaultCtx();
   const confirm = useConfirm();
-  const { subTab, navigate, targets } = useApp();
+  const { subTab, navigate, targets, loadTenantScopedData, selectedTenantId, token } = useApp();
   const can = useCan();
   const isActive = (c: { status: string }) =>
     c.status !== "revoked" && c.status !== "renewed";
   const [search, setSearch] = useState("");
   const [hideInactive, setHideInactive] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [owner, setOwner] = useState("");
   // #/vault/import (e.g. from the dashboard) opens the import directly.
   useEffect(() => {
     if (subTab !== "import") return;
@@ -97,6 +99,57 @@ export function VaultCertificatesTab() {
     pushToast(failed ? "err" : "ok", t("vault.renewAllDone", { ok, failed }));
     onChanged();
   }
+  // Several certificates at once: roll out again to their systems, or name who is responsible.
+  const canPick = can("deploy_target") || can("issue_cert");
+  const selected = filteredCerts.filter((c) => picked.has(c.id));
+  const selectedTargets = targets.filter((tg) => selected.some((c) => c.id === tg.assigned_cert_id));
+  const allPicked = filteredCerts.length > 0 && selected.length === filteredCerts.length;
+  function toggle(id: string) {
+    const next = new Set(picked);
+    if (!next.delete(id)) next.add(id);
+    setPicked(next);
+  }
+  // One request after another, like renewAll; the result names how many worked.
+  async function bulk(items: { run: () => Promise<unknown> }[], done: (ok: number, failed: number) => string) {
+    setBusy(true);
+    let ok = 0;
+    let failed = 0;
+    for (const it of items) {
+      try {
+        await it.run();
+        ok++;
+      } catch {
+        failed++;
+      }
+    }
+    setBusy(false);
+    pushToast(failed ? "err" : "ok", done(ok, failed));
+    setPicked(new Set());
+    // Owner and rollout do not change firewall rules: reload without the firewall notice of onChanged.
+    void loadTenantScopedData(selectedTenantId, token);
+  }
+  async function redeploySelected() {
+    const decision = await confirm({
+      title: t("vault.bulkDeployTitle"),
+      message: t("vault.bulkDeployText", { count: selectedTargets.length }),
+      confirmLabel: t("vault.bulkDeploy"),
+      danger: false,
+    });
+    if (!decision.ok) return;
+    await bulk(
+      selectedTargets.map((tg) => ({ run: () => apiRequest(`/api/v1/targets/${tg.id}/deploy`, { method: "POST" }) })),
+      (ok, failed) => t("vault.bulkDeployDone", { ok, failed }),
+    );
+  }
+  async function setOwnerSelected() {
+    await bulk(
+      selected.map((c) => ({
+        run: () => apiRequest(`/api/v1/certificates/${c.id}`, { method: "PATCH", body: { owner: owner.trim(), notes: c.notes ?? "" } }),
+      })),
+      (ok, failed) => t("vault.bulkOwnerDone", { ok, failed }),
+    );
+    setOwner("");
+  }
   return (
     <div className="rounded-xl bg-surface border border-line">
       <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line">
@@ -140,13 +193,54 @@ export function VaultCertificatesTab() {
         <NewCertificateMenu onImport={() => setShowImport(true)} />
       </div>
 
+      {selected.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 border-b border-line bg-accent-soft" role="region" aria-label={t("vault.bulkSelected", { count: selected.length })}>
+          <span className="text-sm font-semibold tabular-nums mr-2">{t("vault.bulkSelected", { count: selected.length })}</span>
+          {can("deploy_target") && (
+            <Button size="sm" disabled={busy || selectedTargets.length === 0} onClick={redeploySelected}>
+              <Play className="w-3.5 h-3.5" aria-hidden="true" /> {t("vault.bulkDeployCount", { count: selectedTargets.length })}
+            </Button>
+          )}
+          {can("issue_cert") && (
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <input
+                value={owner}
+                onChange={(e) => setOwner(e.target.value)}
+                maxLength={200}
+                placeholder={t("vault.owner")}
+                aria-label={t("vault.owner")}
+                className="h-8 w-48 min-w-0 px-2.5 rounded-lg bg-inset border border-line-strong text-sm"
+              />
+              <Button size="sm" disabled={busy} onClick={setOwnerSelected}>
+                <UserRound className="w-3.5 h-3.5" aria-hidden="true" /> {t(owner.trim() ? "vault.bulkOwnerSet" : "vault.bulkOwnerClear")}
+              </Button>
+            </span>
+          )}
+          <span className="flex-1" />
+          <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
+            <X className="w-3.5 h-3.5" aria-hidden="true" /> {t("vault.bulkClear")}
+          </Button>
+        </div>
+      )}
+
       {filteredCerts.length === 0 ? (
         <p className="text-sm text-ink-muted py-10 text-center">{t("vault.matchingCertificatesFoundVault")}</p>
       ) : (
         <table className="block lg:table w-full text-sm">
           <thead className="hidden lg:table-header-group">
             <tr className="text-left text-xs text-ink-muted border-b border-line">
-              <th className="font-medium py-2 pl-5 pr-3">{t("vault.name")}</th>
+              {canPick && (
+                <th className="py-2 pl-5 w-8">
+                  <input
+                    type="checkbox"
+                    checked={allPicked}
+                    onChange={() => setPicked(allPicked ? new Set() : new Set(filteredCerts.map((c) => c.id)))}
+                    aria-label={t("vault.bulkSelectAll")}
+                    className="rounded"
+                  />
+                </th>
+              )}
+              <th className={`font-medium py-2 ${canPick ? "pl-3" : "pl-5"} pr-3`}>{t("vault.name")}</th>
               <th className="font-medium py-2 px-3">{t("common.commonName")}</th>
               <th className="font-medium py-2 px-3">{t("vault.sourceProfile")}</th>
               <th className="font-medium py-2 px-3 w-72">{t("vault.lifetime")}</th>
@@ -165,7 +259,18 @@ export function VaultCertificatesTab() {
                 can("issue_cert");
               return (
                 <tr key={c.id} className="block lg:table-row px-5 py-3 lg:p-0 space-y-1 lg:space-y-0 hover:bg-raised">
-                  <td className="block lg:table-cell lg:py-2.5 lg:pl-5 lg:pr-3 lg:max-w-[18rem]">
+                  {canPick && (
+                    <td className="inline-block lg:table-cell align-top lg:align-middle lg:py-2.5 lg:pl-5 mr-2 lg:mr-0">
+                      <input
+                        type="checkbox"
+                        checked={picked.has(c.id)}
+                        onChange={() => toggle(c.id)}
+                        aria-label={t("vault.bulkSelectOne", { name: c.name })}
+                        className="rounded"
+                      />
+                    </td>
+                  )}
+                  <td className={`inline-block lg:table-cell lg:py-2.5 ${canPick ? "lg:pl-3" : "lg:pl-5"} lg:pr-3 lg:max-w-[18rem]`}>
                     <button
                       type="button"
                       onClick={() => openCertDetails(c.id)}

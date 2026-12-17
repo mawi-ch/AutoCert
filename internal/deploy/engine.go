@@ -192,9 +192,14 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 			"mode":     target.ExecutionMode,
 			"cert":     cert.CommonName,
 		})
+		// Users know the agent by name; the ID stays in the audit entry above.
+		agentName := target.AgentID
+		if a, err := e.repo.GetAgent(scope, target.AgentID); err == nil && a.Name != "" {
+			agentName = a.Name
+		}
 		return &DeployResult{
 			ObjectName: job.ID,
-			MessageKey: "msg.deploy.ok_agent_queued", MessageArgs: []any{target.AgentID, target.ExecutionMode},
+			MessageKey: "msg.deploy.ok_agent_queued", MessageArgs: []any{agentName},
 			DeployedAt: now,
 		}, nil
 	}

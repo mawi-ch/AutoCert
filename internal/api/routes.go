@@ -202,6 +202,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/targets", p.withAuth(auth.PermExportKey, p.handleCreateTarget))
 	mux.HandleFunc("PUT /api/v1/targets/{id}/assign", p.withAuth(auth.PermDeployTarget, p.handleAssignTargetCert))
 	mux.HandleFunc("POST /api/v1/targets/{id}/deploy", p.withAuth(auth.PermDeployTarget, p.handleDeployTarget))
+	mux.HandleFunc("PUT /api/v1/targets/{id}", p.withAuth(auth.PermExportKey, p.handleUpdateTarget))
 	mux.HandleFunc("DELETE /api/v1/targets/{id}", p.withAuth(auth.PermDeployTarget, p.handleDeleteTarget))
 
 	mux.HandleFunc("GET /api/v1/agents", p.withAuth(auth.PermReadTenant, p.handleListAgents))

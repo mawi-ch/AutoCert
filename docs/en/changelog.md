@@ -14,6 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - **New certificate step by step:** *Certificates › New certificate* (also via *New*) leads in four steps from the source (internal, public, import) through the names and issuing or ordering to the rollout to several systems. Names are checked while typing against the name constraints of the sub-CA or the allowed domains of the DNS provider; missing prerequisites (sub-CA, ACME account, DNS provider) are named on the first step with a direct link. Rare options stay in the full form.
 - **Connect a system step by step:** *Systems › Connect a system* (also through *New*) guides you in five steps from the template through connection path, settings and certificate to saving with a test run. A new agent can be registered on the way; the flow shows the install steps and reports when the agent is connected. A diagram shows the path between AutoCert and the system, every step has at most one hint. The target list shows template, connection path and the last rollout status in words; pure client certificates (agent mTLS, 802.1X) are no longer offered for rollout.
+- **Edit a system:** A connected system can be changed with the same steps through the pencil in the system list (`PUT /api/v1/targets/{id}`). Stored credentials are never shown; empty fields keep them. A changed connection resets the rollout status.
+- **Multiple selection in the certificate list:** Roll several certificates out to their systems again at once, or set the same responsible person.
+
+### Fixed
+- **Display error when ordering a public certificate:** A DNS provider without allowed domains caused "can't access property "length", t is null" while typing the name.
+- **Short-lived certificates without automation showed up late in "Needs you":** They now appear from a fixed 21 days before expiry, as a problem from 7 days.
+- **Agent status in words:** The agent list shows "Connected", "Waiting for its first connection" or "Not connected" (no heartbeat for 10 minutes) instead of `online`/`pending`; the message when rolling out through an agent names it instead of showing its ID.
 
 ## [0.9.13-alpha] – 2026-12-17
 

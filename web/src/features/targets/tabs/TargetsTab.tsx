@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Play, Plus, Server, Trash2 } from "lucide-react";
-import { apiRequest } from "../../../api";
+import { Pencil, Play, Plus, Server, Trash2 } from "lucide-react";
+import { apiRequest, type TargetItem } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
@@ -16,15 +16,17 @@ export function TargetsTab() {
   const confirm = useConfirm();
   const can = useCan();
   const { subTab, navigate } = useApp();
-  const { certs, targets, templates, agents, onRefresh, pushToast, busy, setBusy } = useTargetsCtx();
+  const { certs, targets, templates, agents, onRefresh, pushToast, busy, setBusy, applyTemplateDefaults } = useTargetsCtx();
   const activeCerts = certs.filter(deployable);
   // #/targets/targets/new[/<certificate>] (from "New", an order or the certificate view) opens the guided flow.
-  const [panel, setPanel] = useState<{ certId?: string } | null>(null);
+  const [panel, setPanel] = useState<{ certId?: string; edit?: TargetItem } | null>(null);
   useEffect(() => {
     if (!subTab.startsWith("targets/new")) return;
     setPanel({ certId: subTab.slice("targets/new/".length) || undefined });
   }, [subTab]);
   function closePanel() {
+    // The panel shares its form state with "connect": do not carry the edited settings over.
+    if (panel?.edit && templates[0]) applyTemplateDefaults(templates[0]);
     setPanel(null);
     if (subTab.startsWith("targets/new")) navigate("targets", "targets");
   }
@@ -130,6 +132,17 @@ export function TargetsTab() {
                     </select>
                   </label>
                   <div className="flex items-center gap-1.5 xl:justify-end">
+                    {canCreate && (
+                      <button
+                        type="button"
+                        onClick={() => setPanel({ edit: tg })}
+                        disabled={busy}
+                        aria-label={t("targets.editTitle", { name: tg.name })}
+                        className="p-2 rounded-lg text-ink-faint hover:text-ink hover:bg-raised cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    )}
                     {can("deploy_target") && (
                       <>
                         <Button size="sm" onClick={() => handleDeployTarget(tg.id)} disabled={busy || !tg.assigned_cert_id}>
@@ -153,7 +166,7 @@ export function TargetsTab() {
           </ul>
         </section>
       )}
-      {panel && <ConnectSystemPanel initialCertId={panel.certId} onClose={closePanel} />}
+      {panel && <ConnectSystemPanel key={panel.edit?.id ?? "new"} initialCertId={panel.certId} edit={panel.edit} onClose={closePanel} />}
     </>
   );
 }

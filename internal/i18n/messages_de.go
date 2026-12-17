@@ -246,7 +246,7 @@ var de = map[string]string{
 	"msg.dns.diag_cname_ok":                     "%s zeigt korrekt per CNAME auf %s.",
 	"msg.dns.diag_cname_missing":                "Noch kein passender CNAME gefunden. Setze im DNS-Panel deines Providers: %s CNAME %s.",
 	"msg.dns.diag_direct":                       "Direktmodus aktiv (Schreibzugriff direkt auf %s). Gefundene TXT-Einträge: %d",
-	"msg.deploy.ok_agent_queued":                "Auftrag für Agent %s (%s) sicher eingereiht",
+	"msg.deploy.ok_agent_queued":                "Auftrag für Agent „%s“ sicher eingereiht",
 	"msg.deploy.ok_haproxy":                     "HAProxy-PEM-Bundle auf %s aktualisiert und geprüft",
 	"msg.deploy.ok_ssh_reload":                  "%s erfolgreich geprüft und neu geladen",
 	"msg.deploy.ok_cloud":                       "Zertifikatsimport (Cloud/Webhook) erfolgreich",

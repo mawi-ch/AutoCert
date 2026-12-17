@@ -14,6 +14,13 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ### Hinzugefügt
 - **Neues Zertifikat Schritt für Schritt:** *Zertifikate › Neues Zertifikat* (auch über *Neu*) führt in vier Schritten von der Quelle (intern, öffentlich, Import) über die Namen und das Ausstellen bzw. Bestellen bis zum Ausrollen auf mehrere Systeme. Die Namen werden schon beim Eintippen gegen die Namensbeschränkungen der Sub-CA bzw. die freigegebenen Domains des DNS-Providers geprüft; fehlende Voraussetzungen (Sub-CA, ACME-Konto, DNS-Provider) nennt der erste Schritt mit direktem Link. Seltene Optionen bleiben im vollständigen Formular.
 - **System Schritt für Schritt anbinden:** *Systeme › System anbinden* (auch über *Neu*) führt in fünf Schritten von der Vorlage über Verbindungsweg, Einstellungen und Zertifikat bis zum Speichern mit Testlauf. Ein neuer Agent lässt sich unterwegs registrieren; der Ablauf zeigt die Installationsschritte und meldet, sobald der Agent verbunden ist. Ein Schema zeigt jeweils den Weg zwischen AutoCert und dem System, jeder Schritt hat höchstens einen Hinweis. Die Liste der Zielsysteme zeigt Vorlage, Verbindungsweg und den letzten Ausroll-Status in Worten; reine Client-Zertifikate (Agent-mTLS, 802.1X) werden nicht mehr zum Ausrollen angeboten.
+- **System bearbeiten:** Ein angebundenes System lässt sich über den Stift in der Systemliste mit denselben Schritten ändern (`PUT /api/v1/targets/{id}`). Gespeicherte Zugangsdaten werden nie angezeigt; leere Felder behalten sie. Eine geänderte Verbindung setzt den Ausroll-Status zurück.
+- **Mehrfachauswahl in der Zertifikatsliste:** Mehrere Zertifikate auf einmal erneut auf ihre Systeme ausrollen oder denselben Verantwortlichen setzen.
+
+### Behoben
+- **Anzeigefehler beim Bestellen eines öffentlichen Zertifikats:** Ein DNS-Provider ohne freigegebene Domains führte beim Eintippen des Namens zu „can't access property "length", t is null“.
+- **Kurzlebige Zertifikate ohne Automatik erschienen spät in „Braucht dich“:** Sie erscheinen jetzt fest ab 21 Tagen vor Ablauf, ab 7 Tagen als Problem.
+- **Agentenstatus in Worten:** Die Agentenliste zeigt „Verbunden“, „Wartet auf die erste Verbindung“ oder „Keine Verbindung“ (kein Heartbeat seit 10 Minuten) statt `online`/`pending`; die Meldung beim Ausrollen über einen Agenten nennt ihn beim Namen statt mit seiner ID.
 
 ## [0.9.13-alpha] – 2026-12-17
 

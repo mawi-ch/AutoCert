@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Bot, Download, Plus, ShieldCheck, Trash2, Wifi } from "lucide-react";
-import { apiRequest, downloadAuthorizedFile } from "../../../api";
+import { apiRequest, downloadAuthorizedFile, type AgentItem } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
@@ -498,7 +498,9 @@ export function AgentsTab() {
               </p>
             ) : (
               <div className="divide-y divide-line border-t border-line">
-                {agents.map((a) => (
+                {agents.map((a) => {
+                  const word = agentWord(a);
+                  return (
                   <div
                     key={a.id}
                     className="py-3 flex items-center justify-between gap-4"
@@ -506,7 +508,8 @@ export function AgentsTab() {
                     <div>
                       <div className="font-semibold text-sm flex items-center gap-2">
                         <Wifi
-                          className={`w-3.5 h-3.5 ${a.status === "online" ? "text-emerald-500" : "text-amber-500"}`}
+                          className={`w-3.5 h-3.5 ${word === "agentOnline" ? "text-emerald-500" : "text-amber-500"}`}
+                          aria-hidden="true"
                         />
                         {a.name}
                         {a.is_site_relay && (
@@ -520,7 +523,7 @@ export function AgentsTab() {
                         {a.version ? `· v${a.version}` : ""}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5">
-                        {t("common.status2")} {a.status}{" "}
+                        {t(`targets.${word}`)}{" "}
                         {a.last_seen_at && !a.last_seen_at.startsWith("0001-")
                           ? `· ${t("targets.lastSeen", { time: fmtTimestamp(a.last_seen_at, lang).local })}`
                           : ""}
@@ -565,11 +568,19 @@ export function AgentsTab() {
                       </button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
       </div>
     </>
   );
+}
+
+/** Agent state in words; an agent without a heartbeat for 10 minutes counts as offline, as in the monitoring summary. */
+function agentWord(a: AgentItem): "agentPending" | "agentOnline" | "agentOffline" {
+  if (a.status === "pending") return "agentPending";
+  const seen = a.last_seen_at ? Date.parse(a.last_seen_at) : NaN;
+  return a.status === "online" && !(Date.now() - seen > 10 * 60_000) ? "agentOnline" : "agentOffline";
 }
