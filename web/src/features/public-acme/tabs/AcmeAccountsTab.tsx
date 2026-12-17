@@ -19,6 +19,7 @@ export function AcmeAccountsTab() {
   const [accEmail, setAccEmail] = useState("");
   const [accEabKID, setAccEabKID] = useState("");
   const [accEabHMAC, setAccEabHMAC] = useState("");
+  const [accPreferredChain, setAccPreferredChain] = useState("");
   async function handleCreateAccount(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -32,11 +33,13 @@ export function AcmeAccountsTab() {
           email: accEmail,
           eab_kid: accEabKID,
           eab_hmac_key: accEabHMAC,
+          preferred_chain: accPreferredChain,
         },
       });
       setAccEmail("");
       setAccEabKID("");
       setAccEabHMAC("");
+      setAccPreferredChain("");
       pushToast("ok", t("publicAcme.publicAcmeAccountCreated"));
       await loadAll();
     } catch (err) {
@@ -185,6 +188,24 @@ export function AcmeAccountsTab() {
                 </div>
               </div>
             )}
+            <div>
+              <label
+                htmlFor="acc-preferred-chain"
+                className="block text-xs font-medium mb-1"
+              >
+                {t("publicAcme.preferredChainLabel")}
+              </label>
+              <input
+                id="acc-preferred-chain"
+                value={accPreferredChain}
+                onChange={(e) => setAccPreferredChain(e.target.value)}
+                maxLength={128}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              />
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {t("publicAcme.preferredChainHelp")}
+              </p>
+            </div>
             <button
               type="submit"
               disabled={busy}
@@ -218,6 +239,9 @@ export function AcmeAccountsTab() {
                     <div className="text-xs text-slate-500 mt-1">
                       {t("common.contact")} {a.email}{" "}
                       {a.eab_kid ? `· EAB KID: ${a.eab_kid}` : ""}
+                      {a.preferred_chain
+                        ? ` · ${t("publicAcme.preferredChainShown", { name: a.preferred_chain })}`
+                        : ""}
                     </div>
                   </div>
                   {can("manage_pki") && (

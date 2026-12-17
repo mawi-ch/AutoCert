@@ -107,6 +107,7 @@ type ACMEAccount struct {
 	EABHMACSealed    *crypto.SealedBlob `json:"eab_hmac_sealed,omitempty"`
 	AccountKeySealed *crypto.SealedBlob `json:"account_key_sealed"`
 	AccountURL       string             `json:"account_url,omitempty"`
+	PreferredChain   string             `json:"preferred_chain,omitempty"` // issuer CN of the topmost chain certificate (RFC 8555 §7.4.2)
 	CreatedAt        time.Time          `json:"created_at"`
 }
 

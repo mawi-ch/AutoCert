@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -475,7 +476,7 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 		return nil, errors.New("ACME order returned no certificate URL")
 	}
 
-	fullPEMBytes, _, _, err := m.signedPost(ctx, orderResp.Certificate, nonce, accPriv, kidURL, nil)
+	fullPEMBytes, certHdr, _, err := m.signedPostHeaders(ctx, orderResp.Certificate, nonce, accPriv, kidURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -483,6 +484,9 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	leafPEM, chainPEM, leafX509, err := splitPEMBundle(fullPEMBytes)
 	if err != nil {
 		return nil, err
+	}
+	if acmeAcc.PreferredChain != "" && !chainMatches(chainPEM, acmeAcc.PreferredChain) {
+		chainPEM = m.preferredChain(ctx, orderResp.Certificate, certHdr, accPriv, kidURL, leafX509, chainPEM, acmeAcc.PreferredChain)
 	}
 
 	certID := store.NewUUID()
@@ -954,6 +958,15 @@ func (m *Manager) signedPost(ctx context.Context, targetURL, nonce string, priv 
 
 // signedPostWithRetryAfter posts an RFC 8555 JWS and automatically retries up to 3 times on badNonce (§6.5).
 func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce string, priv *ecdsa.PrivateKey, kid string, payload any) ([]byte, string, string, time.Duration, error) {
+	body, hdr, retryAfter, err := m.signedPostHeaders(ctx, targetURL, nonce, priv, kid, payload)
+	if err != nil {
+		return nil, "", hdr.Get("Replay-Nonce"), retryAfter, err
+	}
+	return body, hdr.Get("Location"), hdr.Get("Replay-Nonce"), retryAfter, nil
+}
+
+// signedPostHeaders is signedPostWithRetryAfter returning all response headers (nil without a response).
+func (m *Manager) signedPostHeaders(ctx context.Context, targetURL, nonce string, priv *ecdsa.PrivateKey, kid string, payload any) ([]byte, http.Header, time.Duration, error) {
 	const maxBadNonceRetries = 3
 	curNonce := nonce
 	for attempt := 0; attempt <= maxBadNonceRetries; attempt++ {
@@ -974,7 +987,7 @@ func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce
 		if payload != nil {
 			payBytes, err := json.Marshal(payload)
 			if err != nil {
-				return nil, "", "", 0, err
+				return nil, nil, 0, err
 			}
 			payB64 = base64.RawURLEncoding.EncodeToString(payBytes)
 		}
@@ -982,7 +995,7 @@ func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce
 		digest := sha256.Sum256([]byte(protB64 + "." + payB64))
 		rInt, sInt, err := ecdsa.Sign(rand.Reader, priv, digest[:])
 		if err != nil {
-			return nil, "", "", 0, err
+			return nil, nil, 0, err
 		}
 		rawSig := append(pad32(rInt.Bytes()), pad32(sInt.Bytes())...)
 		jwsBody, _ := json.Marshal(map[string]string{
@@ -993,13 +1006,13 @@ func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce
 
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(jwsBody))
 		if err != nil {
-			return nil, "", "", 0, err
+			return nil, nil, 0, err
 		}
 		req.Header.Set("Content-Type", "application/jose+json")
 		req.Header.Set("User-Agent", acmeUserAgent())
 		resp, err := m.httpClient.Do(req)
 		if err != nil {
-			return nil, "", "", 0, err
+			return nil, nil, 0, err
 		}
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
 		resp.Body.Close()
@@ -1007,7 +1020,7 @@ func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce
 		nextNonce := resp.Header.Get("Replay-Nonce")
 		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
 		if resp.StatusCode < 400 {
-			return body, resp.Header.Get("Location"), nextNonce, retryAfter, nil
+			return body, resp.Header, retryAfter, nil
 		}
 
 		var prob struct {
@@ -1020,15 +1033,15 @@ func (m *Manager) signedPostWithRetryAfter(ctx context.Context, targetURL, nonce
 		}
 		if resp.StatusCode == http.StatusTooManyRequests || prob.Type == "urn:ietf:params:acme:error:rateLimited" {
 			raUncapped := parseRetryAfterUncapped(resp.Header.Get("Retry-After"), 24*time.Hour)
-			return nil, "", nextNonce, raUncapped, &RateLimitError{
+			return nil, resp.Header, raUncapped, &RateLimitError{
 				StatusCode: resp.StatusCode,
 				RetryAfter: raUncapped,
 				Body:       string(body),
 			}
 		}
-		return nil, "", nextNonce, retryAfter, fmt.Errorf("ACME error HTTP %d: %s", resp.StatusCode, string(body))
+		return nil, resp.Header, retryAfter, fmt.Errorf("ACME error HTTP %d: %s", resp.StatusCode, string(body))
 	}
-	return nil, "", curNonce, 0, errors.New("ACME badNonce retries exhausted")
+	return nil, http.Header{"Replay-Nonce": {curNonce}}, 0, errors.New("ACME badNonce retries exhausted")
 }
 
 func parseRetryAfterUncapped(raw string, maxDur time.Duration) time.Duration {
@@ -1132,4 +1145,74 @@ func splitPEMBundle(bundle []byte) (leafPEM string, chainPEM string, leaf *x509.
 		chainBuf.Write(pem.EncodeToMemory(b))
 	}
 	return leafPEM, chainBuf.String(), leaf, nil
+}
+
+// maxAlternateChains bounds how many alternate chains are fetched per order.
+const maxAlternateChains = 5
+
+// preferredChain returns the first alternate chain (RFC 8555 §7.4.2, Link rel="alternate") whose topmost issuer is
+// named preferred, or defaultChain when none matches. Alternates must come from the CA's host and carry the same leaf.
+func (m *Manager) preferredChain(ctx context.Context, certURL string, hdr http.Header, priv *ecdsa.PrivateKey, kid string, leaf *x509.Certificate, defaultChain, preferred string) string {
+	base, err := url.Parse(certURL)
+	if err != nil {
+		return defaultChain
+	}
+	nonce := hdr.Get("Replay-Nonce")
+	for i, link := range alternateLinks(hdr) {
+		if i == maxAlternateChains {
+			break
+		}
+		u, err := base.Parse(link)
+		if err != nil || u.Scheme != base.Scheme || u.Host != base.Host {
+			continue
+		}
+		body, altHdr, _, err := m.signedPostHeaders(ctx, u.String(), nonce, priv, kid, nil)
+		if altHdr != nil {
+			nonce = altHdr.Get("Replay-Nonce")
+		}
+		if err != nil {
+			continue
+		}
+		_, chain, altLeaf, err := splitPEMBundle(body)
+		if err == nil && bytes.Equal(altLeaf.Raw, leaf.Raw) && chainMatches(chain, preferred) {
+			return chain
+		}
+	}
+	return defaultChain
+}
+
+// alternateLinks extracts the targets of Link headers with rel="alternate" (RFC 8288).
+func alternateLinks(hdr http.Header) []string {
+	var out []string
+	for _, v := range hdr.Values("Link") {
+		for _, part := range strings.Split(v, ",") {
+			target, params, ok := strings.Cut(strings.TrimSpace(part), ">")
+			if !ok || !strings.HasPrefix(target, "<") {
+				continue
+			}
+			for _, p := range strings.Split(params, ";") {
+				if k, val, _ := strings.Cut(strings.TrimSpace(p), "="); strings.EqualFold(k, "rel") && strings.Trim(val, `"`) == "alternate" {
+					out = append(out, target[1:])
+				}
+			}
+		}
+	}
+	return out
+}
+
+// chainMatches reports whether the issuer of the chain's topmost certificate has the common name preferred
+// (the same rule as certbot's --preferred-chain).
+func chainMatches(chainPEM, preferred string) bool {
+	var top *x509.Certificate
+	rest := []byte(chainPEM)
+	for {
+		var b *pem.Block
+		if b, rest = pem.Decode(rest); b == nil {
+			break
+		}
+		if c, err := x509.ParseCertificate(b.Bytes); err == nil {
+			top = c
+		}
+	}
+	return top != nil && strings.EqualFold(top.Issuer.CommonName, preferred)
 }

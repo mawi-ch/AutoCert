@@ -402,6 +402,7 @@ export interface ACMEAccountItem {
   directory_url: string;
   email: string;
   eab_kid?: string;
+  preferred_chain?: string;
   created_at: string;
 }
 

@@ -12,7 +12,6 @@ Open items from the repo audit of 2026-12-11 and the comparison with certmagic, 
 
 ## Next (RFC fidelity and interoperability)
 
-- **Alternate chains** (RFC 8555 §7.4.2, `Link: rel="alternate"`): `preferred_chain` per ACME account.
 - **Docs: other ACME clients against AutoCert** (chapter 04, de+en): win-acme (`--baseuri` + EAB), Caddy/certmagic
   (`acme_ca`, `acme_eab`), acme.sh (`--server`), certbot – for the internal CA and the public ACME proxy.
 - **Issuer fallback** (as in certmagic): optional second ACME account per certificate, used after repeated failures.

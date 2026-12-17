@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
@@ -263,12 +264,13 @@ func (p *Platform) handleListACMEAccounts(w http.ResponseWriter, _ *http.Request
 	out := make([]map[string]any, 0, len(list))
 	for _, acc := range list {
 		out = append(out, map[string]any{
-			"id":            acc.ID,
-			"name":          acc.Name,
-			"directory_url": acc.DirectoryURL,
-			"email":         acc.Email,
-			"eab_kid":       acc.EABKID,
-			"created_at":    acc.CreatedAt,
+			"id":              acc.ID,
+			"name":            acc.Name,
+			"directory_url":   acc.DirectoryURL,
+			"email":           acc.Email,
+			"eab_kid":         acc.EABKID,
+			"preferred_chain": acc.PreferredChain,
+			"created_at":      acc.CreatedAt,
 		})
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -276,12 +278,13 @@ func (p *Platform) handleListACMEAccounts(w http.ResponseWriter, _ *http.Request
 
 func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
-		Name         string `json:"name"`
-		Preset       string `json:"preset"` // letsencrypt_staging, letsencrypt_prod, zerossl, google_trust, custom
-		DirectoryURL string `json:"directory_url"`
-		Email        string `json:"email"`
-		EABKID       string `json:"eab_kid"`
-		EABHMACKey   string `json:"eab_hmac_key"`
+		Name           string `json:"name"`
+		Preset         string `json:"preset"` // letsencrypt_staging, letsencrypt_prod, zerossl, google_trust, custom
+		DirectoryURL   string `json:"directory_url"`
+		Email          string `json:"email"`
+		EABKID         string `json:"eab_kid"`
+		EABHMACKey     string `json:"eab_hmac_key"`
+		PreferredChain string `json:"preferred_chain"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -301,6 +304,11 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 	}
 	if req.Name == "" || dirURL == "" || req.Email == "" {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.acme_account_fields_required")
+		return
+	}
+	req.PreferredChain = strings.TrimSpace(req.PreferredChain)
+	if len(req.PreferredChain) > 128 || strings.ContainsFunc(req.PreferredChain, unicode.IsControl) {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.preferred_chain_invalid")
 		return
 	}
 	u, uErr := url.Parse(dirURL)
@@ -357,6 +365,7 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 		EABKID:           strings.TrimSpace(req.EABKID),
 		EABHMACSealed:    sealedEAB,
 		AccountKeySealed: sealedKey,
+		PreferredChain:   req.PreferredChain,
 	}
 	if err := p.Repo.SaveACMEAccount(scope, acc); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)

@@ -30,6 +30,7 @@ var de = map[string]string{
 	"msg.api.entra_not_configured":              "Microsoft Entra ID OIDC ist noch nicht konfiguriert",
 	"msg.api.acme_account_fields_required":      "Name, Kontakt-E-Mail und ACME Directory-URL sind erforderlich",
 	"msg.api.acme_directory_url_invalid":        "Die ACME-Directory-URL muss eine gültige https://-Adresse ohne Zugangsdaten sein",
+	"msg.api.preferred_chain_invalid":           "Die bevorzugte Kette ist zu lang oder enthält Steuerzeichen",
 	"msg.api.password_too_short":                "Neues Passwort muss mindestens 10 Zeichen haben",
 	"msg.api.password_change_local_only":        "Passwortänderung ist nur für lokale Konten möglich",
 	"msg.api.export_format_unknown":             "Unbekanntes Exportformat (pem_cert, pem_fullchain, pem_bundle oder pfx)",

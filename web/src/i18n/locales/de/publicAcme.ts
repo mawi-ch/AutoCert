@@ -172,6 +172,10 @@ export default {
     "Echte, vertrauenswürdige Zertifikate. Let's Encrypt begrenzt u. a. auf 50 Zertifikate pro Domain und Woche – zuerst mit Staging testen.",
   helpEab:
     "Diese CA verlangt External Account Binding (EAB): Key-ID und HMAC-Schlüssel stammen aus deinem Konto bei der CA (ZeroSSL: Dashboard › Developer; Google: gcloud publicca external-account-keys create).",
+  preferredChainLabel: "Bevorzugte Kette (optional)",
+  preferredChainHelp:
+    "Common Name des Ausstellers des obersten Zertifikats, z. B. „ISRG Root X1“. Bietet die CA eine passende alternative Kette an, wird diese gespeichert; sonst die Standardkette.",
+  preferredChainShown: "Kette: {name}",
   dnsCaaAccountUri:
     "CAA bei {name} beschränkt auf ein anderes ACME-Konto ({account}) – Bestellung über dieses Konto würde fehlschlagen.",
   acmeProfileLabel: "ACME-Zertifikatsprofil (CA Meta)",

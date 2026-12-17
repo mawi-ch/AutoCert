@@ -172,6 +172,10 @@ const publicAcme: Messages["publicAcme"] = {
     "Real, trusted certificates. Let's Encrypt limits e.g. to 50 certificates per domain and week – test with staging first.",
   helpEab:
     "This CA requires External Account Binding (EAB): key ID and HMAC key come from your account with the CA (ZeroSSL: Dashboard › Developer; Google: gcloud publicca external-account-keys create).",
+  preferredChainLabel: "Preferred chain (optional)",
+  preferredChainHelp:
+    "Common name of the issuer of the topmost certificate, e.g. \"ISRG Root X1\". If the CA offers a matching alternate chain, it is stored; otherwise the default chain.",
+  preferredChainShown: "Chain: {name}",
   dnsCaaAccountUri:
     "CAA at {name} restricts issuance to another ACME account ({account}) – ordering with this account would fail.",
   acmeProfileLabel: "ACME certificate profile (CA meta)",
