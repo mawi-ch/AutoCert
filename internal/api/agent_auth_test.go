@@ -14,6 +14,8 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -134,6 +136,24 @@ func TestAgentLifecycleRenewalDecommissionAndCRLRelay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// The daily trust bundle: issuing CA chain, server certificate file and bootstrap CA, never a key.
+	tlsDir := t.TempDir()
+	e.plat.Cfg.TLSCertFile = filepath.Join(tlsDir, "server.crt")
+	_ = os.WriteFile(e.plat.Cfg.TLSCertFile, []byte("-----BEGIN CERTIFICATE-----\nU0VSVkVS\n-----END CERTIFICATE-----\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(tlsDir, "bootstrap-ca.crt"), []byte("-----BEGIN CERTIFICATE-----\nQk9PVA==\n-----END CERTIFICATE-----\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(tlsDir, "bootstrap-ca.key"), []byte("-----BEGIN PRIVATE KEY-----\nS0VZ\n-----END PRIVATE KEY-----\n"), 0o600)
+	reqTrust := httptest.NewRequest(http.MethodGet, "/agent/v1/"+created.Agent.ID+"/trust", nil)
+	reqTrust.RemoteAddr = "127.0.0.1:41234"
+	reqTrust.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{origLeaf}}
+	recTrust := httptest.NewRecorder()
+	hAgent.ServeHTTP(recTrust, reqTrust)
+	sub, _ := e.plat.Repo.GetCA(store.AccessScope{IsSuperAdmin: true}, e.subID)
+	if recTrust.Code != http.StatusOK || !strings.Contains(recTrust.Body.String(), "U0VSVkVS") || !strings.Contains(recTrust.Body.String(), "Qk9PVA==") ||
+		strings.Contains(recTrust.Body.String(), "PRIVATE KEY") || !strings.Contains(recTrust.Body.String(), strings.Split(strings.TrimSpace(sub.CertPEM), "\n")[1]) {
+		t.Fatalf("trust bundle: %d %s", recTrust.Code, recTrust.Body.String())
+	}
+	e.plat.Cfg.TLSCertFile = ""
 
 	// 2. Call POST /agent/v1/{agentID}/renew using initial mTLS cert -> stages NextMTLSCertThumbprint
 	reqRenew := httptest.NewRequest(http.MethodPost, "/agent/v1/"+created.Agent.ID+"/renew", nil)

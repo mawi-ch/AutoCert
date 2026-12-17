@@ -1,11 +1,16 @@
 package api
 
 import (
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
@@ -143,12 +148,7 @@ func (p *Platform) handleAgentRenewMTLS(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 	}
-	caChainPEM := cert.ChainPEM
-	if p.Cfg != nil && p.Cfg.TLSCertFile != "" {
-		if serverPEM, rErr := os.ReadFile(p.Cfg.TLSCertFile); rErr == nil && strings.Contains(string(serverPEM), "BEGIN CERTIFICATE") {
-			caChainPEM = strings.TrimSpace(caChainPEM+"\n"+string(serverPEM)) + "\n"
-		}
-	}
+	caChainPEM := p.agentTrustBundle(cert.ChainPEM)
 	if err := p.Repo.SetAgentNextThumbprint(agentID, cert.ThumbprintSHA256); err != nil {
 		p.failErr(w, r, http.StatusInternalServerError, err)
 		return
@@ -167,3 +167,44 @@ func (p *Platform) handleAgentRenewMTLS(w http.ResponseWriter, r *http.Request) 
 }
 
 // --- Read-Only CRL & OCSP Handlers (:8080) ---
+
+// agentTrustBundle is the agent's ca.crt: the tenant CA chain plus the server certificate file (port 8446 presents the
+// server TLS certificate, not the tenant CA) and, if present, the bootstrap CA that issues self-generated server
+// certificates. Agents refresh it daily (handleAgentTrustBundle), so renewals reach them in time.
+// Switching to a server certificate from another CA still needs a new ca.crt on the agents (see chapter 05).
+func (p *Platform) agentTrustBundle(chainPEM string) string {
+	if p.Cfg == nil || p.Cfg.TLSCertFile == "" {
+		return chainPEM
+	}
+	out := chainPEM
+	for _, f := range []string{p.Cfg.TLSCertFile, filepath.Join(filepath.Dir(p.Cfg.TLSCertFile), "bootstrap-ca.crt")} {
+		raw, err := os.ReadFile(f)
+		if err != nil || !strings.Contains(string(raw), "BEGIN CERTIFICATE") || strings.Contains(string(raw), "PRIVATE KEY") {
+			continue // never hand out a combined cert+key file
+		}
+		out = strings.TrimSpace(out+"\n"+string(raw)) + "\n"
+	}
+	return out
+}
+
+// handleAgentTrustBundle returns the current trust bundle (withAgentMTLS already checked the client certificate);
+// the CA chain is the one of the tenant CA that issued it.
+func (p *Platform) handleAgentTrustBundle(w http.ResponseWriter, r *http.Request) {
+	leaf := r.TLS.PeerCertificates[0]
+	sum := sha256.Sum256(leaf.Raw)
+	_, cas, _, err := p.Repo.LookupAgentIdentity(r.PathValue("agentID"), strings.ToUpper(hex.EncodeToString(sum[:])))
+	if err != nil {
+		p.fail(w, r, http.StatusForbidden, "msg.api.agent_auth_failed")
+		return
+	}
+	chain := ""
+	for _, ca := range cas {
+		if blk, _ := pem.Decode([]byte(ca.CertPEM)); blk != nil {
+			if c, pErr := x509.ParseCertificate(blk.Bytes); pErr == nil && leaf.CheckSignatureFrom(c) == nil {
+				chain = strings.TrimSpace(ca.CertPEM + "\n" + ca.ChainPEM)
+				break
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"ca_pem": p.agentTrustBundle(chain)})
+}

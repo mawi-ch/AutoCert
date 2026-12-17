@@ -9,6 +9,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ### Behoben
 - **Module nach einem Neustart „nicht signiert“:** Das Modul-Manifest wurde beim Speichern neu formatiert, sodass die Signatur nach jedem Neustart nicht mehr passte. Dadurch wurden auch neuere mitgelieferte Versionen und die Sammel-Freigabe übersprungen. Das Manifest wird jetzt unverändert gespeichert; betroffene offizielle Module werden beim Start aus den mitgelieferten Paketen wiederhergestellt. Module, die es dort nicht in derselben Version gibt, bitte neu installieren.
+- **Agents verlieren nach der jährlichen Erneuerung des Server-Zertifikats die Verbindung:** Das selbst erzeugte Server-Zertifikat wurde mit neuem Schlüssel neu ausgestellt, und Agents kannten nur das alte. Jetzt stellt eine auf die Servernamen beschränkte Bootstrap-CA es aus; Agents holen ihr `ca.crt` täglich neu und lernen die CA vor der nächsten Erneuerung. Bestehende Installationen erhalten die CA beim Start.
 
 ### Hinzugefügt
 - **Audit-Archiv prüfen:** `autocert-cli audit-archive-verify <datei>…` prüft exportierte Audit-Archive offline – Hashkette, Anschluss aufeinanderfolgender Dateien und mit `AUTOCERT_MASTER_KEY_FILE` alle MACs.

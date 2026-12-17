@@ -107,12 +107,7 @@ func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, cla
 		certPEM = cert.CertPEM
 		caChainPEM = cert.ChainPEM
 	}
-	// The agent verifies the server with ca.crt; port 8446 presents the server TLS certificate, not the
-	// tenant CA. That is why it is included.
-	// shortcut: if the server certificate is replaced (new base domain, own certificate), the agent needs a new ca.crt.
-	if serverPEM, rErr := os.ReadFile(p.Cfg.TLSCertFile); rErr == nil && strings.Contains(string(serverPEM), "BEGIN CERTIFICATE") {
-		caChainPEM = strings.TrimSpace(caChainPEM+"\n"+string(serverPEM)) + "\n"
-	}
+	caChainPEM = p.agentTrustBundle(caChainPEM)
 
 	ag := &store.Agent{
 		ID:                 agentID,

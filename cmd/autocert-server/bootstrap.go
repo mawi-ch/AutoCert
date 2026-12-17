@@ -1,17 +1,12 @@
 package main
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
 	"log"
-	"math/big"
-	"net"
 	"os"
 	"path/filepath"
 	"sync"
@@ -72,68 +67,6 @@ func bootstrapInitialAdminAndTenant(cfg *config.ServerConfig, repo *store.Reposi
 		}
 	}
 	return nil
-}
-
-// ensureServerTLSCert creates a self-signed server certificate if there is none or if the self-generated one
-// does not contain the server name or is nearing expiry. Custom certificates stay untouched.
-func ensureServerTLSCert(certPath, keyPath, baseDomain string) error {
-	if _, err := os.Stat(keyPath); err == nil {
-		if raw, cErr := os.ReadFile(certPath); cErr == nil {
-			if !bootstrapCertNeedsRenewal(raw, baseDomain) {
-				return nil
-			}
-			log.Printf("[TLS] self-generated server certificate requires renewal or lacks %q – regenerating", baseDomain)
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(certPath), 0o700); err != nil {
-		return err
-	}
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return err
-	}
-	// Positive 159-bit serial number [1, 2^159-1]: never 0 and RFC 5280 compliant.
-	limit := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 159), big.NewInt(1))
-	serial, err := rand.Int(rand.Reader, limit)
-	if err != nil {
-		return err
-	}
-	serial.Add(serial, big.NewInt(1))
-
-	dnsNames := []string{"localhost"}
-	ipAddrs := []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")}
-	if base := baseDomain; base != "" {
-		if ip := net.ParseIP(base); ip != nil {
-			if !ip.IsLoopback() {
-				ipAddrs = append(ipAddrs, ip)
-			}
-		} else if base != "localhost" {
-			dnsNames = append([]string{base}, dnsNames...)
-		}
-	}
-	now := time.Now()
-	tmpl := &x509.Certificate{
-		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: baseDomain, Organization: []string{"AutoCert Bootstrap TLS"}},
-		DNSNames:     dnsNames,
-		IPAddresses:  ipAddrs,
-		NotBefore:    now.Add(-5 * time.Minute),
-		NotAfter:     now.AddDate(0, 0, 365),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &priv.PublicKey, priv)
-	if err != nil {
-		return err
-	}
-	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
-	if err != nil {
-		return err
-	}
-	if err := writeBootstrapFileAtomic(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644); err != nil {
-		return err
-	}
-	return writeBootstrapFileAtomic(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600)
 }
 
 func writeBootstrapFileAtomic(path string, data []byte, perm os.FileMode) error {

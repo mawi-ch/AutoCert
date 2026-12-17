@@ -210,6 +210,7 @@ func runAgent(ctx context.Context, httpClient *http.Client, cfg agentRunConfig,
 
 	consecutiveErrs := 0
 	var lastRenewAttempt time.Time
+	var lastTrustRefresh time.Time
 
 	for {
 		if cfg.mtls != nil && cfg.mtls.needsRenewal(mtlsRenewBefore) && time.Since(lastRenewAttempt) > 6*time.Hour {
@@ -218,6 +219,13 @@ func runAgent(ctx context.Context, httpClient *http.Client, cfg agentRunConfig,
 				log.Printf("mTLS certificate renewal warning: %v", err)
 			} else {
 				log.Printf("mTLS client certificate renewed seamlessly (next expiry %s)", cfg.mtls.notAfter().Format(time.RFC3339))
+			}
+		}
+
+		if cfg.mtls != nil && cfg.caFile != "" && time.Since(lastTrustRefresh) > 24*time.Hour {
+			lastTrustRefresh = time.Now()
+			if err := refreshTrustBundle(ctx, httpClient, cfg); err != nil {
+				log.Printf("trust bundle refresh warning: %v", err)
 			}
 		}
 
@@ -747,6 +755,49 @@ func downloadAgentUpdateBinary(ctx context.Context, agentClient *http.Client, ba
 		return nil, fmt.Errorf("agent update download failed: HTTP %d", resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 64*1024*1024))
+}
+
+// refreshTrustBundle fetches the current ca.crt (daily): a renewed server certificate or a new bootstrap CA reaches the
+// agent before the server switches to it. The answer comes over the already verified mTLS connection.
+func refreshTrustBundle(ctx context.Context, client *http.Client, cfg agentRunConfig) error {
+	if cfg.caFile == "" {
+		return nil // the agent uses the system roots (publicly trusted server certificate)
+	}
+	rCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(rCtx, http.MethodGet, fmt.Sprintf("%s/agent/v1/%s/trust", cfg.serverURL, url.PathEscape(cfg.agentID)), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("server responded %s", resp.Status)
+	}
+	var out struct {
+		CAPEM string `json:"ca_pem"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+		return err
+	}
+	if strings.Contains(out.CAPEM, "PRIVATE KEY") || !x509.NewCertPool().AppendCertsFromPEM([]byte(out.CAPEM)) {
+		return errors.New("trust bundle contains no certificate")
+	}
+	if cur, err := os.ReadFile(cfg.caFile); err == nil && string(cur) == out.CAPEM {
+		return nil
+	}
+	cfg.mtls.reloadCA([]byte(out.CAPEM))
+	if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
+		return nil // read-only mount: kept in memory until the container is recreated
+	}
+	if err := writeAtomicFile(cfg.caFile, []byte(out.CAPEM), 0o644); err != nil {
+		return err
+	}
+	log.Printf("trust bundle updated (%s)", cfg.caFile)
+	return nil
 }
 
 // serviceArgs takes over all set flags except --service; file paths become absolute.

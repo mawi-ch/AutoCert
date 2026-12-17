@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - **Modules "not signed" after a restart:** The module manifest was re-formatted on save, so its signature no longer matched after every restart. This also skipped newer bundled versions and bulk activation. The manifest is now stored unchanged; affected official modules are restored from the bundled packages at startup. Reinstall modules that are not bundled in the same version.
+- **Agents lose their connection after the yearly renewal of the server certificate:** The self-generated server certificate was reissued with a new key, and agents only knew the old one. A bootstrap CA constrained to the server names now issues it; agents fetch their `ca.crt` daily and learn the CA before the next renewal. Existing installations get the CA at startup.
 
 ### Added
 - **Verify audit archives:** `autocert-cli audit-archive-verify <file>…` checks exported audit archives offline – hash chain, the link between consecutive files and, with `AUTOCERT_MASTER_KEY_FILE`, all MACs.

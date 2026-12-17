@@ -72,7 +72,7 @@ C:\ProgramData\AutoCert\autocert-agent-windows-amd64.exe --server https://autoce
 # Entfernen: autocert-agent-windows-amd64.exe --service uninstall
 ```
 
-Der Agent braucht **keine Zugangsdaten**: Er meldet sich mit seinem Client-Zertifikat (mTLS) an und läuft als LocalSystem. Unter Linux richtet `install-agent.sh` einen systemd-Dienst `autocert-agent` ein.
+Der Agent braucht **keine Zugangsdaten**: Er meldet sich mit seinem Client-Zertifikat (mTLS) an und läuft als LocalSystem. Den Server prüft er mit `ca.crt`; das holt er einmal täglich neu (`GET /agent/v1/<id>/trust`). Ohne eigenes Server-Zertifikat stellt eine Bootstrap-CA (`data/tls/bootstrap-ca.crt`, nur für die Servernamen gültig) das Server-Zertifikat aus, sodass dessen jährliche Erneuerung die Agents nicht trennt. Wechselst du auf ein Server-Zertifikat einer anderen CA, braucht jeder Agent vorher ein neues `ca.crt` (Agent neu einrichten oder Datei ersetzen) – ohne `--ca` nutzt der Agent die System-Zertifikate. Unter Linux richtet `install-agent.sh` einen systemd-Dienst `autocert-agent` ein.
 
 Unterstützte lokale Windows-Module (Speicher-Import ohne Klartext-Keydateien auf Disk):
 - **`agent_windows_dc`:** Installiert das Zertifikat (Profil `domain_controller` inkl. Kerberos KDC OID) in `LocalMachine\My` (optional `NTDS\MY`) und triggert per RootDSE `renewServerCertificate=1` das **sofortige Neuladen von LDAPS Port 636 ohne Neustart**.
