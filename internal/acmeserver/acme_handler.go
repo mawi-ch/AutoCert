@@ -175,13 +175,9 @@ func (s *Server) SetOnRevokeFunc(fn func(ctx context.Context, caID string)) {
 	s.onRevokeFn = fn
 }
 
-// CreateEABProvisionerToken creates an EAB token (KID + base64url HMAC) for exactly one source: a sub-CA
-// (subCAID) or the public proxy of a DNS provider (dnsProviderID), bound to domains and source networks.
-func (s *Server) CreateEABProvisionerToken(scope store.AccessScope, tenantID, subCAID, dnsProviderID, description string, allowedDomains, allowedCIDRs []string, allowPreauth bool) (*store.EABToken, string, error) {
-	return s.CreateEABProvisionerTokenWithOptions(scope, tenantID, subCAID, dnsProviderID, description, allowedDomains, allowedCIDRs, allowPreauth, EABTokenOptions{AllowWildcards: true})
-}
-
-// CreateEABProvisionerTokenWithOptions creates an EAB token with explicit wildcard, quota and expiry policy.
+// CreateEABProvisionerTokenWithOptions creates an EAB token (KID + base64url HMAC) for exactly one source: a sub-CA
+// (subCAID) or the public proxy of a DNS provider (dnsProviderID), bound to domains and source networks, with
+// explicit wildcard, quota and expiry policy.
 func (s *Server) CreateEABProvisionerTokenWithOptions(scope store.AccessScope, tenantID, subCAID, dnsProviderID, description string, allowedDomains, allowedCIDRs []string, allowPreauth bool, opts EABTokenOptions) (*store.EABToken, string, error) {
 	tenant, err := s.repo.GetTenant(scope, tenantID)
 	if err != nil {

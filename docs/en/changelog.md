@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Outbound HTTP behind a proxy:** With `HTTP(S)_PROXY` set, the SSRF guard only saw the proxy address. Targets are now resolved and checked before the request is handed to the proxy (webhooks, modules, CRL publishers, alerts, ACME, agent relay).
 - **Internal ACME:** The hourly issuance quota of an account can no longer be exceeded with parallel finalize requests; account updates no longer race with parallel requests of the same account.
 - **Password confirmation:** Blocked attempts are no longer audited per request; the failure that starts the lock is.
+- **IPv6 lockouts:** Brute-force protection, password confirmation and the audit throttle count IPv6 sources per /64 prefix (like the rate limiter). A client with its own /64 can no longer escape a lockout by rotating addresses.
 
 ### Changed
 - **Audit storage:** The audit chain is stored in its own SQLite table `autocert_audit` (one row per entry); each save appends only new entries instead of rewriting the whole chain. Existing data is moved once at startup.

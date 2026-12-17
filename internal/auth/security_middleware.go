@@ -37,7 +37,7 @@ func (g *BruteforceGuard) SetLimits(maxAttempts, lockoutMinutes int) {
 // session (change password, disable MFA). They are deliberately separate from the login counters:
 // an attacker with a stolen token can block these actions this way, but not the account's login.
 func PasswordConfirmKeys(sourceIP, userID string) []string {
-	return []string{"pwd-ip:" + sourceIP, "pwd-usr:" + userID}
+	return []string{"pwd-ip:" + SourceKey(sourceIP), "pwd-usr:" + userID}
 }
 
 // IsBlockedKeys checks arbitrary counter keys.
@@ -67,6 +67,7 @@ func (g *BruteforceGuard) RetryAfterKeys(keys ...string) int {
 
 // RetryAfter returns remaining lockout seconds for a login attempt (0 if not blocked).
 func (g *BruteforceGuard) RetryAfter(sourceIP, username string) int {
+	sourceIP = SourceKey(sourceIP)
 	keys := []string{"ip:" + sourceIP}
 	if username != "" {
 		u := strings.ToLower(username)
@@ -134,20 +135,7 @@ func NewBruteforceGuard(maxAttempts int, lockoutMinutes int) *BruteforceGuard {
 // IsBlocked checks whether the combination of user and source IP, the source IP as a whole or the user across many
 // sources is blocked because of failed attempts.
 func (g *BruteforceGuard) IsBlocked(sourceIP, username string) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	now := time.Now()
-	keys := []string{"ip:" + sourceIP}
-	if username != "" {
-		u := strings.ToLower(username)
-		keys = append(keys, "usr:"+u, "usrip:"+u+"|"+sourceIP)
-	}
-	for _, k := range keys {
-		if b, ok := g.buckets[k]; ok && now.Before(b.lockedUntil) {
-			return true
-		}
-	}
-	return false
+	return g.RetryAfter(sourceIP, username) > 0
 }
 
 // RecordFailure registers a failed sign-in attempt and activates the block when the limit is exceeded.
@@ -156,6 +144,7 @@ func (g *BruteforceGuard) RecordFailure(sourceIP, username string) (locked bool)
 	defer g.mu.Unlock()
 	now := time.Now()
 	g.sweepLocked(now)
+	sourceIP = SourceKey(sourceIP)
 
 	// Staggered thresholds: whoever merely guesses wrong blocks themselves (user+IP). A stranger from the network cannot
 	// block the real user's account with a few attempts – that takes many failed attempts from
@@ -178,6 +167,7 @@ func (g *BruteforceGuard) RecordFailure(sourceIP, username string) (locked bool)
 func (g *BruteforceGuard) RecordSuccess(sourceIP, username string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	sourceIP = SourceKey(sourceIP)
 	if username != "" {
 		u := strings.ToLower(username)
 		delete(g.buckets, "usr:"+u)
@@ -210,11 +200,6 @@ func IPAllowlistMiddleware(allowed []*net.IPNet, next http.Handler) http.Handler
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// SecurityHeadersMiddleware sets strict browser security headers (HSTS, CSP, frame protection).
-func SecurityHeadersMiddleware(next http.Handler) http.Handler {
-	return SecurityHeadersMiddlewareWithOptions(nil, next)
 }
 
 // SecurityHeadersMiddlewareWithOptions sets browser security headers with optional dynamic HSTS includeSubDomains control.

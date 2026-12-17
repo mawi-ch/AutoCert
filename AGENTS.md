@@ -34,6 +34,15 @@ make build            # docker image build; runs ALL tests, tsc and the i18n che
 
 Five listeners: `8443` admin UI/API, `8444` ACME, `8445` optional Windows CA, `8446` agent (mTLS required), `8080` CRL/OCSP (plain HTTP, read-only).
 
+## Guiding principles
+
+They apply to every change, in this order:
+
+1. **Security** – never trade it for convenience; secure defaults, validation at every trust boundary, least privilege.
+2. **Maintainability** – the smallest complete change; no dead code, no speculative options; new logic gets a test.
+3. **RFC fidelity** – follow the MUST/SHOULD of the relevant RFC (ACME RFC 8555/9773, X.509 RFC 5280, OCSP RFC 6960 …);
+   protocol code cites the RFC and section in a comment; a deliberate deviation is marked `shortcut: <limit>, <when to fix>`.
+
 ## Hard rules
 
 ### Internationalization – no hard-coded user-facing text

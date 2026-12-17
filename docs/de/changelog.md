@@ -13,6 +13,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Ausgehendes HTTP hinter einem Proxy:** Mit gesetztem `HTTP(S)_PROXY` sah der SSRF-Schutz nur die Proxy-Adresse. Ziele werden jetzt aufgelöst und geprüft, bevor die Anfrage an den Proxy geht (Webhooks, Module, CRL-Publisher, Alarme, ACME, Agent-Relay).
 - **Internes ACME:** Die stündliche Ausstellungsquote eines Kontos lässt sich nicht mehr mit parallelen Finalize-Anfragen überschreiten; Kontoänderungen kollidieren nicht mehr mit parallelen Anfragen desselben Kontos.
 - **Passwortbestätigung:** Gesperrte Versuche werden nicht mehr pro Anfrage protokolliert, sondern der Fehlversuch, der die Sperre auslöst.
+- **IPv6-Sperren:** Brute-Force-Schutz, Passwortbestätigung und die Audit-Drosselung zählen IPv6-Quellen pro /64-Präfix (wie das Rate-Limit). Ein Client mit eigenem /64 kann die Sperren nicht mehr durch Adresswechsel umgehen.
 
 ### Geändert
 - **Audit-Speicherung:** Die Audit-Hashkette liegt in einer eigenen SQLite-Tabelle `autocert_audit` (eine Zeile pro Eintrag); jede Speicherung hängt nur neue Einträge an, statt die ganze Kette neu zu schreiben. Bestehende Daten werden beim Start einmalig übernommen.

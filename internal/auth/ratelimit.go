@@ -96,25 +96,30 @@ func (l *RateLimiter) sweepLocked(now time.Time) {
 	}
 }
 
-// clientKey groups IPv6 addresses by their /64 prefix (otherwise an attacker trivially bypasses the limit).
+// clientKey is the rate-limit key of the request's source address (see SourceKey).
 func clientKey(r *http.Request) string {
 	ip := ExtractRemoteIP(r)
 	if ip == nil {
 		return r.RemoteAddr
 	}
-	if v4 := ip.To4(); v4 != nil {
+	return SourceKey(ip.String())
+}
+
+// SourceKey is the counter key of a source address: IPv4 as is, IPv6 grouped by its /64 prefix (otherwise a client
+// with a /64 trivially bypasses per-address limits). Unparsable input is returned unchanged.
+func SourceKey(ip string) string {
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return ip
+	}
+	if v4 := parsed.To4(); v4 != nil {
 		return v4.String()
 	}
-	return ip.Mask(net.CIDRMask(64, 128)).String()
+	return parsed.Mask(net.CIDRMask(64, 128)).String()
 }
 
-// RateLimitMiddleware answers violations with HTTP 429. The source address comes exclusively from the
-// TCP connection (no X-Forwarded-For), so it cannot be forged by the client.
-func RateLimitMiddleware(l *RateLimiter, listener string, mult float64, next http.Handler) http.Handler {
-	return RateLimitMiddlewareWithNonce(l, listener, mult, nil, next)
-}
-
-// RateLimitMiddlewareWithNonce answers violations with HTTP 429 and, when nonceFn is provided for /acme/,
+// RateLimitMiddlewareWithNonce answers violations with HTTP 429 (the source address comes exclusively from the
+// TCP connection, no X-Forwarded-For, so the client cannot forge it) and, when nonceFn is provided for /acme/,
 // emits a Replay-Nonce header per RFC 8555 §6.5/§6.7.
 func RateLimitMiddlewareWithNonce(l *RateLimiter, listener string, mult float64, nonceFn func() string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

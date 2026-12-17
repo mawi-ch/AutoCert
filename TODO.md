@@ -1,17 +1,29 @@
 # TODO
 
-Open findings from the repo audit of 2026-12-11. All "must fix" and "should fix" items are done (see the changelog under `[Unreleased]`).
+Open items from the repo audit of 2026-12-11 and the comparison with certmagic, win-acme, acme.sh, xipki and CertWarden
+(2026-12-17). Guiding principles: security, maintainability, RFC fidelity (see AGENTS.md).
 
 ## Nice to have
 
-- **staticcheck fails** on `internal/applog/applog_test.go:53` (S1039, unnecessary `fmt.Sprintf`), so `make docker-check` stops before `go test`.
-- **Dead wrappers:** `auth.SecurityHeadersMiddleware` (no callers), `auth.RateLimitMiddleware` and
-  `acmeserver.Server.CreateEABProvisionerToken` (tests only). Delete and call the full variants.
-- **`BruteforceGuard.IsBlocked` duplicates `RetryAfter`:** replace the body with `return g.RetryAfter(ip, u) > 0`.
-- **Audit throttle per full IPv6 address:** `auditUnauthAllowed` and the brute-force guard key on the full address; a client
-  with a /64 can rotate addresses. The rate limiter already masks IPv6 to /64 (`auth.clientKey`); reuse that for these keys.
 - **Audit table cannot shrink:** `autocert_audit` grows by one row per entry forever, and the full chain is still loaded into
   memory at startup. Fine for years at normal load; if it ever matters, add archiving (export + signed checkpoint) rather than deleting rows.
+
+## Next (RFC fidelity and interoperability)
+
+- **ARI in the internal ACME server** (RFC 9773: `renewalInfo` in the directory, `replaces` in newOrder). Lets Caddy/certmagic,
+  win-acme, certbot and acme.sh renew in time on their own, and lets AutoCert trigger a mass renewal after a sub-CA revocation.
+- **Alternate chains** (RFC 8555 §7.4.2, `Link: rel="alternate"`): `preferred_chain` per ACME account.
+- **Docs: other ACME clients against AutoCert** (chapter 04, de+en): win-acme (`--baseuri` + EAB), Caddy/certmagic
+  (`acme_ca`, `acme_eab`), acme.sh (`--server`), certbot – for the internal CA and the public ACME proxy.
+- **Issuer fallback** (as in certmagic): optional second ACME account per certificate, used after repeated failures.
+
+## Later, only on demand
+
+dns-persist-01 (draft; once Let's Encrypt offers it in production), EST server (RFC 7030) for network devices,
+CT log monitoring of own domains, PKCS#11/HSM for CA keys, IIS site discovery via the agent, IIS Centralized Certificate Store.
+
+Deliberately not planned: HTTP-01/TLS-ALPN-01 in the public client (needs inbound ports), on-demand TLS (a web server
+feature), DNS APIs as Go code (extension modules instead), SCEP (shared-secret legacy protocol).
 
 ## Not audited yet
 

@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func TestRateLimiterBurstThenBlockAndPerClientIsolation(t *testing.T) {
 
 func TestRateLimitMiddlewareReturns429WithRetryAfterAndIPv6Prefix(t *testing.T) {
 	l := NewRateLimiter(1)
-	h := RateLimitMiddleware(l, "admin", 1, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) }))
+	h := RateLimitMiddlewareWithNonce(l, "admin", 1, nil, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) }))
 	var last *httptest.ResponseRecorder
 	for i := 0; i < 40; i++ {
 		last = httptest.NewRecorder()
@@ -73,6 +74,19 @@ func TestRateLimitMiddlewareReturns429WithRetryAfterAndIPv6Prefix(t *testing.T) 
 	b.RemoteAddr = "[2001:db8:1:2:ffff::9]:1000"
 	if clientKey(a) != clientKey(b) {
 		t.Fatalf("IPv6-Adressen im selben /64 müssen denselben Schlüssel haben: %s vs %s", clientKey(a), clientKey(b))
+	}
+}
+
+func TestBruteforceGuardGroupsIPv6By64(t *testing.T) {
+	g := NewBruteforceGuard(3, 15)
+	for i := 0; i < 3; i++ {
+		g.RecordFailure("2001:db8:1:2::"+strconv.Itoa(i+1), "alice")
+	}
+	if !g.IsBlocked("2001:db8:1:2:ffff::9", "alice") {
+		t.Fatal("rotating addresses within one /64 must not escape the lockout")
+	}
+	if g.IsBlocked("2001:db8:1:3::1", "alice") {
+		t.Fatal("another /64 must not be locked by the user+IP counter")
 	}
 }
 

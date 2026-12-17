@@ -203,7 +203,7 @@ func TestACMEServerFlows(t *testing.T) {
 		}
 	})
 
-	tok, hmacKey, err := s.CreateEABProvisionerToken(ts0, tenant.ID, subA.ID, "", "test", []string{"*.alpha.intern"}, nil, true)
+	tok, hmacKey, err := s.CreateEABProvisionerTokenWithOptions(ts0, tenant.ID, subA.ID, "", "test", []string{"*.alpha.intern"}, nil, true, EABTokenOptions{AllowWildcards: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestACMEServerFlows(t *testing.T) {
 		if owner == nil {
 			t.Skip("vorheriger Test fehlgeschlagen")
 		}
-		tok2, key2, _ := s.CreateEABProvisionerToken(ts0, tenant.ID, subA.ID, "", "t2", []string{"*.alpha.intern"}, nil, true)
+		tok2, key2, _ := s.CreateEABProvisionerTokenWithOptions(ts0, tenant.ID, subA.ID, "", "t2", []string{"*.alpha.intern"}, nil, true, EABTokenOptions{AllowWildcards: true})
 		c := newClient(t, ts, "alpha-subca")
 		if c.register(c.eab(tok2.KID, key2)) != http.StatusCreated {
 			t.Fatal("Registrierung")

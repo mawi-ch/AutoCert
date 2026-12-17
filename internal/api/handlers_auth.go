@@ -56,7 +56,7 @@ func (p *Platform) handleLogin(w http.ResponseWriter, r *http.Request) {
 // per source address and kind only the first few per lockout window are recorded, so the audit log
 // (kept in memory and rewritten on every save) cannot be grown without limit.
 func (p *Platform) auditUnauthAllowed(kind, ip string) bool {
-	key := "audit-" + kind + ":" + ip
+	key := "audit-" + kind + ":" + auth.SourceKey(ip)
 	if p.Bruteforce.IsBlockedKeys(key) {
 		return false
 	}

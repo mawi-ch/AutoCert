@@ -1,7 +1,6 @@
 package applog
 
 import (
-	"fmt"
 	"log"
 	"testing"
 )
@@ -50,7 +49,7 @@ func TestBufferIngestFilterRedactAndRing(t *testing.T) {
 	if totalAfter != 0 || len(after) != 0 {
 		t.Fatalf("expected empty buffer after Clear, got %d", totalAfter)
 	}
-	rec := buf.Record("info", "Audit", fmt.Sprintf("seq check"))
+	rec := buf.Record("info", "Audit", "seq check")
 	if rec.Seq <= entries[0].Seq {
 		t.Fatalf("expected monotonic seq after Clear: got %d <= %d", rec.Seq, entries[0].Seq)
 	}
