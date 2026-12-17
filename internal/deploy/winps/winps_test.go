@@ -48,3 +48,20 @@ func TestBindingScripts(t *testing.T) {
 		t.Error("IISBinding must match bindingInformation hostheader strictly")
 	}
 }
+
+func TestRemoveReplaced(t *testing.T) {
+	for _, bad := range []string{"", "abc", "AB'; Remove-Item C:\\ -Recurse; '" + strings.Repeat("A", 30)} {
+		if s := RemoveReplaced(bad); s != "" && strings.Contains(s, "Remove-Item C:") {
+			t.Fatalf("input must be reduced to hex: %q", s)
+		}
+	}
+	if RemoveReplaced("abc") != "" {
+		t.Fatal("a thumbprint that is not 40 hex characters must produce no script")
+	}
+	s := RemoveReplaced("AA:BB" + strings.Repeat("0", 36))
+	for _, want := range []string{"$oldThumb = 'AABB" + strings.Repeat("0", 36) + "'", "-like 'AutoCert - *'", "netsh http show sslcert", "-DeleteKey", "catch"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("script misses %q", want)
+		}
+	}
+}

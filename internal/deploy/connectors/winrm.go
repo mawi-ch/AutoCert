@@ -48,6 +48,8 @@ type winrmConfig struct {
 	HostHeader string `json:"host_header"`
 	IISPort    int    `json:"iis_port"`
 	LegacyPFX  bool   `json:"legacy_pfx,omitempty"`
+	// RemoveReplaced deletes the previously deployed certificate after rebinding (IIS only, see winps.RemoveReplaced).
+	RemoveReplaced bool `json:"remove_replaced,omitempty"`
 }
 
 func parseWinRMConfig(raw json.RawMessage) (winrmConfig, error) {
@@ -129,6 +131,9 @@ $pfxPw = %s
 	switch cfg.Role {
 	case "iis":
 		final += winps.IISBinding(cfg.IISSite, cfg.HostHeader, cfg.IISPort)
+		if cfg.RemoveReplaced {
+			final += winps.RemoveReplaced(bundle.PreviousThumbprintSHA1)
+		}
 	case "rdp":
 		final += winps.RDSRoles([]string{"RDSessionHost"}, "")
 	}

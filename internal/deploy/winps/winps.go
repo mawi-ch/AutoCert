@@ -180,6 +180,33 @@ $binding.AddSslCertificate($importedCert.Thumbprint, "my")
 `, Quote(site), Quote(hostHeader), port, sslFlags)
 }
 
+// RemoveReplaced deletes the previously deployed certificate and its key from LocalMachine\My once $importedCert took
+// over. Only certificates AutoCert imported ("AutoCert - " friendly name) that no http.sys binding uses any more are
+// removed; a failure is reported in the output but does not fail the deployment.
+func RemoveReplaced(oldThumb string) string {
+	oldThumb = strings.Map(func(r rune) rune {
+		if (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F') {
+			return r
+		}
+		return -1
+	}, oldThumb)
+	if len(oldThumb) != 40 {
+		return ""
+	}
+	return fmt.Sprintf(`try {
+    $oldThumb = '%s'
+    if ($oldThumb -ne $importedCert.Thumbprint) {
+        $old = Get-Item -LiteralPath ("Cert:\LocalMachine\My\" + $oldThumb) -ErrorAction SilentlyContinue
+        $bound = (netsh http show sslcert | Out-String) -match $oldThumb
+        if ($old -and $old.FriendlyName -like 'AutoCert - *' -and -not $bound) {
+            Remove-Item -LiteralPath $old.PSPath -DeleteKey
+            Write-Output ("REMOVED_OLD:" + $oldThumb)
+        }
+    }
+} catch { Write-Output ("REMOVE_OLD_FAILED:" + $_.Exception.Message) }
+`, oldThumb)
+}
+
 // RDSRoles sets $importedCert for the given RDS roles; unknown roles are ignored.
 func RDSRoles(roles []string, connectionBroker string) string {
 	if len(roles) == 0 {

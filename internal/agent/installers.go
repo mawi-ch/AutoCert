@@ -201,6 +201,9 @@ func (li *LocalInstaller) installWindowsNPS(ctx context.Context, bundle deploy.C
 	if err := decodeConfig(rawCfg, &cfg); err != nil {
 		return nil, err
 	}
+	if cfg.PreviousThumbprint == "" {
+		cfg.PreviousThumbprint = bundle.PreviousThumbprintSHA1
+	}
 
 	env, prelude, err := buildWinCertImportPrelude(bundle)
 	if err != nil {
@@ -288,9 +291,10 @@ func (li *LocalInstaller) installWindowsRDS(ctx context.Context, bundle deploy.C
 // 5. Microsoft IIS HTTPS SNI/Site-Binding
 func (li *LocalInstaller) installWindowsIIS(ctx context.Context, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
 	var cfg struct {
-		SiteName   string `json:"site_name"`
-		HostHeader string `json:"host_header"`
-		Port       int    `json:"port"`
+		SiteName       string `json:"site_name"`
+		HostHeader     string `json:"host_header"`
+		Port           int    `json:"port"`
+		RemoveReplaced bool   `json:"remove_replaced"`
 	}
 	if err := decodeConfig(rawCfg, &cfg); err != nil {
 		return nil, err
@@ -299,7 +303,11 @@ func (li *LocalInstaller) installWindowsIIS(ctx context.Context, bundle deploy.C
 	if err != nil {
 		return nil, err
 	}
-	script := prelude + winps.IISBinding(cfg.SiteName, cfg.HostHeader, cfg.Port) + `Write-Output ("IIS_OK:" + $importedCert.Thumbprint)`
+	script := prelude + winps.IISBinding(cfg.SiteName, cfg.HostHeader, cfg.Port)
+	if cfg.RemoveReplaced {
+		script += winps.RemoveReplaced(bundle.PreviousThumbprintSHA1)
+	}
+	script += `Write-Output ("IIS_OK:" + $importedCert.Thumbprint)`
 
 	out, err := runPowerShell(ctx, script, env...)
 	if err != nil {

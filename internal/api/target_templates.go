@@ -36,6 +36,8 @@ type targetTemplate struct {
 	CredentialFields  []targetFieldSpec `json:"credential_fields"`
 }
 
+const removeReplacedHint = "Löscht nach dem Umbinden das zuvor ausgerollte Zertifikat samt Schlüssel aus LocalMachine\\My – nur wenn AutoCert es importiert hat und kein HTTPS-Binding es mehr nutzt. Nicht aktivieren, wenn dasselbe Zertifikat auf dem Server auch für RDP, Exchange oder andere Dienste verwendet wird."
+
 func buildTargetTemplates() []targetTemplate {
 	return []targetTemplate{
 		{
@@ -139,6 +141,7 @@ func buildTargetTemplates() []targetTemplate {
 				{Key: "iis_site", Label: "IIS-Site (bei IIS)", InputType: "text", DefaultVal: "Default Web Site"},
 				{Key: "host_header", Label: "Host-Header (SNI, optional)", InputType: "text", Placeholder: "app.firma.intern"},
 				{Key: "iis_port", Label: "HTTPS-Port der Website", InputType: "number", DefaultVal: 443},
+				{Key: "remove_replaced", Label: "Ersetztes Zertifikat entfernen (bei IIS)", InputType: "checkbox", DefaultVal: false, Hint: removeReplacedHint},
 			},
 			CredentialFields: []targetFieldSpec{
 				{Key: "username", Label: "Benutzer", InputType: "text", Required: true, Placeholder: "FIRMA\\svc-autocert",
@@ -207,6 +210,7 @@ func buildTargetTemplates() []targetTemplate {
 				{Key: "site_name", Label: "IIS Site Name", InputType: "text", Required: true, DefaultVal: "Default Web Site"},
 				{Key: "host_header", Label: "Host-Header (SNI, optional)", InputType: "text", Placeholder: "app.firma.intern"},
 				{Key: "port", Label: "HTTPS Port", InputType: "number", DefaultVal: 443},
+				{Key: "remove_replaced", Label: "Ersetztes Zertifikat entfernen", InputType: "checkbox", DefaultVal: false, Hint: removeReplacedHint},
 			},
 			CredentialFields: []targetFieldSpec{},
 		},

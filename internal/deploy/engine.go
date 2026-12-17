@@ -27,6 +27,8 @@ type CertBundle struct {
 	ChainPEM         string `json:"chain_pem"`
 	FullChainPEM     string `json:"fullchain_pem"`
 	PrivateKeyPEM    string `json:"private_key_pem"`
+	// PreviousThumbprintSHA1 is the certificate this target had before, if it differs (Windows store cleanup, NPS).
+	PreviousThumbprintSHA1 string `json:"previous_thumbprint_sha1,omitempty"`
 }
 
 type DeployResult struct {
@@ -143,6 +145,9 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 		ChainPEM:         cert.ChainPEM,
 		FullChainPEM:     strings.TrimRight(cert.CertPEM, "\r\n") + "\n" + strings.TrimLeft(cert.ChainPEM, "\r\n"),
 		PrivateKeyPEM:    string(privPEM),
+	}
+	if !strings.EqualFold(target.DeployedThumbprint, cert.ThumbprintSHA1) {
+		bundle.PreviousThumbprintSHA1 = target.DeployedThumbprint
 	}
 
 	// Mode 1: local agent (Windows DC, Exchange, NPS, RDS, IIS) OR site relay in another network (segment, branch, also without VPN)

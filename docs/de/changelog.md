@@ -20,6 +20,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ### Geändert
 - **Audit-Speicherung:** Die Audit-Hashkette liegt in einer eigenen SQLite-Tabelle `autocert_audit` (eine Zeile pro Eintrag); jede Speicherung hängt nur neue Einträge an, statt die ganze Kette neu zu schreiben. Bestehende Daten werden beim Start einmalig übernommen.
 - **Deployments werden nachgeholt:** Jedes Ziel merkt sich, welches Zertifikat zuletzt erfolgreich installiert wurde (`deployed_cert_id`, `deployed_thumbprint`). Weicht es vom zugewiesenen ab – fehlgeschlagenes Deployment nach einer Erneuerung oder neue Zuweisung –, rollt der Scheduler es mit Backoff (15 min → 1 h → 4 h → 12 h) erneut aus. Ziele, die noch nie ausgerollt wurden, bleiben unberührt. Agent-Jobs, die ablaufen oder nicht zustellbar sind, markieren ihr Ziel jetzt als fehlgeschlagen, statt es für immer auf „queued_for_agent“ stehen zu lassen.
+- **IIS: ersetztes Zertifikat entfernen (optional):** Neue Option an IIS-Zielen (Agent und WinRM). Nach dem Umbinden wird das zuvor ausgerollte Zertifikat samt Schlüssel aus `LocalMachine\My` gelöscht, wenn AutoCert es importiert hat und kein HTTPS-Binding es mehr nutzt. NPS-Ziele übernehmen den bisherigen Thumbprint automatisch, wenn keiner eingetragen ist.
 
 ---
 
