@@ -64,6 +64,8 @@ export function useAppState() {
     localStorage.setItem("autocert_fw_ack_reason", reason);
     setFwHint(reason);
   }, []);
+  // Open help chapter (file name in docs/); "" = last shown, false = closed. Any page can open the matching chapter.
+  const [helpOpen, setHelpOpen] = useState<false | string>(false);
   const [busy, setBusy] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const [loginError, setLoginError] = useState("");
@@ -195,6 +197,8 @@ export function useAppState() {
     fwHint,
     setFwHint,
     notifyFirewallChange,
+    helpOpen,
+    setHelpOpen,
     busy,
     setBusy,
     toasts,

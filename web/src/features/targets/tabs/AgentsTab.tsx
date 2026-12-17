@@ -1,14 +1,13 @@
 import React, { useState } from "react";
 import { Bot, Download, ShieldCheck, Trash2, Wifi } from "lucide-react";
-import { AgentItem, apiRequest, downloadAuthorizedFile } from "../../../api";
+import { apiRequest, downloadAuthorizedFile } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
-import { CopyButton } from "../../../components/CopyButton";
-import { triggerTextDownload } from "../../../lib/download";
 import { fmtTimestamp } from "../../vault/CertInspectPanel";
+import { AgentInstallSteps, registerAgent, type AgentOnboarding } from "../AgentInstallSteps";
 
 export function AgentsTab() {
   const { t, lang } = useI18n();
@@ -31,18 +30,7 @@ export function AgentsTab() {
   const [agentOS, setAgentOS] = useState("windows/amd64");
   const [agentRelay, setAgentRelay] = useState(false);
   const [agentCAId, setAgentCAId] = useState("");
-  const [onboardingResult, setOnboardingResult] = useState<{
-    agent: AgentItem;
-    enroll_url: string;
-    windows_command: string;
-    linux_command: string;
-    windows_script: string;
-    linux_script: string;
-    docker_compose?: string;
-    mtls_cert_pem?: string;
-    mtls_key_pem?: string;
-    mtls_chain_pem?: string;
-  } | null>(null);
+  const [onboardingResult, setOnboardingResult] = useState<AgentOnboarding | null>(null);
   const issuingCAs = cas.filter(
     (c) => c.ca_type !== "root" && c.status === "active",
   );
@@ -56,19 +44,13 @@ export function AgentsTab() {
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await apiRequest<NonNullable<typeof onboardingResult>>(
-        "/api/v1/agents",
-        {
-          method: "POST",
-          body: {
-            name: agentName,
-            hostname: agentHost,
-            os_arch: agentOS,
-            is_site_relay: agentRelay,
-            issuing_ca_id: caId,
-          },
-        },
-      );
+      const res = await registerAgent({
+        name: agentName,
+        hostname: agentHost,
+        os_arch: agentOS,
+        is_site_relay: agentRelay,
+        issuing_ca_id: caId,
+      });
       setOnboardingResult(res);
       setAgentName("");
       setAgentHost("");
@@ -106,9 +88,6 @@ export function AgentsTab() {
     } finally {
       setBusy(false);
     }
-  }
-  function downloadTextFile(filename: string, content: string) {
-    triggerTextDownload(filename, content);
   }
   return (
     <>
@@ -482,189 +461,7 @@ export function AgentsTab() {
               </button>
             </form>
 
-            {onboardingResult &&
-              (() => {
-                const isWin =
-                  onboardingResult.agent.os_arch.startsWith("windows");
-                const isArm = onboardingResult.agent.os_arch === "linux/arm64";
-                const exe = isWin
-                  ? "autocert-agent-windows-amd64.exe"
-                  : isArm
-                    ? "autocert-agent-linux-arm64"
-                    : "autocert-agent-linux-amd64";
-                const script = isWin ? "install-agent.ps1" : "install-agent.sh";
-                const cmd = isWin
-                  ? onboardingResult.windows_command
-                  : onboardingResult.linux_command;
-                const btn =
-                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer";
-                const dockerCmd = `chmod +x ${exe} && chmod 600 docker-compose.yml && docker compose up -d`;
-                return (
-                  <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/30 space-y-3 text-xs">
-                    <p className="font-bold text-sm text-emerald-700 dark:text-emerald-300">
-                      {t("targets.installTitle", {
-                        name: onboardingResult.agent.name,
-                      })}
-                    </p>
-                    <ol className="list-decimal pl-5 space-y-3">
-                      <li className="space-y-1.5">
-                        <p>{t("targets.installStep1")}</p>
-                        <button
-                          type="button"
-                          onClick={() => downloadBinary(exe)}
-                          className={btn}
-                        >
-                          <Download
-                            className="w-3.5 h-3.5"
-                            aria-hidden="true"
-                          />{" "}
-                          {exe}
-                        </button>
-                      </li>
-                      <li className="space-y-1.5">
-                        <p>{t("targets.installStep2")}</p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            downloadTextFile(
-                              script,
-                              isWin
-                                ? onboardingResult.windows_script
-                                : onboardingResult.linux_script,
-                            )
-                          }
-                          className={btn}
-                        >
-                          <Download
-                            className="w-3.5 h-3.5"
-                            aria-hidden="true"
-                          />{" "}
-                          {script}
-                        </button>
-                      </li>
-                      <li className="space-y-1.5">
-                        <p>
-                          {t(
-                            isWin
-                              ? "targets.installStep3Win"
-                              : "targets.installStep3Linux",
-                          )}
-                        </p>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <code className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 text-sky-300 font-mono [overflow-wrap:anywhere]">
-                            {cmd}
-                          </code>
-                          <CopyButton text={cmd} />
-                        </div>
-                      </li>
-                    </ol>
-                    <p className="text-slate-600 dark:text-slate-400">
-                      {t("targets.installDone")}
-                    </p>
-                    <p className="text-amber-700 dark:text-amber-300">
-                      {t("targets.installKeyWarning")}
-                    </p>
-                    {/* Linux agent alternatively as a container: site relay or file drop into mounted folders. */}
-                    {!isWin && onboardingResult.docker_compose && (
-                      <details>
-                        <summary className="cursor-pointer font-semibold">
-                          {t("targets.dockerTitle")}
-                        </summary>
-                        <div className="pt-2 space-y-2">
-                          <p>{t("targets.dockerHint")}</p>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => downloadBinary(exe)}
-                              className={btn}
-                            >
-                              <Download
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              />{" "}
-                              {exe}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadTextFile(
-                                  "docker-compose.yml",
-                                  onboardingResult.docker_compose!,
-                                )
-                              }
-                              className={btn}
-                            >
-                              <Download
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              />{" "}
-                              {"docker-compose.yml"}
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-2 min-w-0">
-                            <code className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-slate-950 text-sky-300 font-mono [overflow-wrap:anywhere]">
-                              {dockerCmd}
-                            </code>
-                            <CopyButton text={dockerCmd} />
-                          </div>
-                          <p className="text-slate-600 dark:text-slate-400">
-                            {t("targets.dockerLimits")}
-                          </p>
-                        </div>
-                      </details>
-                    )}
-                    {onboardingResult.mtls_cert_pem && (
-                      <details>
-                        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
-                          {t("targets.installSingleFiles")}
-                        </summary>
-                        <div className="flex flex-wrap gap-2 pt-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadTextFile(
-                                "agent.crt",
-                                onboardingResult.mtls_cert_pem!,
-                              )
-                            }
-                            className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
-                          >
-                            agent.crt
-                          </button>
-                          {onboardingResult.mtls_key_pem && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadTextFile(
-                                  "agent.key",
-                                  onboardingResult.mtls_key_pem!,
-                                )
-                              }
-                              className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
-                            >
-                              agent.key
-                            </button>
-                          )}
-                          {onboardingResult.mtls_chain_pem && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadTextFile(
-                                  "ca.crt",
-                                  onboardingResult.mtls_chain_pem!,
-                                )
-                              }
-                              className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
-                            >
-                              ca.crt
-                            </button>
-                          )}
-                        </div>
-                      </details>
-                    )}
-                  </div>
-                );
-              })()}
+            {onboardingResult && <AgentInstallSteps result={onboardingResult} onError={(m) => pushToast("err", m)} />}
           </div>
 
           <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">

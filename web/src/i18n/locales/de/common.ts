@@ -1,4 +1,5 @@
 export default {
+  close: "Schliessen",
   passwordRepeat: "Passwort wiederholen",
   passwordMismatch: "Die Passwörter stimmen nicht überein.",
   showPassword: "Passwort anzeigen",

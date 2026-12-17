@@ -26,7 +26,7 @@ export function NewMenu() {
   const { navigate } = useApp();
   const items = [
     ...useCertificateItems(() => navigate("vault", "import")),
-    { icon: <Server />, label: t("app.newSystem"), hint: t("app.newSystemHint"), onSelect: () => navigate("targets", "targets") },
+    { icon: <Server />, label: t("app.newSystem"), hint: t("app.newSystemHint"), onSelect: () => navigate("targets", "targets/new") },
     { icon: <Bot />, label: t("app.newAgent"), hint: t("app.newAgentHint"), onSelect: () => navigate("targets", "agents") },
   ];
   // Secondary: the main action of the current page keeps the single accent.

@@ -12,7 +12,7 @@ Die offiziellen Module liegen im Repository [mawi-ch/AutoCert-Modules](https://g
 
 - **Mitgeliefert:** AutoCert enthält eine signierte Kopie des Katalogs. Beim Start installiert der Server fehlende offizielle Module (inaktiv). Ist im mitgelieferten Katalog eine neuere Version eines offiziellen Moduls, wird sie als „neue Version wartet“ installiert; die bisherige läuft bis zur Freigabe weiter.
 - **Herausgeber-Schlüssel „AutoCert official“:** ist eingebaut und lässt sich nicht löschen. Module mit dieser Signatur gelten als signiert; freigeben musst du sie trotzdem.
-- **Katalog:** *Administration › Erweiterungsmodule › Katalog* zeigt alle Module nach Kategorie, mit Suche und den Kennzeichen „installiert“, „Update“ und „braucht den privaten Schlüssel“. „Installieren“ lädt das ZIP, prüft es gegen die Prüfsummen im Katalog und legt es inaktiv ab; danach prüfst und aktivierst du es im Tab „Installiert“.
+- **Katalog:** *Verwaltung › Erweiterungsmodule › Katalog* zeigt alle Module nach Kategorie, mit Suche und den Kennzeichen „installiert“, „Update“ und „braucht den privaten Schlüssel“. „Installieren“ lädt das ZIP, prüft es gegen die Prüfsummen im Katalog und legt es inaktiv ab; danach prüfst und aktivierst du es im Tab „Installiert“.
 - **Ohne Internet / Mirror:** Unter *Katalog-Adresse* trägst du eine eigene `https://…/catalog.json` ein; die ZIPs werden im selben Verzeichnis erwartet (`<id>.zip`). Ist der Katalog nicht erreichbar, zeigt AutoCert den mitgelieferten an und installiert daraus.
 
 | Kategorie | Module |

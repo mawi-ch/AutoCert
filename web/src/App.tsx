@@ -31,11 +31,9 @@ const HELP_CHAPTER: Partial<Record<TabKey, string>> = {
 /** Signed-in interface: sidebar, top bar, content and dialogs. */
 function Shell({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   const { t } = useI18n();
-  const { sys, activeTab, navigate, setToken, setMe } = useApp();
+  const { sys, activeTab, navigate, setToken, setMe, helpOpen, setHelpOpen } = useApp();
   const navGroups = useNavGroups();
   const [menuOpen, setMenuOpen] = useState(false);
-  // Open chapter; "changelog" via the version number in the sidebar, "" = last shown.
-  const [helpOpen, setHelpOpen] = useState<false | string>(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {

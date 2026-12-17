@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Menu ordered by daily work:** Today (formerly Dashboard), Certificates, Systems (formerly Distribution), Certificate authorities › Public / Internal, Devices & clients (formerly Client access), Monitoring; tenants, users, modules and system sit under the collapsible "Administration". "New" at the top right leads from every page to a certificate, system or agent. Calmer look in light and dark: uniform page headers, tabs as a line, wider content on large monitors.
 
+### Added
+- **Connect a system step by step:** *Systems › Connect a system* (also through *New*) guides you in five steps from the template through connection path, settings and certificate to saving with a test run. A new agent can be registered on the way; the flow shows the install steps and reports when the agent is connected. A diagram shows the path between AutoCert and the system, every step has at most one hint. The target list shows template, connection path and the last rollout status in words; pure client certificates (agent mTLS, 802.1X) are no longer offered for rollout.
+
 ## [0.9.13-alpha] – 2026-12-17
 
 ### Added

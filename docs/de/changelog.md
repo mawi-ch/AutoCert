@@ -10,6 +10,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ### Geändert
 - **Menü nach der täglichen Arbeit geordnet:** Heute (bisher Dashboard), Zertifikate, Systeme (bisher Verteilung), Zertifizierungsstellen › Öffentlich / Intern, Geräte & Clients (bisher Client-Zugang), Überwachung; Mandanten, Benutzer, Module und System liegen unter der einklappbaren „Verwaltung“. Oben rechts führt „Neu“ von jeder Seite zu Zertifikat, System oder Agent. Ruhigeres Erscheinungsbild in hell und dunkel: einheitliche Seitenköpfe, Reiter als Leiste, Inhalt auf grossen Monitoren breiter.
 
+### Hinzugefügt
+- **System Schritt für Schritt anbinden:** *Systeme › System anbinden* (auch über *Neu*) führt in fünf Schritten von der Vorlage über Verbindungsweg, Einstellungen und Zertifikat bis zum Speichern mit Testlauf. Ein neuer Agent lässt sich unterwegs registrieren; der Ablauf zeigt die Installationsschritte und meldet, sobald der Agent verbunden ist. Ein Schema zeigt jeweils den Weg zwischen AutoCert und dem System, jeder Schritt hat höchstens einen Hinweis. Die Liste der Zielsysteme zeigt Vorlage, Verbindungsweg und den letzten Ausroll-Status in Worten; reine Client-Zertifikate (Agent-mTLS, 802.1X) werden nicht mehr zum Ausrollen angeboten.
+
 ## [0.9.13-alpha] – 2026-12-17
 
 ### Hinzugefügt
