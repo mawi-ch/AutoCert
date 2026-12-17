@@ -32,7 +32,7 @@ Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifika
 - **Interner ACME mit EAB-Policies:** Erlaubt Synology DSM, Windows (`win-acme`) und Linux (`certbot`) den automatischen Bezug interner Zertifikate – dank `allow_preauthorized` auch ohne geöffneten Port 80 auf dem Zielsystem. EAB-Tokens lassen sich jederzeit im Reiter *EAB-Tokens* einsehen und sperren.
 - **Zugang ohne EAB (optional, pro Quelle):** Unter *Client-Zugang* lässt sich pro Sub-CA und pro Public-Proxy (DNS-Provider) „EAB verlangen“ abschalten. Dann sind Konten ohne EAB erlaubt – aber nur aus den angegebenen Quell-Netzen (CIDR) und nur für die angegebenen Domains; beides ist Pflicht. Intern müssen solche Konten jeden Namen per `http-01` (Port 80 auf dem Ziel) oder `dns-01` beweisen, Wildcards per `dns-01`; Systeme, die keine Challenge erfüllen können, brauchen ein EAB-Token mit `allow_preauthorized`. Beim Public-Proxy prüft die öffentliche CA per DNS-01. Standard bleibt „EAB verlangen“.
 - **Sicherheit der Konten & RFC-8555-Endpunkte:** Jede ACME-Anfrage ist per JWS mit dem Kontoschlüssel signiert (ES256/ES384/EdDSA/RS256/PS256), jede Nonce gilt einmal, ein Konto gilt nur für die Sub-CA bzw. den Proxy, unter dem es angelegt wurde. EAB-Tokens binden sich an den ersten Konto-Thumbprint und unterstützen `allow_wildcards`, Laufzeit sowie Stunden-Quota. Der interne ACME-Server unterstützt ausserdem **`revokeCert`** (§7.6, per Konto-`kid` oder Zertifikats-`jwk` mit sofortiger CRL-Aktualisierung) und **`keyChange`** (§7.3.5). Widerruf oder Ablauf eines EAB-Tokens wirken sofort.
-- **Challenges:** `http-01` (Weiterleitungen nur auf http/https an Port 80/443, höchstens 10) und `dns-01` (TXT `_acme-challenge.<name>`, abgefragt über den DNS-Server aus *System*, sonst den des Systems). `tls-alpn-01` (RFC 8737) gibt es noch nicht.
+- **Challenges:** `http-01` (Weiterleitungen nur auf http/https an Port 80/443, höchstens 10) und `dns-01` (TXT `_acme-challenge.<name>`, abgefragt über den DNS-Server aus *System*, sonst den des Systems). `tls-alpn-01` (RFC 8737) gibt es noch nicht. Anleitungen für win-acme, certbot, acme.sh, Caddy und FortiGate: Abschnitt 5.
 - **dns-01 für interne Zonen – woher kommen die DNS-Daten?** Den TXT `_acme-challenge.<name>` setzt **der Client selbst** (certbot, lego, win-acme, acme.sh …) mit seinem eigenen DNS-Plugin, z. B. per RFC 2136 (TSIG) auf AD-DNS oder BIND. AutoCert speichert dafür keine DNS-Zugangsdaten und **liest den TXT nur**. Gelesen wird über *System › Zugangspunkte*: Unter **„DNS-Server pro Zone“** lässt sich je Zone ein Server eintragen (z. B. `corp.local` → `10.0.0.53`, gilt auch für alle Unterzonen; die längste passende Zone gewinnt). Für alle anderen Namen gilt „DNS-Server für dns-01-Prüfungen“, ist der leer, der Resolver des Systems. Dieselbe Zuordnung nutzen CAA-, Propagations- und DNS-Prüfungen öffentlicher Bestellungen (Split-DNS).
 - **Domain-Muster** für EAB-Tokens und Zugang ohne EAB: exakter Name (`nas.example.com`), `*.example.com` (alle Subdomains, nicht `example.com` selbst), Platzhalter nur im ersten Label (`nas*.example.com` passt auf `nas1.example.com`, nie auf `nas.evil.com`) oder `*` (alles). Andere Muster lehnt AutoCert beim Speichern ab.
 - **Erneuern mit gleichen Werten:** „Erneuern“ in der Detailansicht stellt ein internes Zertifikat mit gleicher CA, Profil, Namen, Algorithmus und Laufzeit neu aus, hängt die Ziele um und verteilt neu (`POST /api/v1/certificates/{id}/renew`). Das alte Zertifikat lässt sich nach n Tagen sperren (Grund `superseded`; 0 = sofort, leer = nicht). Automatisch erneuert wird `RenewBeforeDays` vor Ablauf (Standard 14), höchstens ein Drittel der Laufzeit; Fehlschläge und ablaufende Zertifikate lösen Alarme aus.
@@ -66,3 +66,77 @@ Die Auswahlfelder zeigen dazu jeweils einen Hinweis. Kurzfassung:
 
 - Domain Controller, NPS/RADIUS und Exchange: RSA (2048 oder grösser) wählen.
 - Clients müssen den Algorithmus **jedes** Zertifikats der Kette verstehen. Für die breiteste Kompatibilität die ganze Kette (Root, Sub-CA, Endzertifikat) in RSA aufbauen.
+
+---
+
+## 5. Andere ACME-Clients an AutoCert anbinden
+
+AutoCert bietet zwei Arten von ACME-Verzeichnissen auf Port `8444`:
+
+| Zweck | Directory-URL | Challenge |
+| :--- | :--- | :--- |
+| Interne Zertifikate einer Sub-CA | `https://<autocert>:8444/acme/<subca-slug>/directory` | `http-01` oder `dns-01`; mit EAB-Token `allow_preauthorized` keine |
+| Öffentliche Zertifikate (Public-ACME-Proxy) | `https://<autocert>:8444/acme/public/<dns-provider-id>/directory` | keine: AutoCert macht DNS-01 bei der öffentlichen CA |
+
+Gemeinsam für alle Clients:
+
+- **Vertrauen:** Der Client muss dem TLS-Zertifikat von Port `8444` vertrauen. Bei der internen CA braucht er zusätzlich die Root-CA (`http://<autocert>:8080/ca/<slug>.pem`), damit er die ausgestellte Kette prüfen kann.
+- **EAB:** Key-ID und HMAC-Schlüssel stammen aus *Client-Zugang › EAB-Tokens*. Ohne EAB geht es nur mit „Zugang ohne EAB“ für die Quelle, beschränkt auf Netze und Domains.
+- **Erneuern:** Die interne CA nennt im Directory `renewalInfo` (ARI, RFC 9773). Clients mit ARI-Unterstützung (z. B. Caddy/certmagic und aktuelle Versionen von certbot und win-acme) erneuern dann selbst im empfohlenen Fenster, nach einem Widerruf sofort. Andere erneuern nach ihrem eigenen Zeitplan.
+
+### win-acme (Windows, IIS)
+
+```powershell
+wacs.exe --baseuri https://autocert.example.ch:8444/acme/corp-subca/directory `
+  --eab-key-identifier <kid> --eab-key <hmac> `
+  --source manual --host www.corp.example.ch --installation iis --installationsiteid <site-id>
+```
+
+Damit sind auch IIS-Server ohne AutoCert-Agent abgedeckt. Mit einem Token mit `allow_preauthorized` braucht win-acme keinen offenen Port 80.
+
+### certbot und acme.sh (Linux)
+
+```bash
+certbot certonly --server https://autocert.example.ch:8444/acme/corp-subca/directory \
+  --eab-kid <kid> --eab-hmac-key <hmac> --standalone -d www.corp.example.ch
+
+acme.sh --register-account --server https://autocert.example.ch:8444/acme/corp-subca/directory \
+  --eab-kid <kid> --eab-hmac-key <hmac> -m pki@example.ch
+acme.sh --issue --server https://autocert.example.ch:8444/acme/corp-subca/directory \
+  -d www.corp.example.ch --dns dns_nsupdate
+```
+
+certbot liest das CA-Bundle für Port `8444` aus `REQUESTS_CA_BUNDLE`, acme.sh aus `--ca-bundle`.
+
+### Caddy / certmagic
+
+```caddyfile
+{
+	acme_ca https://autocert.example.ch:8444/acme/corp-subca/directory
+	acme_ca_root /etc/caddy/autocert-root.pem
+	acme_eab {
+		key_id <kid>
+		mac_key <hmac>
+	}
+}
+```
+
+### FortiGate (FortiOS 7.4 / 7.6)
+
+Der eingebaute ACME-Client der FortiGate löst `tls-alpn-01` auf Port 443 und weicht auf `http-01` an Port 80 aus. Der interne ACME-Server kennt `tls-alpn-01` noch nicht. Am einfachsten ist der **Public-ACME-Proxy**: Er verlangt keine Challenge von der FortiGate.
+
+```
+config vpn certificate local
+    edit "fw-acme"
+        set enroll-protocol acme2
+        set acme-ca-url "https://autocert.example.ch:8444/acme/public/<dns-provider-id>/directory"
+        set acme-domain "fw.example.ch"
+        set acme-email "pki@example.ch"
+    next
+end
+```
+
+- **FortiOS 7.4** kennt kein EAB: Schalte für den Proxy „Zugang ohne EAB“ ein, beschränkt auf die Adresse der FortiGate und ihren Namen.
+- **FortiOS ab 7.6.3** unterstützt EAB: Lege ein EAB-Token für den Proxy an. In einzelnen 7.6-Builds sind Fehler mit dem HMAC gemeldet; prüfe die Release Notes deines Builds.
+- Die FortiGate muss dem TLS-Zertifikat von Port `8444` vertrauen: Importiere die ausstellende CA als *Remote CA Certificate*.
+- Pro Zertifikat bestellt die FortiGate einen Namen.
