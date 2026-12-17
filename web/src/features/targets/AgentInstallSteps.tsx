@@ -107,7 +107,7 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
           </div>
         </li>
       </ol>
-      <p className="text-slate-600 dark:text-slate-400">
+      <p className="text-ink-muted">
         {t("targets.installDone")}
       </p>
       <p className="text-amber-700 dark:text-amber-300">
@@ -156,7 +156,7 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
               </code>
               <CopyButton text={dockerCmd} />
             </div>
-            <p className="text-slate-600 dark:text-slate-400">
+            <p className="text-ink-muted">
               {t("targets.dockerLimits")}
             </p>
           </div>
@@ -164,7 +164,7 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
       )}
       {onboardingResult.mtls_cert_pem && (
         <details>
-          <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
+          <summary className="cursor-pointer text-ink-muted">
             {t("targets.installSingleFiles")}
           </summary>
           <div className="flex flex-wrap gap-2 pt-2">
@@ -176,7 +176,7 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
                   onboardingResult.mtls_cert_pem!,
                 )
               }
-              className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
+              className="px-2.5 py-1 rounded bg-raised cursor-pointer"
             >
               agent.crt
             </button>
@@ -189,7 +189,7 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
                     onboardingResult.mtls_key_pem!,
                   )
                 }
-                className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
+                className="px-2.5 py-1 rounded bg-raised cursor-pointer"
               >
                 agent.key
               </button>
@@ -203,7 +203,7 @@ export function AgentInstallSteps({ result, onError }: { result: AgentOnboarding
                     onboardingResult.mtls_chain_pem!,
                   )
                 }
-                className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-800 cursor-pointer"
+                className="px-2.5 py-1 rounded bg-raised cursor-pointer"
               >
                 ca.crt
               </button>

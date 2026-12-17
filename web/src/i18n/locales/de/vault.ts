@@ -10,6 +10,8 @@ export default {
   certificateImportedVaultSuccessfully: "Zertifikat importiert.",
   externalAdCsRoot: "Externe AD-CS / Root-CA Sub-CA erfolgreich aktiviert!",
   crlPublisherSaved: "CRL-Publisher gespeichert.",
+  firewallHintPublisher: "CRL-Publisher {name}",
+  publisherReady: "Bereit",
   deleteCrlPublisher: "CRL-Publisher löschen?",
   removedCrlLongerPushed:
     "„{name}“ wird entfernt. Die Sperrliste wird dann nicht mehr automatisch an dieses Ziel übertragen – Clients, die nur dort abrufen, sehen neue Widerrufe nicht mehr.",

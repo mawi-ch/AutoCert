@@ -21,7 +21,7 @@ export function VaultCertificatesTab() {
   const { certs, setShowImport, busy, setBusy, onChanged, pushToast } =
     useVaultCtx();
   const confirm = useConfirm();
-  const { subTab, navigate, targets, loadTenantScopedData, selectedTenantId, token } = useApp();
+  const { subTab, navigate, targets } = useApp();
   const can = useCan();
   const isActive = (c: { status: string }) =>
     c.status !== "revoked" && c.status !== "renewed";
@@ -125,8 +125,7 @@ export function VaultCertificatesTab() {
     setBusy(false);
     pushToast(failed ? "err" : "ok", done(ok, failed));
     setPicked(new Set());
-    // Owner and rollout do not change firewall rules: reload without the firewall notice of onChanged.
-    void loadTenantScopedData(selectedTenantId, token);
+    onChanged();
   }
   async function redeploySelected() {
     const decision = await confirm({

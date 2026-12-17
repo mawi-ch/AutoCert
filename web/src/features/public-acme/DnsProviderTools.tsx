@@ -7,7 +7,7 @@ import { AcmeJobHistory, AcmeJobSteps, useAcmeJob } from "./AcmeJobLog";
 import { plainInputProps } from "../../lib/noAutofill";
 
 const input =
-  "w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
+  "w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
 
 /** Edit (name, challenge zone, propagation time) and DNS-01 test run without a CA for a DNS provider. */
 export function DnsProviderTools({
@@ -69,10 +69,10 @@ export function DnsProviderTools({
   }
 
   return (
-    <div className="mt-4 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-5">
+    <div className="mt-4 p-4 rounded-xl border border-line bg-inset space-y-5">
       <div className="flex items-center justify-between gap-3">
         <h4 className="text-sm font-bold break-all">{t("publicAcme.providerToolsTitle", { name: provider.name })}</h4>
-        <button type="button" onClick={onClose} aria-label={t("publicAcme.toolsClose")} className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">
+        <button type="button" onClick={onClose} aria-label={t("publicAcme.toolsClose")} className="p-1.5 rounded-lg hover:bg-raised cursor-pointer">
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
@@ -112,15 +112,15 @@ export function DnsProviderTools({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" aria-hidden="true" /> {t("publicAcme.toolsSave")}
           </button>
         </div>
       </form>
 
-      <form onSubmit={test} autoComplete="off" className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-        <p className="text-xs text-slate-600 dark:text-slate-300">{t("publicAcme.dnsTestHint")}</p>
+      <form onSubmit={test} autoComplete="off" className="pt-4 border-t border-line space-y-2">
+        <p className="text-xs text-ink-muted">{t("publicAcme.dnsTestHint")}</p>
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex-1 min-w-0 basis-60">
             <Field label={t("publicAcme.dnsTestDomain")}>
@@ -130,7 +130,7 @@ export function DnsProviderTools({
           <button
             type="submit"
             disabled={job?.status === "running"}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
           >
             <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" /> {t("publicAcme.dnsTestRun")}
           </button>

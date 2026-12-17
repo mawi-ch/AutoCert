@@ -76,10 +76,8 @@ export function AppRoutes() {
           tenantId={selectedTenantId}
           cas={cas}
           certs={certs}
-          onChanged={() => {
-            notifyFirewallChange(t("app.vaultCrlPublisher"));
-            return loadTenantScopedData(selectedTenantId, token);
-          }}
+          onChanged={() => loadTenantScopedData(selectedTenantId, token)}
+          onFirewallChange={notifyFirewallChange}
           pushToast={pushToast}
         />
       );
@@ -124,7 +122,7 @@ export function AppRoutes() {
   }
 
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-slate-500">{t("common.loading")}</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-ink-faint">{t("common.loading")}</div>}>
       {view}
     </Suspense>
   );

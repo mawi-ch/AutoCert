@@ -355,9 +355,9 @@ export default function VaultAndCrlView(props: Props) {
                   )}
 
                   {/* Origin & Renewal Links */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-inset p-4 rounded-xl border border-line">
                     <div>
-                      <span className="text-slate-500 block">{t("vault.originIssuer")}</span>
+                      <span className="text-ink-faint block">{t("vault.originIssuer")}</span>
                       <span className="font-semibold break-words">
                         {selectedCert.issuing_ca_id
                           ? cas.find((ca) => ca.id === selectedCert.issuing_ca_id)?.common_name || selectedCert.issuing_ca_id
@@ -372,13 +372,13 @@ export default function VaultAndCrlView(props: Props) {
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block">{t("vault.renewalHistoryLabel")}</span>
+                      <span className="text-ink-faint block">{t("vault.renewalHistoryLabel")}</span>
                       <div className="flex flex-wrap gap-2 mt-0.5">
                         {selectedCert.replaces_cert_id && (
                           <button
                             type="button"
                             onClick={() => navigate("vault", selectedCert.replaces_cert_id)}
-                            className="text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
+                            className="text-accent-ink hover:underline font-semibold cursor-pointer"
                           >
                             {t("vault.openPredecessor")}
                           </button>
@@ -387,19 +387,19 @@ export default function VaultAndCrlView(props: Props) {
                           <button
                             type="button"
                             onClick={() => navigate("vault", selectedCert.renewed_by_id)}
-                            className="text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
+                            className="text-accent-ink hover:underline font-semibold cursor-pointer"
                           >
                             {t("vault.openSuccessor")}
                           </button>
                         )}
                         {!selectedCert.replaces_cert_id && !selectedCert.renewed_by_id && (
-                          <span className="text-slate-500">{t("vault.noRenewalLinks")}</span>
+                          <span className="text-ink-faint">{t("vault.noRenewalLinks")}</span>
                         )}
                       </div>
                     </div>
                     {selectedCert.next_renewal_at && (
                       <div>
-                        <span className="text-slate-500 block">{t("vault.nextRenewalLabel")}</span>
+                        <span className="text-ink-faint block">{t("vault.nextRenewalLabel")}</span>
                         <span className="font-semibold">
                           {new Date(selectedCert.next_renewal_at) <= new Date()
                             ? t("vault.nextRenewalDue")
@@ -416,14 +416,14 @@ export default function VaultAndCrlView(props: Props) {
                       </div>
                     )}
                     <div>
-                      <span className="text-slate-500 block">{t("vault.serialNumber")}</span>
+                      <span className="text-ink-faint block">{t("vault.serialNumber")}</span>
                       <div className="flex items-center gap-1.5">
                         <code className="break-all">{selectedCert.serial_number}</code>
                         <CopyButton text={selectedCert.serial_number} />
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-500 block">{t("vault.privateKeyVault")}</span>
+                      <span className="text-ink-faint block">{t("vault.privateKeyVault")}</span>
                       <strong className="text-emerald-600 dark:text-emerald-400">
                         {selectedCert.has_private_key ? t("vault.privateKeyAvailable") : t("vault.privateKeyExternal")}
                       </strong>
@@ -431,28 +431,28 @@ export default function VaultAndCrlView(props: Props) {
                     {inspection && (
                       <>
                         <div>
-                          <span className="text-slate-500 block">SHA-256 Thumbprint</span>
+                          <span className="text-ink-faint block">SHA-256 Thumbprint</span>
                           <div className="flex items-center gap-1.5">
                             <code className="break-all text-[11px]">{inspection.leaf.sha256}</code>
                             <CopyButton text={inspection.leaf.sha256} />
                           </div>
                         </div>
                         <div>
-                          <span className="text-slate-500 block">SHA-1 Thumbprint</span>
+                          <span className="text-ink-faint block">SHA-1 Thumbprint</span>
                           <div className="flex items-center gap-1.5">
                             <code className="break-all text-[11px]">{inspection.leaf.sha1}</code>
                             <CopyButton text={inspection.leaf.sha1} />
                           </div>
                         </div>
                         <div>
-                          <span className="text-slate-500 block">SPKI SHA-256 Pin</span>
+                          <span className="text-ink-faint block">SPKI SHA-256 Pin</span>
                           <div className="flex items-center gap-1.5">
                             <code className="break-all text-[11px]">{inspection.leaf.spki_sha256_b64}</code>
                             <CopyButton text={inspection.leaf.spki_sha256_b64} />
                           </div>
                         </div>
                         <div>
-                          <span className="text-slate-500 block">DANE TLSA (3 1 1)</span>
+                          <span className="text-ink-faint block">DANE TLSA (3 1 1)</span>
                           <div className="flex items-center gap-1.5">
                             <code className="break-all text-[11px]">{`3 1 1 ${inspection.leaf.spki_sha256_hex}`}</code>
                             <CopyButton text={`3 1 1 ${inspection.leaf.spki_sha256_hex}`} />
@@ -471,7 +471,7 @@ export default function VaultAndCrlView(props: Props) {
                       onRunOnline={() => void loadInspection(selectedCert.id, true)}
                     />
                   ) : (
-                    <p className="text-xs text-slate-500">{t("vault.chkLoading")}</p>
+                    <p className="text-xs text-ink-faint">{t("vault.chkLoading")}</p>
                   )}
                 </div>
               )}
@@ -480,7 +480,7 @@ export default function VaultAndCrlView(props: Props) {
                 inspection ? (
                   <CertDetailsSection data={inspection} />
                 ) : (
-                  <p className="text-xs text-slate-500">{t("vault.chkLoading")}</p>
+                  <p className="text-xs text-ink-faint">{t("vault.chkLoading")}</p>
                 )
               )}
 
@@ -488,7 +488,7 @@ export default function VaultAndCrlView(props: Props) {
                 inspection ? (
                   <CertChainSection data={inspection} />
                 ) : (
-                  <p className="text-xs text-slate-500">{t("vault.chkLoading")}</p>
+                  <p className="text-xs text-ink-faint">{t("vault.chkLoading")}</p>
                 )
               )}
 
@@ -501,14 +501,14 @@ export default function VaultAndCrlView(props: Props) {
                         <button
                           type="button"
                           onClick={() => navigate("targets", "targets/new/" + selectedCert.id)}
-                          className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
                         >
                           {t("vault.deployToTarget")}
                         </button>
                       )}
                     </div>
                     {targets.some((tg) => tg.assigned_cert_id === selectedCert.id) ? (
-                      <ul className="text-xs divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+                      <ul className="text-xs divide-y divide-line rounded-xl border border-line">
                         {targets
                           .filter((tg) => tg.assigned_cert_id === selectedCert.id)
                           .map((tg) => (
@@ -516,11 +516,11 @@ export default function VaultAndCrlView(props: Props) {
                               <button
                                 type="button"
                                 onClick={() => navigate("targets")}
-                                className="font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                                className="font-medium text-accent-ink hover:underline cursor-pointer"
                               >
                                 {tg.name}
                               </button>
-                              <span className="min-w-0 break-words text-slate-500">
+                              <span className="min-w-0 break-words text-ink-faint">
                                 {tg.deployed_cert_id === selectedCert.id
                                   ? t("vault.deployUpToDate")
                                   : !tg.last_deployed_at
@@ -538,7 +538,7 @@ export default function VaultAndCrlView(props: Props) {
                           ))}
                       </ul>
                     ) : (
-                      <p className="text-xs text-slate-500">{t("vault.notAssignedToTarget")}</p>
+                      <p className="text-xs text-ink-faint">{t("vault.notAssignedToTarget")}</p>
                     )}
                   </div>
 
@@ -549,11 +549,11 @@ export default function VaultAndCrlView(props: Props) {
                   <CertRenewForm key={`renew-${selectedCert.id}`} cert={selectedCert} />
 
                   {selectedCert.status !== "revoked" && can("revoke_cert") && (
-                    <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3">
                       <select
                         value={revokeReason}
                         onChange={(e) => setRevokeReason(Number(e.target.value))}
-                        className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs"
+                        className="px-3 py-1.5 rounded-xl bg-inset border border-line-strong text-xs"
                       >
                         <option value={0}>{t("vault.reasonUnspecified0")}</option>
                         <option value={1}>{t("vault.reasonKeyCompromise1")}</option>
@@ -577,41 +577,41 @@ export default function VaultAndCrlView(props: Props) {
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => handleExport("pem_cert")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> {t("vault.certificateCrtPem")}
                     </button>
                     <button
                       onClick={() => handleExport("der_cert")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> DER (.cer)
                     </button>
                     {selectedCert.chain_pem && (
                       <button
                         onClick={() => handleExport("pem_chain")}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" /> Chain (.pem)
                       </button>
                     )}
                     <button
                       onClick={() => handleExport("pem_fullchain")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> FullChain (.pem)
                     </button>
                     <button
                       onClick={() => handleExport("pkcs7")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> PKCS#7 (.p7b)
                     </button>
                   </div>
 
                   {selectedCert.has_private_key && can("export_key") && (
-                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 space-y-3">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 space-y-3">
+                      <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
                         <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                         {t("vault.auditedPkcs12Pfx")}
                       </div>
@@ -623,24 +623,24 @@ export default function VaultAndCrlView(props: Props) {
                           value={pfxExportPass}
                           onChange={(e) => setPfxExportPass(e.target.value)}
                           placeholder={t("vault.pfxProtectionPasswordMin")}
-                          className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs"
+                          className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs"
                         />
                         <button
                           onClick={() => handleExport("pfx")}
                           disabled={busy || pfxExportPass.length < 12}
-                          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
                         >
                           {t("vault.downloadPfx")}
                         </button>
                         <button
                           onClick={() => handleExport("pem_bundle")}
                           disabled={busy}
-                          className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                          className="px-3.5 py-2 rounded-lg bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
                         >
                           PEM + Key Bundle
                         </button>
                       </div>
-                      <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-[11px] text-ink-muted cursor-pointer">
                         <input type="checkbox" checked={legacyPfx} onChange={(e) => setLegacyPfx(e.target.checked)} className="rounded" />
                         <span>{t("vault.pfxLegacyOption")}</span>
                       </label>
@@ -657,12 +657,12 @@ export default function VaultAndCrlView(props: Props) {
         {showImport && (
           <SidePanel title={t("vault.importExistingCertificate")} onClose={() => setShowImport(false)}>
             <div className="space-y-4">
-              <div className="inline-flex p-1 rounded-xl bg-slate-200 dark:bg-slate-950">
+              <div className="inline-flex p-1 rounded-lg bg-inset border border-line">
                 <button
                   type="button"
                   onClick={() => setImpMode("pfx")}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                    impMode === "pfx" ? "bg-sky-600 text-white" : ""
+                    impMode === "pfx" ? "bg-accent text-white" : ""
                   }`}
                 >
                   {t("vault.pkcs12PfxP12")}
@@ -671,7 +671,7 @@ export default function VaultAndCrlView(props: Props) {
                   type="button"
                   onClick={() => setImpMode("pem")}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                    impMode === "pem" ? "bg-sky-600 text-white" : ""
+                    impMode === "pem" ? "bg-accent text-white" : ""
                   }`}
                 >
                   {t("vault.pemTextCertKey")}
@@ -684,7 +684,7 @@ export default function VaultAndCrlView(props: Props) {
                   onChange={(e) => setImpName(e.target.value)}
                   required
                   placeholder={t("vault.nameVaultEG")}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 />
 
                 {impMode === "pfx" ? (
@@ -694,7 +694,7 @@ export default function VaultAndCrlView(props: Props) {
                       accept=".pfx,.p12"
                       onChange={handlePFXFileSelect}
                       required
-                      className="w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white file:font-semibold"
+                      className="w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-accent file:text-white file:font-semibold"
                     />
                     <input
                       type="password"
@@ -702,7 +702,7 @@ export default function VaultAndCrlView(props: Props) {
                       value={impPfxPass}
                       onChange={(e) => setImpPfxPass(e.target.value)}
                       placeholder={t("vault.pfxPasswordDecryption")}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                     />
                   </>
                 ) : (
@@ -713,21 +713,21 @@ export default function VaultAndCrlView(props: Props) {
                       onChange={(e) => setImpCertPem(e.target.value)}
                       required
                       placeholder="-----BEGIN CERTIFICATE----- ..."
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
                     />
                     <textarea
                       rows={2}
                       value={impChainPem}
                       onChange={(e) => setImpChainPem(e.target.value)}
                       placeholder={t("vault.intermediateChainPemOptional")}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
                     />
                     <textarea
                       rows={3}
                       value={impKeyPem}
                       onChange={(e) => setImpKeyPem(e.target.value)}
                       placeholder={t("vault.beginPrivateKeyOptional")}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
                     />
                   </>
                 )}

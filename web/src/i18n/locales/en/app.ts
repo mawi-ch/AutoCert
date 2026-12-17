@@ -20,7 +20,6 @@ const app: Messages["app"] = {
   openFirewallMatrix: "Open Firewall Matrix",
   acknowledge: "Acknowledge",
   publicAcmeDns01: "Public ACME / DNS-01",
-  vaultCrlPublisher: "Certificates / CRL publisher",
   rootCaEmergencyBackup: "Root CA Emergency Backup (Store Securely!)",
   storeTheseRootCa:
     "Store these Root CA details including the passphrase offline in a secure location (safe / password manager). The passphrase will not be shown again after closing.",
@@ -79,8 +78,9 @@ const app: Messages["app"] = {
     "How servers, devices and Windows computers request certificates from AutoCert themselves: via ACME (optionally with an EAB token) or via auto-enrollment through group policy.",
   searchTitle: "Quick search",
   searchShortcut: "Quick search (Ctrl+K)",
-  searchPlaceholder: "Search page, certificate, target or CA …",
+  searchPlaceholder: "Search or create something new …",
   searchNoResults: "No results.",
+  searchKindNew: "New",
   searchKindPage: "Page",
   searchKindCert: "Certificate",
   searchKindTarget: "Target",

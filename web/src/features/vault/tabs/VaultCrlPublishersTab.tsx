@@ -15,6 +15,7 @@ export function VaultCrlPublishersTab() {
   const {
     cas,
     agents,
+    onFirewallChange,
     pushToast,
     busy,
     setBusy,
@@ -49,6 +50,7 @@ export function VaultCrlPublishersTab() {
       setRelayAgentId("");
       setPubFields({});
       pushToast("ok", t("vault.crlPublisherSaved"));
+      onFirewallChange?.(t("vault.firewallHintPublisher", { name: pubName }));
       await loadExtras();
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -96,12 +98,12 @@ export function VaultCrlPublishersTab() {
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="lg:col-span-5 p-6 rounded-xl bg-surface border border-line space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <Share2 className="w-4 h-4 text-sky-500" />{" "}
+            <Share2 className="w-4 h-4 text-accent-ink" />{" "}
             {t("vault.addNewCrlPublisher")}
           </h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
+          <p className="text-xs text-ink-muted">
             {t("vault.automaticallyPushesUpdatedCrls")}
           </p>
           <form onSubmit={handleCreatePublisher} className="space-y-3">
@@ -113,7 +115,7 @@ export function VaultCrlPublishersTab() {
                 value={pubCAId}
                 onChange={(e) => setPubCAId(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               >
                 <option value="">{t("common.selectActiveIssuingSub")}</option>
                 {issuingCAs.map((c) => (
@@ -133,7 +135,7 @@ export function VaultCrlPublishersTab() {
                   onChange={(e) => setPubName(e.target.value)}
                   required
                   placeholder={t("vault.eGAdCorp")}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 />
               </div>
               <div>
@@ -146,7 +148,7 @@ export function VaultCrlPublishersTab() {
                     setPubType(e.target.value);
                     setPubFields({});
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="smb_share">
                     {t("vault.localDirectoryWindowsSmb")}
@@ -164,7 +166,7 @@ export function VaultCrlPublishersTab() {
                 </select>
               </div>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-ink-muted">
               {
                 {
                   smb_share: t("vault.pubHelpSmb"),
@@ -186,7 +188,7 @@ export function VaultCrlPublishersTab() {
                   onChange={(e) => setPubFields({ target_dir: e.target.value })}
                   required
                   placeholder={t("vault.backupsCrlExportDc01")}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                 />
               </div>
             )}
@@ -204,7 +206,7 @@ export function VaultCrlPublishersTab() {
                       })
                     }
                     required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </Field>
                 <Field label={t("vault.cdpDnLabel")}>
@@ -215,7 +217,7 @@ export function VaultCrlPublishersTab() {
                       setPubFields({ ...pubFields, cdp_dn: e.target.value })
                     }
                     required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </Field>
               </div>
@@ -233,7 +235,7 @@ export function VaultCrlPublishersTab() {
                           setPubFields({ ...pubFields, host: e.target.value })
                         }
                         required
-                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                        className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                       />
                     </Field>
                   </div>
@@ -244,7 +246,7 @@ export function VaultCrlPublishersTab() {
                       onChange={(e) =>
                         setPubFields({ ...pubFields, port: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                     />
                   </Field>
                 </div>
@@ -256,7 +258,7 @@ export function VaultCrlPublishersTab() {
                       setPubFields({ ...pubFields, user: e.target.value })
                     }
                     required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                   />
                 </Field>
                 <Field label={t("vault.remotePathLabel")}>
@@ -267,7 +269,7 @@ export function VaultCrlPublishersTab() {
                       setPubFields({ ...pubFields, remote_path: e.target.value })
                     }
                     required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </Field>
               </div>
@@ -282,7 +284,7 @@ export function VaultCrlPublishersTab() {
                     setPubFields({ ...pubFields, endpoint_url: e.target.value })
                   }
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                 />
               </Field>
             )}
@@ -297,7 +299,7 @@ export function VaultCrlPublishersTab() {
                       setPubFields({ ...pubFields, url: e.target.value })
                     }
                     required
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </Field>
                 <Field label={t("vault.hmacSecretLabel")}>
@@ -309,7 +311,7 @@ export function VaultCrlPublishersTab() {
                     onChange={(e) =>
                       setPubFields({ ...pubFields, hmac_secret: e.target.value })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </Field>
               </div>
@@ -323,7 +325,7 @@ export function VaultCrlPublishersTab() {
                 <select
                   value={relayAgentId}
                   onChange={(e) => setRelayAgentId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("vault.relayAgentDirect")}</option>
                   {relayAgents.map((a) => (
@@ -338,19 +340,19 @@ export function VaultCrlPublishersTab() {
             <button
               type="submit"
               disabled={busy || issuingCAs.length === 0}
-              className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
             >
               {t("vault.createCrlPublisher")}
             </button>
           </form>
         </div>
 
-        <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="lg:col-span-7 p-6 rounded-xl bg-surface border border-line">
           <h3 className="text-base font-bold mb-3">
             {t("vault.configuredCrlPublishers", { count: publishers.length })}
           </h3>
           {publishers.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-ink-faint">
               {t("vault.thirdPartyCrlPublisher")}
             </p>
           ) : (
@@ -358,22 +360,22 @@ export function VaultCrlPublishersTab() {
               {publishers.map((p) => (
                 <div
                   key={p.id}
-                  className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4"
+                  className="p-4 rounded-xl bg-inset border border-line flex items-center justify-between gap-4"
                 >
                   <div>
                     <div className="font-semibold text-sm">{p.name}</div>
-                    <div className="text-xs font-mono text-sky-600 dark:text-sky-400 mt-0.5">
+                    <div className="text-xs font-mono text-accent-ink mt-0.5">
                       {p.publisher_type}
                     </div>
-                    <div className="text-xs text-slate-500 mt-1">
-                      {t("common.status2")} {p.last_status || "Bereit"}
+                    <div className="text-xs text-ink-faint mt-1">
+                      {t("common.status2")} {p.last_status || t("vault.publisherReady")}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handlePublishNow(p.id)}
                       disabled={busy}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" /> {t("vault.transferNow")}
                     </button>

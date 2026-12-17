@@ -20,15 +20,21 @@ export function NewCertificateMenu({ onImport }: { onImport: () => void }) {
   return <ActionMenu label={t("vault.newCertificate")} icon={<Plus className="w-4 h-4" aria-hidden="true" />} items={useCertificateItems(onImport)} />;
 }
 
-/** Global "New" in the top bar: certificates, systems and agents from every page. */
-export function NewMenu() {
+/** Everything "New" offers; the top bar menu and the quick search (Ctrl+K) share it. */
+export function useNewItems(): ActionMenuItem[] {
   const { t } = useI18n();
   const { navigate } = useApp();
-  const items = [
+  return [
     ...useCertificateItems(() => navigate("vault", "import")),
     { icon: <Server />, label: t("app.newSystem"), hint: t("app.newSystemHint"), onSelect: () => navigate("targets", "targets/new") },
     { icon: <Bot />, label: t("app.newAgent"), hint: t("app.newAgentHint"), onSelect: () => navigate("targets", "agents/new") },
   ];
+}
+
+/** Global "New" in the top bar: certificates, systems and agents from every page. */
+export function NewMenu() {
+  const { t } = useI18n();
+  const items = useNewItems();
   // Secondary: the main action of the current page keeps the single accent.
   return <ActionMenu label={t("app.newMenu")} icon={<Plus className="w-4 h-4" aria-hidden="true" />} items={items} variant="secondary" />;
 }

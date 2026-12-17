@@ -118,10 +118,10 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
   return (
     <div className="space-y-6">
       {/* Global module switch */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="p-6 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-2xl space-y-1">
           <div className="flex items-center gap-2.5">
-            <Laptop className="w-5 h-5 text-sky-500" />
+            <Laptop className="w-5 h-5 text-accent-ink" />
             <h3 className="text-base font-bold">
               {t("adEnrollment.modularWindowsCaAd")} (Port {cfg?.win_ca_listen_addr || ":8445"})
             </h3>
@@ -129,13 +129,13 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
               className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                 cfg?.win_ca_enabled
                   ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                  : "bg-raised text-ink"
               }`}
             >
               {cfg?.win_ca_enabled ? t("common.active") : t("adEnrollment.disabled")}
             </span>
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
+          <p className="text-xs text-ink-muted">
             {t("adEnrollment.isolatedDedicated4thHttps", {
               v1: cfg?.win_ca_listen_addr || ":8445",
             })}
@@ -147,7 +147,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
             <button
               onClick={() => handleToggleModule(true)}
               disabled={busy || cfg.win_ca_enabled}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
             >
               <Power className="w-3.5 h-3.5" /> {t("adEnrollment.enableModule")}
             </button>
@@ -165,14 +165,14 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
       {/* Architecture graphic: open only while the module is off */}
       <details
         open={!cfg?.win_ca_enabled}
-        className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
+        className="p-5 rounded-xl bg-surface border border-line space-y-3"
       >
         <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
           <h3 className="text-sm font-bold inline-flex items-center gap-2">
-            <Laptop className="w-4 h-4 text-sky-500" />
+            <Laptop className="w-4 h-4 text-accent-ink" />
             {t("adEnrollment.flowWindowsAdAuto")}
           </h3>
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-accent-soft text-accent-ink">
             MS-XCEP / MS-WSTEP ({cfg?.win_ca_listen_addr || ":8445"})
           </span>
         </summary>
@@ -257,9 +257,9 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Configuration */}
-        <div className="lg:col-span-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="lg:col-span-6 p-6 rounded-xl bg-surface border border-line space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-sky-500" /> {t("adEnrollment.adTemplatesProvisionerAccess")}
+            <ShieldCheck className="w-4 h-4 text-accent-ink" /> {t("adEnrollment.adTemplatesProvisionerAccess")}
           </h3>
           {cfg && (
             <form onSubmit={handleSaveConfig} className="space-y-3">
@@ -269,7 +269,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   value={cfg.issuing_ca_id}
                   onChange={(e) => setCfg({ ...cfg, issuing_ca_id: e.target.value })}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("common.selectActiveIssuingSub")}</option>
                   {issuingCAs.map((c) => (
@@ -280,7 +280,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                 </select>
               </div>
 
-              <div className="space-y-2 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+              <div className="space-y-2 p-3.5 rounded-xl bg-inset border border-line text-xs">
                 <label className="flex items-center gap-2 cursor-pointer font-medium">
                   <input
                     type="checkbox"
@@ -310,7 +310,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   />
                   {t("adEnrollment.templateAutocertDomaincontrollerLdaps")}
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer font-semibold text-sky-700 dark:text-sky-300 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-accent-ink pt-1">
                   <input
                     type="checkbox"
                     checked={cfg.embed_sid_extension}
@@ -327,7 +327,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                     type="number"
                     value={cfg.validity_days}
                     onChange={(e) => setCfg({ ...cfg, validity_days: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                   />
                 </div>
                 <div>
@@ -335,7 +335,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   <input
                     value={cfg.provisioner_user}
                     onChange={(e) => setCfg({ ...cfg, provisioner_user: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </div>
               </div>
@@ -351,14 +351,14 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   value={provPass}
                   onChange={(e) => setProvPass(e.target.value)}
                   placeholder={t("adEnrollment.setStrongGpoCep")}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={busy || !isSuperAdmin}
-                className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
               >
                 {t("adEnrollment.saveAdAutoEnrollment")}
               </button>
@@ -367,9 +367,9 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
         </div>
 
         {/* GPO Export & CEP/CES URLs */}
-        <div className="lg:col-span-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="lg:col-span-6 p-6 rounded-xl bg-surface border border-line space-y-4">
           <h3 className="text-base font-bold">{t("adEnrollment.gpoDeploymentWindowsCep")}</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
+          <p className="text-xs text-ink-muted">
             {t("adEnrollment.powershellPackageAutomaticallyPublishes")}
           </p>
 
@@ -382,11 +382,11 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
               ].map(([lbl, val]) => (
                 <div
                   key={lbl}
-                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                  className="p-3 rounded-xl bg-inset border border-line"
                 >
-                  <div className="text-[11px] font-semibold text-slate-500 mb-1">{lbl}</div>
+                  <div className="text-[11px] font-semibold text-ink-faint mb-1">{lbl}</div>
                   <div className="flex items-center justify-between gap-2">
-                    <code className="font-mono text-sky-700 dark:text-sky-300 break-all">{val}</code>
+                    <code className="font-mono text-accent-ink break-all">{val}</code>
                     <CopyButton text={val} />
                   </div>
                 </div>
@@ -401,7 +401,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
               )
             }
             disabled={!cfg?.issuing_ca_id}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
           >
             <Download className="w-4 h-4" /> {t("adEnrollment.downloadDeployAutocertgpoPs1")}
           </button>

@@ -7,13 +7,14 @@ export interface Props {
   cas: CAItem[];
   certs: CertItem[];
   onChanged: () => void;
+  onFirewallChange?: (reason: string) => void;
   pushToast: (kind: "ok" | "err", text: string) => void;
 }
 
 export const triggerDownloadFromBase64 = triggerBase64Download;
 
 export function useVaultState(props: Props) {
-  const { tenantId, cas, certs, onChanged, pushToast } = props;
+  const { tenantId, cas, certs, onChanged, onFirewallChange, pushToast } = props;
   const [busy, setBusy] = useState(false);
   // Selected certificate detail & export modal
   const [selectedCert, setSelectedCert] = useState<CertItem | null>(null);
@@ -63,6 +64,7 @@ export function useVaultState(props: Props) {
     cas,
     certs,
     onChanged,
+    onFirewallChange,
     pushToast,
     busy,
     setBusy,

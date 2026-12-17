@@ -10,11 +10,11 @@ import { fmtTimestamp } from "../../vault/CertInspectPanel";
 const LEVEL_BADGE: Record<AppLogEntry["level"], string> = {
   error: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
   warn: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
-  info: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
+  info: "bg-accent-soft text-accent-ink border-accent-ink/30",
 };
 
 const inputCls =
-  "min-w-0 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-xs";
+  "min-w-0 px-3 py-1.5 rounded-xl bg-inset border border-line-strong text-xs";
 
 /** Central operational server log view for GlobalSuperAdmin & GlobalAuditor (separate from the tamper-evident audit chain). */
 export function SystemLogsTab() {
@@ -83,25 +83,25 @@ export function SystemLogsTab() {
   }
 
   return (
-    <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+    <div className="p-6 rounded-xl bg-surface border border-line space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h3 className="text-lg font-bold flex items-center gap-2">
-            <ScrollText className="w-5 h-5 text-sky-500 shrink-0" />
+            <ScrollText className="w-5 h-5 text-accent-ink shrink-0" />
             <span>{t("system.logsTitle")}</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-raised text-ink-muted">
               {t("system.logsCountBadge", { shown: entries.length, total })}
             </span>
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{t("system.logsSubtitle")}</p>
+          <p className="text-xs text-ink-muted">{t("system.logsSubtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none px-2.5 py-1.5 rounded-xl border border-line">
             <input
               type="checkbox"
               checked={autoRefresh}
               onChange={(e) => setAutoRefresh(e.target.checked)}
-              className="accent-sky-600"
+              className="accent-accent"
             />
             <span>{t("system.logsAutoRefresh")}</span>
           </label>
@@ -109,7 +109,7 @@ export function SystemLogsTab() {
             type="button"
             onClick={() => void loadLogs()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-line-strong hover:bg-raised disabled:opacity-50 text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{t("system.logsRefresh")}</span>
@@ -118,7 +118,7 @@ export function SystemLogsTab() {
             type="button"
             onClick={handleDownload}
             disabled={entries.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-line-strong hover:bg-raised disabled:opacity-40 text-xs font-semibold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t("system.logsDownload")}</span>
@@ -173,25 +173,25 @@ export function SystemLogsTab() {
       </div>
 
       {entries.length === 0 ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{t("system.logsEmpty")}</p>
+        <p className="text-xs text-ink-muted py-6 text-center">{t("system.logsEmpty")}</p>
       ) : (
-        <ul className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 max-h-[34rem] overflow-y-auto">
+        <ul className="divide-y divide-line rounded-xl border border-line max-h-[34rem] overflow-y-auto">
           {entries.map((e) => {
             const ts = fmtTimestamp(e.timestamp, lang);
             return (
               <li key={e.seq} className="px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3">
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <span className="font-mono text-[11px] text-slate-500" title={ts.utc}>
+                  <span className="font-mono text-[11px] text-ink-faint" title={ts.utc}>
                     {ts.local}
                   </span>
                   <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase ${LEVEL_BADGE[e.level] ?? LEVEL_BADGE.info}`}>
                     {e.level}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                  <span className="px-1.5 py-0.5 rounded bg-raised font-mono text-[11px] text-ink">
                     {e.component}
                   </span>
                 </div>
-                <span className="min-w-0 font-mono break-words text-slate-800 dark:text-slate-200">{e.message}</span>
+                <span className="min-w-0 font-mono break-words text-ink">{e.message}</span>
               </li>
             );
           })}

@@ -244,7 +244,7 @@ function Zone({ def, x, y, top }: { def: ZoneDef; x: number; y: number; top: boo
 export function NetworkDiagram() {
   const { t } = useI18n();
   return (
-    <figure className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3">
+    <figure className="overflow-x-auto rounded-xl border border-line bg-inset p-3">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("help.dgAria")} className="w-full h-auto min-w-[760px]" fontFamily="inherit">
         <title>{t("help.dgAria")}</title>
         {TOP.map((z, i) => (

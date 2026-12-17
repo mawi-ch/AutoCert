@@ -112,17 +112,17 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
 
   return (
     <div className="space-y-6">
-      <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 flex items-center gap-3 text-xs text-slate-700 dark:text-slate-300">
-        <ShieldAlert className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
+      <div className="p-4 rounded-xl bg-accent-soft border border-accent-ink/30 flex items-center gap-3 text-xs text-ink">
+        <ShieldAlert className="w-5 h-5 text-accent-ink shrink-0" />
         <span>
           {t("users.lockoutProtectionActiveLast")}
         </span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="lg:col-span-5 p-6 rounded-xl bg-surface border border-line space-y-4">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <Plus className="w-4 h-4 text-sky-500" /> {t("users.createUserAdmin")}
+            <Plus className="w-4 h-4 text-accent-ink" /> {t("users.createUserAdmin")}
           </h3>
           <form onSubmit={handleCreateUser} className="space-y-3">
             <label className="block text-xs font-medium">
@@ -130,13 +130,13 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
               <select
                 value={authSource}
                 onChange={(e) => setAuthSource(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-normal"
+                className="mt-1 w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-normal"
               >
                 <option value="local">{t("users.authLocal")}</option>
                 <option value="ad_ldaps">{t("users.authAd")}</option>
                 <option value="entra_oidc">{t("users.authEntra")}</option>
               </select>
-              {authSource !== "local" && <span className="block mt-1 font-normal text-slate-500">{t("users.authSsoHint")}</span>}
+              {authSource !== "local" && <span className="block mt-1 font-normal text-ink-faint">{t("users.authSsoHint")}</span>}
             </label>
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -144,14 +144,14 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                 onChange={(e) => setUsername(e.target.value)}
                 required
                 placeholder={t("users.username")}
-                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@example.com"
-                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
             {authSource === "local" && (
@@ -160,7 +160,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                 value={password}
                 onChange={setPassword}
                 placeholder={t("users.passwordMin10Chars")}
-                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             )}
             {isSuperAdmin && (
@@ -169,7 +169,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                 <select
                   value={globalRole}
                   onChange={(e) => setGlobalRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("users.tenantUserGlobalRole")}</option>
                   <option value="GlobalSuperAdmin">GlobalSuperAdmin</option>
@@ -183,7 +183,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                   value={tenantId}
                   onChange={(e) => setTenantId(e.target.value)}
                   disabled={!isSuperAdmin}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   {tenants.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -194,7 +194,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                 <select
                   value={tenantRole}
                   onChange={(e) => setTenantRole(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="TenantAdmin">TenantAdmin</option>
                   <option value="PKIOperator">PKIOperator</option>
@@ -206,21 +206,21 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
             >
               {t("users.createUser")}
             </button>
           </form>
         </div>
 
-        <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="lg:col-span-7 p-6 rounded-xl bg-surface border border-line space-y-3">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <Users className="w-4 h-4 text-sky-500" /> {t("users.usersRbacRoles")} ({users.length})
+            <Users className="w-4 h-4 text-accent-ink" /> {t("users.usersRbacRoles")} ({users.length})
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr className="text-left text-ink-faint border-b border-line">
                   <th className="py-2">{t("users.user")}</th>
                   <th className="py-2">{t("users.role")}</th>
                   <th className="py-2">MFA</th>
@@ -228,19 +228,19 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                   <th className="py-2 text-right">{t("users.actions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-line">
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td className="py-2.5">
                       <div className="font-semibold flex items-center gap-1.5">
-                        <UserCheck className="w-3.5 h-3.5 text-sky-500" /> {u.username}
+                        <UserCheck className="w-3.5 h-3.5 text-accent-ink" /> {u.username}
                         {u.id === currentUserId && (
-                          <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 text-[10px]">
+                          <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent-ink text-[10px]">
                             {t("users.you")}
                           </span>
                         )}
                       </div>
-                      <div className="text-slate-500">{u.email || "—"}</div>
+                      <div className="text-ink-faint">{u.email || "—"}</div>
                     </td>
                     <td className="py-2.5 font-mono">
                       {u.global_role ? (
@@ -252,7 +252,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                           value={u.tenant_role || "TenantAuditor"}
                           disabled={busy}
                           onChange={(e) => handleUpdateRole(u, "", e.target.value, u.disabled)}
-                          className="px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800"
+                          className="px-2 py-1 rounded bg-inset border border-line-strong"
                         >
                           <option value="TenantAdmin">TenantAdmin</option>
                           <option value="PKIOperator">PKIOperator</option>
@@ -270,7 +270,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
                         className={`px-2 py-0.5 rounded-full font-semibold cursor-pointer ${
                           !u.disabled
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                            : "bg-raised text-ink-muted"
                         }`}
                       >
                         {!u.disabled ? t("users.active") : t("users.disabled")}

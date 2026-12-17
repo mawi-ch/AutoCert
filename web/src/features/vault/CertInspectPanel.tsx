@@ -100,7 +100,7 @@ const STYLE = {
   ok: { Icon: CheckCircle2, cls: "text-emerald-600 dark:text-emerald-400" },
   warn: { Icon: AlertTriangle, cls: "text-amber-600 dark:text-amber-400" },
   fail: { Icon: OctagonAlert, cls: "text-rose-600 dark:text-rose-400" },
-  info: { Icon: Info, cls: "text-slate-500 dark:text-slate-400" },
+  info: { Icon: Info, cls: "text-ink-muted" },
 } as const;
 
 const STATUS_TEXT: Record<string, MessageKey> = {
@@ -150,7 +150,7 @@ export function CertChecksSection({
   const { t } = useI18n();
   const can = useCan();
   return (
-    <section aria-labelledby="cert-checks" className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+    <section aria-labelledby="cert-checks" className="p-4 rounded-xl border border-line space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 id="cert-checks" className="text-sm font-bold">
           {t("vault.chkTitle")}
@@ -160,7 +160,7 @@ export function CertChecksSection({
             type="button"
             onClick={onRunOnline}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised disabled:opacity-50 text-[11px] font-semibold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
             {t("vault.chkCrlOnlineButton")}
@@ -220,7 +220,7 @@ export function CertDetailsSection({ data }: { data: CertInspection }) {
 
   return (
     <div className="space-y-3">
-      <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+      <div className="p-4 rounded-xl border border-line space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-bold">{t("vault.detTitle")}</h4>
           <PqcBadge readiness={data.pqc_readiness} />
@@ -230,7 +230,7 @@ export function CertDetailsSection({ data }: { data: CertInspection }) {
             .filter((r) => r.v)
             .map((r) => (
               <div key={r.k} className="contents">
-                <dt className="text-slate-500">{r.k}</dt>
+                <dt className="text-ink-faint">{r.k}</dt>
                 <dd className="font-mono break-all flex items-center gap-1.5">
                   <span className="min-w-0 break-all">{r.v}</span>
                   {r.copy && <CopyButton text={r.copy} />}
@@ -241,14 +241,14 @@ export function CertDetailsSection({ data }: { data: CertInspection }) {
       </div>
 
       {sanGroups.length > 0 && (
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-          <div className="text-xs font-bold text-slate-600 dark:text-slate-300">{t("vault.sanDnsEntries")}</div>
+        <div className="p-4 rounded-xl border border-line space-y-2">
+          <div className="text-xs font-bold text-ink-muted">{t("vault.sanDnsEntries")}</div>
           <div className="space-y-1.5">
             {sanGroups.map((g) => (
               <div key={g.label} className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-bold">{g.label}</span>
+                <span className="px-1.5 py-0.5 rounded bg-raised text-[10px] font-bold">{g.label}</span>
                 {g.items.map((item) => (
-                  <code key={item} className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 break-all">
+                  <code key={item} className="px-2 py-0.5 rounded-lg bg-inset border border-line break-all">
                     {item}
                   </code>
                 ))}
@@ -259,14 +259,14 @@ export function CertDetailsSection({ data }: { data: CertInspection }) {
       )}
 
       {nc && (
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
-          <div className="font-bold text-slate-600 dark:text-slate-300">{t("vault.detNameConstraints")}</div>
-          {nc.permitted_dns?.length ? <div><span className="text-slate-500">+ DNS:</span> <code className="break-all">{nc.permitted_dns.join(", ")}</code></div> : null}
-          {nc.excluded_dns?.length ? <div><span className="text-slate-500">- DNS:</span> <code className="break-all">{nc.excluded_dns.join(", ")}</code></div> : null}
-          {nc.permitted_ips?.length ? <div><span className="text-slate-500">+ IP:</span> <code className="break-all">{nc.permitted_ips.join(", ")}</code></div> : null}
-          {nc.excluded_ips?.length ? <div><span className="text-slate-500">- IP:</span> <code className="break-all">{nc.excluded_ips.join(", ")}</code></div> : null}
-          {nc.permitted_emails?.length ? <div><span className="text-slate-500">+ E-Mail:</span> <code className="break-all">{nc.permitted_emails.join(", ")}</code></div> : null}
-          {nc.excluded_emails?.length ? <div><span className="text-slate-500">- E-Mail:</span> <code className="break-all">{nc.excluded_emails.join(", ")}</code></div> : null}
+        <div className="p-4 rounded-xl border border-line space-y-1 text-xs">
+          <div className="font-bold text-ink-muted">{t("vault.detNameConstraints")}</div>
+          {nc.permitted_dns?.length ? <div><span className="text-ink-faint">+ DNS:</span> <code className="break-all">{nc.permitted_dns.join(", ")}</code></div> : null}
+          {nc.excluded_dns?.length ? <div><span className="text-ink-faint">- DNS:</span> <code className="break-all">{nc.excluded_dns.join(", ")}</code></div> : null}
+          {nc.permitted_ips?.length ? <div><span className="text-ink-faint">+ IP:</span> <code className="break-all">{nc.permitted_ips.join(", ")}</code></div> : null}
+          {nc.excluded_ips?.length ? <div><span className="text-ink-faint">- IP:</span> <code className="break-all">{nc.excluded_ips.join(", ")}</code></div> : null}
+          {nc.permitted_emails?.length ? <div><span className="text-ink-faint">+ E-Mail:</span> <code className="break-all">{nc.permitted_emails.join(", ")}</code></div> : null}
+          {nc.excluded_emails?.length ? <div><span className="text-ink-faint">- E-Mail:</span> <code className="break-all">{nc.excluded_emails.join(", ")}</code></div> : null}
         </div>
       )}
     </div>
@@ -277,22 +277,22 @@ export function CertChainSection({ data }: { data: CertInspection }) {
   const { t, lang } = useI18n();
   const chain = data.chain ?? [];
   return (
-    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+    <div className="p-4 rounded-xl border border-line space-y-2">
       <h4 className="text-sm font-bold">{t("vault.chainTitle", { count: chain.length + 1 })}</h4>
       <ol className="space-y-2 text-xs">
         {[data.leaf, ...chain].map((c, i) => (
           <li
             key={c.sha256 + i}
             style={{ marginLeft: `${i * 0.75}rem` }}
-            className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1"
+            className="p-3 rounded-lg bg-inset border border-line space-y-1"
           >
             <div className="font-semibold break-words">{c.subject}</div>
-            <div className="text-slate-500">
+            <div className="text-ink-faint">
               {c.self_signed ? t("vault.chainRoot") : c.is_ca ? t("vault.chainIntermediate") : t("vault.chainLeaf")} ·{" "}
               <span className="font-mono">{c.key}</span> · <span className="font-mono">{c.signature}</span> ·{" "}
               {t("vault.detValidUntil", { date: fmtTimestamp(c.not_after, lang).local })}
             </div>
-            <div className="text-[11px] font-mono text-slate-500 break-all">
+            <div className="text-[11px] font-mono text-ink-faint break-all">
               {[
                 `SN: ${c.serial}`,
                 c.ski ? `SKI: ${c.ski}` : "",
@@ -317,7 +317,7 @@ export function CertPemViewer({ certPem, chainPem }: { certPem?: string; chainPe
   if (!certPem && !chainPem) return null;
   const full = [certPem?.trim(), chainPem?.trim()].filter(Boolean).join("\n");
   return (
-    <details className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+    <details className="p-4 rounded-xl border border-line space-y-2">
       <summary className="cursor-pointer text-xs font-bold flex items-center justify-between gap-2">
         <span>{t("vault.pemViewerTitle")}</span>
       </summary>

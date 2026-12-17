@@ -8,13 +8,13 @@ export function PkiHierarchy() {
   const { cas } = useApp();
   // Explanatory graphic only open as long as no CA exists yet.
   return (
-    <details open={cas.length === 0} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+    <details open={cas.length === 0} className="p-5 rounded-xl bg-surface border border-line space-y-3">
       <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
         <h3 className="text-sm font-bold inline-flex items-center gap-2">
-          <Award className="w-4 h-4 text-sky-500" />
+          <Award className="w-4 h-4 text-accent-ink" />
           {t("pki.n2TierPkiArchitecture")}
         </h3>
-        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
+        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-accent-soft text-accent-ink">
           {t("pki.supportsInternalRootCa")}
         </span>
       </summary>

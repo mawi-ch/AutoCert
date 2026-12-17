@@ -26,7 +26,7 @@ export function CopyButton({
           setTimeout(() => setDone(false), 1500);
         });
       }}
-      className={`shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-600 hover:text-white text-xs font-semibold cursor-pointer ${className}`}
+      className={`shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-raised hover:bg-accent hover:text-white text-xs font-semibold cursor-pointer ${className}`}
     >
       <Icon
         className={`w-3.5 h-3.5 ${done ? "text-emerald-500" : ""}`}

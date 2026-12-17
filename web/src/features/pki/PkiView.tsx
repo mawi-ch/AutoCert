@@ -82,7 +82,7 @@ export function PkiView() {
           {pkiSubTab === "overview" && !cas.some((c) => c.ca_type !== "root" && c.status === "active") && (
             <div
               role="status"
-              className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-sm flex flex-wrap items-center justify-between gap-3"
+              className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 text-sm flex flex-wrap items-center justify-between gap-3"
             >
               <span className="min-w-0">{t("pki.noActiveSubCaHint")}</span>
               <button

@@ -99,8 +99,9 @@ look the same? Then a decision is missing.
 
 ## Migration status (2026-12-17)
 
-New and reworked screens use the tokens: shell, Today, Certificates (list, detail, import, new certificate),
-Systems (list, connect, agents). Older views still carry the previous palette (`bg-white dark:bg-slate-900`,
-`rounded-2xl`, `bg-sky-600`/`bg-emerald-600` buttons, cards in cards) – about 40 files, mainly PKI, public ACME,
-monitoring, system, client access and dialogs. Move them over when you touch them; don't mix both styles in one
-view.
+All views use the colour tokens; primary actions everywhere use the one accent (no more emerald or sky buttons).
+Deliberate exceptions: the login page (always dark), dimmed backdrops behind overlays (`bg-slate-950/xx`) and
+code/log boxes that stay dark in both modes (`bg-slate-950`). Structure is not migrated everywhere yet: older
+views (monitoring, PKI, public ACME, client access, system, users) still put the create form next to the list and
+nest cards, and build buttons by hand instead of `ui/Button`. Move them to list + side panel when you touch them;
+don't mix both layouts in one view.

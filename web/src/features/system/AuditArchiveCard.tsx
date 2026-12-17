@@ -8,7 +8,7 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { triggerBlobDownload } from "../../lib/download";
 import { secretInputProps } from "../../lib/noAutofill";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
+const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
 
 interface ArchiveFile {
   entries: { seq: number; entry_hash: string }[];
@@ -64,11 +64,11 @@ export function AuditArchiveCard() {
   }
 
   return (
-    <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 max-w-3xl">
+    <div className="p-6 rounded-xl bg-surface border border-line space-y-3 max-w-3xl">
       <h3 className="text-base font-bold flex items-center gap-2">
-        <Archive className="w-4 h-4 text-sky-500" aria-hidden="true" /> {t("system.auditArchiveTitle")}
+        <Archive className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("system.auditArchiveTitle")}
       </h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400">{t("system.auditArchiveHint")}</p>
+      <p className="text-xs text-ink-muted">{t("system.auditArchiveHint")}</p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t("system.auditArchiveBefore")}>
           <input type="date" required value={before} onChange={(e) => setBefore(e.target.value)} className={input} />
@@ -77,13 +77,13 @@ export function AuditArchiveCard() {
           type="button"
           onClick={exportArchive}
           disabled={busy || !before}
-          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+          className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
         >
           {t("system.auditArchiveExport")}
         </button>
       </div>
       {exported && (
-        <form onSubmit={removeArchived} className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <form onSubmit={removeArchived} className="space-y-3 pt-2 border-t border-line">
           <p role="note" className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100 break-words">
             {t("system.auditArchiveExported", { count: exported.count, from: exported.from, to: exported.to })}
           </p>

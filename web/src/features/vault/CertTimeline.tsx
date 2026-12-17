@@ -60,8 +60,8 @@ export function CertTimeline({ certId }: { certId: string }) {
     <div className="space-y-2">
       <h4 className="text-sm font-semibold">{t("vault.timelineTitle")}</h4>
       {error && <p className="text-xs text-rose-600 dark:text-rose-400 break-words">{error}</p>}
-      {!error && events === null && <p className="text-xs text-slate-500">{t("vault.chkLoading")}</p>}
-      {events?.length === 0 && <p className="text-xs text-slate-500">{t("vault.timelineEmpty")}</p>}
+      {!error && events === null && <p className="text-xs text-ink-faint">{t("vault.chkLoading")}</p>}
+      {events?.length === 0 && <p className="text-xs text-ink-faint">{t("vault.timelineEmpty")}</p>}
       {!!events?.length && (
         <ol className="text-xs divide-y divide-line rounded-lg border border-line">
           {/* Retries repeat the same failure every cycle: one line with a count instead of a wall of copies. */}
@@ -73,7 +73,7 @@ export function CertTimeline({ certId }: { certId: string }) {
                   ev.code.endsWith("_failed")
                     ? "text-rose-700 dark:text-rose-300"
                     : ev.cert_id !== certId
-                      ? "text-slate-500 dark:text-slate-400"
+                      ? "text-ink-muted"
                       : ""
                 }`}
               >

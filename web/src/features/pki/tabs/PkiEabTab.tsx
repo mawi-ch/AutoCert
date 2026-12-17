@@ -79,15 +79,15 @@ export function PkiEabTab({
   return (
     <>
       <div className="space-y-4 max-w-3xl">
-        <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-xs space-y-1.5">
-          <div className="font-bold text-sky-800 dark:text-sky-200">{t("pki.internalAcmeVsPublic")}</div>
-          <p className="text-slate-700 dark:text-slate-300">{t("pki.selectionGuessedDomainName")}</p>
-          <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+        <div className="p-4 rounded-xl bg-accent-soft border border-accent-ink/30 text-xs space-y-1.5">
+          <div className="font-bold text-accent-ink">{t("pki.internalAcmeVsPublic")}</div>
+          <p className="text-ink">{t("pki.selectionGuessedDomainName")}</p>
+          <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px] text-ink">
             <li>{t("pki.internalCertOwnIssuing")}</li>
             <li>{t("pki.publicCertLetS")}</li>
           </ul>
         </div>
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
+        <div className="p-6 rounded-xl bg-surface border border-line max-w-2xl">
           <h3 className="text-base font-bold mb-3">{t("pki.internalAcmeEabGenerator")}</h3>
           {subCAs.length === 0 && providers.length === 0 && (
             <div
@@ -113,7 +113,7 @@ export function PkiEabTab({
                 if (!e.target.value.startsWith("dp:")) setEabAccountId("");
               }}
               required
-              className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              className="w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
             >
               <option value="">{t("pki.eabTarget")}</option>
               <optgroup label={t("pki.eabTargetInternal")}>
@@ -139,7 +139,7 @@ export function PkiEabTab({
                   aria-label={t("pki.eabAccountOverride")}
                   value={eabAccountId}
                   onChange={(e) => setEabAccountId(e.target.value)}
-                  className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("pki.eabAccountProviderDefault")}</option>
                   {accounts.map((a) => (
@@ -148,7 +148,7 @@ export function PkiEabTab({
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t("pki.eabAccountOverrideHelp")}</p>
+                <p className="text-xs text-ink-muted">{t("pki.eabAccountOverrideHelp")}</p>
               </div>
             )}
             <input
@@ -156,7 +156,7 @@ export function PkiEabTab({
               value={eabDesc}
               onChange={(e) => setEabDesc(e.target.value)}
               required
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
             />
             <input
               aria-label={t("pki.allowedFqdnsWildcardsE")}
@@ -164,20 +164,20 @@ export function PkiEabTab({
               value={eabDomains}
               onChange={(e) => setEabDomains(e.target.value)}
               required
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
             />
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t("common.domainPatternHelp")}</p>
+            <p className="text-xs text-ink-muted">{t("common.domainPatternHelp")}</p>
             <input
               aria-label={t("pki.eabCidrsOptional")}
               placeholder={t("pki.eabCidrsOptional")}
               value={eabCidrs}
               onChange={(e) => setEabCidrs(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+              className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
             />
             <button
               type="submit"
               disabled={busy || !effectiveTarget}
-              className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
             >
               {t("pki.generateEabToken")}
             </button>

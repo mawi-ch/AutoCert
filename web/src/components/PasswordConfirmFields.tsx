@@ -51,7 +51,7 @@ export function PasswordConfirmFields({ value, onChange, placeholder, minLength,
           onClick={() => setShow((s) => !s)}
           aria-label={show ? t("common.hidePassword") : t("common.showPassword")}
           aria-pressed={show}
-          className="shrink-0 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="shrink-0 px-3 rounded-xl border border-line-strong hover:bg-raised cursor-pointer"
         >
           {show ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
         </button>

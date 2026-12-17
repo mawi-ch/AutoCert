@@ -36,7 +36,7 @@ export function useModuleLabels() {
     other: t("system.modCatOther"),
   };
   const status: Record<ModuleStatus, { label: string; cls: string }> = {
-    inactive: { label: t("system.modStatusInactive"), cls: "bg-slate-500/15 text-slate-700 dark:text-slate-300" },
+    inactive: { label: t("system.modStatusInactive"), cls: "bg-raised text-ink" },
     active: { label: t("system.modStatusActive"), cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" },
     update_pending: { label: t("system.modStatusUpdate"), cls: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
   };
@@ -63,8 +63,8 @@ export function SignatureBadge({ signedBy }: { signedBy?: string }) {
   );
 }
 
-export const card = "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
+export const card = "p-5 rounded-xl bg-surface border border-line";
 export const input =
-  "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
+  "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
 export const btn =
   "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-40";

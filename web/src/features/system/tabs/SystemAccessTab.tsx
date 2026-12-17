@@ -105,20 +105,20 @@ export function SystemAccessTab() {
       {sysSettings && (
         <form
           onSubmit={handleSaveSystemSettings}
-          className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5"
+          className="p-6 rounded-xl bg-surface border border-line space-y-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold">
                 {t("system.modularPkiFeaturesEndpoints")}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-ink-muted">
                 {t("system.togglePkiModulesGlobally")}
               </p>
             </div>
           </div>
           <RestartHint />
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+          <h4 className="text-sm font-bold text-ink">
             {t("system.secAddress")}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -135,7 +135,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder="pki.example.com"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
             <div>
@@ -151,7 +151,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder="http://pki.example.com:8080, http://crl2.example.com:8080"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
               {sysSettings.public_crl_base_url !== initialCRLBaseURL && (
                 <div className="mt-2">
@@ -162,18 +162,18 @@ export function SystemAccessTab() {
               )}
             </div>
           </div>
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h4 className="text-sm font-bold text-ink pt-2 border-t border-line">
             {t("system.secFeatures")}
           </h4>
 
           {/* Combined modules, access points & IP ACLs */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl border border-line bg-inset overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-line flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                <div className="text-xs font-bold text-ink">
                   {t("system.modulesEndpointsIpAccess")}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px] text-ink-faint">
                   {t("system.toggleModulesCentrallyReflected")}
                 </div>
               </div>
@@ -191,19 +191,19 @@ export function SystemAccessTab() {
                     crl_ip_allowlist_csv: def,
                   });
                 }}
-                className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised text-[11px] font-semibold cursor-pointer"
               >
                 {t("system.resetRfc1918Loopback")}
               </button>
             </div>
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-line">
               {/* 1. Admin Web-UI */}
               <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                 <div className="lg:col-span-3">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <div className="text-xs font-semibold text-ink">
                     {t("system.adminWebUi")}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-ink-faint">
                     {t("system.adminUiRestApi")}
                   </div>
                 </div>
@@ -223,7 +223,7 @@ export function SystemAccessTab() {
                     }
                     placeholder=":8443"
                     aria-label={t("system.adminWebUiPort")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
                 <div className="lg:col-span-5">
@@ -237,7 +237,7 @@ export function SystemAccessTab() {
                     }
                     placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
                     aria-label={t("system.adminWebUiIp")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
               </div>
@@ -245,10 +245,10 @@ export function SystemAccessTab() {
               {/* 2. ACME enrollment (public & internal) */}
               <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                 <div className="lg:col-span-3">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <div className="text-xs font-semibold text-ink">
                     {t("system.acmeEnrollment")}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-ink-faint">
                     {t("system.internalPublicProxyExchange")}
                   </div>
                 </div>
@@ -291,7 +291,7 @@ export function SystemAccessTab() {
                     }
                     placeholder=":8444"
                     aria-label={t("system.acmeEnrollmentPort")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
                 <div className="lg:col-span-5">
@@ -305,7 +305,7 @@ export function SystemAccessTab() {
                     }
                     placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
                     aria-label={t("system.acmeEnrollmentIpAcl")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
               </div>
@@ -313,10 +313,10 @@ export function SystemAccessTab() {
               {/* 3. Windows CA (XCEP/WSTEP) */}
               <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                 <div className="lg:col-span-3">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <div className="text-xs font-semibold text-ink">
                     {t("system.windowsCaXcepWstep")}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-ink-faint">
                     {t("system.adAutoEnrollmentGpo")}
                   </div>
                 </div>
@@ -350,7 +350,7 @@ export function SystemAccessTab() {
                     }
                     placeholder=":8445"
                     aria-label={t("system.windowsCaPort")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
                 <div className="lg:col-span-5">
@@ -364,7 +364,7 @@ export function SystemAccessTab() {
                     }
                     placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
                     aria-label={t("system.windowsCaIpAcl")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
               </div>
@@ -372,10 +372,10 @@ export function SystemAccessTab() {
               {/* 4. Agent & Site-Relay */}
               <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                 <div className="lg:col-span-3">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <div className="text-xs font-semibold text-ink">
                     {t("system.agentSiteRelay")}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-ink-faint">
                     {t("system.outboundMtlsPolling")}
                   </div>
                 </div>
@@ -395,7 +395,7 @@ export function SystemAccessTab() {
                     }
                     placeholder=":8446"
                     aria-label={t("system.agentSiteRelayPort")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
                 <div className="lg:col-span-5">
@@ -409,7 +409,7 @@ export function SystemAccessTab() {
                     }
                     placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
                     aria-label={t("system.agentSiteRelayIp")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
               </div>
@@ -417,16 +417,16 @@ export function SystemAccessTab() {
               {/* 5. CRL / OCSP HTTP */}
               <div className="px-4 py-2.5 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
                 <div className="lg:col-span-3">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <div className="text-xs font-semibold text-ink">
                     {t("system.crlOcspHttp")}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-ink-faint">
                     {t("system.publicRevocationOcsp")}
                   </div>
                 </div>
                 <div className="lg:col-span-2">
                   <span
-                    className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${sysSettings.internal_pki_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500"}`}
+                    className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${sysSettings.internal_pki_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint"}`}
                   >
                     {sysSettings.internal_pki_enabled
                       ? t("system.viaInternalPki")
@@ -444,7 +444,7 @@ export function SystemAccessTab() {
                     }
                     placeholder=":8080"
                     aria-label={t("system.crlOcspHttpPort")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
                 <div className="lg:col-span-5">
@@ -458,14 +458,14 @@ export function SystemAccessTab() {
                     }
                     placeholder="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128"
                     aria-label={t("system.crlOcspHttpIp")}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface border border-line-strong text-xs font-mono"
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h4 className="text-sm font-bold text-ink pt-2 border-t border-line">
             {t("system.secSecurity")}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -483,7 +483,7 @@ export function SystemAccessTab() {
                     rate_limit_rps: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
             <div>
@@ -500,7 +500,7 @@ export function SystemAccessTab() {
                     bruteforce_max_attempts: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
             <div>
@@ -517,11 +517,11 @@ export function SystemAccessTab() {
                     bruteforce_lockout_minutes: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
           </div>
-          <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer pt-1">
+          <label className="flex items-start gap-2.5 text-xs text-ink cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={sysSettings.hsts_include_subdomains ?? true}
@@ -535,10 +535,10 @@ export function SystemAccessTab() {
             />
             <span>
               <span className="font-medium block">{t("system.hstsIncludeSubdomains")}</span>
-              <span className="text-[11px] text-slate-500">{t("system.hstsIncludeSubdomainsHelp")}</span>
+              <span className="text-[11px] text-ink-faint">{t("system.hstsIncludeSubdomainsHelp")}</span>
             </span>
           </label>
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h4 className="text-sm font-bold text-ink pt-2 border-t border-line">
             {t("system.secOperations")}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -556,7 +556,7 @@ export function SystemAccessTab() {
                     backup_retention_days: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
             <label className="block text-xs font-medium">
@@ -574,9 +574,9 @@ export function SystemAccessTab() {
                     revoke_replaced_after_days: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
-              <span className="block mt-1 font-normal text-slate-500">
+              <span className="block mt-1 font-normal text-ink-faint">
                 {t("system.revokeReplacedHelp")}
               </span>
             </label>
@@ -591,9 +591,9 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder={t("system.acmeDnsResolverPlaceholder")}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
-              <span className="block mt-1 font-normal text-slate-500">
+              <span className="block mt-1 font-normal text-ink-faint">
                 {t("system.acmeDnsResolverHelp")}
               </span>
             </label>
@@ -610,7 +610,7 @@ export function SystemAccessTab() {
             <button
               type="submit"
               disabled={busy || !sys?.is_superadmin}
-              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
             >
               {t("system.saveModulesParameters")}
             </button>

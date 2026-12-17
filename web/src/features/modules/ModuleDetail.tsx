@@ -63,35 +63,35 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
   }
 
   const inUse = m.usage > 0 ? t("system.modInUse", { count: m.usage }) : undefined;
-  const dt = "text-slate-500 dark:text-slate-400";
+  const dt = "text-ink-muted";
 
   return (
     <section className={`${card} space-y-4 min-w-0`} aria-labelledby="mod-detail-title">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 id="mod-detail-title" className="text-lg font-semibold break-words">
-            {m.name} <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{m.version}</span>
+            {m.name} <span className="font-mono text-xs text-ink-muted">{m.version}</span>
           </h3>
-          <p className="font-mono text-xs text-slate-500 dark:text-slate-400 break-all">{m.id}</p>
+          <p className="font-mono text-xs text-ink-muted break-all">{m.id}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label={t("system.modCloseDetail")}
-          className="shrink-0 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="shrink-0 p-1.5 rounded-lg hover:bg-raised cursor-pointer"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        <span className={`${pill} bg-sky-500/15 text-sky-800 dark:text-sky-300`}>{labels.kind(m.kind)}</span>
-        <span className={`${pill} bg-slate-500/15 text-slate-700 dark:text-slate-300`}>{labels.category(m.category)}</span>
+        <span className={`${pill} bg-accent-soft text-accent-ink`}>{labels.kind(m.kind)}</span>
+        <span className={`${pill} bg-raised text-ink`}>{labels.category(m.category)}</span>
         <span className={`${pill} ${labels.status[m.status].cls}`}>{labels.status[m.status].label}</span>
         <SignatureBadge signedBy={m.signed_by} />
       </div>
 
-      <p className="text-sm text-slate-600 dark:text-slate-300 break-words">{m.description}</p>
+      <p className="text-sm text-ink-muted break-words">{m.description}</p>
 
       {m.status === "update_pending" && (
         <p className="text-xs text-amber-800 dark:text-amber-300">
@@ -110,7 +110,7 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
             type="button"
             onClick={() => void installFromCatalog(m.id, m.name)}
             disabled={busy}
-            className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}
+            className={`${btn} bg-accent hover:bg-accent-hover text-white`}
           >
             <ArrowUpCircle className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modCatalogUpdate", { version: update })}
           </button>
@@ -120,7 +120,7 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
             type="button"
             onClick={() => void activate()}
             disabled={busy}
-            className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}
+            className={`${btn} bg-accent hover:bg-accent-hover text-white`}
           >
             <Power className="w-3.5 h-3.5" aria-hidden="true" />{" "}
             {m.status === "update_pending" ? t("system.modActivateUpdate") : t("system.modActivate")}
@@ -132,7 +132,7 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
             onClick={() => void deactivate(false)}
             disabled={busy || m.usage > 0}
             title={inUse}
-            className={`${btn} border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800`}
+            className={`${btn} border border-line-strong hover:bg-raised`}
           >
             <PowerOff className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modDeactivate")}
           </button>
@@ -146,7 +146,7 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
         >
           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modRemove")}
         </button>
-        {inUse && <span className="text-xs text-slate-500 dark:text-slate-400">{inUse}</span>}
+        {inUse && <span className="text-xs text-ink-muted">{inUse}</span>}
       </div>
 
       <dl className="grid grid-cols-1 sm:grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs">
@@ -178,13 +178,13 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
         <dd>{m.usage || t("system.modUnused")}</dd>
       </dl>
 
-      <details className="rounded-xl border border-slate-200 dark:border-slate-800">
+      <details className="rounded-xl border border-line">
         <summary className="px-3 py-2 text-xs font-semibold cursor-pointer">
           {t("system.modSteps")} ({m.steps?.length ?? 0})
         </summary>
         <ol className="px-3 pb-3 space-y-2 text-xs">
           {(m.steps ?? []).map((s, i) => (
-            <li key={i} className="pt-2 border-t border-slate-200 dark:border-slate-800 min-w-0">
+            <li key={i} className="pt-2 border-t border-line min-w-0">
               <div className="font-semibold">
                 {s.action}: {s.name}
               </div>
@@ -193,24 +193,24 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
               </div>
               {s.auth && (
                 <div className="[overflow-wrap:anywhere]">
-                  <span className="text-slate-500 dark:text-slate-400">{t("system.modStepAuth")}: </span>
+                  <span className="text-ink-muted">{t("system.modStepAuth")}: </span>
                   <span className="font-mono">{s.auth}</span>
                   {s.auth_host && (
                     <>
                       {" · "}
-                      <span className="text-slate-500 dark:text-slate-400">{t("system.modStepAuthHost")}: </span>
+                      <span className="text-ink-muted">{t("system.modStepAuthHost")}: </span>
                       <span className="font-mono">{s.auth_host}</span>
                     </>
                   )}
                 </div>
               )}
               {s.headers && s.headers.length > 0 && (
-                <div className="font-mono text-slate-500 dark:text-slate-400 [overflow-wrap:anywhere]">
+                <div className="font-mono text-ink-muted [overflow-wrap:anywhere]">
                   {s.headers.join(", ")}
                 </div>
               )}
               <div className="[overflow-wrap:anywhere]">
-                <span className="text-slate-500 dark:text-slate-400">{t("system.modStepUses")}: </span>
+                <span className="text-ink-muted">{t("system.modStepUses")}: </span>
                 <span className="font-mono">{s.uses.join(", ")}</span>
               </div>
             </li>
@@ -219,9 +219,9 @@ export function ModuleDetail({ m, onClose }: { m: ModuleItem; onClose: () => voi
       </details>
 
       {m.readme && (
-        <details className="rounded-xl border border-slate-200 dark:border-slate-800">
+        <details className="rounded-xl border border-line">
           <summary className="px-3 py-2 text-xs font-semibold cursor-pointer">README</summary>
-          <pre className="mx-3 mb-3 whitespace-pre-wrap break-words p-3 rounded-lg bg-slate-50 dark:bg-slate-950 max-h-80 overflow-auto text-xs">
+          <pre className="mx-3 mb-3 whitespace-pre-wrap break-words p-3 rounded-lg bg-inset max-h-80 overflow-auto text-xs">
             {m.readme}
           </pre>
         </details>

@@ -6,7 +6,7 @@ import { useMonitoringCtx } from "../MonitoringContext";
 import { Field } from "../../../components/Field";
 import { secretInputProps } from "../../../lib/noAutofill";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
+const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
 const csv = (s: string) =>
   s
     .split(",")
@@ -152,15 +152,15 @@ export function AlertsTab() {
 
   return (
     <form onSubmit={handleSave} className="max-w-3xl space-y-4">
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+      <div className="p-5 rounded-xl bg-surface border border-line">
         <h3 className="text-base font-bold">{t("monitoring.alertWhenTitle")}</h3>
-        <ul className="mt-2 text-xs text-slate-600 dark:text-slate-400 list-disc pl-5 space-y-1">
+        <ul className="mt-2 text-xs text-ink-muted list-disc pl-5 space-y-1">
           <li>{t("monitoring.alertWhenExpiry")}</li>
           <li>{t("monitoring.alertWhenEndpoint")}</li>
           <li>{t("monitoring.alertWhenInventory")}</li>
           <li>{t("monitoring.alertWhenFailure")}</li>
         </ul>
-        <p className="mt-2 text-xs text-slate-500">{t("monitoring.expiryWarningsUnreachableEndpoints")}</p>
+        <p className="mt-2 text-xs text-ink-faint">{t("monitoring.expiryWarningsUnreachableEndpoints")}</p>
         <p role="status" className="mt-3 text-sm font-semibold">
           {channels.some((c) => c.on)
             ? t("monitoring.activeChannels", { list: channels.filter((c) => c.on).map((c) => c.name).join(", ") })
@@ -173,13 +173,13 @@ export function AlertsTab() {
           key={c.id}
           open={open[c.id] ?? c.on}
           onToggle={(e) => keepOpen(c.id, e.currentTarget.open)}
-          className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+          className="group p-5 rounded-xl bg-surface border border-line"
         >
           <summary className="text-sm font-bold flex flex-wrap items-center gap-2 min-w-0 break-words cursor-pointer select-none">
             {c.name}
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                c.on ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                c.on ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-muted"
               }`}
             >
               {c.on ? t("monitoring.channelConfigured") : t("monitoring.channelOff")}
@@ -187,12 +187,12 @@ export function AlertsTab() {
           </summary>
           <div className="mt-3 space-y-3" onInput={() => keepOpen(c.id, true)}>
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-1">{c.help}</p>
+              <p className="text-xs text-ink-muted min-w-0 flex-1">{c.help}</p>
               <button
                 type="button"
                 onClick={() => void handleTest(c.id, c.name)}
                 disabled={busy || !c.on}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" aria-hidden="true" /> {t("monitoring.sendTestAlert")}
               </button>
@@ -202,7 +202,7 @@ export function AlertsTab() {
         </details>
       ))}
 
-      <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
+      <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
         {t("monitoring.saveAlertChannels")}
       </button>
     </form>

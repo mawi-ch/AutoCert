@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 
 const input =
-  "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono";
+  "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono";
 const split = (s: string) =>
   s
     .split(",")
@@ -61,7 +61,7 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold min-w-0 break-words">{name}</span>
         <span className="flex items-center gap-2 min-w-0">
-          <code className="text-xs text-sky-600 dark:text-sky-400 break-all">{url}</code>
+          <code className="text-xs text-accent-ink break-all">{url}</code>
           <CopyButton text={url} />
         </span>
       </div>
@@ -76,7 +76,7 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
             />
             <span className="min-w-0">
               {t("app.requireEab")}
-              <span className="block text-xs text-slate-500 dark:text-slate-400">
+              <span className="block text-xs text-ink-muted">
                 {requireEab ? t("app.requireEabOn") : t("app.requireEabOff")}
               </span>
             </span>
@@ -101,7 +101,7 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
               />
             </div>
           )}
-          {!requireEab && <p className="text-xs text-slate-500 dark:text-slate-400">{t("common.domainPatternHelp")}</p>}
+          {!requireEab && <p className="text-xs text-ink-muted">{t("common.domainPatternHelp")}</p>}
           {accounts && (
             <select
               aria-label={t("app.proxyAccount")}
@@ -120,7 +120,7 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
           <button
             type="submit"
             disabled={busy}
-            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
           >
             {t("app.saveAccess")}
           </button>

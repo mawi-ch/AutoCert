@@ -15,7 +15,7 @@ export function KeyAlgorithmHint({ alg, profile, ca = false }: { alg: string; pr
   };
   const ecdsaOnRsaProfile = (alg.startsWith("ECDSA") || alg === "Ed25519") && profile !== undefined && RSA_PROFILES.includes(profile);
   return (
-    <div role="note" className="col-span-full text-[11px] leading-snug text-slate-500 dark:text-slate-400 space-y-1">
+    <div role="note" className="col-span-full text-[11px] leading-snug text-ink-muted space-y-1">
       {text[alg] && <p>{text[alg]}</p>}
       {ecdsaOnRsaProfile && <p className="text-amber-700 dark:text-amber-300">{t("common.algHintProfileRsa")}</p>}
       {ca && <p>{t("common.algHintChain")}</p>}

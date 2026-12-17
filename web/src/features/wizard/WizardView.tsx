@@ -41,7 +41,7 @@ import {
 } from "./useOnboarding";
 
 const card =
-  "p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
+  "p-5 rounded-xl bg-surface border border-line";
 
 function PublicAcmeStep({ children }: { children: ReactNode }) {
   const { selectedTenantId, token, pushToast, loadTenantScopedData } = useApp();
@@ -152,7 +152,7 @@ function BasicStep({
     }
   }
   const input =
-    "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono";
+    "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono";
   const check = "flex items-start gap-2.5 text-sm cursor-pointer";
   return (
     <form onSubmit={save} className={`${card} space-y-3 max-w-2xl`}>
@@ -210,7 +210,7 @@ function BasicStep({
             />
             <span>
               <span className="font-semibold">{t("common.internalCa")}</span>
-              <span className="block text-xs text-slate-500 dark:text-slate-400">
+              <span className="block text-xs text-ink-muted">
                 {t("wizard.moduleInternalHint")}
               </span>
             </span>
@@ -224,12 +224,12 @@ function BasicStep({
             />
             <span>
               <span className="font-semibold">{t("common.publicSslDns")}</span>
-              <span className="block text-xs text-slate-500 dark:text-slate-400">
+              <span className="block text-xs text-ink-muted">
                 {t("wizard.modulePublicHint")}
               </span>
             </span>
           </label>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-ink-muted">
             {t("wizard.modulesGuard")}
           </p>
         </fieldset>
@@ -237,7 +237,7 @@ function BasicStep({
       <button
         type="submit"
         disabled={busy}
-        className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+        className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
       >
         {t("wizard.crlBaseSave")}
       </button>
@@ -326,7 +326,7 @@ export function WizardView() {
           <button
             type="button"
             onClick={() => navigate(s.tab, s.sub)}
-            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
           >
             {t("wizard.openPage", { page: s.label })}
           </button>
@@ -349,8 +349,8 @@ export function WizardView() {
               aria-current={i === index ? "step" : undefined}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                 i === index
-                  ? "bg-sky-600 text-white border-sky-600"
-                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-sky-500"
+                  ? "bg-accent text-white border-accent"
+                  : "bg-surface border-line hover:border-accent-ink"
               }`}
             >
               {s.done ? (
@@ -375,7 +375,7 @@ export function WizardView() {
 
       <section
         aria-labelledby="wizard-step"
-        className={`${card} border-sky-500/30 bg-sky-500/5 dark:bg-sky-500/5`}
+        className={`${card} border-accent-ink/30 bg-accent-soft`}
       >
         <h3 id="wizard-step" className="font-semibold flex items-center gap-2">
           {step.label}
@@ -386,13 +386,13 @@ export function WizardView() {
           )}
           {step.skipped && (
             <>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-slate-600 dark:text-slate-300">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-raised text-ink-muted">
                 {t("wizard.skipped")}
               </span>
               <button
                 type="button"
                 onClick={() => setSkipped(track.id, step.id, false)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold text-accent-ink hover:bg-accent-soft cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />{" "}
                 {t("wizard.resume")}
@@ -400,18 +400,18 @@ export function WizardView() {
             </>
           )}
         </h3>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 break-words">
+        <p className="mt-1 text-sm text-ink-muted break-words">
           {help[step.id]}
         </p>
       </section>
 
       <div key={`${track.id}-${step.id}`}>{body(step)}</div>
 
-      <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-line">
         <button
           type="button"
           onClick={() => (index > 0 ? go(index - 1) : navigate("dashboard"))}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-raised text-sm font-semibold cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />{" "}
           {index > 0 ? t("wizard.back") : t("wizard.toDashboard")}
@@ -425,7 +425,7 @@ export function WizardView() {
                 if (last) navigate("dashboard");
                 else go(index + 1);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-line-strong hover:bg-raised text-sm font-semibold cursor-pointer"
             >
               <SkipForward className="w-4 h-4" aria-hidden="true" />{" "}
               {t("wizard.skip")}
@@ -434,7 +434,7 @@ export function WizardView() {
           <button
             type="button"
             onClick={() => (last ? navigate("dashboard") : go(index + 1))}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
           >
             {last ? t("wizard.finish") : t("wizard.next")}{" "}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />

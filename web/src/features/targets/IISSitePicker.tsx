@@ -54,7 +54,7 @@ export function IISSitePicker({
         type="button"
         onClick={load}
         disabled={loading}
-        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-40"
+        className="px-3 py-1.5 rounded-lg border border-line-strong text-xs font-semibold cursor-pointer disabled:opacity-40"
       >
         {loading ? t("targets.iisSitesLoading") : t("targets.iisSitesLoad")}
       </button>
@@ -67,7 +67,7 @@ export function IISSitePicker({
         </p>
       )}
       {sites && sites.length === 0 && (
-        <p className="text-xs text-slate-600 dark:text-slate-400">
+        <p className="text-xs text-ink-muted">
           {t("targets.iisSitesNone")}
         </p>
       )}
@@ -84,7 +84,7 @@ export function IISSitePicker({
                 port: b.port || 443,
               });
           }}
-          className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+          className="w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
         >
           <option value="" disabled>
             {t("targets.iisSitesPick")}

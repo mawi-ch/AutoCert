@@ -30,11 +30,11 @@ function caStatusBadgeClass(status: string): string {
     case "locked_offline":
       return "bg-amber-500/15 text-amber-700 dark:text-amber-300";
     case "pending_csr":
-      return "bg-sky-500/15 text-sky-600 dark:text-sky-400";
+      return "bg-accent-soft text-accent-ink";
     case "revoked":
       return "bg-rose-500/15 text-rose-600 dark:text-rose-400";
     default:
-      return "bg-slate-500/15 text-slate-500";
+      return "bg-raised text-ink-faint";
   }
 }
 
@@ -225,15 +225,15 @@ export function PkiOverviewTab() {
 
   return (
     <>
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+      <div className="p-6 rounded-xl bg-surface border border-line">
         <h3 className="text-base font-bold mb-3">{t("pki.existingCasRevocationEndpoints")}</h3>
         {cas.length === 0 ? (
-          <p className="text-sm text-slate-400">{t("pki.caCreatedTenantYet")}</p>
+          <p className="text-sm text-ink-faint">{t("pki.caCreatedTenantYet")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-slate-400 border-b border-slate-800">
+                <tr className="text-left text-xs text-ink-faint border-b border-line">
                   <th className="py-2">{t("pki.nameSlug")}</th>
                   <th className="py-2">{t("pki.type")}</th>
                   <th className="py-2">{t("common.status")}</th>
@@ -241,18 +241,18 @@ export function PkiOverviewTab() {
                   <th className="py-2">{t("pki.publicDownloadGpoIntune")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-line">
                 {cas.map((ca) => (
                   <tr key={ca.id}>
                     <td className="py-3 font-medium">
                       <div>
-                        {ca.common_name} <code className="text-xs text-sky-400 ml-1">({ca.slug})</code>
+                        {ca.common_name} <code className="text-xs text-accent-ink ml-1">({ca.slug})</code>
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-normal flex flex-wrap gap-2 mt-0.5">
+                      <div className="text-[11px] text-ink-muted font-normal flex flex-wrap gap-2 mt-0.5">
                         <span className="font-mono">{ca.key_algorithm}</span>
                         {ca.not_after && <span>{t("pki.caValidUntil", { date: fmtDate(ca.not_after) })}</span>}
                         {ca.purpose && ca.purpose !== "general" && (
-                          <span className="px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-600 dark:text-sky-300">{purposeLabel(ca.purpose)}</span>
+                          <span className="px-1.5 py-0.2 rounded bg-accent-soft text-accent-ink">{purposeLabel(ca.purpose)}</span>
                         )}
                         {ca.ocsp_responder_not_after && (
                           <span className="px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
@@ -267,7 +267,7 @@ export function PkiOverviewTab() {
                         {statusLabel(t, ca.status)}
                       </span>
                     </td>
-                    <td className="py-3 text-xs font-mono text-slate-400 min-w-0">
+                    <td className="py-3 text-xs font-mono text-ink-faint min-w-0">
                       <CaCrlUrls ca={ca} crlBase={crlBase} />
                     </td>
                     <td className="py-3">
@@ -277,14 +277,14 @@ export function PkiOverviewTab() {
                             <button
                               type="button"
                               onClick={() => downloadPEMFile(`${ca.slug}.crt`, ca.cert_pem || "")}
-                              className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold cursor-pointer"
                             >
                               {t("pki.publicCrt")}
                             </button>
                             <button
                               type="button"
                               onClick={() => void openCAInspect(ca)}
-                              className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised text-[11px] font-semibold cursor-pointer"
                             >
                               {t("pki.inspectCaButton")}
                             </button>
@@ -294,7 +294,7 @@ export function PkiOverviewTab() {
                           <button
                             type="button"
                             onClick={() => downloadPEMFile(`${ca.slug}-chain.pem`, ca.chain_pem || "")}
-                            className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised text-[11px] font-semibold cursor-pointer"
                           >
                             {t("pki.chainPem")}
                           </button>
@@ -305,7 +305,7 @@ export function PkiOverviewTab() {
                             <button
                               type="button"
                               onClick={() => downloadPEMFile(`${ca.slug}.csr`, ca.csr_pem || "", "application/pkcs10")}
-                              className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-surface border border-line-strong hover:bg-raised text-[11px] font-semibold cursor-pointer"
                             >
                               {t("pki.downloadCsr")}
                             </button>
@@ -378,51 +378,51 @@ export function PkiOverviewTab() {
               <button
                 type="submit"
                 disabled={busy}
-                className={`px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold cursor-pointer ${caAction.kind === "revoke_sub" ? "bg-rose-600 hover:bg-rose-500" : "bg-sky-600 hover:bg-sky-500"}`}
+                className={`px-3.5 py-1.5 rounded-lg text-white text-xs font-semibold cursor-pointer ${caAction.kind === "revoke_sub" ? "bg-rose-600 hover:bg-rose-500" : "bg-accent hover:bg-accent-hover"}`}
               >
                 {t("pki.caActionSubmit")}
               </button>
-              <button type="button" onClick={() => setCaAction(null)} className="px-3.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-xs font-semibold cursor-pointer">
+              <button type="button" onClick={() => setCaAction(null)} className="px-3.5 py-1.5 rounded-lg bg-raised text-xs font-semibold cursor-pointer">
                 {t("pki.crlUrlsCancel")}
               </button>
             </div>
           </form>
         )}
-        <details className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 text-xs">
-          <summary className="font-semibold text-sky-700 dark:text-sky-300 cursor-pointer select-none">
+        <details className="mt-4 rounded-xl border border-accent-ink/30 bg-accent-soft p-3.5 text-xs">
+          <summary className="font-semibold text-accent-ink cursor-pointer select-none">
             {t("pki.distributingPublicCaCertificates")}
           </summary>
-          <div className="mt-2.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-slate-700 dark:text-slate-300">
-            <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <div className="mt-2.5 grid grid-cols-1 md:grid-cols-3 gap-3 text-ink">
+            <div className="p-2.5 rounded-lg bg-inset border border-line">
               <div className="font-bold mb-1">Windows AD (GPO)</div>
               <p>{t("pki.computerConfigurationPoliciesWindows")}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <div className="p-2.5 rounded-lg bg-inset border border-line">
               <div className="font-bold mb-1">Microsoft Intune</div>
               <p>{t("pki.devicesConfigurationCreateProfile")}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <div className="p-2.5 rounded-lg bg-inset border border-line">
               <div className="font-bold mb-1">Linux / macOS / Appliances</div>
               <p>{t("pki.linuxCopyCrtUsr")}</p>
             </div>
           </div>
         </details>
       </div>
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-2xl">
+      <div className="p-6 rounded-xl bg-surface border border-line max-w-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-base font-bold">{t("pki.issueInternalCertificate")}</h3>
-          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-950 p-1 text-xs">
+          <div className="inline-flex rounded-xl bg-inset p-1 text-xs">
             <button
               type="button"
               onClick={() => setIssuanceMode("generate")}
-              className={`px-2.5 py-1 rounded-lg font-medium cursor-pointer ${issuanceMode === "generate" ? "bg-white dark:bg-slate-800 shadow-sm" : "text-slate-500"}`}
+              className={`px-2.5 py-1 rounded-lg font-medium cursor-pointer ${issuanceMode === "generate" ? "bg-surface shadow-sm" : "text-ink-faint"}`}
             >
               {t("pki.issuanceModeGenerate")}
             </button>
             <button
               type="button"
               onClick={() => setIssuanceMode("csr")}
-              className={`px-2.5 py-1 rounded-lg font-medium cursor-pointer ${issuanceMode === "csr" ? "bg-white dark:bg-slate-800 shadow-sm" : "text-slate-500"}`}
+              className={`px-2.5 py-1 rounded-lg font-medium cursor-pointer ${issuanceMode === "csr" ? "bg-surface shadow-sm" : "text-ink-faint"}`}
             >
               {t("pki.issuanceModeCsr")}
             </button>
@@ -454,7 +454,7 @@ export function PkiOverviewTab() {
                 <option value="code_signing">Code Signing (Authenticode)</option>
               </select>
             </Field>
-            {certProfile === "code_signing" && <p className="sm:col-span-2 text-[11px] text-slate-500 dark:text-slate-400">{t("pki.codeSigningHint")}</p>}
+            {certProfile === "code_signing" && <p className="sm:col-span-2 text-[11px] text-ink-muted">{t("pki.codeSigningHint")}</p>}
             {issuanceMode === "generate" ? (
               <>
                 <Field label={t("pki.fieldCommonName")}>
@@ -496,7 +496,7 @@ export function PkiOverviewTab() {
                       className={`${pkiInput} font-mono text-xs`}
                     />
                   </Field>
-                  <label className="inline-flex items-center gap-2 text-xs text-sky-600 dark:text-sky-400 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-accent-ink cursor-pointer">
                     <span>{t("pki.csrUploadFile")}</span>
                     <input type="file" accept=".csr,.pem,.req" onChange={handleCSRFileUpload} className="sr-only" />
                   </label>
@@ -507,8 +507,8 @@ export function PkiOverviewTab() {
               </>
             )}
           </div>
-          <details className="rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50/70 dark:bg-slate-950/60">
-            <summary className="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          <details className="rounded-xl border border-line px-3 py-2 bg-inset">
+            <summary className="text-xs font-semibold text-ink-muted cursor-pointer select-none">
               {t("pki.optionalSubjectCmdbFields")}
             </summary>
             {issuanceMode === "generate" && (
@@ -539,20 +539,20 @@ export function PkiOverviewTab() {
           <button
             type="submit"
             disabled={busy || subCAs.length === 0}
-            className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+            className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
           >
             {t("pki.issueCertificateNow")}
           </button>
         </form>
       </div>
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm min-w-0">
           {t("pki.issuedCertificates")} ({certs.filter((c) => (c.source_type || "internal_ca") === "internal_ca").length})
         </span>
         <button
           type="button"
           onClick={() => navigate("vault", "internal_ca")}
-          className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+          className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
         >
           {t("pki.openInInventory")}
         </button>
@@ -560,14 +560,14 @@ export function PkiOverviewTab() {
 
       {inspectCA && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-3xl bg-surface border border-line rounded-xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-lg font-bold break-words">{inspectCA.common_name}</h3>
                   {caInspection && <PqcBadge readiness={caInspection.pqc_readiness} />}
                 </div>
-                <p className="text-xs font-mono text-sky-600 dark:text-sky-400">{inspectCA.slug}</p>
+                <p className="text-xs font-mono text-accent-ink">{inspectCA.slug}</p>
               </div>
               <button
                 type="button"
@@ -576,39 +576,39 @@ export function PkiOverviewTab() {
                   setCaInspection(null);
                 }}
                 aria-label={t("pki.caInspectClose")}
-                className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg hover:bg-raised cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             {!caInspection ? (
-              <p className="text-xs text-slate-500">{t("vault.chkLoading")}</p>
+              <p className="text-xs text-ink-faint">{t("vault.chkLoading")}</p>
             ) : (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-inset p-4 rounded-xl border border-line">
                   <div>
-                    <span className="text-slate-500 block">{t("vault.serialNumber")}</span>
+                    <span className="text-ink-faint block">{t("vault.serialNumber")}</span>
                     <div className="flex items-center gap-1.5">
                       <code className="break-all text-[11px]">{caInspection.leaf.serial}</code>
                       <CopyButton text={caInspection.leaf.serial} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">SHA-256 Thumbprint</span>
+                    <span className="text-ink-faint block">SHA-256 Thumbprint</span>
                     <div className="flex items-center gap-1.5">
                       <code className="break-all text-[11px]">{caInspection.leaf.sha256}</code>
                       <CopyButton text={caInspection.leaf.sha256} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">SHA-1 Thumbprint</span>
+                    <span className="text-ink-faint block">SHA-1 Thumbprint</span>
                     <div className="flex items-center gap-1.5">
                       <code className="break-all text-[11px]">{caInspection.leaf.sha1}</code>
                       <CopyButton text={caInspection.leaf.sha1} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">SPKI SHA-256 Pin</span>
+                    <span className="text-ink-faint block">SPKI SHA-256 Pin</span>
                     <div className="flex items-center gap-1.5">
                       <code className="break-all text-[11px]">{caInspection.leaf.spki_sha256_b64}</code>
                       <CopyButton text={caInspection.leaf.spki_sha256_b64} />

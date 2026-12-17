@@ -71,12 +71,12 @@ export function AcmeAccountsTab() {
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <div className="lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="lg:col-span-2 p-6 rounded-xl bg-surface border border-line">
           <h3 className="text-base font-bold mb-1 flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-sky-400" />{" "}
+            <KeyRound className="w-4 h-4 text-accent-ink" />{" "}
             {t("publicAcme.createPublicCaAccount")}
           </h3>
-          <p className="text-xs text-slate-400 mb-4">
+          <p className="text-xs text-ink-faint mb-4">
             {t("publicAcme.autocertAutomaticallyGeneratesDedicated")}
           </p>
           <form onSubmit={handleCreateAccount} className="space-y-3.5">
@@ -98,7 +98,7 @@ export function AcmeAccountsTab() {
                   if (v === "custom")
                     setAccName("SwissSign / Sectigo / DigiCert ACME");
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               >
                 <option value="letsencrypt_staging">
                   {t("publicAcme.letSEncryptStaging")}
@@ -114,7 +114,7 @@ export function AcmeAccountsTab() {
                   {t("publicAcme.customCommercialCaSwisssign")}
                 </option>
               </select>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-ink-muted">
                 {accPreset === "letsencrypt_staging"
                   ? t("publicAcme.helpStaging")
                   : accPreset === "letsencrypt_prod"
@@ -130,7 +130,7 @@ export function AcmeAccountsTab() {
                 value={accName}
                 onChange={(e) => setAccName(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
             {accPreset === "custom" && (
@@ -143,7 +143,7 @@ export function AcmeAccountsTab() {
                   onChange={(e) => setAccCustomURL(e.target.value)}
                   required
                   placeholder="https://acme.swisssign.com/directory"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                 />
               </div>
             )}
@@ -157,7 +157,7 @@ export function AcmeAccountsTab() {
                 onChange={(e) => setAccEmail(e.target.value)}
                 required
                 placeholder="pki@firma.ch"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
             {(accPreset === "zerossl" ||
@@ -171,7 +171,7 @@ export function AcmeAccountsTab() {
                   <input
                     value={accEabKID}
                     onChange={(e) => setAccEabKID(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </div>
                 <div>
@@ -183,7 +183,7 @@ export function AcmeAccountsTab() {
                     {...secretInputProps}
                     value={accEabHMAC}
                     onChange={(e) => setAccEabHMAC(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                   />
                 </div>
               </div>
@@ -200,28 +200,28 @@ export function AcmeAccountsTab() {
                 value={accPreferredChain}
                 onChange={(e) => setAccPreferredChain(e.target.value)}
                 maxLength={128}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-ink-muted">
                 {t("publicAcme.preferredChainHelp")}
               </p>
             </div>
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
             >
               {t("publicAcme.createCaAccount")}
             </button>
           </form>
         </div>
 
-        <div className="lg:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="lg:col-span-3 p-6 rounded-xl bg-surface border border-line">
           <h3 className="text-base font-bold mb-3">
             {t("publicAcme.storedAcmeAccounts", { count: accounts.length })}
           </h3>
           {accounts.length === 0 ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-ink-faint">
               {t("publicAcme.publicCaAccountYet")}
             </p>
           ) : (
@@ -229,14 +229,14 @@ export function AcmeAccountsTab() {
               {accounts.map((a) => (
                 <div
                   key={a.id}
-                  className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4"
+                  className="p-4 rounded-xl bg-inset border border-line flex items-center justify-between gap-4"
                 >
                   <div>
                     <div className="font-semibold text-sm">{a.name}</div>
-                    <div className="text-xs font-mono text-sky-400 mt-0.5">
+                    <div className="text-xs font-mono text-accent-ink mt-0.5">
                       {a.directory_url}
                     </div>
-                    <div className="text-xs text-slate-500 mt-1">
+                    <div className="text-xs text-ink-faint mt-1">
                       {t("common.contact")} {a.email}{" "}
                       {a.eab_kid ? `· EAB KID: ${a.eab_kid}` : ""}
                       {a.preferred_chain

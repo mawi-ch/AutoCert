@@ -111,9 +111,9 @@ export function EndpointsTab() {
       <div className="space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {formOpen && (
-          <div className="lg:col-span-5 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="lg:col-span-5 p-6 rounded-xl bg-surface border border-line space-y-4">
             <h3 className="text-base font-bold flex items-center gap-2">
-              <Plus className="w-4 h-4 text-sky-500" /> {t("monitoring.monitorTlsEndpointContinuously")}
+              <Plus className="w-4 h-4 text-accent-ink" /> {t("monitoring.monitorTlsEndpointContinuously")}
             </h3>
             <form onSubmit={handleAddEndpoint} className="space-y-3">
               <Field label={t("monitoring.epName")}>
@@ -121,7 +121,7 @@ export function EndpointsTab() {
                   value={epName}
                   onChange={(e) => setEpName(e.target.value)}
                   placeholder={t("monitoring.nameEGExchange")}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 />
               </Field>
               <div className="grid grid-cols-3 gap-2">
@@ -132,7 +132,7 @@ export function EndpointsTab() {
                   onChange={(e) => setEpHost(e.target.value)}
                   required
                   placeholder="mail.example.com"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                 />
                 </Field>
                 </div>
@@ -142,7 +142,7 @@ export function EndpointsTab() {
                   value={epPort}
                   onChange={(e) => setEpPort(Number(e.target.value))}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 />
                 </Field>
               </div>
@@ -150,7 +150,7 @@ export function EndpointsTab() {
               <select
                 value={epProto}
                 onChange={(e) => setEpProto(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               >
                 <option value="https">HTTPS (443, 8443, 10443)</option>
                 <option value="ldaps">Active Directory LDAPS (636)</option>
@@ -163,7 +163,7 @@ export function EndpointsTab() {
               <select
                 value={epExpectedCert}
                 onChange={(e) => setEpExpectedCert(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               >
                 <option value="">{t("monitoring.optionalCheckExpectedCertificate")}</option>
                 {certs.map((c) => (
@@ -176,23 +176,23 @@ export function EndpointsTab() {
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
               >
                 {t("monitoring.createEndpointCheckNow")}
               </button>
             </form>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+            <div className="p-3 rounded-xl bg-inset border border-line text-xs space-y-1">
               <div className="font-semibold">{t("monitoring.prtgPrometheusEndpoints")}</div>
-              <div className="font-mono text-sky-600 dark:text-sky-400">
+              <div className="font-mono text-accent-ink">
                 GET /api/v1/monitoring/summary (PRTG REST Custom v2)
               </div>
-              <div className="font-mono text-sky-600 dark:text-sky-400">GET /api/v1/metrics (Prometheus / Checkmk)</div>
+              <div className="font-mono text-accent-ink">GET /api/v1/metrics (Prometheus / Checkmk)</div>
             </div>
           </div>
           )}
 
-          <div className={`${formOpen ? "lg:col-span-7" : "lg:col-span-12"} p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800`}>
+          <div className={`${formOpen ? "lg:col-span-7" : "lg:col-span-12"} p-6 rounded-xl bg-surface border border-line`}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="text-base font-bold">
                 {t("monitoring.monitoredTlsEndpoints", { count: endpoints.length })}
@@ -202,20 +202,20 @@ export function EndpointsTab() {
                   type="button"
                   onClick={() => setShowForm(!showForm)}
                   aria-expanded={showForm}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {showForm ? t("monitoring.closeForm") : t("monitoring.addEndpoint")}
                 </button>
               )}
             </div>
             {endpoints.length === 0 ? (
-              <p className="text-sm text-slate-500">{t("monitoring.permanentEndpointsConfiguredYet")}</p>
+              <p className="text-sm text-ink-faint">{t("monitoring.permanentEndpointsConfiguredYet")}</p>
             ) : (
               <div className="space-y-3">
                 {endpoints.map((ep) => (
                   <div
                     key={ep.id}
-                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3"
+                    className="p-4 rounded-xl bg-inset border border-line flex flex-wrap items-center justify-between gap-3"
                   >
                     <div>
                       <div className="font-semibold text-sm flex items-center gap-2">
@@ -226,20 +226,20 @@ export function EndpointsTab() {
                           {statusLabel(t, ep.health_state)}
                         </span>
                       </div>
-                      <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <div className="text-xs font-mono text-ink-muted mt-0.5 flex flex-wrap items-center gap-1.5">
                         <span>
                           {ep.protocol}://{ep.host}:{ep.port} {t("monitoring.remainingLifetime")} {ep.days_remaining}{" "}
                           {t("monitoring.days")}
                         </span>
                         {ep.tls_version && (
-                          <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px]">{ep.tls_version}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-raised text-[10px]">{ep.tls_version}</span>
                         )}
                         {ep.key_exchange && (
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                               ep.key_exchange.includes("MLKEM")
                                 ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                                : "bg-slate-200 dark:bg-slate-800"
+                                : "bg-raised"
                             }`}
                           >
                             {ep.key_exchange.includes("MLKEM") ? t("targets.pqcKex", { kex: ep.key_exchange }) : ep.key_exchange}
@@ -260,7 +260,7 @@ export function EndpointsTab() {
                         <button
                           onClick={() => handleCheckEndpoint(ep.id)}
                           disabled={busy}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
                         >
                           <RefreshCw className="w-3.5 h-3.5" /> {t("monitoring.check")}
                         </button>
@@ -283,18 +283,18 @@ export function EndpointsTab() {
         </div>
 
         {/* Incidents */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="p-6 rounded-xl bg-surface border border-line">
           <h3 className="text-base font-bold mb-3 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-500" /> {t("monitoring.incidentsAlertHistory", { count: incidents.length })}
           </h3>
           {incidents.length === 0 ? (
-            <p className="text-sm text-slate-500">{t("monitoring.incidentsMonitoredCertificatesHealthy")}</p>
+            <p className="text-sm text-ink-faint">{t("monitoring.incidentsMonitoredCertificatesHealthy")}</p>
           ) : (
             <div className="space-y-2.5">
               {incidents.map((inc) => (
                 <div
                   key={inc.id}
-                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4"
+                  className="p-3.5 rounded-xl bg-inset border border-line flex items-center justify-between gap-4"
                 >
                   <div>
                     <div className="text-sm font-semibold flex items-center gap-2">
@@ -309,13 +309,13 @@ export function EndpointsTab() {
                         {inc.state}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{inc.details}</div>
+                    <div className="text-xs text-ink-muted mt-0.5">{inc.details}</div>
                   </div>
                   {inc.state !== "resolved" && (
                     <button
                       onClick={() => handleResolveIncident(inc.id)}
                       disabled={busy}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> {t("monitoring.close")}
                     </button>

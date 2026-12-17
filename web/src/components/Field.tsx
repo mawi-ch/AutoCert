@@ -6,7 +6,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
     <label className="block text-xs font-medium min-w-0">
       <span className="block mb-1">{label}</span>
       {children}
-      {hint && <span className="block mt-1 font-normal text-[11px] text-slate-500 dark:text-slate-400 break-words">{hint}</span>}
+      {hint && <span className="block mt-1 font-normal text-[11px] text-ink-muted break-words">{hint}</span>}
     </label>
   );
 }

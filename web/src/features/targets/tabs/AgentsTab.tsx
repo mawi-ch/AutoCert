@@ -115,10 +115,10 @@ export function AgentsTab() {
           <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer list-none">
             <div>
               <h3 className="text-base font-bold flex items-center gap-2">
-                <Bot className="w-4 h-4 text-sky-500" />
+                <Bot className="w-4 h-4 text-accent-ink" />
                 {t("targets.howDoesAutocertAgent")}
               </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-ink-muted mt-0.5">
                 {t("targets.zeroInboundPrincipleAgent")}
               </p>
             </div>
@@ -360,7 +360,7 @@ export function AgentsTab() {
               <ShieldCheck className="w-4 h-4 text-emerald-500" />{" "}
               {t("targets.precompiledAutocertAgentBinaries")}
             </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               {t("targets.inboundFirewallPortsRequired")}
             </p>
           </div>
@@ -493,7 +493,7 @@ export function AgentsTab() {
               </Button>
             </div>
             {agents.length === 0 ? (
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-ink-faint">
                 {t("targets.agentRegisteredTenantYet")}
               </p>
             ) : (
@@ -508,7 +508,7 @@ export function AgentsTab() {
                     <div>
                       <div className="font-semibold text-sm flex items-center gap-2">
                         <Wifi
-                          className={`w-3.5 h-3.5 ${word === "agentOnline" ? "text-emerald-500" : "text-amber-500"}`}
+                          className={`w-3.5 h-3.5 ${word === "targets.agentOnline" ? "text-emerald-500" : "text-amber-500"}`}
                           aria-hidden="true"
                         />
                         {a.name}
@@ -518,19 +518,19 @@ export function AgentsTab() {
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-600 dark:text-slate-400 font-mono mt-1">
+                      <div className="text-xs text-ink-muted font-mono mt-1">
                         ID: {a.id} · {a.os_arch}{" "}
                         {a.version ? `· v${a.version}` : ""}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        {t(`targets.${word}`)}{" "}
+                      <div className="text-xs text-ink-faint mt-0.5">
+                        {t(word)}{" "}
                         {a.last_seen_at && !a.last_seen_at.startsWith("0001-")
                           ? `· ${t("targets.lastSeen", { time: fmtTimestamp(a.last_seen_at, lang).local })}`
                           : ""}
                       </div>
                       {a.mtls_not_after && (
                         <div
-                          className={`text-xs mt-0.5 ${Date.parse(a.mtls_not_after) - Date.now() < 30 * 86400000 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-slate-500"}`}
+                          className={`text-xs mt-0.5 ${Date.parse(a.mtls_not_after) - Date.now() < 30 * 86400000 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-faint"}`}
                         >
                           {t("targets.mtlsValidUntil", {
                             date: fmtTimestamp(a.mtls_not_after, lang).local,
@@ -538,7 +538,7 @@ export function AgentsTab() {
                         </div>
                       )}
                       {a.jobs?.open || a.jobs?.failed ? (
-                        <div className="text-xs mt-0.5 text-slate-500">
+                        <div className="text-xs mt-0.5 text-ink-faint">
                           {a.jobs.open > 0 &&
                             t("targets.agentJobsOpen", { count: a.jobs.open })}
                           {a.jobs.open > 0 && a.jobs.failed > 0 && " · "}
@@ -579,8 +579,8 @@ export function AgentsTab() {
 }
 
 /** Agent state in words; an agent without a heartbeat for 10 minutes counts as offline, as in the monitoring summary. */
-function agentWord(a: AgentItem): "agentPending" | "agentOnline" | "agentOffline" {
-  if (a.status === "pending") return "agentPending";
+function agentWord(a: AgentItem): "targets.agentPending" | "targets.agentOnline" | "targets.agentOffline" {
+  if (a.status === "pending") return "targets.agentPending";
   const seen = a.last_seen_at ? Date.parse(a.last_seen_at) : NaN;
-  return a.status === "online" && !(Date.now() - seen > 10 * 60_000) ? "agentOnline" : "agentOffline";
+  return a.status === "online" && !(Date.now() - seen > 10 * 60_000) ? "targets.agentOnline" : "targets.agentOffline";
 }

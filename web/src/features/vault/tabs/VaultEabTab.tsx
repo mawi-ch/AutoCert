@@ -30,17 +30,17 @@ export function VaultEabTab() {
   }
   return (
     <>
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+      <div className="p-6 rounded-xl bg-surface border border-line">
         <h3 className="text-base font-bold mb-3">
           {t("vault.issuedInternalAcmeEab", { count: eabList.length })}
         </h3>
         {eabList.length === 0 ? (
-          <p className="text-sm text-slate-500">{t("vault.eabTokensCreatedYet")}</p>
+          <p className="text-sm text-ink-faint">{t("vault.eabTokensCreatedYet")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                <tr className="text-left text-xs text-ink-faint border-b border-line">
                   <th className="py-2">{t("vault.description")}</th>
                   <th className="py-2">KID</th>
                   <th className="py-2">{t("vault.allowedFqdns")}</th>
@@ -48,11 +48,11 @@ export function VaultEabTab() {
                   <th className="py-2">{t("common.action")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              <tbody className="divide-y divide-line">
                 {eabList.map((e) => (
                   <tr key={e.id}>
                     <td className="py-3 font-medium">{e.description}</td>
-                    <td className="py-3 font-mono text-xs text-sky-600 dark:text-sky-400">{e.kid}</td>
+                    <td className="py-3 font-mono text-xs text-accent-ink">{e.kid}</td>
                     <td className="py-3 font-mono text-xs">{asArray(e.allowed_domains).join(", ")}</td>
                     <td className="py-3">
                       <span

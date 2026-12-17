@@ -139,7 +139,7 @@ export function DnsProvidersTab() {
     <>
       <div className="space-y-6">
         {/* 1. Visible right at the top: configured DNS-01 providers */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="p-6 rounded-xl bg-surface border border-line">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <h3 className="text-base font-bold">
               {t("publicAcme.configuredDns01Providers")} ({providers.length})
@@ -149,7 +149,7 @@ export function DnsProvidersTab() {
                 type="button"
                 onClick={() => setShowForm((v) => !v)}
                 aria-expanded={formOpen}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
               >
                 {showForm
                   ? t("confirm.cancel")
@@ -158,14 +158,14 @@ export function DnsProvidersTab() {
             )}
           </div>
           {providers.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-ink-muted">
               {t("publicAcme.dns01ProviderConfigured")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <tr className="text-left text-xs text-ink-faint border-b border-line">
                     <th className="py-2">{t("common.name")}</th>
                     <th className="py-2">{t("publicAcme.driver")}</th>
                     <th className="py-2">{t("publicAcme.cnameAliasZone")}</th>
@@ -177,18 +177,18 @@ export function DnsProvidersTab() {
                     <th className="py-2">{t("common.action")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody className="divide-y divide-line">
                   {providers.map((p) => {
                     const proxyUrl = `${acmeBaseUrl(sys)}/public/${p.id}/directory`;
                     return (
                       <tr key={p.id}>
                         <td className="py-3 font-semibold">{p.name}</td>
-                        <td className="py-3 font-mono text-xs text-sky-500 dark:text-sky-400">
+                        <td className="py-3 font-mono text-xs text-accent-ink">
                           {p.provider_code}
                         </td>
                         <td className="py-3 font-mono text-xs">
                           {p.challenge_alias_domain || (
-                            <span className="text-slate-500">
+                            <span className="text-ink-faint">
                               {t("publicAcme.directMode")}
                             </span>
                           )}
@@ -197,7 +197,7 @@ export function DnsProvidersTab() {
                           {p.allowed_domains && p.allowed_domains.length > 0 ? (
                             p.allowed_domains.join(", ")
                           ) : (
-                            <span className="text-slate-500">{t("publicAcme.allDomainsAllowed")}</span>
+                            <span className="text-ink-faint">{t("publicAcme.allDomainsAllowed")}</span>
                           )}
                         </td>
                         <td className="py-3">
@@ -220,7 +220,7 @@ export function DnsProvidersTab() {
                                   name: p.name,
                                 })}
                                 aria-expanded={toolsId === p.id}
-                                className="p-1.5 rounded-lg hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 cursor-pointer"
+                                className="p-1.5 rounded-lg hover:bg-accent-soft text-accent-ink cursor-pointer"
                               >
                                 <Pencil
                                   className="w-4 h-4"
@@ -265,9 +265,9 @@ export function DnsProvidersTab() {
             className="grid grid-cols-1 lg:grid-cols-12 gap-6"
           >
             {/* Left: Provider Catalog */}
-            <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+            <div className="lg:col-span-5 p-5 rounded-xl bg-surface border border-line space-y-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-accent-ink mb-2">
                   {t("publicAcme.europeanRegionalDnsProviders")}
                 </div>
                 <div className="space-y-1.5">
@@ -278,8 +278,8 @@ export function DnsProvidersTab() {
                       onClick={() => selectTemplate(tpl)}
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition cursor-pointer flex items-center justify-between ${
                         activeTemplate?.code === tpl.code
-                          ? "bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300 font-semibold"
-                          : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-700"
+                          ? "bg-accent-soft border-accent-ink/40 text-accent-ink font-semibold"
+                          : "bg-inset border-line hover:border-line-strong"
                       }`}
                     >
                       <span>{tpl.name}</span>
@@ -300,7 +300,7 @@ export function DnsProvidersTab() {
               </div>
 
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-faint mb-2">
                   {t("publicAcme.globalDns01Apis")}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -311,8 +311,8 @@ export function DnsProvidersTab() {
                       onClick={() => selectTemplate(t)}
                       className={`text-left px-3 py-2 rounded-xl border text-xs transition cursor-pointer ${
                         activeTemplate?.code === t.code
-                          ? "bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300 font-semibold"
-                          : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-700"
+                          ? "bg-accent-soft border-accent-ink/40 text-accent-ink font-semibold"
+                          : "bg-inset border-line hover:border-line-strong"
                       }`}
                     >
                       {t.name}
@@ -324,7 +324,7 @@ export function DnsProvidersTab() {
             </div>
 
             {/* Right: Dynamic Template Form OR Swiss CNAME Guide */}
-            <div className="lg:col-span-7 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
+            <div className="lg:col-span-7 p-6 rounded-xl bg-surface border border-line space-y-5">
               {activeTemplate && (
                 <>
                   <div>
@@ -332,7 +332,7 @@ export function DnsProvidersTab() {
                       <h3 className="text-lg font-bold">
                         {activeTemplate.name}
                       </h3>
-                      <span className="px-2 py-0.5 text-[11px] rounded-full bg-sky-500/15 text-sky-400 font-semibold">
+                      <span className="px-2 py-0.5 text-[11px] rounded-full bg-accent-soft text-accent-ink font-semibold">
                         {activeTemplate.module
                           ? t("system.modBadge")
                           : activeTemplate.mode === "native_api"
@@ -340,19 +340,19 @@ export function DnsProvidersTab() {
                             : t("publicAcme.cnameDelegationWizard")}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-ink-faint mt-1">
                       {activeTemplate.summary}
                     </p>
                   </div>
 
                   {activeTemplate.panel_steps &&
                     activeTemplate.panel_steps.length > 0 && (
-                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
-                        <div className="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
+                      <div className="p-4 rounded-xl bg-inset border border-line space-y-2">
+                        <div className="text-xs font-semibold text-accent-ink flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5" />{" "}
                           {t("publicAcme.guideFor")} {activeTemplate.name}:
                         </div>
-                        <ol className="list-decimal list-inside text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+                        <ol className="list-decimal list-inside text-xs text-ink-muted space-y-1.5">
                           {activeTemplate.panel_steps.map((step, idx) => (
                             <li key={idx}>{step}</li>
                           ))}
@@ -377,13 +377,13 @@ export function DnsProvidersTab() {
                             required
                             {...plainInputProps}
                             placeholder={`${t("publicAcme.eG")} ${activeTemplate.name} Prod`}
-                            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                            className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                           />
                         </div>
                         <div className="min-w-0">
                           <label className="block text-xs font-medium mb-1">
                             {t("publicAcme.isolatedCnameChallengeZone")}{" "}
-                            <span className="text-slate-500">
+                            <span className="text-ink-faint">
                               {t("publicAcme.optional")}
                             </span>
                           </label>
@@ -392,23 +392,23 @@ export function DnsProvidersTab() {
                             onChange={(e) => setAliasDomain(e.target.value)}
                             {...plainInputProps}
                             placeholder="acme-auth.example.com"
-                            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                            className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                           />
                         </div>
                       </div>
                       <div>
                         <label className="block text-xs font-medium mb-1">
                           {t("publicAcme.allowedDomainsLabel")}{" "}
-                          <span className="text-slate-500">{t("publicAcme.optional")}</span>
+                          <span className="text-ink-faint">{t("publicAcme.optional")}</span>
                         </label>
                         <input
                           value={allowedDomains}
                           onChange={(e) => setAllowedDomains(e.target.value)}
                           {...plainInputProps}
                           placeholder="*.firma.ch, example.org"
-                          className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                          className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                         />
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                        <p className="text-[11px] text-ink-muted mt-1">
                           {t("publicAcme.allowedDomainsHint")}
                         </p>
                       </div>
@@ -430,10 +430,10 @@ export function DnsProvidersTab() {
                             }
                             required={f.required}
                             placeholder={f.placeholder}
-                            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                            className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
                           />
                           {f.hint && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{f.hint}</p>
+                            <p className="text-[11px] text-ink-muted mt-1">{f.hint}</p>
                           )}
                         </div>
                       ))}
@@ -441,13 +441,13 @@ export function DnsProvidersTab() {
                       <button
                         type="submit"
                         disabled={busy}
-                        className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+                        className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
                       >
                         {t("publicAcme.saveDns01Provider")}
                       </button>
                     </form>
                   ) : (
-                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 space-y-2 leading-relaxed">
+                    <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 text-xs text-ink space-y-2 leading-relaxed">
                       <strong className="block text-amber-900 dark:text-amber-300 text-sm">
                         {t("publicAcme.howSecureCnameDelegation", {
                           name: activeTemplate.name,
@@ -468,13 +468,13 @@ export function DnsProvidersTab() {
         )}
 
         {/* CNAME calculator – collapsed, only needed for delegation */}
-        <details className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <details className="p-6 rounded-xl bg-surface border border-line space-y-4">
           <summary className="cursor-pointer">
             <h3 className="text-base font-bold inline-flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />{" "}
               {t("publicAcme.interactiveCnameDelegationCalculator")}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-ink-faint">
               {t("publicAcme.calculatesExactDnsRecord")}
             </p>
           </summary>
@@ -482,7 +482,7 @@ export function DnsProvidersTab() {
             <button
               onClick={handleCheckCNAME}
               disabled={busy}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
             >
               <Search className="w-3.5 h-3.5" />{" "}
               {t("publicAcme.checkDnsCnameLive")}
@@ -497,7 +497,7 @@ export function DnsProvidersTab() {
               <input
                 value={testDomain}
                 onChange={(e) => setTestDomain(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
             <div>
@@ -508,7 +508,7 @@ export function DnsProvidersTab() {
                 value={testAlias}
                 onChange={(e) => setTestAlias(e.target.value)}
                 placeholder="acme-auth.example.com"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
           </div>
@@ -516,7 +516,7 @@ export function DnsProvidersTab() {
           <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-4 text-xs font-mono text-sky-300">
             <div className="overflow-x-auto">
               _acme-challenge.{cleanCustDom}. &nbsp; IN &nbsp; CNAME &nbsp;{" "}
-              <ArrowRight className="inline w-3.5 h-3.5 text-slate-500 mx-1" />{" "}
+              <ArrowRight className="inline w-3.5 h-3.5 text-ink-faint mx-1" />{" "}
               &nbsp; {computedTarget}.
             </div>
             <CopyButton
@@ -529,7 +529,7 @@ export function DnsProvidersTab() {
               className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
                 cnameDiag.delegation_ready
                   ? "bg-emerald-50 dark:bg-emerald-950/70 border-emerald-400 dark:border-emerald-500/40 text-emerald-950 dark:text-emerald-100"
-                  : "bg-amber-50 dark:bg-slate-800/90 border-amber-400/70 dark:border-amber-500/50 text-slate-900 dark:text-slate-100"
+                  : "bg-amber-500/5 border-amber-500/30 text-ink"
               }`}
             >
               {cnameDiag.delegation_ready ? (
@@ -551,10 +551,10 @@ export function DnsProvidersTab() {
         </details>
 
         {/* Graphic explanation: direct API vs. CNAME delegation – collapsed, it is reference material */}
-        <details className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <details className="p-5 rounded-xl bg-surface border border-line space-y-3">
           <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
             <h3 className="text-sm font-bold inline-flex items-center gap-2">
-              <Globe className="w-4 h-4 text-sky-500" />
+              <Globe className="w-4 h-4 text-accent-ink" />
               {t("publicAcme.howDoesDns01")}
             </h3>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">

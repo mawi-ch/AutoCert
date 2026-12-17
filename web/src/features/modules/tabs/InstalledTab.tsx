@@ -48,7 +48,7 @@ export function InstalledTab() {
       message: (
         <div className="space-y-2">
           <p>{t("system.modCatalogUpdateAllMessage", { count: catalogUpdatable.length })}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+          <p className="text-xs text-ink-muted break-words">
             {catalogUpdatable.map((m) => `${m.name} (${m.version} -> ${catalogVersion(m.id)})`).join(", ")}
           </p>
         </div>
@@ -67,7 +67,7 @@ export function InstalledTab() {
       message: (
         <div className="space-y-2">
           <p>{t("system.modActivatePendingMessage", { count: pendingSigned.length })}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+          <p className="text-xs text-ink-muted break-words">
             {pendingSigned.map((m) => `${m.name} (${m.active_version ?? ""} -> ${m.version})`).join(", ")}
           </p>
           {hasKeyMod && <p className="font-semibold text-rose-700 dark:text-rose-300">{t("system.modPrivateKeyWarning")}</p>}
@@ -97,15 +97,15 @@ export function InstalledTab() {
   }, [selected]);
 
   if (mods.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">{t("system.modEmpty")}</p>;
+    return <p className="text-sm text-ink-muted">{t("system.modEmpty")}</p>;
   }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <div className={`${card} lg:col-span-7 space-y-3 min-w-0`}>
         {(catalogUpdatable.length > 0 || pendingSigned.length > 0) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/30 p-3">
-            <p className="text-xs text-slate-700 dark:text-slate-300 min-w-0 flex-1 basis-52 break-words">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-ink/30 bg-accent-soft p-3">
+            <p className="text-xs text-ink min-w-0 flex-1 basis-52 break-words">
               {t("system.modBulkActionsHint")}
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -114,7 +114,7 @@ export function InstalledTab() {
                   type="button"
                   onClick={() => void handleUpdateAll()}
                   disabled={busy || catalogLoading}
-                  className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}
+                  className={`${btn} bg-accent hover:bg-accent-hover text-white`}
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                   {t("system.modCatalogUpdateAll", { count: catalogUpdatable.length })}
@@ -125,7 +125,7 @@ export function InstalledTab() {
                   type="button"
                   onClick={() => void handleActivatePending()}
                   disabled={busy}
-                  className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}
+                  className={`${btn} bg-accent hover:bg-accent-hover text-white`}
                 >
                   <Power className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                   {t("system.modActivatePendingAll", { count: pendingSigned.length })}
@@ -139,7 +139,7 @@ export function InstalledTab() {
           <Field label={t("system.modSearch")}>
             <div className="relative">
               <Search
-                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
                 aria-hidden="true"
               />
               <input
@@ -172,9 +172,9 @@ export function InstalledTab() {
         </div>
 
         {list.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">{t("system.modNoMatch")}</p>
+          <p className="text-sm text-ink-muted">{t("system.modNoMatch")}</p>
         ) : (
-          <ul className="divide-y divide-slate-200 dark:divide-slate-800" aria-label={t("system.modInstalledTitle")}>
+          <ul className="divide-y divide-line" aria-label={t("system.modInstalledTitle")}>
             {list.map((m) => {
               const available = catalogVersion(m.id);
               const update = available && newerVersion(available, m.version) ? available : undefined;
@@ -186,7 +186,7 @@ export function InstalledTab() {
                     onClick={() => setSelectedId(active ? null : m.id)}
                     aria-pressed={active}
                     className={`w-full text-left px-2 py-2.5 rounded-xl grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-500 ${
-                      active ? "bg-sky-500/10" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                      active ? "bg-accent-soft" : "hover:bg-raised"
                     }`}
                   >
                     <span className="min-w-0">
@@ -204,7 +204,7 @@ export function InstalledTab() {
                           />
                         )}
                       </span>
-                      <span className="block text-xs text-slate-500 dark:text-slate-400 break-words">
+                      <span className="block text-xs text-ink-muted break-words">
                         {labels.kind(m.kind)} · {labels.category(m.category)}
                         {m.vendor ? ` · ${m.vendor}` : ""} · <span className="font-mono">{m.version}</span>
                         {m.usage > 0 ? ` · ${t("system.modInUse", { count: m.usage })}` : ""}
@@ -213,7 +213,7 @@ export function InstalledTab() {
                     <span className="flex flex-col items-end gap-1">
                       <span className={`${pill} ${labels.status[m.status].cls}`}>{labels.status[m.status].label}</span>
                       {update && (
-                        <span className={`${pill} bg-sky-500/15 text-sky-800 dark:text-sky-300`}>
+                        <span className={`${pill} bg-accent-soft text-accent-ink`}>
                           <ArrowUpCircle className="w-3 h-3" aria-hidden="true" />{" "}
                           {t("system.modUpdateAvailable", { version: update })}
                         </span>
@@ -229,12 +229,12 @@ export function InstalledTab() {
 
       <div
         ref={detailRef}
-        className="lg:col-span-5 min-w-0 scroll-mt-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto rounded-2xl"
+        className="lg:col-span-5 min-w-0 scroll-mt-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto rounded-xl"
       >
         {selected ? (
           <ModuleDetail key={selected.id} m={selected} onClose={() => setSelectedId(null)} />
         ) : (
-          <p className={`${card} text-sm text-slate-500 dark:text-slate-400`}>{t("system.modSelectHint")}</p>
+          <p className={`${card} text-sm text-ink-muted`}>{t("system.modSelectHint")}</p>
         )}
       </div>
     </div>

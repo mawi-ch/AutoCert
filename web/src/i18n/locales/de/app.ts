@@ -18,7 +18,6 @@ export default {
   openFirewallMatrix: "Zur Firewall-Matrix",
   acknowledge: "Verstanden & Bestätigen",
   publicAcmeDns01: "Public ACME / DNS-01",
-  vaultCrlPublisher: "Zertifikate / CRL-Publisher",
   rootCaEmergencyBackup: "Root-CA Notfall-Backup (Bitte sicher ablegen!)",
   storeTheseRootCa:
     "Bewahre diese Root-CA-Daten inkl. Passphrase offline an einem sicheren Ort auf (Tresor, Passwort-Manager). Die Passphrase wird nach dem Schliessen nicht erneut angezeigt.",
@@ -78,8 +77,9 @@ export default {
     "Wie Server, Geräte und Windows-Rechner selbst Zertifikate bei AutoCert anfordern: per ACME (optional mit EAB-Token) oder per Auto-Enrollment über Gruppenrichtlinie.",
   searchTitle: "Schnellsuche",
   searchShortcut: "Schnellsuche (Strg+K)",
-  searchPlaceholder: "Seite, Zertifikat, Zielsystem oder CA suchen …",
+  searchPlaceholder: "Suchen oder etwas Neues anlegen …",
   searchNoResults: "Keine Treffer.",
+  searchKindNew: "Neu",
   searchKindPage: "Seite",
   searchKindCert: "Zertifikat",
   searchKindTarget: "Zielsystem",

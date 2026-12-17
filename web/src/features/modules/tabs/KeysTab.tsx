@@ -46,23 +46,23 @@ export function KeysTab() {
 
   return (
     <div className={`${card} space-y-4`}>
-      <p className="text-sm text-slate-600 dark:text-slate-300 break-words">{t("system.modKeysHint")}</p>
+      <p className="text-sm text-ink-muted break-words">{t("system.modKeysHint")}</p>
       <ul className="space-y-2">
         {keys.map((k) => (
           <li
             key={k.id}
-            className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs min-w-0"
+            className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-line text-xs min-w-0"
           >
             <span className="min-w-0 space-y-0.5">
               <span className="flex flex-wrap items-center gap-1.5 font-semibold">
                 {k.name}
                 {k.builtin && (
-                  <span className={`${pill} bg-sky-500/15 text-sky-800 dark:text-sky-300`}>
+                  <span className={`${pill} bg-accent-soft text-accent-ink`}>
                     <Lock className="w-3 h-3" aria-hidden="true" /> {t("system.modKeyBuiltin")}
                   </span>
                 )}
               </span>
-              <span className="block font-mono break-all text-slate-500 dark:text-slate-400">{k.public_key_hex}</span>
+              <span className="block font-mono break-all text-ink-muted">{k.public_key_hex}</span>
             </span>
             <span className="flex items-center gap-1 shrink-0">
               <CopyButton text={k.public_key_hex} />
@@ -94,7 +94,7 @@ export function KeysTab() {
             className={`${input} font-mono`}
           />
         </Field>
-        <button type="submit" disabled={busy} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white h-[38px]`}>
+        <button type="submit" disabled={busy} className={`${btn} bg-accent hover:bg-accent-hover text-white h-[38px]`}>
           {t("system.modKeyAdd")}
         </button>
       </form>

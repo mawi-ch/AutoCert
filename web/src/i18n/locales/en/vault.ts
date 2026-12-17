@@ -12,6 +12,8 @@ const vault: Messages["vault"] = {
   certificateImportedVaultSuccessfully: "Certificate imported.",
   externalAdCsRoot: "External AD CS / root CA sub-CA activated successfully!",
   crlPublisherSaved: "CRL publisher saved.",
+  firewallHintPublisher: "CRL publisher {name}",
+  publisherReady: "Ready",
   deleteCrlPublisher: "Delete CRL publisher?",
   removedCrlLongerPushed:
     '"{name}" will be removed. The CRL will no longer be pushed to this target automatically – clients fetching only from there will miss new revocations.',

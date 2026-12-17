@@ -5,7 +5,7 @@ import { useApp } from "../../app/AppContext";
 import { nextLang, useI18n } from "../../i18n";
 
 const inputClass =
-  "w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500";
+  "w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-accent-ink";
 
 /** Sign-in page (user name, password, optionally TOTP). After success `useAppState` takes over the token and loads the data. */
 export function LoginView() {
@@ -71,15 +71,15 @@ export function LoginView() {
   return (
     <main className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-slate-950 text-slate-100 relative overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-sky-900/25 via-slate-950 to-slate-950 pointer-events-none" />
-      <div className="w-full max-w-md relative z-10 bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8">
+      <div className="w-full max-w-md relative z-10 bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-xl shadow-2xl p-6 sm:p-8">
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 shrink-0 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+            <div className="w-11 h-11 shrink-0 rounded-xl bg-accent-soft border border-accent-ink/30 flex items-center justify-center text-accent-ink">
               <Shield className="w-6 h-6" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h1 className="text-xl font-bold tracking-tight text-white">AutoCert</h1>
-              <p className="text-xs text-slate-400">{t("login.enterprisePkiAcmeAutomation")}</p>
+              <p className="text-xs text-ink-faint">{t("login.enterprisePkiAcmeAutomation")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -123,7 +123,7 @@ export function LoginView() {
               className={inputClass}
             />
             {sso?.ad_enabled && (
-              <p id="login-ad-hint" className="mt-1 text-[11px] text-slate-400">
+              <p id="login-ad-hint" className="mt-1 text-[11px] text-ink-faint">
                 {t("login.adHint", { suffix: sso.ad_domain_suffix || "…" })}
               </p>
             )}
@@ -145,7 +145,7 @@ export function LoginView() {
           </div>
           <div>
             <label htmlFor="login-totp" className="block text-xs font-medium text-slate-300 mb-1.5">
-              {t("login.authenticatorTotpCode")} <span className="text-slate-500">{t("login.ifEnabled")}</span>
+              {t("login.authenticatorTotpCode")} <span className="text-ink-faint">{t("login.ifEnabled")}</span>
             </label>
             <input
               id="login-totp"
@@ -161,7 +161,7 @@ export function LoginView() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold text-sm transition cursor-pointer shadow-lg shadow-sky-900/30"
+            className="w-full py-2.5 px-4 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white font-semibold text-sm transition cursor-pointer shadow-lg shadow-sky-900/30"
           >
             {busy ? t("login.signingIn") : t("login.signSecurely")}
           </button>
@@ -177,11 +177,11 @@ export function LoginView() {
           </button>
         )}
 
-        <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-faint">
           <span>{t("login.isolatedListeners8443")}</span>
           <span>{t("login.securityFeatures")}</span>
         </div>
-        <p className="mt-3 text-[11px] leading-snug text-slate-500 break-words">{t("login.disclaimer")}</p>
+        <p className="mt-3 text-[11px] leading-snug text-ink-faint break-words">{t("login.disclaimer")}</p>
       </div>
       {toasts.length > 0 && (
         <div className="sr-only" aria-live="polite">

@@ -30,22 +30,22 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div
         role="alert"
-        className="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+        className="min-h-screen flex items-center justify-center p-6 bg-inset text-ink"
       >
-        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-lg space-y-4">
+        <div className="max-w-md w-full rounded-xl border border-line bg-surface p-6 shadow-lg space-y-4">
           <h1 className="text-lg font-bold">{translate(lang, "common.unexpectedErrorTitle")}</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-ink-muted">
             {translate(lang, "common.unexpectedErrorHint")}
           </p>
           {this.state.message && (
-            <pre className="text-xs font-mono p-3 rounded-lg bg-slate-100 dark:bg-slate-950 text-rose-700 dark:text-rose-300 whitespace-pre-wrap break-words">
+            <pre className="text-xs font-mono p-3 rounded-lg bg-inset text-rose-700 dark:text-rose-300 whitespace-pre-wrap break-words">
               {this.state.message}
             </pre>
           )}
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
           >
             {translate(lang, "common.reloadPage")}
           </button>

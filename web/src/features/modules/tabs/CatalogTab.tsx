@@ -29,7 +29,7 @@ export function CatalogTab() {
       message: (
         <div className="space-y-2">
           <p>{t("system.modCatalogUpdateAllMessage", { count: updatable.length })}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+          <p className="text-xs text-ink-muted break-words">
             {updatable.map((m) => `${m.name} (${m.version})`).join(", ")}
           </p>
         </div>
@@ -66,7 +66,7 @@ export function CatalogTab() {
     <div className="space-y-5">
       <div className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="text-sm text-slate-600 dark:text-slate-300 break-words min-w-0">
+          <p className="text-sm text-ink-muted break-words min-w-0">
             {catalog?.source === "remote"
               ? t("system.modCatalogSourceRemote", { url: catalog.url })
               : t("system.modCatalogIntro")}
@@ -77,7 +77,7 @@ export function CatalogTab() {
                 type="button"
                 onClick={() => void handleUpdateAll()}
                 disabled={busy || catalogLoading}
-                className={`${btn} bg-sky-600 hover:bg-sky-500 text-white`}
+                className={`${btn} bg-accent hover:bg-accent-hover text-white`}
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                 {t("system.modCatalogUpdateAll", { count: updatable.length })}
@@ -87,7 +87,7 @@ export function CatalogTab() {
               type="button"
               onClick={() => void loadCatalog()}
               disabled={catalogLoading}
-              className={`${btn} border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800`}
+              className={`${btn} border border-line-strong hover:bg-raised`}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? "animate-spin" : ""}`} aria-hidden="true" />{" "}
               {t("system.modCatalogReload")}
@@ -100,7 +100,7 @@ export function CatalogTab() {
             <span className="min-w-0">{t("system.modCatalogSourceBundled", { error: catalog.error ?? "" })}</span>
           </p>
         )}
-        <details className="rounded-xl border border-slate-200 dark:border-slate-800">
+        <details className="rounded-xl border border-line">
           <summary className="px-3 py-2 text-xs font-semibold cursor-pointer">{t("system.modCatalogSettings")}</summary>
           <form onSubmit={submitUrl} autoComplete="off" className="px-3 pb-3 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
             <Field label={t("system.modCatalogUrl")} hint={t("system.modCatalogUrlHint")}>
@@ -113,7 +113,7 @@ export function CatalogTab() {
                 className={`${input} font-mono`}
               />
             </Field>
-            <button type="submit" disabled={busy} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white h-[38px] sm:mb-5`}>
+            <button type="submit" disabled={busy} className={`${btn} bg-accent hover:bg-accent-hover text-white h-[38px] sm:mb-5`}>
               {t("system.modCatalogUrlSave")}
             </button>
           </form>
@@ -123,7 +123,7 @@ export function CatalogTab() {
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
         <Field label={t("system.modSearch")}>
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
             <input
               type="search"
               value={query}
@@ -142,16 +142,16 @@ export function CatalogTab() {
         </Field>
       </div>
 
-      {catalogLoading && !catalog && <p className="text-sm text-slate-500 dark:text-slate-400">{t("system.modCatalogLoading")}</p>}
+      {catalogLoading && !catalog && <p className="text-sm text-ink-muted">{t("system.modCatalogLoading")}</p>}
       {catalog && groups.length === 0 && (
-        <p className="text-sm text-slate-500 dark:text-slate-400">{t("system.modCatalogEmpty")}</p>
+        <p className="text-sm text-ink-muted">{t("system.modCatalogEmpty")}</p>
       )}
 
       {groups.map(([key, entries]) => {
         const [k, c] = key.split(":");
         return (
           <section key={key} aria-labelledby={`cat-${key}`} className="space-y-2">
-            <h3 id={`cat-${key}`} className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h3 id={`cat-${key}`} className="text-sm font-bold uppercase tracking-wider text-ink-muted">
               {labels.category(c)} <span className="font-normal normal-case">· {labels.kind(k as ModuleKind)}</span>
             </h3>
             <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -159,12 +159,12 @@ export function CatalogTab() {
                 <li key={e.id} className={`${card} !p-4 flex flex-col gap-2 min-w-0`}>
                   <div className="min-w-0">
                     <h4 className="font-semibold break-words">{e.name}</h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+                    <p className="text-xs text-ink-muted break-words">
                       {e.vendor ? `${e.vendor} · ` : ""}
                       <span className="font-mono">{e.version}</span>
                     </p>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 break-words flex-1">{e.description}</p>
+                  <p className="text-xs text-ink-muted break-words flex-1">{e.description}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {e.status === "installed" && (
                       <span className={`${pill} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`}>
@@ -172,7 +172,7 @@ export function CatalogTab() {
                       </span>
                     )}
                     {e.status === "update_available" && (
-                      <span className={`${pill} bg-sky-500/15 text-sky-800 dark:text-sky-300`}>
+                      <span className={`${pill} bg-accent-soft text-accent-ink`}>
                         <ArrowUpCircle className="w-3 h-3" aria-hidden="true" />{" "}
                         {t("system.modUpdateAvailable", { version: e.version })}
                       </span>
@@ -188,7 +188,7 @@ export function CatalogTab() {
                       type="button"
                       onClick={() => void installFromCatalog(e.id, e.name)}
                       disabled={busy}
-                      className={`${btn} bg-sky-600 hover:bg-sky-500 text-white w-fit`}
+                      className={`${btn} bg-accent hover:bg-accent-hover text-white w-fit`}
                     >
                       <Download className="w-3.5 h-3.5" aria-hidden="true" />{" "}
                       {e.status === "update_available"

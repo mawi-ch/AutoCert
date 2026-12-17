@@ -63,7 +63,7 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
         if (e.target === ref.current) onClose();
       }}
       aria-labelledby="mod-manual-title"
-      className="m-auto w-[min(40rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(40rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl p-0 bg-surface text-ink border border-line shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm"
     >
       <div className="p-5 space-y-5">
         <div className="flex items-start justify-between gap-3">
@@ -71,13 +71,13 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
             <h3 id="mod-manual-title" className="text-lg font-semibold">
               {t("system.modManualInstall")}
             </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-300 break-words">{t("system.modManualInstallHint")}</p>
+            <p className="text-xs text-ink-muted break-words">{t("system.modManualInstallHint")}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("system.modDialogClose")}
-            className="shrink-0 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="shrink-0 p-1.5 rounded-lg hover:bg-raised cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -87,9 +87,9 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
           <h4 className="text-sm font-semibold flex items-center gap-2">
             <Upload className="w-4 h-4" aria-hidden="true" /> {t("system.modUpload")}
           </h4>
-          <p className="text-xs text-slate-600 dark:text-slate-300">{t("system.modUploadHint")}</p>
+          <p className="text-xs text-ink-muted">{t("system.modUploadHint")}</p>
           <label
-            className={`${btn} bg-sky-600 hover:bg-sky-500 text-white w-fit focus-within:ring-2 focus-within:ring-sky-400`}
+            className={`${btn} bg-accent hover:bg-accent-hover text-white w-fit focus-within:ring-2 focus-within:ring-accent-ink`}
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.modChooseZip")}
             <input type="file" accept=".zip,application/zip" onChange={upload} disabled={busy} className="sr-only" />
@@ -100,7 +100,7 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
           <h4 className="text-sm font-semibold flex items-center gap-2">
             <Github className="w-4 h-4" aria-hidden="true" /> {t("system.modGitHub")}
           </h4>
-          <p className="text-xs text-slate-600 dark:text-slate-300">{t("system.modGitHubHint")}</p>
+          <p className="text-xs text-ink-muted">{t("system.modGitHubHint")}</p>
           <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_auto] gap-2 items-end">
             <Field label={t("system.modRepo")}>
               <input
@@ -122,7 +122,7 @@ export function ManualInstallDialog({ open, onClose }: { open: boolean; onClose:
                 className={`${input} font-mono`}
               />
             </Field>
-            <button type="submit" disabled={busy} className={`${btn} bg-sky-600 hover:bg-sky-500 text-white h-[38px]`}>
+            <button type="submit" disabled={busy} className={`${btn} bg-accent hover:bg-accent-hover text-white h-[38px]`}>
               {t("system.modImport")}
             </button>
           </div>

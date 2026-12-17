@@ -20,7 +20,7 @@ type EstProfile = {
 };
 
 const field =
-  "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
+  "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
 
 /** EST (RFC 7030) enrollment profiles for devices such as switches, access points and printers. */
 export function EstProfilesCard() {
@@ -112,17 +112,17 @@ export function EstProfilesCard() {
 
   return (
     <section
-      className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+      className="p-6 rounded-xl bg-surface border border-line"
       aria-labelledby="est-title"
     >
       <h3 id="est-title" className="text-base font-bold">
         {t("pki.estTitle")}
       </h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-2">
+      <p className="text-xs text-ink-muted mt-1 mb-2">
         {t("pki.estHint")}
       </p>
       {profiles.length > 0 && (
-        <ul className="divide-y divide-slate-200 dark:divide-slate-800 mb-4">
+        <ul className="divide-y divide-line mb-4">
           {profiles.map((p) => (
             <li
               key={p.id}
@@ -134,7 +134,7 @@ export function EstProfilesCard() {
                   {p.description ? ` – ${p.description}` : ""}
                 </div>
                 <div className="font-mono break-all">{estBase + p.label}</div>
-                <div className="text-slate-600 dark:text-slate-400 break-words">
+                <div className="text-ink-muted break-words">
                   {t("pki.estProfileInfo", {
                     ca: caName(p.issuing_ca_id),
                     days: p.validity_days,
@@ -239,13 +239,13 @@ export function EstProfilesCard() {
             required
             className={`${field} font-mono`}
           />
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-ink-muted">
             {t("common.domainPatternHelp")}
           </p>
           <button
             type="submit"
             disabled={busy}
-            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
           >
             {t("pki.estCreate")}
           </button>

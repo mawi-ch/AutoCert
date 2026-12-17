@@ -31,11 +31,11 @@ export function ProbeTab() {
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="p-6 rounded-xl bg-surface border border-line">
           <h3 className="text-lg font-bold mb-1 flex items-center gap-2">
-            <Search className="w-4 h-4 text-sky-400" /> {t("targets.liveTlsStarttlsLdaps")}
+            <Search className="w-4 h-4 text-accent-ink" /> {t("targets.liveTlsStarttlsLdaps")}
           </h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">{t("targets.checksRealTimeDelivered")}</p>
+          <p className="text-xs text-ink-muted mb-4">{t("targets.checksRealTimeDelivered")}</p>
           <form onSubmit={handleRunProbe} className="space-y-3">
             <div className="grid grid-cols-3 gap-3">
               <input
@@ -43,20 +43,20 @@ export function ProbeTab() {
                 onChange={(e) => setProbeHost(e.target.value)}
                 placeholder="github.com"
                 required
-                className="col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="col-span-2 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
               <input
                 type="number"
                 value={probePort}
                 onChange={(e) => setProbePort(Number(e.target.value))}
                 required
-                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
               />
             </div>
             <select
               value={probeProto}
               onChange={(e) => setProbeProto(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+              className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
             >
               <option value="https">HTTPS / SSL-VPN / Web (443, 8443, 10443)</option>
               <option value="ldaps">Active Directory LDAPS (636)</option>
@@ -67,14 +67,14 @@ export function ProbeTab() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
             >
               {t("targets.checkEndpointLiveNow")}
             </button>
           </form>
         </div>
 
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="p-6 rounded-xl bg-surface border border-line space-y-3">
           <h3 className="text-lg font-bold">{t("targets.liveMeasurementResult")}</h3>
           {probeOut ? (
             <>
@@ -115,7 +115,7 @@ export function ProbeTab() {
                   </span>
                 )}
                 {typeof probeOut.tls_version === "string" && (
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono">
+                  <span className="px-2 py-0.5 rounded-full bg-raised font-mono">
                     {probeOut.tls_version}
                   </span>
                 )}
@@ -124,7 +124,7 @@ export function ProbeTab() {
                     className={`px-2 py-0.5 rounded-full font-mono font-semibold ${
                       probeOut.key_exchange.includes("MLKEM")
                         ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                        : "bg-slate-100 dark:bg-slate-800"
+                        : "bg-raised"
                     }`}
                   >
                     {probeOut.key_exchange.includes("MLKEM") ? t("targets.pqcKex", { kex: probeOut.key_exchange }) : probeOut.key_exchange}
@@ -136,7 +136,7 @@ export function ProbeTab() {
               </pre>
             </>
           ) : (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-ink-faint">
               {t("targets.clickCheckEndpointLive")} <code>github.com:443</code>).
             </p>
           )}

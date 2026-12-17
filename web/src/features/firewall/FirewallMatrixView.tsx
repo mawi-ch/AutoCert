@@ -63,20 +63,20 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
       {/* KPI & Export bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500">{t("firewall.inboundCore")}</div>
-            <div className="text-xl font-bold text-sky-600 dark:text-sky-400">{matrix?.inbound_count ?? 3}</div>
+          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
+            <div className="text-[11px] text-ink-faint">{t("firewall.inboundCore")}</div>
+            <div className="text-xl font-bold text-accent-ink">{matrix?.inbound_count ?? 3}</div>
           </div>
-          <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500">{t("firewall.outboundServer")}</div>
+          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
+            <div className="text-[11px] text-ink-faint">{t("firewall.outboundServer")}</div>
             <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{matrix?.outbound_count ?? 0}</div>
           </div>
-          <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500">{t("firewall.siteRelayLan")}</div>
+          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
+            <div className="text-[11px] text-ink-faint">{t("firewall.siteRelayLan")}</div>
             <div className="text-xl font-bold text-purple-600 dark:text-purple-400">{matrix?.relay_count ?? 0}</div>
           </div>
-          <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <div className="text-[11px] text-slate-500">{t("firewall.externalAgents")}</div>
+          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
+            <div className="text-[11px] text-ink-faint">{t("firewall.externalAgents")}</div>
             <div className="text-xl font-bold text-amber-600 dark:text-amber-400">{matrix?.agents_count ?? 0}</div>
           </div>
         </div>
@@ -85,14 +85,14 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
           <button
             onClick={loadMatrix}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} /> {t("firewall.recalculate")}
           </button>
           <button
             onClick={exportCSV}
             disabled={!matrix}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> {t("firewall.exportCsvRules")}
           </button>
@@ -100,19 +100,19 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
       </div>
 
       {/* Graphical network & firewall diagram (SVG) */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+      <div className="p-6 rounded-xl bg-surface border border-line space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold flex items-center gap-2">
-            <Network className="w-4 h-4 text-sky-500" /> {t("firewall.graphicalNetworkPortArchitecture")}
+            <Network className="w-4 h-4 text-accent-ink" /> {t("firewall.graphicalNetworkPortArchitecture")}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.public_acme_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500 line-through"}`}>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.public_acme_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint line-through"}`}>
               Public ACME {matrix?.public_acme_enabled !== false ? t("common.on") : t("common.off")}
             </span>
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.internal_pki_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500 line-through"}`}>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.internal_pki_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint line-through"}`}>
               Internal PKI {matrix?.internal_pki_enabled !== false ? t("common.on") : t("common.off")}
             </span>
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.win_ca_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-800 text-slate-500 line-through"}`}>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.win_ca_enabled ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint line-through"}`}>
               Win-CA (:8445) {matrix?.win_ca_enabled ? t("common.on") : t("common.off")}
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
@@ -219,7 +219,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
       </div>
 
       {/* Filterable firewall rule table */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <div className="p-6 rounded-xl bg-surface border border-line space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-base font-bold">{t("firewall.requiredFirewallRules")} ({rules.length})</h3>
           <div className="flex gap-1.5">
@@ -236,8 +236,8 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                 onClick={() => setFilterDir(k)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                   filterDir === k
-                    ? "bg-sky-600 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                    ? "bg-accent text-white"
+                    : "bg-raised text-ink"
                 }`}
               >
                 {lbl}
@@ -249,7 +249,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="text-left text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <tr className="text-left text-ink-faint border-b border-line">
                 <th className="py-2 pr-3">{t("firewall.direction")}</th>
                 <th className="py-2 pr-3">{t("firewall.source")}</th>
                 <th className="py-2 pr-3">{t("firewall.destination")}</th>
@@ -258,12 +258,12 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                 <th className="py-2">{t("common.status")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-line">
               {rules.map((r) => (
                 <tr key={r.id}>
                   <td className="py-3 pr-3 font-semibold whitespace-nowrap">
                     {r.direction === "inbound" ? (
-                      <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-300">
+                      <span className="inline-flex items-center gap-1 text-accent-ink">
                         <ArrowDownLeft className="w-3.5 h-3.5" /> {t("firewall.inbound")}
                       </span>
                     ) : r.direction === "outbound" ? (
@@ -278,10 +278,10 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                   </td>
                   <td className="py-3 pr-3 font-mono">{r.source}</td>
                   <td className="py-3 pr-3 font-mono font-semibold">{r.destination}</td>
-                  <td className="py-3 pr-3 font-mono text-sky-700 dark:text-sky-300">{r.port_proto}</td>
+                  <td className="py-3 pr-3 font-mono text-accent-ink">{r.port_proto}</td>
                   <td className="py-3 pr-3">
                     <div className="font-semibold">{r.category}</div>
-                    <div className="text-slate-500 dark:text-slate-400">{r.purpose}</div>
+                    <div className="text-ink-muted">{r.purpose}</div>
                   </td>
                   <td className="py-3">
                     <span
@@ -290,7 +290,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                           ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                           : r.status === "restart_pending"
                             ? "bg-amber-500/15 text-amber-800 dark:text-amber-200"
-                            : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                            : "bg-raised text-ink-muted"
                       }`}
                     >
                       {r.status === "active" ? t("firewall.required") : r.status === "restart_pending" ? t("firewall.restartPending") : t("firewall.moduleOff")}

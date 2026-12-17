@@ -69,13 +69,13 @@ export function DnsCheckPanel({ domains, accountId }: { domains: string[]; accou
         type="button"
         onClick={() => void run()}
         disabled={running || domains.length === 0}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 text-xs font-semibold cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line-strong hover:bg-raised disabled:opacity-40 text-xs font-semibold cursor-pointer"
       >
         <SearchCheck className="w-3.5 h-3.5" aria-hidden="true" /> {running ? t("publicAcme.dnsChecking") : t("publicAcme.dnsCheck")}
       </button>
       {error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
       {results.map((r) => (
-        <div key={r.domain} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-xs space-y-1.5">
+        <div key={r.domain} className="p-3 rounded-xl border border-line bg-inset text-xs space-y-1.5">
           <div className="font-mono font-semibold break-all">{r.domain}</div>
           <ul className="space-y-1.5" aria-live="polite">
             {r.items.map((i) => (
@@ -85,7 +85,7 @@ export function DnsCheckPanel({ domains, accountId }: { domains: string[]; accou
                 <span className="min-w-0 break-words">
                   {t(texts[i.code] ?? "publicAcme.dnsLookupFailed", i.args ?? {})}
                   {i.code === "caa_none" && i.args?.record && (
-                    <code className="block mt-1 p-1.5 rounded bg-white dark:bg-slate-900 font-mono break-all select-all">{i.args.record}</code>
+                    <code className="block mt-1 p-1.5 rounded bg-surface font-mono break-all select-all">{i.args.record}</code>
                   )}
                 </span>
               </li>

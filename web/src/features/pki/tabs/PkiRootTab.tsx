@@ -8,7 +8,7 @@ import { PasswordConfirmFields } from "../../../components/PasswordConfirmFields
 import { Field } from "../../../components/Field";
 import { PkiHierarchy } from "./PkiHierarchy";
 
-export const pkiInput = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
+export const pkiInput = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
 // Same rules as internal/api/validate.go (slugRe, countryRe).
 export const slugPattern = "[a-z0-9][a-z0-9\\-]{1,62}";
 export const countryPattern = "[A-Z]{2}";
@@ -70,11 +70,11 @@ export function PkiRootTab() {
 
   return (
     <>
-      <p className="text-sm text-slate-600 dark:text-slate-300 max-w-3xl">{t("pki.rootPageIntro")}</p>
+      <p className="text-sm text-ink-muted max-w-3xl">{t("pki.rootPageIntro")}</p>
       <PkiHierarchy />
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-3xl">
+      <div className="p-6 rounded-xl bg-surface border border-line max-w-3xl">
         <h3 className="text-base font-bold mb-1">{t("pki.n1CreateOwnRoot")}</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{t("pki.lockedRootPassphraseArgon2id")}</p>
+        <p className="text-xs text-ink-muted mb-4">{t("pki.lockedRootPassphraseArgon2id")}</p>
         <form onSubmit={handleCreate} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={t("pki.fieldCommonName")}>
@@ -112,9 +112,9 @@ export function PkiRootTab() {
           <div className="text-xs font-medium">
             <span className="block mb-1">{t("pki.rootOfflinePassphraseMin")}</span>
             <PasswordConfirmFields minLength={12} placeholder={t("pki.rootOfflinePassphraseMin")} value={pass} onChange={setPass} className={pkiInput} />
-            <span className="block mt-1 font-normal text-[11px] text-slate-500 dark:text-slate-400">{t("pki.rootPassphraseHelp")}</span>
+            <span className="block mt-1 font-normal text-[11px] text-ink-muted">{t("pki.rootPassphraseHelp")}</span>
           </div>
-          <button type="submit" disabled={busy} className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
+          <button type="submit" disabled={busy} className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
             {t("pki.createRootCa")}
           </button>
         </form>

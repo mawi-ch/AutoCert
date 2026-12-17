@@ -125,17 +125,17 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
         aria-labelledby={titleId}
         aria-describedby={descId}
         onKeyDown={onKeyDown}
-        className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-5 space-y-4"
+        className="w-full max-w-md rounded-xl bg-surface border border-line-strong shadow-2xl p-5 space-y-4"
       >
         <div className="flex items-start gap-3">
-          <div className={`mt-0.5 p-2 rounded-xl ${danger ? "bg-rose-500/15 text-rose-400" : "bg-sky-500/15 text-sky-400"}`}>
+          <div className={`mt-0.5 p-2 rounded-xl ${danger ? "bg-rose-500/15 text-rose-400" : "bg-accent-soft text-accent-ink"}`}>
             <AlertTriangle className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-semibold">
               {opts.title}
             </h2>
-            <div id={descId} className="mt-1 text-sm text-slate-600 dark:text-slate-300 break-words">
+            <div id={descId} className="mt-1 text-sm text-ink-muted break-words">
               {opts.message}
             </div>
           </div>
@@ -147,7 +147,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm"
+              className="mt-1 w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
             >
               {opts.select.options.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -161,7 +161,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
         {opts.requireText && (
           <label className="block text-xs font-medium">
             {t("confirm.typeConfirm")}{" "}
-            <code className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono">{opts.requireText}</code>
+            <code className="px-1 py-0.5 rounded bg-raised font-mono">{opts.requireText}</code>
             <input
               ref={(el) => {
                 firstFocus.current = el;
@@ -170,7 +170,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
               onChange={(e) => setTyped(e.target.value)}
               autoComplete="off"
               spellCheck={false}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-mono"
+              className="mt-1 w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
             />
           </label>
         )}
@@ -182,7 +182,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
               if (!opts.requireText) firstFocus.current = el;
             }}
             onClick={() => onClose({ ok: false })}
-            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-medium cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-surface border border-line-strong hover:bg-raised text-sm font-medium cursor-pointer"
           >
             {t("confirm.cancel")}
           </button>
@@ -190,7 +190,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
             disabled={!textOk}
             onClick={() => onClose({ ok: true, value: selected })}
             className={`px-4 py-2 rounded-xl text-white text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
-              danger ? "bg-rose-600 hover:bg-rose-500" : "bg-sky-600 hover:bg-sky-500"
+              danger ? "bg-rose-600 hover:bg-rose-500" : "bg-accent hover:bg-accent-hover"
             }`}
           >
             {opts.confirmLabel ?? (t("confirm.confirm"))}

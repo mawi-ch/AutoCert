@@ -7,7 +7,7 @@ import { Field } from "../../components/Field";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 import { secretInputProps } from "../../lib/noAutofill";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm";
+const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
 
 /** Full backup as one password-encrypted file; restore offline with autocert-cli backup-restore. */
 export function BackupDownloadCard() {
@@ -33,11 +33,11 @@ export function BackupDownloadCard() {
   }
 
   return (
-    <form onSubmit={download} className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 max-w-3xl">
+    <form onSubmit={download} className="p-6 rounded-xl bg-surface border border-line space-y-3 max-w-3xl">
       <h3 className="text-base font-bold flex items-center gap-2">
-        <Download className="w-4 h-4 text-sky-500" aria-hidden="true" /> {t("system.backupDownloadTitle")}
+        <Download className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("system.backupDownloadTitle")}
       </h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400">{t("system.backupDownloadHint")}</p>
+      <p className="text-xs text-ink-muted">{t("system.backupDownloadHint")}</p>
       <p role="note" className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100">
         {t("system.backupPasswordWarning")}
       </p>
@@ -48,10 +48,10 @@ export function BackupDownloadCard() {
       <Field label={t("system.backupCurrentPassword")}>
         <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={input} />
       </Field>
-      <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
+      <button type="submit" disabled={busy} className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
         {t("system.backupDownloadButton")}
       </button>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
+      <p className="text-[11px] text-ink-muted break-words">
         {t("system.backupRestoreHint")} <code className="font-mono">autocert-cli backup-restore autocert-backup.acbk /data</code>
       </p>
     </form>

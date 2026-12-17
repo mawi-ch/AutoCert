@@ -4,7 +4,7 @@ import { plainInputProps } from "../../lib/noAutofill";
 
 type Zone = { zone: string; server: string };
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono";
+const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono";
 
 /** DNS server per zone (split DNS): applies to dns-01 of the internal ACME, CAA, propagation and DNS checks. */
 export function DnsZoneServers({ value, onChange }: { value: Zone[]; onChange: (v: Zone[]) => void }) {
@@ -13,7 +13,7 @@ export function DnsZoneServers({ value, onChange }: { value: Zone[]; onChange: (
   return (
     <fieldset className="space-y-2 text-xs">
       <legend className="font-medium mb-1">{t("system.dnsZoneServers")}</legend>
-      <p className="text-slate-500">{t("system.dnsZoneServersHelp")}</p>
+      <p className="text-ink-faint">{t("system.dnsZoneServersHelp")}</p>
       {value.map((z, i) => (
         <div key={i} className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
           <input
@@ -48,7 +48,7 @@ export function DnsZoneServers({ value, onChange }: { value: Zone[]; onChange: (
         type="button"
         onClick={() => onChange([...value, { zone: "", server: "" }])}
         disabled={value.length >= 50}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line-strong hover:bg-raised disabled:opacity-40 cursor-pointer"
       >
         <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t("system.dnsZoneAdd")}
       </button>

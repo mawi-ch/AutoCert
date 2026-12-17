@@ -19,7 +19,7 @@ export function CertRenewForm({ cert }: { cert: CertItem }) {
     return (
       <p className="text-xs">
         {t("vault.renewedBy")}{" "}
-        <button type="button" onClick={() => navigate("vault", cert.renewed_by_id)} className="underline text-sky-600 dark:text-sky-400 cursor-pointer">
+        <button type="button" onClick={() => navigate("vault", cert.renewed_by_id)} className="underline text-accent-ink cursor-pointer">
           {t("vault.openSuccessor")}
         </button>
         {cert.revoke_at && cert.status !== "revoked" && ` · ${t("vault.revokeScheduled", { date: new Date(cert.revoke_at).toLocaleDateString(currentLang()) })}`}
@@ -53,11 +53,11 @@ export function CertRenewForm({ cert }: { cert: CertItem }) {
   }
 
   return (
-    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+    <div className="p-4 rounded-xl border border-line space-y-2">
       <div className="flex flex-wrap items-end gap-3">
         {internal && (
           <label className="block text-xs min-w-0">
-            <span className="block text-slate-500 mb-1">{t("vault.revokeOldAfterDays")}</span>
+            <span className="block text-ink-faint mb-1">{t("vault.revokeOldAfterDays")}</span>
             <input
               type="number"
               min={0}
@@ -65,7 +65,7 @@ export function CertRenewForm({ cert }: { cert: CertItem }) {
               value={days}
               onChange={(e) => setDays(e.target.value)}
               placeholder={t("vault.revokeNever")}
-              className="w-40 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs"
+              className="w-40 px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs"
             />
           </label>
         )}
@@ -73,12 +73,12 @@ export function CertRenewForm({ cert }: { cert: CertItem }) {
           type="button"
           onClick={() => void renew()}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {t("vault.renew")}
         </button>
       </div>
-      <p className="text-xs text-slate-500">{internal ? t("vault.renewHelpInternal") : t("vault.renewHelpPublic")}</p>
+      <p className="text-xs text-ink-faint">{internal ? t("vault.renewHelpInternal") : t("vault.renewHelpPublic")}</p>
     </div>
   );
 }

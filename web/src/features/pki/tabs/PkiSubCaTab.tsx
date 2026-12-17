@@ -90,10 +90,10 @@ export function PkiSubCaTab() {
   const rootCAs = cas.filter((c) => c.ca_type === "root");
   return (
     <>
-      <p className="text-sm text-slate-600 dark:text-slate-300 max-w-3xl">{t("pki.subPageIntro")}</p>
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-3xl">
+      <p className="text-sm text-ink-muted max-w-3xl">{t("pki.subPageIntro")}</p>
+      <div className="p-6 rounded-xl bg-surface border border-line max-w-3xl">
         <h3 className="text-base font-bold mb-1">{t("pki.n2DeriveIssuingSub")}</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{t("pki.selectInternalRootCa")}</p>
+        <p className="text-xs text-ink-muted mb-4">{t("pki.selectInternalRootCa")}</p>
         <form onSubmit={handleCreate} className="space-y-3">
           <Field label={t("pki.fieldSigner")}>
             <select value={parent} onChange={(e) => setParent(e.target.value)} className={pkiInput}>
@@ -106,7 +106,7 @@ export function PkiSubCaTab() {
             </select>
           </Field>
           {rootCAs.length === 0 && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-ink-muted">
               {t("pki.noRootYet")}{" "}
               <button type="button" onClick={() => navigate("pki", "root")} className="underline font-semibold cursor-pointer">
                 {t("pki.tabRoot")}
@@ -169,7 +169,7 @@ export function PkiSubCaTab() {
                     <input placeholder={t("pki.permittedDnsDomainsOptional")} value={domains} onChange={(e) => setDomains(e.target.value)} className={`${pkiInput} font-mono`} />
                   </Field>
                 </div>
-                <details className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50/70 dark:bg-slate-950/60 text-xs">
+                <details className="sm:col-span-2 rounded-xl border border-line px-3 py-2 bg-inset text-xs">
                   <summary className="cursor-pointer font-medium">{t("pki.extendedConstraintsSummary")}</summary>
                   <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Field label={t("pki.fieldExcludedDomains")}>
@@ -197,7 +197,7 @@ export function PkiSubCaTab() {
               </div>
             </details>
           </div>
-          <button type="submit" disabled={busy} className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer">
+          <button type="submit" disabled={busy} className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
             {parent ? t("pki.signActivateIssuingSub") : t("pki.generateSubCaCsr")}
           </button>
         </form>
@@ -209,7 +209,7 @@ export function PkiSubCaTab() {
               <button
                 type="button"
                 onClick={() => triggerTextDownload(`${generatedSlug}.csr`, generatedCSR, "application/pkcs10")}
-                className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-surface border border-line-strong hover:bg-raised text-xs font-semibold cursor-pointer"
               >
                 {t("pki.downloadCsr")}
               </button>

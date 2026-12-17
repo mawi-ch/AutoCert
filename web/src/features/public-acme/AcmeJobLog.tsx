@@ -45,13 +45,13 @@ export function AcmeJobSteps({ job }: { job: AcmeJob }) {
       <ol className="space-y-1" aria-live="polite">
         {job.steps.map((s, i) => (
           <li key={i} className="flex items-start gap-2 min-w-0">
-            <span className="shrink-0 font-mono text-slate-500 dark:text-slate-400">{time(s.at)}</span>
+            <span className="shrink-0 font-mono text-ink-muted">{time(s.at)}</span>
             <span className="min-w-0 break-words">{stepTexts[s.code] ? t(stepTexts[s.code], s.args ?? {}) : s.code}</span>
           </li>
         ))}
       </ol>
       {job.status === "running" && (
-        <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300">
+        <div className="flex items-center gap-2 text-accent-ink">
           <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> {t("publicAcme.jobRunning")}
         </div>
       )}
@@ -119,7 +119,7 @@ export function AcmeJobHistory({ kind, refreshKey }: { kind: AcmeJob["kind"]; re
   }, [kind, refreshKey]);
   const label = { running: t("publicAcme.jobRunning"), ok: t("publicAcme.jobOk"), failed: t("publicAcme.jobFailed") };
   const color = {
-    running: "text-sky-700 dark:text-sky-300",
+    running: "text-accent-ink",
     ok: "text-emerald-700 dark:text-emerald-300",
     failed: "text-rose-700 dark:text-rose-300",
   };
@@ -129,14 +129,14 @@ export function AcmeJobHistory({ kind, refreshKey }: { kind: AcmeJob["kind"]; re
         <History className="w-4 h-4" aria-hidden="true" /> {kind === "order" ? t("publicAcme.jobHistoryOrders") : t("publicAcme.jobHistoryTests")}
       </h4>
       {jobs.length === 0 ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">{t("publicAcme.jobHistoryEmpty")}</p>
+        <p className="text-xs text-ink-muted">{t("publicAcme.jobHistoryEmpty")}</p>
       ) : (
         <ul className="space-y-1.5">
           {jobs.map((j) => (
             <li key={j.id}>
-              <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+              <details className="rounded-xl border border-line bg-inset">
                 <summary className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs cursor-pointer">
-                  <span className="font-mono text-slate-500 dark:text-slate-400">{new Date(j.started).toLocaleString(currentLang())}</span>
+                  <span className="font-mono text-ink-muted">{new Date(j.started).toLocaleString(currentLang())}</span>
                   <span className="font-mono font-semibold break-all">{j.subject}</span>
                   <span className={`font-semibold ${color[j.status]}`}>{label[j.status]}</span>
                 </summary>

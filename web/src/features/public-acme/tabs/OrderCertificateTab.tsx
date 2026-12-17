@@ -90,10 +90,10 @@ export function OrderCertificateTab() {
   const running = busy || job?.status === "running";
   return (
     <>
-      <div className="max-w-3xl p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+      <div className="max-w-3xl p-6 rounded-xl bg-surface border border-line space-y-4">
         <div>
           <h3 className="text-lg font-bold">{t("publicAcme.requestPublicFqdnWildcard")}</h3>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-ink-faint mt-1">
             {t("publicAcme.automaticallySets")} <code>_acme-challenge</code> {t("publicAcme.txtRecordSelectedDns")}
           </p>
         </div>
@@ -107,7 +107,7 @@ export function OrderCertificateTab() {
             <button
               type="button"
               onClick={() => navigate("targets", issuedId ? "targets/new/" + issuedId : undefined)}
-              className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
             >
               {t("publicAcme.deployNow")}
             </button>
@@ -115,7 +115,7 @@ export function OrderCertificateTab() {
         )}
 
         {accounts.length === 0 || providers.length === 0 ? (
-          <div className="p-4 rounded-xl bg-amber-50 dark:bg-slate-800/90 border border-amber-400/70 dark:border-amber-500/50 text-xs text-slate-900 dark:text-slate-100 leading-relaxed">
+          <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 text-xs text-ink leading-relaxed">
             {t("publicAcme.orderPrereq")}
             <div className="mt-3 flex flex-wrap gap-2">
               {accounts.length === 0 && (
@@ -147,7 +147,7 @@ export function OrderCertificateTab() {
                   value={ordAccId}
                   onChange={(e) => setOrdAccId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -162,7 +162,7 @@ export function OrderCertificateTab() {
                   value={ordDnsId}
                   onChange={(e) => setOrdDnsId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   {providers.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -181,7 +181,7 @@ export function OrderCertificateTab() {
                   onChange={(e) => setOrdName(e.target.value)}
                   required
                   placeholder={t("publicAcme.eGWildcardCompany")}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 />
               </div>
               <div>
@@ -189,7 +189,7 @@ export function OrderCertificateTab() {
                 <select
                   value={ordKeyAlg}
                   onChange={(e) => setOrdKeyAlg(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="ECDSA-P256">{t("publicAcme.ecdsaP256Modern")}</option>
                   <option value="ECDSA-P384">ECDSA P-384</option>
@@ -202,12 +202,12 @@ export function OrderCertificateTab() {
             {Object.keys(profilesMap).length > 0 && (
               <div>
                 <label className="block text-xs font-medium mb-1">
-                  {t("publicAcme.acmeProfileLabel")} <span className="text-slate-500">{t("publicAcme.optional")}</span>
+                  {t("publicAcme.acmeProfileLabel")} <span className="text-ink-faint">{t("publicAcme.optional")}</span>
                 </label>
                 <select
                   value={ordProfile}
                   onChange={(e) => setOrdProfile(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("publicAcme.acmeProfileDefault")}</option>
                   {Object.entries(profilesMap).map(([k, desc]) => (
@@ -229,20 +229,20 @@ export function OrderCertificateTab() {
                 onChange={(e) => setOrdCN(e.target.value)}
                 required
                 placeholder={t("publicAcme.orderCnPlaceholder")}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium mb-1">
                 {t("publicAcme.additionalSanDomains")}{" "}
-                <span className="text-slate-500">{t("publicAcme.optionalCommaSeparatedE")}</span>
+                <span className="text-ink-faint">{t("publicAcme.optionalCommaSeparatedE")}</span>
               </label>
               <input
                 value={ordSANs}
                 onChange={(e) => setOrdSANs(e.target.value)}
                 placeholder={t("publicAcme.orderSanPlaceholder")}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
 
@@ -256,7 +256,7 @@ export function OrderCertificateTab() {
             <button
               type="submit"
               disabled={running}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
             >
               {running ? t("publicAcme.runningAcmeDns01") : t("publicAcme.obtainCertificateNowVia")}
             </button>
@@ -264,14 +264,14 @@ export function OrderCertificateTab() {
         )}
 
         {job && (
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+          <div className="p-4 rounded-xl border border-line bg-inset space-y-2">
             <h4 className="text-sm font-semibold break-all">{t("publicAcme.jobLogTitle", { subject: job.subject })}</h4>
             <AcmeJobSteps job={job} />
           </div>
         )}
       </div>
 
-      <div className="max-w-3xl mt-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+      <div className="max-w-3xl mt-6 p-6 rounded-xl bg-surface border border-line">
         <AcmeJobHistory kind="order" refreshKey={historyKey} />
       </div>
     </>

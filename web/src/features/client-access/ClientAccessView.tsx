@@ -13,7 +13,7 @@ import { EstProfilesCard } from "./EstProfilesCard";
 import { acmeBaseUrl } from "../../lib/acmeUrl";
 import { LocalhostHint } from "../wizard/LocalhostHint";
 
-const card = "p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
+const card = "p-6 rounded-xl bg-surface border border-line";
 
 /** Everything clients connect to: ACME sources (internal sub-CAs, public proxy per DNS provider) with access rules and EAB tokens. */
 export function ClientAccessView() {
@@ -45,24 +45,24 @@ export function ClientAccessView() {
     <PkiContext.Provider value={pki}>
       <VaultContext.Provider value={vault}>
         <div className="space-y-6">
-          <p className="text-sm text-slate-600 dark:text-slate-400">{t("app.clientAccessHint")}</p>
+          <p className="text-sm text-ink-muted">{t("app.clientAccessHint")}</p>
           <LocalhostHint />
 
           <section className={card} aria-labelledby="internal-acme-title">
             <h3 id="internal-acme-title" className="text-base font-bold">
               {t("app.internalAcmeTitle")}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-1">{t("app.internalAcmeHint")}</p>
+            <p className="text-xs text-ink-muted mt-1 mb-1">{t("app.internalAcmeHint")}</p>
             {pki.subCAs.length === 0 ? (
               <button
                 type="button"
                 onClick={() => navigate("pki", "sub")}
-                className="mt-2 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                className="mt-2 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
               >
                 {t("pki.goToSetup")}
               </button>
             ) : (
-              <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              <ul className="divide-y divide-line">
                 {pki.subCAs.map((ca) => (
                   <AcmeSourceRow
                     key={ca.id + JSON.stringify(ca.acme_open_access ?? null)}
@@ -81,17 +81,17 @@ export function ClientAccessView() {
             <h3 id="proxy-title" className="text-base font-bold">
               {t("app.publicProxyTitle")}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-1">{t("app.publicProxyHint")}</p>
+            <p className="text-xs text-ink-muted mt-1 mb-1">{t("app.publicProxyHint")}</p>
             {providers.length === 0 ? (
               <button
                 type="button"
                 onClick={() => navigate("public_acme", "dns")}
-                className="mt-2 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                className="mt-2 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
               >
                 {t("app.publicProxyEmpty")}
               </button>
             ) : (
-              <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              <ul className="divide-y divide-line">
                 {providers.map((p) => (
                   <AcmeSourceRow
                     key={p.id + JSON.stringify(p.acme_open_access ?? null) + (p.acme_account_id ?? "")}
