@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { Award, SlidersHorizontal } from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { KeyAlgorithmHint } from "../../../components/KeyAlgorithmHint";
 import { apiRequest, type CAItem } from "../../../api";
@@ -14,6 +14,8 @@ import { secretInputProps } from "../../../lib/noAutofill";
 import { pkiInput, countryPattern } from "./PkiRootTab";
 import { statusLabel } from "../../../lib/labels";
 import { triggerTextDownload } from "../../../lib/download";
+import { Button } from "../../../components/ui/Button";
+import { SidePanel } from "../../../components/ui/SidePanel";
 import {
   CertChainSection,
   CertChecksSection,
@@ -42,7 +44,10 @@ export function PkiOverviewTab() {
   const { t, lang } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
-  const { token, busy, setBusy, selectedTenantId, cas, certs, pushToast, loadTenantScopedData, navigate, sysSettings } = useApp();
+  const { token, busy, setBusy, selectedTenantId, cas, certs, pushToast, loadTenantScopedData, navigate, sysSettings, subTab } = useApp();
+  // #/pki/overview/issue (e.g. "all options" in the guided flow) opens the full issue form.
+  const showIssue = subTab === "overview/issue";
+  const closeIssue = () => navigate("pki", "overview");
   const crlBase = (sysSettings?.public_crl_base_url || `http://${window.location.hostname}:8080`).replace(/\/+$/, "");
   const { certSubCA, setCertSubCA, subCAs } = usePkiCtx();
   const [issuanceMode, setIssuanceMode] = useState<"generate" | "csr">("generate");
@@ -225,8 +230,28 @@ export function PkiOverviewTab() {
 
   return (
     <>
-      <div className="p-6 rounded-xl bg-surface border border-line">
-        <h3 className="text-base font-bold mb-3">{t("pki.existingCasRevocationEndpoints")}</h3>
+      <section className="rounded-xl border border-line bg-surface min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 min-h-14 border-b border-line">
+          <h3 className="text-sm font-semibold">
+            {t("pki.existingCasRevocationEndpoints")} <span className="ml-1 text-ink-faint font-normal tabular-nums">{cas.length}</span>
+          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => navigate("vault", "internal_ca")}>
+              {t("pki.issuedCertificatesCount", { count: certs.filter((c) => (c.source_type || "internal_ca") === "internal_ca").length })}
+            </Button>
+            {can("issue_cert") && (
+              <>
+                <Button size="sm" onClick={() => navigate("pki", "overview/issue")}>
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" /> {t("pki.issueAdvanced")}
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => navigate("vault", "new/internal")}>
+                  <Award className="w-3.5 h-3.5" aria-hidden="true" /> {t("vault.newInternal")}
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="p-5">
         {cas.length === 0 ? (
           <p className="text-sm text-ink-faint">{t("pki.caCreatedTenantYet")}</p>
         ) : (
@@ -407,10 +432,12 @@ export function PkiOverviewTab() {
             </div>
           </div>
         </details>
-      </div>
-      <div className="p-6 rounded-xl bg-surface border border-line max-w-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="text-base font-bold">{t("pki.issueInternalCertificate")}</h3>
+        </div>
+      </section>
+      {showIssue && (
+      <SidePanel title={t("pki.issueInternalCertificate")} onClose={closeIssue}>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <p className="text-sm text-ink-muted min-w-0 flex-1">{t("pki.issueAdvancedHint")}</p>
           <div className="inline-flex rounded-xl bg-inset p-1 text-xs">
             <button
               type="button"
@@ -544,42 +571,21 @@ export function PkiOverviewTab() {
             {t("pki.issueCertificateNow")}
           </button>
         </form>
-      </div>
-      <div className="p-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm min-w-0">
-          {t("pki.issuedCertificates")} ({certs.filter((c) => (c.source_type || "internal_ca") === "internal_ca").length})
-        </span>
-        <button
-          type="button"
-          onClick={() => navigate("vault", "internal_ca")}
-          className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
-        >
-          {t("pki.openInInventory")}
-        </button>
-      </div>
+      </SidePanel>
+      )}
 
       {inspectCA && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl bg-surface border border-line rounded-xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-lg font-bold break-words">{inspectCA.common_name}</h3>
-                  {caInspection && <PqcBadge readiness={caInspection.pqc_readiness} />}
-                </div>
-                <p className="text-xs font-mono text-accent-ink">{inspectCA.slug}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setInspectCA(null);
-                  setCaInspection(null);
-                }}
-                aria-label={t("pki.caInspectClose")}
-                className="p-1.5 rounded-lg hover:bg-raised cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <SidePanel
+          title={inspectCA.common_name}
+          onClose={() => {
+            setInspectCA(null);
+            setCaInspection(null);
+          }}
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-mono text-ink-muted">{inspectCA.slug}</span>
+              {caInspection && <PqcBadge readiness={caInspection.pqc_readiness} />}
             </div>
             {!caInspection ? (
               <p className="text-xs text-ink-faint">{t("vault.chkLoading")}</p>
@@ -622,7 +628,7 @@ export function PkiOverviewTab() {
               </div>
             )}
           </div>
-        </div>
+        </SidePanel>
       )}
     </>
   );

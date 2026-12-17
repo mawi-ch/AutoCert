@@ -12,8 +12,9 @@ import { AcmeSourceRow } from "./AcmeSourceRow";
 import { EstProfilesCard } from "./EstProfilesCard";
 import { acmeBaseUrl } from "../../lib/acmeUrl";
 import { LocalhostHint } from "../wizard/LocalhostHint";
+import { Button } from "../../components/ui/Button";
+import { ListPanel } from "../../components/ui/ListPanel";
 
-const card = "p-6 rounded-xl bg-surface border border-line";
 
 /** Everything clients connect to: ACME sources (internal sub-CAs, public proxy per DNS provider) with access rules and EAB tokens. */
 export function ClientAccessView() {
@@ -48,21 +49,18 @@ export function ClientAccessView() {
           <p className="text-sm text-ink-muted">{t("app.clientAccessHint")}</p>
           <LocalhostHint />
 
-          <section className={card} aria-labelledby="internal-acme-title">
-            <h3 id="internal-acme-title" className="text-base font-bold">
-              {t("app.internalAcmeTitle")}
-            </h3>
-            <p className="text-xs text-ink-muted mt-1 mb-1">{t("app.internalAcmeHint")}</p>
-            {pki.subCAs.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => navigate("pki", "sub")}
-                className="mt-2 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
-              >
-                {t("pki.goToSetup")}
-              </button>
-            ) : (
-              <ul className="divide-y divide-line">
+          <ListPanel
+            title={t("app.internalAcmeTitle")}
+            hint={t("app.internalAcmeHint")}
+            count={pki.subCAs.length}
+            empty={
+              pki.subCAs.length === 0 && (
+                <Button variant="primary" size="sm" onClick={() => navigate("pki", "sub")}>
+                  {t("pki.goToSetup")}
+                </Button>
+              )
+            }
+          >
                 {pki.subCAs.map((ca) => (
                   <AcmeSourceRow
                     key={ca.id + JSON.stringify(ca.acme_open_access ?? null)}
@@ -73,25 +71,20 @@ export function ClientAccessView() {
                     onSaved={() => void loadTenantScopedData(selectedTenantId, token)}
                   />
                 ))}
-              </ul>
-            )}
-          </section>
+          </ListPanel>
 
-          <section className={card} aria-labelledby="proxy-title">
-            <h3 id="proxy-title" className="text-base font-bold">
-              {t("app.publicProxyTitle")}
-            </h3>
-            <p className="text-xs text-ink-muted mt-1 mb-1">{t("app.publicProxyHint")}</p>
-            {providers.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => navigate("public_acme", "dns")}
-                className="mt-2 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
-              >
-                {t("app.publicProxyEmpty")}
-              </button>
-            ) : (
-              <ul className="divide-y divide-line">
+          <ListPanel
+            title={t("app.publicProxyTitle")}
+            hint={t("app.publicProxyHint")}
+            count={providers.length}
+            empty={
+              providers.length === 0 && (
+                <Button variant="primary" size="sm" onClick={() => navigate("public_acme", "dns")}>
+                  {t("app.publicProxyEmpty")}
+                </Button>
+              )
+            }
+          >
                 {providers.map((p) => (
                   <AcmeSourceRow
                     key={p.id + JSON.stringify(p.acme_open_access ?? null) + (p.acme_account_id ?? "")}
@@ -104,9 +97,7 @@ export function ClientAccessView() {
                     onSaved={loadProviders}
                   />
                 ))}
-              </ul>
-            )}
-          </section>
+          </ListPanel>
 
           <EstProfilesCard />
 

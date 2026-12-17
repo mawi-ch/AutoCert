@@ -7,6 +7,10 @@ import { useCan } from "../../../lib/permissions";
 import { useMonitoringCtx } from "../MonitoringContext";
 import { Field } from "../../../components/Field";
 import { statusLabel } from "../../../lib/labels";
+import { Button } from "../../../components/ui/Button";
+import { FormPanel, ListPanel, listRow } from "../../../components/ui/ListPanel";
+import { fieldInput } from "../../../components/ui/Steps";
+import { ErrorText } from "../../../components/ErrorText";
 
 export function EndpointsTab() {
   const { t } = useI18n();
@@ -20,9 +24,7 @@ export function EndpointsTab() {
   const [epPort, setEpPort] = useState(443);
   const [epProto, setEpProto] = useState("https");
   const [epExpectedCert, setEpExpectedCert] = useState("");
-  // Form only on demand; without endpoints it is the empty state.
   const [showForm, setShowForm] = useState(false);
-  const formOpen = showForm || endpoints.length === 0;
   async function handleAddEndpoint(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -106,226 +108,169 @@ export function EndpointsTab() {
         return "bg-rose-500/15 text-rose-700 dark:text-rose-300";
     }
   }
+  const addButton = can("manage_pki") && (
+    <Button variant="primary" size="sm" onClick={() => setShowForm(true)}>
+      <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t("monitoring.addEndpoint")}
+    </Button>
+  );
   return (
-    <>
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {formOpen && (
-          <div className="lg:col-span-5 p-6 rounded-xl bg-surface border border-line space-y-4">
-            <h3 className="text-base font-bold flex items-center gap-2">
-              <Plus className="w-4 h-4 text-accent-ink" /> {t("monitoring.monitorTlsEndpointContinuously")}
-            </h3>
-            <form onSubmit={handleAddEndpoint} className="space-y-3">
-              <Field label={t("monitoring.epName")}>
-                <input
-                  value={epName}
-                  onChange={(e) => setEpName(e.target.value)}
-                  placeholder={t("monitoring.nameEGExchange")}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-                />
-              </Field>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="col-span-2">
-                <Field label={t("monitoring.epHost")}>
-                <input
-                  value={epHost}
-                  onChange={(e) => setEpHost(e.target.value)}
-                  required
-                  placeholder="mail.example.com"
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
-                />
-                </Field>
+    <div className="space-y-6">
+      <ListPanel
+        title={t("monitoring.monitoredTlsEndpointsTitle")}
+        count={endpoints.length}
+        action={endpoints.length > 0 && addButton}
+        empty={
+          endpoints.length === 0 && (
+            <>
+              <p>{t("monitoring.permanentEndpointsConfiguredYet")}</p>
+              {addButton}
+            </>
+          )
+        }
+      >
+        {endpoints.map((ep) => (
+          <li key={ep.id} className={`${listRow} flex flex-wrap items-center justify-between gap-3`}>
+            <div className="min-w-0">
+              <div className="font-semibold text-sm flex flex-wrap items-center gap-2">
+                <span className="break-words">{ep.name}</span>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${healthBadge(ep.health_state)}`}>
+                  {statusLabel(t, ep.health_state)}
+                </span>
+              </div>
+              <div className="text-xs text-ink-muted mt-0.5 flex flex-wrap items-center gap-1.5">
+                <span className="font-mono [overflow-wrap:anywhere]">
+                  {ep.protocol}://{ep.host}:{ep.port}
+                </span>
+                <span>
+                  {t("monitoring.remainingLifetime")} {ep.days_remaining} {t("monitoring.days")}
+                </span>
+                {ep.tls_version && <span className="px-1.5 py-0.5 rounded bg-raised text-[10px] font-mono">{ep.tls_version}</span>}
+                {ep.key_exchange && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                      ep.key_exchange.includes("MLKEM") ? "bg-violet-500/15 text-violet-700 dark:text-violet-300" : "bg-raised"
+                    }`}
+                  >
+                    {ep.key_exchange.includes("MLKEM") ? t("targets.pqcKex", { kex: ep.key_exchange }) : ep.key_exchange}
+                  </span>
+                )}
+                {ep.hostname_valid === false && (
+                  <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
+                    {t("monitoring.epHostMismatch")}
+                  </span>
+                )}
+              </div>
+              {ep.last_error && (
+                <div className="text-xs text-rose-700 dark:text-rose-300 mt-1">
+                  <ErrorText text={ep.last_error} />
                 </div>
-                <Field label={t("monitoring.epPort")}>
-                <input
-                  type="number"
-                  value={epPort}
-                  onChange={(e) => setEpPort(Number(e.target.value))}
-                  required
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-                />
-                </Field>
-              </div>
-              <Field label={t("monitoring.epProtocol")}>
-              <select
-                value={epProto}
-                onChange={(e) => setEpProto(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              >
-                <option value="https">HTTPS (443, 8443, 10443)</option>
-                <option value="ldaps">Active Directory LDAPS (636)</option>
-                <option value="smtp_starttls">SMTP + STARTTLS (25 / 587)</option>
-                <option value="imaps">IMAPS (993)</option>
-                <option value="rdp_tls">Microsoft RDP TLS (3389)</option>
-              </select>
-              </Field>
-              <Field label={t("monitoring.epExpectedCert")} hint={t("monitoring.epExpectedCertHint")}>
-              <select
-                value={epExpectedCert}
-                onChange={(e) => setEpExpectedCert(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              >
-                <option value="">{t("monitoring.optionalCheckExpectedCertificate")}</option>
-                {certs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.common_name})
-                  </option>
-                ))}
-              </select>
-              </Field>
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-              >
-                {t("monitoring.createEndpointCheckNow")}
-              </button>
-            </form>
-
-            <div className="p-3 rounded-xl bg-inset border border-line text-xs space-y-1">
-              <div className="font-semibold">{t("monitoring.prtgPrometheusEndpoints")}</div>
-              <div className="font-mono text-accent-ink">
-                GET /api/v1/monitoring/summary (PRTG REST Custom v2)
-              </div>
-              <div className="font-mono text-accent-ink">GET /api/v1/metrics (Prometheus / Checkmk)</div>
+              )}
             </div>
-          </div>
-          )}
-
-          <div className={`${formOpen ? "lg:col-span-7" : "lg:col-span-12"} p-6 rounded-xl bg-surface border border-line`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 className="text-base font-bold">
-                {t("monitoring.monitoredTlsEndpoints", { count: endpoints.length })}
-              </h3>
-              {endpoints.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              {can("probe") && (
+                <Button size="sm" onClick={() => handleCheckEndpoint(ep.id)} disabled={busy}>
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {t("monitoring.check")}
+                </Button>
+              )}
+              {can("manage_pki") && (
                 <button
                   type="button"
-                  onClick={() => setShowForm(!showForm)}
-                  aria-expanded={showForm}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
+                  onClick={() => handleDeleteEndpoint(ep.id)}
+                  disabled={busy}
+                  aria-label={t("monitoring.deleteMonitoredEndpoint")}
+                  className="p-2 rounded-lg text-ink-faint hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {showForm ? t("monitoring.closeForm") : t("monitoring.addEndpoint")}
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
             </div>
-            {endpoints.length === 0 ? (
-              <p className="text-sm text-ink-faint">{t("monitoring.permanentEndpointsConfiguredYet")}</p>
-            ) : (
-              <div className="space-y-3">
-                {endpoints.map((ep) => (
-                  <div
-                    key={ep.id}
-                    className="p-4 rounded-xl bg-inset border border-line flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="font-semibold text-sm flex items-center gap-2">
-                        {ep.name}
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${healthBadge(ep.health_state)}`}
-                        >
-                          {statusLabel(t, ep.health_state)}
-                        </span>
-                      </div>
-                      <div className="text-xs font-mono text-ink-muted mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span>
-                          {ep.protocol}://{ep.host}:{ep.port} {t("monitoring.remainingLifetime")} {ep.days_remaining}{" "}
-                          {t("monitoring.days")}
-                        </span>
-                        {ep.tls_version && (
-                          <span className="px-1.5 py-0.5 rounded bg-raised text-[10px]">{ep.tls_version}</span>
-                        )}
-                        {ep.key_exchange && (
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                              ep.key_exchange.includes("MLKEM")
-                                ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                                : "bg-raised"
-                            }`}
-                          >
-                            {ep.key_exchange.includes("MLKEM") ? t("targets.pqcKex", { kex: ep.key_exchange }) : ep.key_exchange}
-                          </span>
-                        )}
-                        {ep.hostname_valid === false && (
-                          <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-sans font-semibold">
-                            {t("monitoring.epHostMismatch")}
-                          </span>
-                        )}
-                      </div>
-                      {ep.last_error && (
-                        <div className="text-xs text-rose-600 dark:text-rose-400 mt-1">{ep.last_error}</div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {can("probe") && (
-                        <button
-                          onClick={() => handleCheckEndpoint(ep.id)}
-                          disabled={busy}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" /> {t("monitoring.check")}
-                        </button>
-                      )}
-                      {can("manage_pki") && (
-                        <button
-                          onClick={() => handleDeleteEndpoint(ep.id)}
-                          disabled={busy}
-                          className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+          </li>
+        ))}
+      </ListPanel>
 
-        {/* Incidents */}
-        <div className="p-6 rounded-xl bg-surface border border-line">
-          <h3 className="text-base font-bold mb-3 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-amber-500" /> {t("monitoring.incidentsAlertHistory", { count: incidents.length })}
-          </h3>
-          {incidents.length === 0 ? (
-            <p className="text-sm text-ink-faint">{t("monitoring.incidentsMonitoredCertificatesHealthy")}</p>
-          ) : (
-            <div className="space-y-2.5">
-              {incidents.map((inc) => (
-                <div
-                  key={inc.id}
-                  className="p-3.5 rounded-xl bg-inset border border-line flex items-center justify-between gap-4"
+      <ListPanel
+        title={
+          <span className="inline-flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-500" aria-hidden="true" /> {t("monitoring.incidentsTitle")}
+          </span>
+        }
+        count={incidents.length}
+        empty={incidents.length === 0 && <p>{t("monitoring.incidentsMonitoredCertificatesHealthy")}</p>}
+      >
+        {incidents.map((inc) => (
+          <li key={inc.id} className={`${listRow} flex flex-wrap items-center justify-between gap-3`}>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold flex flex-wrap items-center gap-2">
+                <span className="break-words">{inc.title}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                    inc.state === "resolved"
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                  }`}
                 >
-                  <div>
-                    <div className="text-sm font-semibold flex items-center gap-2">
-                      {inc.title}
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] ${
-                          inc.state === "resolved"
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                        }`}
-                      >
-                        {inc.state}
-                      </span>
-                    </div>
-                    <div className="text-xs text-ink-muted mt-0.5">{inc.details}</div>
-                  </div>
-                  {inc.state !== "resolved" && (
-                    <button
-                      onClick={() => handleResolveIncident(inc.id)}
-                      disabled={busy}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> {t("monitoring.close")}
-                    </button>
-                  )}
-                </div>
-              ))}
+                  {statusLabel(t, inc.state)}
+                </span>
+              </div>
+              <div className="text-xs text-ink-muted mt-0.5 break-words">{inc.details}</div>
             </div>
-          )}
-        </div>
+            {inc.state !== "resolved" && (
+              <Button size="sm" onClick={() => handleResolveIncident(inc.id)} disabled={busy}>
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> {t("monitoring.close")}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ListPanel>
+
+      <div className="text-xs text-ink-faint space-y-0.5">
+        <p>{t("monitoring.prtgPrometheusEndpoints")}</p>
+        <code className="block font-mono">GET /api/v1/monitoring/summary (PRTG REST Custom v2)</code>
+        <code className="block font-mono">GET /api/v1/metrics (Prometheus / Checkmk)</code>
       </div>
-    </>
+
+      {showForm && (
+        <FormPanel
+          title={t("monitoring.monitorTlsEndpointContinuously")}
+          submitLabel={t("monitoring.createEndpointCheckNow")}
+          busy={busy}
+          onSubmit={handleAddEndpoint}
+          onClose={() => setShowForm(false)}
+        >
+          <Field label={t("monitoring.epName")}>
+            <input value={epName} onChange={(e) => setEpName(e.target.value)} placeholder={t("monitoring.nameEGExchange")} className={fieldInput} />
+          </Field>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2">
+              <Field label={t("monitoring.epHost")}>
+                <input value={epHost} onChange={(e) => setEpHost(e.target.value)} required placeholder="mail.example.com" className={`${fieldInput} font-mono`} />
+              </Field>
+            </div>
+            <Field label={t("monitoring.epPort")}>
+              <input type="number" value={epPort} onChange={(e) => setEpPort(Number(e.target.value))} required className={fieldInput} />
+            </Field>
+          </div>
+          <Field label={t("monitoring.epProtocol")}>
+            <select value={epProto} onChange={(e) => setEpProto(e.target.value)} className={fieldInput}>
+              <option value="https">HTTPS (443, 8443, 10443)</option>
+              <option value="ldaps">Active Directory LDAPS (636)</option>
+              <option value="smtp_starttls">SMTP + STARTTLS (25 / 587)</option>
+              <option value="imaps">IMAPS (993)</option>
+              <option value="rdp_tls">Microsoft RDP TLS (3389)</option>
+            </select>
+          </Field>
+          <Field label={t("monitoring.epExpectedCert")} hint={t("monitoring.epExpectedCertHint")}>
+            <select value={epExpectedCert} onChange={(e) => setEpExpectedCert(e.target.value)} className={fieldInput}>
+              <option value="">{t("monitoring.optionalCheckExpectedCertificate")}</option>
+              {certs.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.common_name})
+                </option>
+              ))}
+            </select>
+          </Field>
+        </FormPanel>
+      )}
+    </div>
   );
 }

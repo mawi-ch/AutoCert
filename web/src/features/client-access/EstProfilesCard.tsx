@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
+import { Button } from "../../components/ui/Button";
+import { FormPanel } from "../../components/ui/ListPanel";
 import { apiRequest, asArray } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { CopyButton } from "../../components/CopyButton";
@@ -20,7 +22,7 @@ type EstProfile = {
 };
 
 const field =
-  "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
+  "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 
 /** EST (RFC 7030) enrollment profiles for devices such as switches, access points and printers. */
 export function EstProfilesCard() {
@@ -30,6 +32,7 @@ export function EstProfilesCard() {
   const { busy, setBusy, pushToast, sys, selectedTenantId } = useApp();
   const { subCAs } = usePkiCtx();
   const [profiles, setProfiles] = useState<EstProfile[]>([]);
+  const [showForm, setShowForm] = useState(false);
   const [label, setLabel] = useState("");
   const [caId, setCaId] = useState("");
   const [validity, setValidity] = useState(365);
@@ -80,6 +83,7 @@ export function EstProfilesCard() {
             .filter(Boolean),
         },
       });
+      setShowForm(false);
       setCreated({
         url: estBase + out.profile.label,
         username: out.username,
@@ -111,18 +115,23 @@ export function EstProfilesCard() {
   }
 
   return (
-    <section
-      className="p-6 rounded-xl bg-surface border border-line"
-      aria-labelledby="est-title"
-    >
-      <h3 id="est-title" className="text-base font-bold">
-        {t("pki.estTitle")}
-      </h3>
-      <p className="text-xs text-ink-muted mt-1 mb-2">
+    <section className="rounded-xl border border-line bg-surface min-w-0" aria-labelledby="est-title">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 min-h-14 border-b border-line">
+        <h3 id="est-title" className="text-sm font-semibold">
+          {t("pki.estTitle")} <span className="ml-1 text-ink-faint font-normal tabular-nums">{profiles.length}</span>
+        </h3>
+        {can("manage_pki") && subCAs.length > 0 && (
+          <Button variant="primary" size="sm" onClick={() => setShowForm(true)}>
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t("pki.estNew")}
+          </Button>
+        )}
+      </div>
+      <div className="px-5 py-3 space-y-3">
+      <p className="text-xs text-ink-muted">
         {t("pki.estHint")}
       </p>
       {profiles.length > 0 && (
-        <ul className="divide-y divide-line mb-4">
+        <ul className="divide-y divide-line">
           {profiles.map((p) => (
             <li
               key={p.id}
@@ -160,7 +169,7 @@ export function EstProfilesCard() {
       {created && (
         <div
           role="status"
-          className="mb-4 p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs space-y-1"
+          className="p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs space-y-1"
         >
           <div className="font-semibold">{t("pki.estCreatedOnce")}</div>
           {(
@@ -178,79 +187,73 @@ export function EstProfilesCard() {
           ))}
         </div>
       )}
-      {can("manage_pki") && subCAs.length > 0 && (
-        <form onSubmit={handleCreate} className="space-y-3 max-w-2xl">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              aria-label={t("pki.estLabel")}
-              placeholder={t("pki.estLabel")}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              required
-              pattern="[a-z0-9][a-z0-9\-]{0,62}"
-              className={`${field} font-mono`}
-            />
-            <input
-              aria-label={t("pki.estDescription")}
-              placeholder={t("pki.estDescription")}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className={field}
-            />
-            <select
-              aria-label={t("pki.estIssuingCa")}
-              value={caId || subCAs[0]?.id || ""}
-              onChange={(e) => setCaId(e.target.value)}
-              className={field}
-            >
-              {subCAs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.common_name} ({c.slug})
-                </option>
-              ))}
-            </select>
-            <label className="flex items-center gap-2 text-xs min-w-0">
-              <span className="shrink-0">{t("pki.estValidityDays")}</span>
-              <input
-                type="number"
-                min={1}
-                max={397}
-                value={validity}
-                onChange={(e) => setValidity(Number(e.target.value))}
-                className={field}
-              />
-            </label>
-          </div>
-          <select
-            aria-label={t("pki.estCertProfile")}
-            value={certProfile}
-            onChange={(e) => setCertProfile(e.target.value)}
-            className={field}
-          >
-            <option value="tls_server">{t("pki.estUsageServer")}</option>
-            <option value="tls_client">{t("pki.estUsageClient")}</option>
-            <option value="tls_server_client">{t("pki.estUsageBoth")}</option>
-          </select>
+      {showForm && (
+        <FormPanel title={t("pki.estNew")} submitLabel={t("pki.estCreate")} busy={busy} onSubmit={handleCreate} onClose={() => setShowForm(false)}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input
-            aria-label={t("pki.allowedFqdnsWildcardsE")}
-            placeholder={t("pki.allowedFqdnsWildcardsE")}
-            value={domains}
-            onChange={(e) => setDomains(e.target.value)}
+            aria-label={t("pki.estLabel")}
+            placeholder={t("pki.estLabel")}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
             required
+            pattern="[a-z0-9][a-z0-9\-]{0,62}"
             className={`${field} font-mono`}
           />
-          <p className="text-xs text-ink-muted">
-            {t("common.domainPatternHelp")}
-          </p>
-          <button
-            type="submit"
-            disabled={busy}
-            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+          <input
+            aria-label={t("pki.estDescription")}
+            placeholder={t("pki.estDescription")}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className={field}
+          />
+          <select
+            aria-label={t("pki.estIssuingCa")}
+            value={caId || subCAs[0]?.id || ""}
+            onChange={(e) => setCaId(e.target.value)}
+            className={field}
           >
-            {t("pki.estCreate")}
-          </button>
-        </form>
+            {subCAs.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.common_name} ({c.slug})
+              </option>
+            ))}
+          </select>
+          <label className="flex items-center gap-2 text-xs min-w-0">
+            <span className="shrink-0">{t("pki.estValidityDays")}</span>
+            <input
+              type="number"
+              min={1}
+              max={397}
+              value={validity}
+              onChange={(e) => setValidity(Number(e.target.value))}
+              className={field}
+            />
+          </label>
+        </div>
+        <select
+          aria-label={t("pki.estCertProfile")}
+          value={certProfile}
+          onChange={(e) => setCertProfile(e.target.value)}
+          className={field}
+        >
+          <option value="tls_server">{t("pki.estUsageServer")}</option>
+          <option value="tls_client">{t("pki.estUsageClient")}</option>
+          <option value="tls_server_client">{t("pki.estUsageBoth")}</option>
+        </select>
+        <input
+          aria-label={t("pki.allowedFqdnsWildcardsE")}
+          placeholder={t("pki.allowedFqdnsWildcardsE")}
+          value={domains}
+          onChange={(e) => setDomains(e.target.value)}
+          required
+          className={`${field} font-mono`}
+        />
+        <p className="text-xs text-ink-muted">
+          {t("common.domainPatternHelp")}
+        </p>
+        </FormPanel>
       )}
+      </div>
     </section>
   );
 }

@@ -4,7 +4,7 @@ import { plainInputProps } from "../../lib/noAutofill";
 
 type Zone = { zone: string; server: string };
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono";
+const input = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono";
 
 /** DNS server per zone (split DNS): applies to dns-01 of the internal ACME, CAA, propagation and DNS checks. */
 export function DnsZoneServers({ value, onChange }: { value: Zone[]; onChange: (v: Zone[]) => void }) {

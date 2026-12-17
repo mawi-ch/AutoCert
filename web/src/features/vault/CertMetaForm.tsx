@@ -4,7 +4,7 @@ import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs";
+const input = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs";
 
 /** Owner, notes and renew-before threshold of a certificate; editable with issue_cert, otherwise display only. */
 export function CertMetaForm({ cert, onSaved }: { cert: CertItem; onSaved: (c: CertItem) => void }) {

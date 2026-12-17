@@ -152,7 +152,7 @@ function BasicStep({
     }
   }
   const input =
-    "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono";
+    "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono";
   const check = "flex items-start gap-2.5 text-sm cursor-pointer";
   return (
     <form onSubmit={save} className={`${card} space-y-3 max-w-2xl`}>

@@ -7,7 +7,7 @@ import { useCan } from "../../../lib/permissions";
 import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { Button } from "../../../components/ui/Button";
-import { ErrorText } from "../../../components/ErrorText";
+import { DeployStatus } from "../../../components/DeployStatus";
 import { ConnectSystemPanel, MODE_LABEL, deployable } from "../ConnectSystemPanel";
 
 
@@ -169,19 +169,4 @@ export function TargetsTab() {
       {panel && <ConnectSystemPanel key={panel.edit?.id ?? "new"} initialCertId={panel.certId} edit={panel.edit} onClose={closePanel} />}
     </>
   );
-}
-
-/** Last rollout in words; the server stores "ok: …", "error: …" or "queued_for_agent:<job>". */
-function DeployStatus({ status }: { status?: string }) {
-  const { t } = useI18n();
-  const [text, tone] = !status
-    ? [t("targets.readyDeployedYet"), "text-ink-faint"]
-    : status.startsWith("queued_for_agent:")
-      ? [t("targets.statusQueued"), "text-ink-muted"]
-      : status.startsWith("error: ")
-        ? [<ErrorText prefix={t("targets.statusFailed")} text={status.slice(7)} />, "text-rose-700 dark:text-rose-300"]
-        : status.startsWith("ok: ")
-          ? [t("targets.statusOk", { detail: status.slice(4) }), "text-emerald-700 dark:text-emerald-300"]
-          : [status, "text-ink-faint"];
-  return <div className={`text-xs mt-0.5 break-words ${tone}`}>{text}</div>;
 }

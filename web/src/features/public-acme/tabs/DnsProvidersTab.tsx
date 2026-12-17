@@ -10,6 +10,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Pencil,
+  Plus,
 } from "lucide-react";
 import { apiRequest, type CNAMEDiagnostic } from "../../../api";
 import { useI18n } from "../../../i18n";
@@ -21,6 +22,8 @@ import { acmeBaseUrl } from "../../../lib/acmeUrl";
 import { DnsProviderTools } from "../DnsProviderTools";
 import { plainInputProps, secretInputProps } from "../../../lib/noAutofill";
 import { ModuleCatalogHint } from "../../modules/ModuleCatalogHint";
+import { Button } from "../../../components/ui/Button";
+import { SidePanel } from "../../../components/ui/SidePanel";
 
 export function DnsProvidersTab() {
   const { t } = useI18n();
@@ -41,7 +44,6 @@ export function DnsProvidersTab() {
   const [cnameDiag, setCnameDiag] = useState<CNAMEDiagnostic | null>(null);
   const [toolsId, setToolsId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const formOpen = showForm || providers.length === 0;
   const toolsProvider = providers.find((x) => x.id === toolsId);
   const activeTemplate =
     templates.find((t) => t.code === selectedCode) || templates[0];
@@ -139,24 +141,18 @@ export function DnsProvidersTab() {
     <>
       <div className="space-y-6">
         {/* 1. Visible right at the top: configured DNS-01 providers */}
-        <div className="p-6 rounded-xl bg-surface border border-line">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <h3 className="text-base font-bold">
-              {t("publicAcme.configuredDns01Providers")} ({providers.length})
+        <section className="rounded-xl border border-line bg-surface min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 min-h-14 border-b border-line">
+            <h3 className="text-sm font-semibold">
+              {t("publicAcme.configuredDns01Providers")} <span className="ml-1 text-ink-faint font-normal tabular-nums">{providers.length}</span>
             </h3>
-            {providers.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowForm((v) => !v)}
-                aria-expanded={formOpen}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
-              >
-                {showForm
-                  ? t("confirm.cancel")
-                  : `+ ${t("publicAcme.addNewDnsProvider")}`}
-              </button>
+            {can("manage_pki") && (
+              <Button variant="primary" size="sm" onClick={() => setShowForm(true)}>
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t("publicAcme.addNewDnsProvider")}
+              </Button>
             )}
           </div>
+          <div className="p-5">
           {providers.length === 0 ? (
             <p className="text-sm text-ink-muted">
               {t("publicAcme.dns01ProviderConfigured")}
@@ -257,15 +253,14 @@ export function DnsProvidersTab() {
               pushToast={pushToast}
             />
           )}
-        </div>
+          </div>
+        </section>
 
-        {formOpen && (
-          <div
-            id="dns-provider-setup"
-            className="grid grid-cols-1 lg:grid-cols-12 gap-6"
-          >
+        {showForm && (
+          <SidePanel title={t("publicAcme.addNewDnsProvider")} onClose={() => setShowForm(false)}>
+          <div className="space-y-6">
             {/* Left: Provider Catalog */}
-            <div className="lg:col-span-5 p-5 rounded-xl bg-surface border border-line space-y-4">
+            <div className="space-y-4">
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-accent-ink mb-2">
                   {t("publicAcme.europeanRegionalDnsProviders")}
@@ -324,7 +319,7 @@ export function DnsProvidersTab() {
             </div>
 
             {/* Right: Dynamic Template Form OR Swiss CNAME Guide */}
-            <div className="lg:col-span-7 p-6 rounded-xl bg-surface border border-line space-y-5">
+            <div className="space-y-5 pt-6 border-t border-line">
               {activeTemplate && (
                 <>
                   <div>
@@ -377,7 +372,7 @@ export function DnsProvidersTab() {
                             required
                             {...plainInputProps}
                             placeholder={`${t("publicAcme.eG")} ${activeTemplate.name} Prod`}
-                            className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                            className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                           />
                         </div>
                         <div className="min-w-0">
@@ -392,7 +387,7 @@ export function DnsProvidersTab() {
                             onChange={(e) => setAliasDomain(e.target.value)}
                             {...plainInputProps}
                             placeholder="acme-auth.example.com"
-                            className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                            className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
                           />
                         </div>
                       </div>
@@ -406,7 +401,7 @@ export function DnsProvidersTab() {
                           onChange={(e) => setAllowedDomains(e.target.value)}
                           {...plainInputProps}
                           placeholder="*.firma.ch, example.org"
-                          className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                          className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
                         />
                         <p className="text-[11px] text-ink-muted mt-1">
                           {t("publicAcme.allowedDomainsHint")}
@@ -430,7 +425,7 @@ export function DnsProvidersTab() {
                             }
                             required={f.required}
                             placeholder={f.placeholder}
-                            className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                            className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
                           />
                           {f.hint && (
                             <p className="text-[11px] text-ink-muted mt-1">{f.hint}</p>
@@ -465,6 +460,7 @@ export function DnsProvidersTab() {
               )}
             </div>
           </div>
+          </SidePanel>
         )}
 
         {/* CNAME calculator – collapsed, only needed for delegation */}
@@ -497,7 +493,7 @@ export function DnsProvidersTab() {
               <input
                 value={testDomain}
                 onChange={(e) => setTestDomain(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
             <div>
@@ -508,7 +504,7 @@ export function DnsProvidersTab() {
                 value={testAlias}
                 onChange={(e) => setTestAlias(e.target.value)}
                 placeholder="acme-auth.example.com"
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
           </div>

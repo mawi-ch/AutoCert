@@ -147,7 +147,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+              className="mt-1 w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
             >
               {opts.select.options.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -170,7 +170,7 @@ function Dialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (r: ConfirmR
               onChange={(e) => setTyped(e.target.value)}
               autoComplete="off"
               spellCheck={false}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+              className="mt-1 w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
             />
           </label>
         )}

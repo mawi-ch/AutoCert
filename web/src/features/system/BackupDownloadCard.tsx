@@ -7,7 +7,7 @@ import { Field } from "../../components/Field";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 import { secretInputProps } from "../../lib/noAutofill";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
+const input = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 
 /** Full backup as one password-encrypted file; restore offline with autocert-cli backup-restore. */
 export function BackupDownloadCard() {

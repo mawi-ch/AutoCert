@@ -55,7 +55,7 @@ const vault: Messages["vault"] = {
   targetWebhookUrlHttps: "Target webhook URL (https://...)",
   hmacSha256SignatureSecret: "HMAC-SHA256 signature secret (optional)",
   createCrlPublisher: "Create CRL publisher",
-  configuredCrlPublishers: "Configured CRL publishers ({count})",
+  configuredCrlPublishersTitle: "Configured CRL publishers",
   thirdPartyCrlPublisher: "No third-party CRL publisher configured yet.",
   transferNow: "Transfer now",
   deleteCrlPublisher2: "Delete CRL publisher",

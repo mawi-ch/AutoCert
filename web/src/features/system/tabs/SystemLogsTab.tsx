@@ -14,7 +14,7 @@ const LEVEL_BADGE: Record<AppLogEntry["level"], string> = {
 };
 
 const inputCls =
-  "min-w-0 px-3 py-1.5 rounded-xl bg-inset border border-line-strong text-xs";
+  "min-w-0 px-3 py-1.5 rounded-lg bg-inset border border-line-strong text-xs";
 
 /** Central operational server log view for GlobalSuperAdmin & GlobalAuditor (separate from the tamper-evident audit chain). */
 export function SystemLogsTab() {

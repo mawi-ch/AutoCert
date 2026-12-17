@@ -142,6 +142,7 @@ const targets: Messages["targets"] = {
   connectSumPath: "Connection",
   statusQueued: "Waiting for the agent",
   statusOk: "Rolled out: {detail}",
+  statusOkPlain: "Succeeded",
   statusFailed: "Failed",
   connectSavedTitle: "Saved",
   connectTestHint: "Roll the certificate out once now to see right away whether connection and settings are correct.",

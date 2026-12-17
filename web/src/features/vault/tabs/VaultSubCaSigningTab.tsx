@@ -67,7 +67,7 @@ export function VaultSubCaSigningTab() {
               value={actCAId}
               onChange={(e) => setActCAId(e.target.value)}
               required
-              className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
             >
               {pendingCSRCAs.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -84,7 +84,7 @@ export function VaultSubCaSigningTab() {
                 value={actCertPem}
                 onChange={(e) => setActCertPem(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs font-mono"
               />
             </div>
             <div>
@@ -93,7 +93,7 @@ export function VaultSubCaSigningTab() {
                 rows={4}
                 value={actChainPem}
                 onChange={(e) => setActChainPem(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs font-mono"
               />
             </div>
             <button

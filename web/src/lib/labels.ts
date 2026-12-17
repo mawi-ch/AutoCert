@@ -20,6 +20,8 @@ export function statusLabel(t: TFunction, value: string): string {
     critical: t("common.stCritical"),
     unreachable: t("common.stUnreachable"),
     unknown: t("common.stUnknown"),
+    open: t("common.stOpen"),
+    resolved: t("common.stResolved"),
     public_acme: t("vault.sourcePublic"),
     internal_ca: t("vault.sourceInternal"),
     imported: t("vault.sourceImported"),

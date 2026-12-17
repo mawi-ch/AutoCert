@@ -84,7 +84,7 @@ export function IISSitePicker({
                 port: b.port || 443,
               });
           }}
-          className="w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+          className="w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
         >
           <option value="" disabled>
             {t("targets.iisSitesPick")}

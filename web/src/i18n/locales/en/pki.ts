@@ -90,7 +90,9 @@ const pki: Messages["pki"] = {
   allowedFqdnsWildcardsE:
     "Allowed FQDNs / Wildcards (e.g. nas01.example.com,*.nas.example.com)",
   generateEabToken: "Generate EAB Token",
-  issuedCertificates: "Issued Certificates",
+  issuedCertificatesCount: "{count} issued certificates",
+  issueAdvanced: "Issue with all options",
+  issueAdvancedHint: "For CSRs from devices, custom subject fields or lifetimes. For everyday use, “Issue internally” is enough.",
   reasonUnspecified: "Unspecified",
   reasonKeyCompromise: "Key compromise",
   reasonSuperseded: "Superseded",
@@ -106,7 +108,6 @@ const pki: Messages["pki"] = {
   eabAccountOverrideHelp:
     "Optional: bind this EAB token to a specific public ACME account (e.g. staging vs. production) on the same DNS provider.",
   eabCidrsOptional: "Source networks (optional), e.g. 10.10.0.0/16",
-  openInInventory: "View in certificates",
   crlUrlsSaved:
     "Revocation and AIA URLs for {slug} saved – applies to newly issued certificates.",
   crlUrlsLabel: "Edit revocation and AIA URLs of {slug}",
@@ -193,7 +194,6 @@ const pki: Messages["pki"] = {
   caActionSubmit: "Execute with root passphrase",
   revokeReasonLabel: "Revocation reason (RFC 5280)",
   inspectCaButton: "Inspect",
-  caInspectClose: "Close CA inspection",
   enableOcspResponder: "Delegated OCSP",
   rotateOcspResponder: "Rotate OCSP responder",
   ocspResponderIssued: "Delegated OCSP responder certificate issued for “{name}”.",
@@ -205,6 +205,7 @@ const pki: Messages["pki"] = {
   estIssuingCa: "Issuing sub-CA",
   estValidityDays: "Validity (days)",
   estCreate: "Create EST profile",
+  estNew: "New EST profile",
   estCreatedOnce: "Profile created. The password is shown only now – copy it into the device configuration.",
   estUrl: "URL",
   estUsername: "User",

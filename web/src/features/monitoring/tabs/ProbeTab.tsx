@@ -43,20 +43,20 @@ export function ProbeTab() {
                 onChange={(e) => setProbeHost(e.target.value)}
                 placeholder="github.com"
                 required
-                className="col-span-2 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="col-span-2 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
               <input
                 type="number"
                 value={probePort}
                 onChange={(e) => setProbePort(Number(e.target.value))}
                 required
-                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
             </div>
             <select
               value={probeProto}
               onChange={(e) => setProbeProto(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
             >
               <option value="https">HTTPS / SSL-VPN / Web (443, 8443, 10443)</option>
               <option value="ldaps">Active Directory LDAPS (636)</option>

@@ -89,7 +89,9 @@ export default {
   allowedFqdnsWildcardsE:
     "Erlaubte FQDNs / Wildcards (z. B. nas01.example.com,*.nas.example.com)",
   generateEabToken: "EAB-Token generieren",
-  issuedCertificates: "Ausgestellte Zertifikate",
+  issuedCertificatesCount: "{count} ausgestellte Zertifikate",
+  issueAdvanced: "Mit allen Optionen ausstellen",
+  issueAdvancedHint: "Für CSR von Geräten, eigene Subject-Felder oder Laufzeiten. Für den Alltag reicht „Intern ausstellen“.",
   reasonUnspecified: "Nicht angegeben",
   reasonKeyCompromise: "Schlüssel kompromittiert",
   reasonSuperseded: "Ersetzt",
@@ -105,7 +107,6 @@ export default {
   eabAccountOverrideHelp:
     "Optional: Ermöglicht pro EAB-Token ein eigenes ACME-Konto (z. B. Staging vs. Produktion) auf demselben DNS-Provider.",
   eabCidrsOptional: "Quell-Netze (optional), z. B. 10.10.0.0/16",
-  openInInventory: "In Zertifikate ansehen",
   crlUrlsSaved:
     "Sperr- und AIA-URLs für {slug} gespeichert – gilt für neu ausgestellte Zertifikate.",
   crlUrlsLabel: "Sperr- und AIA-URLs von {slug} bearbeiten",
@@ -192,7 +193,6 @@ export default {
   caActionSubmit: "Mit Root-Passphrase ausführen",
   revokeReasonLabel: "Sperrgrund (RFC 5280)",
   inspectCaButton: "Inspizieren",
-  caInspectClose: "CA-Inspektion schliessen",
   enableOcspResponder: "Delegierter OCSP",
   rotateOcspResponder: "OCSP-Responder erneuern",
   ocspResponderIssued: "Delegiertes OCSP-Responder-Zertifikat für „{name}“ aktiviert.",
@@ -204,6 +204,7 @@ export default {
   estIssuingCa: "Ausstellende Sub-CA",
   estValidityDays: "Gültigkeit (Tage)",
   estCreate: "EST-Profil anlegen",
+  estNew: "Neues EST-Profil",
   estCreatedOnce: "Profil angelegt. Das Passwort wird nur jetzt angezeigt – kopiere es in die Gerätekonfiguration.",
   estUrl: "URL",
   estUsername: "Benutzer",

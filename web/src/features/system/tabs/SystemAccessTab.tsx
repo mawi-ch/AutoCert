@@ -135,7 +135,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder="pki.example.com"
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
             <div>
@@ -151,7 +151,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder="http://pki.example.com:8080, http://crl2.example.com:8080"
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
               {sysSettings.public_crl_base_url !== initialCRLBaseURL && (
                 <div className="mt-2">
@@ -483,7 +483,7 @@ export function SystemAccessTab() {
                     rate_limit_rps: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
             </div>
             <div>
@@ -500,7 +500,7 @@ export function SystemAccessTab() {
                     bruteforce_max_attempts: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
             </div>
             <div>
@@ -517,7 +517,7 @@ export function SystemAccessTab() {
                     bruteforce_lockout_minutes: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
             </div>
           </div>
@@ -556,7 +556,7 @@ export function SystemAccessTab() {
                     backup_retention_days: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
             </div>
             <label className="block text-xs font-medium">
@@ -574,7 +574,7 @@ export function SystemAccessTab() {
                     revoke_replaced_after_days: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
               <span className="block mt-1 font-normal text-ink-faint">
                 {t("system.revokeReplacedHelp")}
@@ -591,7 +591,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder={t("system.acmeDnsResolverPlaceholder")}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
               <span className="block mt-1 font-normal text-ink-faint">
                 {t("system.acmeDnsResolverHelp")}

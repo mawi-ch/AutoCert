@@ -1,11 +1,13 @@
 import React, { useState } from "react";
-import { Trash2, KeyRound } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
 import { secretInputProps } from "../../../lib/noAutofill";
+import { Button } from "../../../components/ui/Button";
+import { FormPanel, ListPanel, listRow } from "../../../components/ui/ListPanel";
 
 export function AcmeAccountsTab() {
   const { t } = useI18n();
@@ -13,6 +15,7 @@ export function AcmeAccountsTab() {
   const can = useCan();
   const { pushToast, busy, setBusy, accounts, loadAll } = usePublicAcmeCtx();
   // Public ACME Account Form
+  const [showForm, setShowForm] = useState(false);
   const [accName, setAccName] = useState("Let's Encrypt Staging");
   const [accPreset, setAccPreset] = useState("letsencrypt_staging");
   const [accCustomURL, setAccCustomURL] = useState("");
@@ -41,6 +44,7 @@ export function AcmeAccountsTab() {
       setAccEabHMAC("");
       setAccPreferredChain("");
       pushToast("ok", t("publicAcme.publicAcmeAccountCreated"));
+      setShowForm(false);
       await loadAll();
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -68,196 +72,186 @@ export function AcmeAccountsTab() {
       setBusy(false);
     }
   }
+  const addButton = can("manage_pki") && (
+    <Button variant="primary" size="sm" onClick={() => setShowForm(true)}>
+      <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t("publicAcme.createPublicCaAccount")}
+    </Button>
+  );
   return (
     <>
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <div className="lg:col-span-2 p-6 rounded-xl bg-surface border border-line">
-          <h3 className="text-base font-bold mb-1 flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-accent-ink" />{" "}
-            {t("publicAcme.createPublicCaAccount")}
-          </h3>
-          <p className="text-xs text-ink-faint mb-4">
-            {t("publicAcme.autocertAutomaticallyGeneratesDedicated")}
-          </p>
-          <form onSubmit={handleCreateAccount} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                {t("publicAcme.selectCaTemplate")}
-              </label>
-              <select
-                value={accPreset}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setAccPreset(v);
-                  if (v === "letsencrypt_staging")
-                    setAccName("Let's Encrypt Staging (Test)");
-                  if (v === "letsencrypt_prod")
-                    setAccName("Let's Encrypt Production");
-                  if (v === "zerossl") setAccName("ZeroSSL (90d DV)");
-                  if (v === "google_trust") setAccName("Google Trust Services");
-                  if (v === "custom")
-                    setAccName("SwissSign / Sectigo / DigiCert ACME");
-                }}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              >
-                <option value="letsencrypt_staging">
-                  {t("publicAcme.letSEncryptStaging")}
-                </option>
-                <option value="letsencrypt_prod">
-                  {t("publicAcme.letSEncryptProduction")}
-                </option>
-                <option value="zerossl">{t("publicAcme.zerosslEab")}</option>
-                <option value="google_trust">
-                  {t("publicAcme.googleTrustServicesEab")}
-                </option>
-                <option value="custom">
-                  {t("publicAcme.customCommercialCaSwisssign")}
-                </option>
-              </select>
-              <p className="mt-1 text-xs text-ink-muted">
-                {accPreset === "letsencrypt_staging"
-                  ? t("publicAcme.helpStaging")
-                  : accPreset === "letsencrypt_prod"
-                    ? t("publicAcme.helpProduction")
-                    : t("publicAcme.helpEab")}
-              </p>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                {t("common.name2")}
-              </label>
-              <input
-                value={accName}
-                onChange={(e) => setAccName(e.target.value)}
-                required
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              />
-            </div>
-            {accPreset === "custom" && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("publicAcme.acmeDirectoryUrl")}
-                </label>
-                <input
-                  value={accCustomURL}
-                  onChange={(e) => setAccCustomURL(e.target.value)}
-                  required
-                  placeholder="https://acme.swisssign.com/directory"
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
-                />
+      <ListPanel
+        title={t("publicAcme.storedAcmeAccountsTitle")}
+        count={accounts.length}
+        action={accounts.length > 0 && addButton}
+        empty={
+          accounts.length === 0 && (
+            <>
+              <p>{t("publicAcme.publicCaAccountYet")}</p>
+              {addButton}
+            </>
+          )
+        }
+      >
+        {accounts.map((a) => (
+          <li key={a.id} className={`${listRow} flex items-center justify-between gap-4`}>
+            <div className="min-w-0">
+              <div className="font-semibold text-sm break-words">{a.name}</div>
+              <div className="text-xs font-mono text-ink-muted mt-0.5 [overflow-wrap:anywhere]">{a.directory_url}</div>
+              <div className="text-xs text-ink-faint mt-1 break-words">
+                {t("common.contact")} {a.email} {a.eab_kid ? `· EAB KID: ${a.eab_kid}` : ""}
+                {a.preferred_chain ? ` · ${t("publicAcme.preferredChainShown", { name: a.preferred_chain })}` : ""}
               </div>
-            )}
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                {t("publicAcme.contactEMailCa")}
-              </label>
-              <input
-                type="email"
-                value={accEmail}
-                onChange={(e) => setAccEmail(e.target.value)}
-                required
-                placeholder="pki@firma.ch"
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              />
             </div>
-            {(accPreset === "zerossl" ||
-              accPreset === "google_trust" ||
-              accPreset === "custom") && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    EAB Key ID (KID)
-                  </label>
-                  <input
-                    value={accEabKID}
-                    onChange={(e) => setAccEabKID(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    EAB HMAC Key
-                  </label>
-                  <input
-                    type="password"
-                    {...secretInputProps}
-                    value={accEabHMAC}
-                    onChange={(e) => setAccEabHMAC(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
-                  />
-                </div>
-              </div>
-            )}
-            <div>
-              <label
-                htmlFor="acc-preferred-chain"
-                className="block text-xs font-medium mb-1"
+            {can("manage_pki") && (
+              <button
+                type="button"
+                onClick={() => handleDeleteAccount(a.id)}
+                aria-label={t("common.delete")}
+                className="p-2 rounded-lg text-ink-faint hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
               >
-                {t("publicAcme.preferredChainLabel")}
-              </label>
-              <input
-                id="acc-preferred-chain"
-                value={accPreferredChain}
-                onChange={(e) => setAccPreferredChain(e.target.value)}
-                maxLength={128}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              />
-              <p className="mt-1 text-xs text-ink-muted">
-                {t("publicAcme.preferredChainHelp")}
-              </p>
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-            >
-              {t("publicAcme.createCaAccount")}
-            </button>
-          </form>
-        </div>
-
-        <div className="lg:col-span-3 p-6 rounded-xl bg-surface border border-line">
-          <h3 className="text-base font-bold mb-3">
-            {t("publicAcme.storedAcmeAccounts", { count: accounts.length })}
-          </h3>
-          {accounts.length === 0 ? (
-            <p className="text-sm text-ink-faint">
-              {t("publicAcme.publicCaAccountYet")}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {accounts.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-4 rounded-xl bg-inset border border-line flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="font-semibold text-sm">{a.name}</div>
-                    <div className="text-xs font-mono text-accent-ink mt-0.5">
-                      {a.directory_url}
-                    </div>
-                    <div className="text-xs text-ink-faint mt-1">
-                      {t("common.contact")} {a.email}{" "}
-                      {a.eab_kid ? `· EAB KID: ${a.eab_kid}` : ""}
-                      {a.preferred_chain
-                        ? ` · ${t("publicAcme.preferredChainShown", { name: a.preferred_chain })}`
-                        : ""}
-                    </div>
-                  </div>
-                  {can("manage_pki") && (
-                    <button
-                      onClick={() => handleDeleteAccount(a.id)}
-                      className="p-2 rounded-lg hover:bg-rose-500/20 text-rose-400 cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ListPanel>
+      {showForm && (
+        <FormPanel
+          title={t("publicAcme.createPublicCaAccount")}
+          submitLabel={t("publicAcme.createCaAccount")}
+          busy={busy}
+          onSubmit={handleCreateAccount}
+          onClose={() => setShowForm(false)}
+        >
+          <p className="text-sm text-ink-muted">{t("publicAcme.autocertAutomaticallyGeneratesDedicated")}</p>
+      <div>
+        <label className="block text-xs font-medium mb-1">
+          {t("publicAcme.selectCaTemplate")}
+        </label>
+        <select
+          value={accPreset}
+          onChange={(e) => {
+            const v = e.target.value;
+            setAccPreset(v);
+            if (v === "letsencrypt_staging")
+              setAccName("Let's Encrypt Staging (Test)");
+            if (v === "letsencrypt_prod")
+              setAccName("Let's Encrypt Production");
+            if (v === "zerossl") setAccName("ZeroSSL (90d DV)");
+            if (v === "google_trust") setAccName("Google Trust Services");
+            if (v === "custom")
+              setAccName("SwissSign / Sectigo / DigiCert ACME");
+          }}
+          className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+        >
+          <option value="letsencrypt_staging">
+            {t("publicAcme.letSEncryptStaging")}
+          </option>
+          <option value="letsencrypt_prod">
+            {t("publicAcme.letSEncryptProduction")}
+          </option>
+          <option value="zerossl">{t("publicAcme.zerosslEab")}</option>
+          <option value="google_trust">
+            {t("publicAcme.googleTrustServicesEab")}
+          </option>
+          <option value="custom">
+            {t("publicAcme.customCommercialCaSwisssign")}
+          </option>
+        </select>
+        <p className="mt-1 text-xs text-ink-muted">
+          {accPreset === "letsencrypt_staging"
+            ? t("publicAcme.helpStaging")
+            : accPreset === "letsencrypt_prod"
+              ? t("publicAcme.helpProduction")
+              : t("publicAcme.helpEab")}
+        </p>
       </div>
+      <div>
+        <label className="block text-xs font-medium mb-1">
+          {t("common.name2")}
+        </label>
+        <input
+          value={accName}
+          onChange={(e) => setAccName(e.target.value)}
+          required
+          className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+        />
+      </div>
+      {accPreset === "custom" && (
+        <div>
+          <label className="block text-xs font-medium mb-1">
+            {t("publicAcme.acmeDirectoryUrl")}
+          </label>
+          <input
+            value={accCustomURL}
+            onChange={(e) => setAccCustomURL(e.target.value)}
+            required
+            placeholder="https://acme.swisssign.com/directory"
+            className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+          />
+        </div>
+      )}
+      <div>
+        <label className="block text-xs font-medium mb-1">
+          {t("publicAcme.contactEMailCa")}
+        </label>
+        <input
+          type="email"
+          value={accEmail}
+          onChange={(e) => setAccEmail(e.target.value)}
+          required
+          placeholder="pki@firma.ch"
+          className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+        />
+      </div>
+      {(accPreset === "zerossl" ||
+        accPreset === "google_trust" ||
+        accPreset === "custom") && (
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-medium mb-1">
+              EAB Key ID (KID)
+            </label>
+            <input
+              value={accEabKID}
+              onChange={(e) => setAccEabKID(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1">
+              EAB HMAC Key
+            </label>
+            <input
+              type="password"
+              {...secretInputProps}
+              value={accEabHMAC}
+              onChange={(e) => setAccEabHMAC(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+            />
+          </div>
+        </div>
+      )}
+      <div>
+        <label
+          htmlFor="acc-preferred-chain"
+          className="block text-xs font-medium mb-1"
+        >
+          {t("publicAcme.preferredChainLabel")}
+        </label>
+        <input
+          id="acc-preferred-chain"
+          value={accPreferredChain}
+          onChange={(e) => setAccPreferredChain(e.target.value)}
+          maxLength={128}
+          className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+        />
+        <p className="mt-1 text-xs text-ink-muted">
+          {t("publicAcme.preferredChainHelp")}
+        </p>
+      </div>
+        </FormPanel>
+      )}
     </>
   );
 }

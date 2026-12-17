@@ -54,7 +54,7 @@ export default {
   targetWebhookUrlHttps: "Ziel-Webhook URL (https://...)",
   hmacSha256SignatureSecret: "HMAC-SHA256 Signatur-Secret (optional)",
   createCrlPublisher: "CRL-Publisher anlegen",
-  configuredCrlPublishers: "Konfigurierte CRL-Publisher ({count})",
+  configuredCrlPublishersTitle: "Konfigurierte CRL-Publisher",
   thirdPartyCrlPublisher: "Noch kein Drittsystem-CRL-Publisher konfiguriert.",
   transferNow: "Jetzt übertragen",
   deleteCrlPublisher2: "CRL-Publisher löschen",

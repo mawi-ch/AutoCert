@@ -70,7 +70,7 @@ export function SsoTab() {
                 placeholder={t("common.ldapsHostPortE")}
                 value={sso.ad_ldaps_host_port}
                 onChange={(e) => setSso({ ...sso, ad_ldaps_host_port: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </Field>
             <Field label={t("monitoring.adDomainSuffixLabel")}>
@@ -78,7 +78,7 @@ export function SsoTab() {
                 placeholder={t("monitoring.defaultUpnDomainSuffix")}
                 value={sso.ad_domain_suffix}
                 onChange={(e) => setSso({ ...sso, ad_domain_suffix: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
@@ -86,7 +86,7 @@ export function SsoTab() {
                 <select
                   value={sso.ad_default_tenant_id}
                   onChange={(e) => setSso({ ...sso, ad_default_tenant_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("monitoring.defaultTenant")}</option>
                   {tenants.map((ten) => (
@@ -100,7 +100,7 @@ export function SsoTab() {
                 <select
                   value={sso.ad_default_role}
                   onChange={(e) => setSso({ ...sso, ad_default_role: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 >
                   <option value="TenantAuditor">{t("monitoring.tenantauditorReadOnly")}</option>
                   <option value="DeployOperator">DeployOperator</option>
@@ -126,7 +126,7 @@ export function SsoTab() {
                 placeholder="Entra Directory (Tenant) ID"
                 value={sso.entra_tenant_id}
                 onChange={(e) => setSso({ ...sso, entra_tenant_id: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </Field>
             <Field label={t("monitoring.entraClientIdLabel")}>
@@ -134,7 +134,7 @@ export function SsoTab() {
                 placeholder="Application (Client) ID"
                 value={sso.entra_client_id}
                 onChange={(e) => setSso({ ...sso, entra_client_id: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </Field>
             <Field label={t("monitoring.clientSecret")}>
@@ -143,7 +143,7 @@ export function SsoTab() {
                 placeholder={t("monitoring.clientSecretOptionalPublic")}
                 value={sso.entra_client_secret || ""}
                 onChange={(e) => setSso({ ...sso, entra_client_secret: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </Field>
             <Field label={t("monitoring.entraRedirectUrlLabel")}>
@@ -151,7 +151,7 @@ export function SsoTab() {
                 placeholder={t("monitoring.redirectUrlEG")}
                 value={sso.entra_redirect_url}
                 onChange={(e) => setSso({ ...sso, entra_redirect_url: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </Field>
 
@@ -172,7 +172,7 @@ export function SsoTab() {
                 placeholder={t("monitoring.testUserUpnE")}
                 value={adTestUser}
                 onChange={(e) => setAdTestUser(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </Field>
             <Field label={t("monitoring.testPassword")}>
@@ -181,7 +181,7 @@ export function SsoTab() {
                 placeholder={t("monitoring.testPassword")}
                 value={adTestPass}
                 onChange={(e) => setAdTestPass(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
             </Field>
             <button

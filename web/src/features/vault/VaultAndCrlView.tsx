@@ -553,7 +553,7 @@ export default function VaultAndCrlView(props: Props) {
                       <select
                         value={revokeReason}
                         onChange={(e) => setRevokeReason(Number(e.target.value))}
-                        className="px-3 py-1.5 rounded-xl bg-inset border border-line-strong text-xs"
+                        className="px-3 py-1.5 rounded-lg bg-inset border border-line-strong text-xs"
                       >
                         <option value={0}>{t("vault.reasonUnspecified0")}</option>
                         <option value={1}>{t("vault.reasonKeyCompromise1")}</option>
@@ -623,7 +623,7 @@ export default function VaultAndCrlView(props: Props) {
                           value={pfxExportPass}
                           onChange={(e) => setPfxExportPass(e.target.value)}
                           placeholder={t("vault.pfxProtectionPasswordMin")}
-                          className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs"
+                          className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs"
                         />
                         <button
                           onClick={() => handleExport("pfx")}
@@ -684,7 +684,7 @@ export default function VaultAndCrlView(props: Props) {
                   onChange={(e) => setImpName(e.target.value)}
                   required
                   placeholder={t("vault.nameVaultEG")}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 />
 
                 {impMode === "pfx" ? (
@@ -702,7 +702,7 @@ export default function VaultAndCrlView(props: Props) {
                       value={impPfxPass}
                       onChange={(e) => setImpPfxPass(e.target.value)}
                       placeholder={t("vault.pfxPasswordDecryption")}
-                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                      className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                     />
                   </>
                 ) : (
@@ -713,21 +713,21 @@ export default function VaultAndCrlView(props: Props) {
                       onChange={(e) => setImpCertPem(e.target.value)}
                       required
                       placeholder="-----BEGIN CERTIFICATE----- ..."
-                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs font-mono"
                     />
                     <textarea
                       rows={2}
                       value={impChainPem}
                       onChange={(e) => setImpChainPem(e.target.value)}
                       placeholder={t("vault.intermediateChainPemOptional")}
-                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs font-mono"
                     />
                     <textarea
                       rows={3}
                       value={impKeyPem}
                       onChange={(e) => setImpKeyPem(e.target.value)}
                       placeholder={t("vault.beginPrivateKeyOptional")}
-                      className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs font-mono"
                     />
                   </>
                 )}

@@ -4,9 +4,10 @@ import { apiRequest } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useMonitoringCtx } from "../MonitoringContext";
 import { Field } from "../../../components/Field";
+import { Button } from "../../../components/ui/Button";
 import { secretInputProps } from "../../../lib/noAutofill";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
+const input = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 const csv = (s: string) =>
   s
     .split(",")
@@ -188,23 +189,18 @@ export function AlertsTab() {
           <div className="mt-3 space-y-3" onInput={() => keepOpen(c.id, true)}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <p className="text-xs text-ink-muted min-w-0 flex-1">{c.help}</p>
-              <button
-                type="button"
-                onClick={() => void handleTest(c.id, c.name)}
-                disabled={busy || !c.on}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
-              >
+              <Button size="sm" onClick={() => void handleTest(c.id, c.name)} disabled={busy || !c.on}>
                 <Send className="w-3.5 h-3.5" aria-hidden="true" /> {t("monitoring.sendTestAlert")}
-              </button>
+              </Button>
             </div>
             {c.fields}
           </div>
         </details>
       ))}
 
-      <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
+      <Button variant="primary" type="submit" disabled={busy}>
         {t("monitoring.saveAlertChannels")}
-      </button>
+      </Button>
     </form>
   );
 }

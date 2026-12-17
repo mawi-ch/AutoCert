@@ -378,7 +378,7 @@ export function NewCertificatePanel({ initial, onClose, onImport }: { initial?: 
               {t("vault.ncMoreOptions")}{" "}
               <button
                 type="button"
-                onClick={() => navigate(source === "internal" ? "pki" : "public_acme", source === "internal" ? "overview" : "order")}
+                onClick={() => navigate(source === "internal" ? "pki" : "public_acme", source === "internal" ? "overview/issue" : "order")}
                 className="text-accent-ink hover:underline cursor-pointer"
               >
                 {t("vault.ncFullForm")}

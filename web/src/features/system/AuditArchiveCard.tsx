@@ -8,7 +8,7 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { triggerBlobDownload } from "../../lib/download";
 import { secretInputProps } from "../../lib/noAutofill";
 
-const input = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
+const input = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 
 interface ArchiveFile {
   entries: { seq: number; entry_hash: string }[];

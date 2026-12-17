@@ -65,7 +65,7 @@ export function CertRenewForm({ cert }: { cert: CertItem }) {
               value={days}
               onChange={(e) => setDays(e.target.value)}
               placeholder={t("vault.revokeNever")}
-              className="w-40 px-3 py-2 rounded-xl bg-inset border border-line-strong text-xs"
+              className="w-40 px-3 py-2 rounded-lg bg-inset border border-line-strong text-xs"
             />
           </label>
         )}

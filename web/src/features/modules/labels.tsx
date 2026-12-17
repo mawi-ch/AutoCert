@@ -65,6 +65,6 @@ export function SignatureBadge({ signedBy }: { signedBy?: string }) {
 
 export const card = "p-5 rounded-xl bg-surface border border-line";
 export const input =
-  "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
+  "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 export const btn =
   "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-40";

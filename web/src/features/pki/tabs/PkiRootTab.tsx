@@ -8,7 +8,7 @@ import { PasswordConfirmFields } from "../../../components/PasswordConfirmFields
 import { Field } from "../../../components/Field";
 import { PkiHierarchy } from "./PkiHierarchy";
 
-export const pkiInput = "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
+export const pkiInput = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 // Same rules as internal/api/validate.go (slugRe, countryRe).
 export const slugPattern = "[a-z0-9][a-z0-9\\-]{1,62}";
 export const countryPattern = "[A-Z]{2}";

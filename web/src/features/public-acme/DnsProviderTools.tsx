@@ -7,7 +7,7 @@ import { AcmeJobHistory, AcmeJobSteps, useAcmeJob } from "./AcmeJobLog";
 import { plainInputProps } from "../../lib/noAutofill";
 
 const input =
-  "w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm";
+  "w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 
 /** Edit (name, challenge zone, propagation time) and DNS-01 test run without a CA for a DNS provider. */
 export function DnsProviderTools({

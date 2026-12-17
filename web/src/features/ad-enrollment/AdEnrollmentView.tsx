@@ -269,7 +269,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   value={cfg.issuing_ca_id}
                   onChange={(e) => setCfg({ ...cfg, issuing_ca_id: e.target.value })}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("common.selectActiveIssuingSub")}</option>
                   {issuingCAs.map((c) => (
@@ -327,7 +327,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                     type="number"
                     value={cfg.validity_days}
                     onChange={(e) => setCfg({ ...cfg, validity_days: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                    className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                   />
                 </div>
                 <div>
@@ -335,7 +335,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   <input
                     value={cfg.provisioner_user}
                     onChange={(e) => setCfg({ ...cfg, provisioner_user: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                    className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
                   />
                 </div>
               </div>
@@ -351,7 +351,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                   value={provPass}
                   onChange={(e) => setProvPass(e.target.value)}
                   placeholder={t("adEnrollment.setStrongGpoCep")}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 />
               </div>
 

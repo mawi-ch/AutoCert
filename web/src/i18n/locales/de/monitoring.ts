@@ -19,14 +19,14 @@ export default {
   nameEGExchange: "z. B. Exchange OWA extern",
   optionalCheckExpectedCertificate: "— nicht prüfen —",
   createEndpointCheckNow: "Endpunkt anlegen & jetzt prüfen",
-  prtgPrometheusEndpoints: "PRTG & Prometheus Endpunkte:",
-  monitoredTlsEndpoints: "Überwachte TLS-Endpunkte ({count})",
+  prtgPrometheusEndpoints: "Für PRTG & Prometheus:",
+  monitoredTlsEndpointsTitle: "Überwachte TLS-Endpunkte",
   permanentEndpointsConfiguredYet:
     "Noch keine dauerhaften Endpunkte hinterlegt.",
   remainingLifetime: "· Restlaufzeit:",
   days: "Tage",
   check: "Prüfen",
-  incidentsAlertHistory: "Vorfälle & Alarmverlauf ({count})",
+  incidentsTitle: "Vorfälle & Alarmverlauf",
   incidentsMonitoredCertificatesHealthy:
     "Keine Incidents vorhanden – alle überwachten Zertifikate sind gesund.",
   close: "Schliessen",
@@ -100,7 +100,6 @@ export default {
   epExpectedCertHint:
     "Meldet, wenn der Server ein anderes Zertifikat ausliefert.",
   addEndpoint: "Endpunkt hinzufügen",
-  closeForm: "Formular schliessen",
   adLdapsHostLabel: "LDAPS-Host & Port",
   adDomainSuffixLabel: "Standard-UPN-Domänensuffix",
   defaultTenantLabel: "Standard-Mandant",

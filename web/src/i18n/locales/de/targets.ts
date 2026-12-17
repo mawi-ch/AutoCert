@@ -145,6 +145,7 @@ export default {
   connectSumPath: "Verbindung",
   statusQueued: "Wartet auf den Agent",
   statusOk: "Ausgerollt: {detail}",
+  statusOkPlain: "Erfolgreich",
   statusFailed: "Fehlgeschlagen",
   connectSavedTitle: "Gespeichert",
   connectTestHint: "Rolle das Zertifikat jetzt einmal aus. So siehst du sofort, ob Verbindung und Einstellungen stimmen.",

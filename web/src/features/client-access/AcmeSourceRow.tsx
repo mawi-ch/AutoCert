@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { useCan } from "../../lib/permissions";
 
 const input =
-  "w-full min-w-0 px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono";
+  "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono";
 const split = (s: string) =>
   s
     .split(",")
@@ -57,7 +57,7 @@ export function AcmeSourceRow({ name, url, saveUrl, open, accounts, accountId, o
   }
 
   return (
-    <li className="py-3 space-y-2">
+    <li className="px-5 py-3 space-y-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold min-w-0 break-words">{name}</span>
         <span className="flex items-center gap-2 min-w-0">

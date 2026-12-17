@@ -160,14 +160,14 @@ export function AccountView() {
             value={oldPassword}
             onChange={(e) => setOldPassword(e.target.value)}
             required
-            className="w-full px-3.5 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+            className="w-full px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm"
           />
           <PasswordConfirmFields
             minLength={10}
             placeholder={t("account.newPasswordMin10")}
             value={newPassword}
             onChange={setNewPassword}
-            className="px-3.5 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+            className="px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm"
           />
           <button
             type="submit"
@@ -212,7 +212,7 @@ export function AccountView() {
                 maxLength={6}
                 placeholder={t("account.n6DigitCode")}
                 required
-                className="flex-1 px-3.5 py-2 rounded-xl bg-inset border border-line-strong text-sm tracking-widest"
+                className="flex-1 px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm tracking-widest"
               />
               <button
                 type="submit"
@@ -239,7 +239,7 @@ export function AccountView() {
                 onChange={(e) => setRegenPassword(e.target.value)}
                 placeholder={t("account.currentPassword")}
                 aria-label={t("account.currentPassword")}
-                className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                className="flex-1 min-w-0 px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm"
               />
               <button
                 type="button"

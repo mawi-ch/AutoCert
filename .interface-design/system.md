@@ -72,6 +72,7 @@ rose = failed/critical. Pattern for soft boxes: `border-<c>-500/30 bg-<c>-500/5`
 | `ui/SidePanel` | right drawer, `max-w-3xl`, header h-14, optional footer (Back left, Next/primary right); Esc and backdrop close, Tab trapped, focus returns; plain layer (not `<dialog>`) so toasts and confirms stay visible |
 | `ui/Steps` | `StepBar` (n equal segments, h-1, earlier steps clickable, later only via Next), `Hint` (one per step, info icon in accent-ink, optional "More" into the manual), `fieldInput` (h-9, inset, line-strong), `fieldLabel` (text-xs ink-muted) |
 | `ui/ActionMenu` | `<details>` dropdown: icon, label, one-line hint per item; Esc closes |
+| `ui/ListPanel` (`ListPanel`, `FormPanel`, `listRow`) | list as the page: header `min-h-14 px-5 py-3`, title `text-sm font-semibold` + count, action right, optional one-line `hint`, rows `px-5 py-3` with `divide-y`, `table` mode for tables, `empty` = sentence + next step; `FormPanel` = side panel with Cancel / submit in the footer (button bound via `form` attribute) |
 | `Lifeline` | see signature; caption `text-xs ink-muted tabular-nums` |
 | `ErrorText` / `ErrorHintLine` | known failures (`lib/certState.ts` `errorHint`: dns, refused, timeout, auth, tls) as cause + action, raw text in "Technical message"; unknown errors stay raw |
 | `SubTabBar` | underline tabs (`border-b-2`), active tab marked in the accent |
@@ -101,7 +102,10 @@ look the same? Then a decision is missing.
 
 All views use the colour tokens; primary actions everywhere use the one accent (no more emerald or sky buttons).
 Deliberate exceptions: the login page (always dark), dimmed backdrops behind overlays (`bg-slate-950/xx`) and
-code/log boxes that stay dark in both modes (`bg-slate-950`). Structure is not migrated everywhere yet: older
-views (monitoring, PKI, public ACME, client access, system, users) still put the create form next to the list and
-nest cards, and build buttons by hand instead of `ui/Button`. Move them to list + side panel when you touch them;
-don't mix both layouts in one view.
+code/log boxes that stay dark in both modes (`bg-slate-950`).
+
+Lists with a create form use `ListPanel` + `FormPanel` (`components/ui/ListPanel.tsx`): monitoring endpoints and
+incidents, ACME accounts, DNS providers, tenants, users, EST profiles, CRL publishers, the CAs in the PKI overview
+(full issue form at `#/pki/overview/issue`). Pages whose form *is* the content keep it in the page: settings
+(system, SSO, alert channels, AD enrollment), one-shot tools (probe, EAB generator, order certificate) and the
+root/sub-CA creation steps. Older views still build some buttons by hand instead of `ui/Button`.

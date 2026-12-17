@@ -147,7 +147,7 @@ export function OrderCertificateTab() {
                   value={ordAccId}
                   onChange={(e) => setOrdAccId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 >
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -162,7 +162,7 @@ export function OrderCertificateTab() {
                   value={ordDnsId}
                   onChange={(e) => setOrdDnsId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 >
                   {providers.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -181,7 +181,7 @@ export function OrderCertificateTab() {
                   onChange={(e) => setOrdName(e.target.value)}
                   required
                   placeholder={t("publicAcme.eGWildcardCompany")}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 />
               </div>
               <div>
@@ -189,7 +189,7 @@ export function OrderCertificateTab() {
                 <select
                   value={ordKeyAlg}
                   onChange={(e) => setOrdKeyAlg(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 >
                   <option value="ECDSA-P256">{t("publicAcme.ecdsaP256Modern")}</option>
                   <option value="ECDSA-P384">ECDSA P-384</option>
@@ -207,7 +207,7 @@ export function OrderCertificateTab() {
                 <select
                   value={ordProfile}
                   onChange={(e) => setOrdProfile(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
+                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
                 >
                   <option value="">{t("publicAcme.acmeProfileDefault")}</option>
                   {Object.entries(profilesMap).map(([k, desc]) => (
@@ -229,7 +229,7 @@ export function OrderCertificateTab() {
                 onChange={(e) => setOrdCN(e.target.value)}
                 required
                 placeholder={t("publicAcme.orderCnPlaceholder")}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
 
@@ -242,7 +242,7 @@ export function OrderCertificateTab() {
                 value={ordSANs}
                 onChange={(e) => setOrdSANs(e.target.value)}
                 placeholder={t("publicAcme.orderSanPlaceholder")}
-                className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
               />
             </div>
 

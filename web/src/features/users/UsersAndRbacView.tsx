@@ -4,6 +4,8 @@ import { Tenant, UserAccountItem, apiRequest, asArray } from "../../api";
 import { useI18n } from "../../i18n";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
+import { Button } from "../../components/ui/Button";
+import { FormPanel, ListPanel } from "../../components/ui/ListPanel";
 
 interface Props {
   isSuperAdmin: boolean;
@@ -18,6 +20,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
   const [users, setUsers] = useState<UserAccountItem[]>([]);
   const [busy, setBusy] = useState(false);
 
+  const [showForm, setShowForm] = useState(false);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,6 +64,7 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
       setEmail("");
       setPassword("");
       pushToast("ok", t("users.userCreated"));
+      setShowForm(false);
       await loadUsers();
     } catch (err) {
       pushToast("err", (err as Error).message);
@@ -119,180 +123,181 @@ export function UsersAndRbacView({ isSuperAdmin, currentUserId, tenants, pushToa
         </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 p-6 rounded-xl bg-surface border border-line space-y-4">
-          <h3 className="text-base font-bold flex items-center gap-2">
-            <Plus className="w-4 h-4 text-accent-ink" /> {t("users.createUserAdmin")}
-          </h3>
-          <form onSubmit={handleCreateUser} className="space-y-3">
-            <label className="block text-xs font-medium">
-              {t("users.authSource")}
-              <select
-                value={authSource}
-                onChange={(e) => setAuthSource(e.target.value)}
-                className="mt-1 w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm font-normal"
-              >
-                <option value="local">{t("users.authLocal")}</option>
-                <option value="ad_ldaps">{t("users.authAd")}</option>
-                <option value="entra_oidc">{t("users.authEntra")}</option>
-              </select>
-              {authSource !== "local" && <span className="block mt-1 font-normal text-ink-faint">{t("users.authSsoHint")}</span>}
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                placeholder={t("users.username")}
-                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@example.com"
-                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              />
-            </div>
-            {authSource === "local" && (
-              <PasswordConfirmFields
-                minLength={10}
-                value={password}
-                onChange={setPassword}
-                placeholder={t("users.passwordMin10Chars")}
-                className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-              />
-            )}
-            {isSuperAdmin && (
-              <div>
-                <label className="block text-xs font-medium mb-1">{t("users.globalRole")}</label>
-                <select
-                  value={globalRole}
-                  onChange={(e) => setGlobalRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-                >
-                  <option value="">{t("users.tenantUserGlobalRole")}</option>
-                  <option value="GlobalSuperAdmin">GlobalSuperAdmin</option>
-                  <option value="GlobalAuditor">GlobalAuditor</option>
-                </select>
-              </div>
-            )}
-            {!globalRole && (
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
-                  disabled={!isSuperAdmin}
-                  className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-                >
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={tenantRole}
-                  onChange={(e) => setTenantRole(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-inset border border-line-strong text-sm"
-                >
-                  <option value="TenantAdmin">TenantAdmin</option>
-                  <option value="PKIOperator">PKIOperator</option>
-                  <option value="DeployOperator">DeployOperator</option>
-                  <option value="TenantAuditor">TenantAuditor</option>
-                </select>
-              </div>
-            )}
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
+      <ListPanel
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Users className="w-4 h-4 text-ink-faint" aria-hidden="true" /> {t("users.usersRbacRoles")}
+          </span>
+        }
+        count={users.length}
+        table
+        action={
+          <Button variant="primary" size="sm" onClick={() => setShowForm(true)}>
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" /> {t("users.createUserAdmin")}
+          </Button>
+        }
+      >
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-ink-faint border-b border-line">
+              <th className="py-2">{t("users.user")}</th>
+              <th className="py-2">{t("users.role")}</th>
+              <th className="py-2">MFA</th>
+              <th className="py-2">{t("common.status")}</th>
+              <th className="py-2 text-right">{t("users.actions")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td className="py-2.5">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-accent-ink" /> {u.username}
+                    {u.id === currentUserId && (
+                      <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent-ink text-[10px]">
+                        {t("users.you")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-ink-faint">{u.email || "—"}</div>
+                </td>
+                <td className="py-2.5 font-mono">
+                  {u.global_role ? (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200">
+                      {u.global_role}
+                    </span>
+                  ) : (
+                    <select
+                      value={u.tenant_role || "TenantAuditor"}
+                      disabled={busy}
+                      onChange={(e) => handleUpdateRole(u, "", e.target.value, u.disabled)}
+                      className="px-2 py-1 rounded bg-inset border border-line-strong"
+                    >
+                      <option value="TenantAdmin">TenantAdmin</option>
+                      <option value="PKIOperator">PKIOperator</option>
+                      <option value="DeployOperator">DeployOperator</option>
+                      <option value="TenantAuditor">TenantAuditor</option>
+                    </select>
+                  )}
+                </td>
+                <td className="py-2.5">{u.totp_enabled ? "TOTP ✓" : "—"}</td>
+                <td className="py-2.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleUpdateRole(u, u.global_role || "", u.tenant_role || "", !u.disabled)}
+                    className={`px-2 py-0.5 rounded-full font-semibold cursor-pointer ${
+                      !u.disabled
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "bg-raised text-ink-muted"
+                    }`}
+                  >
+                    {!u.disabled ? t("users.active") : t("users.disabled")}
+                  </button>
+                </td>
+                <td className="py-2.5 text-right">
+                  <button
+                    type="button"
+                    disabled={busy || u.id === currentUserId}
+                    onClick={() => handleDeleteUser(u.id)}
+                    className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 disabled:opacity-30 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ListPanel>
+      {showForm && (
+        <FormPanel
+          title={t("users.createUserAdmin")}
+          submitLabel={t("users.createUser")}
+          busy={busy}
+          onSubmit={handleCreateUser}
+          onClose={() => setShowForm(false)}
+        >
+        <label className="block text-xs font-medium">
+          {t("users.authSource")}
+          <select
+            value={authSource}
+            onChange={(e) => setAuthSource(e.target.value)}
+            className="mt-1 w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-normal"
+          >
+            <option value="local">{t("users.authLocal")}</option>
+            <option value="ad_ldaps">{t("users.authAd")}</option>
+            <option value="entra_oidc">{t("users.authEntra")}</option>
+          </select>
+          {authSource !== "local" && <span className="block mt-1 font-normal text-ink-faint">{t("users.authSsoHint")}</span>}
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+            placeholder={t("users.username")}
+            className="px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+          />
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="admin@example.com"
+            className="px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+          />
+        </div>
+        {authSource === "local" && (
+          <PasswordConfirmFields
+            minLength={10}
+            value={password}
+            onChange={setPassword}
+            placeholder={t("users.passwordMin10Chars")}
+            className="px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+          />
+        )}
+        {isSuperAdmin && (
+          <div>
+            <label className="block text-xs font-medium mb-1">{t("users.globalRole")}</label>
+            <select
+              value={globalRole}
+              onChange={(e) => setGlobalRole(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
             >
-              {t("users.createUser")}
-            </button>
-          </form>
-        </div>
-
-        <div className="lg:col-span-7 p-6 rounded-xl bg-surface border border-line space-y-3">
-          <h3 className="text-base font-bold flex items-center gap-2">
-            <Users className="w-4 h-4 text-accent-ink" /> {t("users.usersRbacRoles")} ({users.length})
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-ink-faint border-b border-line">
-                  <th className="py-2">{t("users.user")}</th>
-                  <th className="py-2">{t("users.role")}</th>
-                  <th className="py-2">MFA</th>
-                  <th className="py-2">{t("common.status")}</th>
-                  <th className="py-2 text-right">{t("users.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="py-2.5">
-                      <div className="font-semibold flex items-center gap-1.5">
-                        <UserCheck className="w-3.5 h-3.5 text-accent-ink" /> {u.username}
-                        {u.id === currentUserId && (
-                          <span className="px-1.5 py-0.5 rounded bg-accent-soft text-accent-ink text-[10px]">
-                            {t("users.you")}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-ink-faint">{u.email || "—"}</div>
-                    </td>
-                    <td className="py-2.5 font-mono">
-                      {u.global_role ? (
-                        <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200">
-                          {u.global_role}
-                        </span>
-                      ) : (
-                        <select
-                          value={u.tenant_role || "TenantAuditor"}
-                          disabled={busy}
-                          onChange={(e) => handleUpdateRole(u, "", e.target.value, u.disabled)}
-                          className="px-2 py-1 rounded bg-inset border border-line-strong"
-                        >
-                          <option value="TenantAdmin">TenantAdmin</option>
-                          <option value="PKIOperator">PKIOperator</option>
-                          <option value="DeployOperator">DeployOperator</option>
-                          <option value="TenantAuditor">TenantAuditor</option>
-                        </select>
-                      )}
-                    </td>
-                    <td className="py-2.5">{u.totp_enabled ? "TOTP ✓" : "—"}</td>
-                    <td className="py-2.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleUpdateRole(u, u.global_role || "", u.tenant_role || "", !u.disabled)}
-                        className={`px-2 py-0.5 rounded-full font-semibold cursor-pointer ${
-                          !u.disabled
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "bg-raised text-ink-muted"
-                        }`}
-                      >
-                        {!u.disabled ? t("users.active") : t("users.disabled")}
-                      </button>
-                    </td>
-                    <td className="py-2.5 text-right">
-                      <button
-                        type="button"
-                        disabled={busy || u.id === currentUserId}
-                        onClick={() => handleDeleteUser(u.id)}
-                        className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 disabled:opacity-30 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              <option value="">{t("users.tenantUserGlobalRole")}</option>
+              <option value="GlobalSuperAdmin">GlobalSuperAdmin</option>
+              <option value="GlobalAuditor">GlobalAuditor</option>
+            </select>
           </div>
-        </div>
-      </div>
+        )}
+        {!globalRole && (
+          <div className="grid grid-cols-2 gap-3">
+            <select
+              value={tenantId}
+              onChange={(e) => setTenantId(e.target.value)}
+              disabled={!isSuperAdmin}
+              className="px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+            >
+              {tenants.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={tenantRole}
+              onChange={(e) => setTenantRole(e.target.value)}
+              className="px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+            >
+              <option value="TenantAdmin">TenantAdmin</option>
+              <option value="PKIOperator">PKIOperator</option>
+              <option value="DeployOperator">DeployOperator</option>
+              <option value="TenantAuditor">TenantAuditor</option>
+            </select>
+          </div>
+        )}
+        </FormPanel>
+      )}
     </div>
   );
 }
