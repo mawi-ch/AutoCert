@@ -1,9 +1,6 @@
 export default {
   firewallRuleListExported: "Firewall-Regelliste als CSV exportiert.",
-  inboundCore: "Eingehend (Core)",
   outboundServer: "Ausgehend (Server)",
-  siteRelayLan: "Site-Relay (LAN)",
-  externalAgents: "Externe Agenten",
   recalculate: "Neu berechnen",
   exportCsvRules: "CSV für Firewall-Antrag",
   graphicalNetworkPortArchitecture:

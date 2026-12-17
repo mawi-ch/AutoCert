@@ -5,6 +5,8 @@ import { useI18n } from "../../i18n";
 import { useApp } from "../../app/AppContext";
 import { RestartHint } from "../../components/RestartHint";
 import { triggerTextDownload } from "../../lib/download";
+import { Button } from "../../components/ui/Button";
+import { ListPanel } from "../../components/ui/ListPanel";
 
 interface Props {
   tenantId: string;
@@ -34,7 +36,8 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
     void loadMatrix();
   }, [tenantId]);
 
-  const rules: FirewallRule[] = asArray(matrix?.rules).filter(
+  const allRules: FirewallRule[] = asArray(matrix?.rules);
+  const rules = allRules.filter(
     (r) => filterDir === "all" || r.direction === filterDir
   );
 
@@ -60,50 +63,20 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
   return (
     <div className="space-y-6">
       <RestartHint />
-      {/* KPI & Export bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
-            <div className="text-[11px] text-ink-faint">{t("firewall.inboundCore")}</div>
-            <div className="text-xl font-bold text-accent-ink">{matrix?.inbound_count ?? 3}</div>
-          </div>
-          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
-            <div className="text-[11px] text-ink-faint">{t("firewall.outboundServer")}</div>
-            <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{matrix?.outbound_count ?? 0}</div>
-          </div>
-          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
-            <div className="text-[11px] text-ink-faint">{t("firewall.siteRelayLan")}</div>
-            <div className="text-xl font-bold text-purple-600 dark:text-purple-400">{matrix?.relay_count ?? 0}</div>
-          </div>
-          <div className="px-4 py-3 rounded-xl bg-surface border border-line">
-            <div className="text-[11px] text-ink-faint">{t("firewall.externalAgents")}</div>
-            <div className="text-xl font-bold text-amber-600 dark:text-amber-400">{matrix?.agents_count ?? 0}</div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={loadMatrix}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border border-line-strong text-xs font-semibold cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} /> {t("firewall.recalculate")}
-          </button>
-          <button
-            onClick={exportCSV}
-            disabled={!matrix}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" /> {t("firewall.exportCsvRules")}
-          </button>
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button size="sm" onClick={loadMatrix} disabled={busy}>
+          <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} aria-hidden="true" /> {t("firewall.recalculate")}
+        </Button>
+        <Button variant="primary" size="sm" onClick={exportCSV} disabled={!matrix}>
+          <Download className="w-3.5 h-3.5" aria-hidden="true" /> {t("firewall.exportCsvRules")}
+        </Button>
       </div>
 
       {/* Graphical network & firewall diagram (SVG) */}
-      <div className="p-6 rounded-xl bg-surface border border-line space-y-3">
+      <div className="px-5 py-4 rounded-xl bg-surface border border-line space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold flex items-center gap-2">
-            <Network className="w-4 h-4 text-accent-ink" /> {t("firewall.graphicalNetworkPortArchitecture")}
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <Network className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("firewall.graphicalNetworkPortArchitecture")}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${matrix?.public_acme_enabled !== false ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-raised text-ink-faint line-through"}`}>
@@ -210,19 +183,21 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
             <line x1="246" y1="198" x2="342" y2="160" stroke="#0284c7" strokeWidth="1.8" markerEnd="url(#arrowBlue)" />
 
             <line x1="614" y1="114" x2="710" y2="82" stroke="#059669" strokeWidth="2" markerEnd="url(#arrowGreen)" />
-            <text x="632" y="88" className="fill-emerald-700 dark:fill-emerald-300 text-[10px] font-mono">{t("firewall.diagramOut443")}</text>
+            <text x="622" y="128" className="fill-emerald-700 dark:fill-emerald-300 text-[10px] font-mono">{t("firewall.diagramOut443")}</text>
 
             <line x1="614" y1="168" x2="710" y2="206" stroke="#9333ea" strokeWidth="2" markerEnd="url(#arrowPurple)" />
-            <text x="626" y="176" className="fill-purple-700 dark:fill-purple-300 text-[10px] font-mono">Push / Probe</text>
+            <text x="640" y="160" className="fill-purple-700 dark:fill-purple-300 text-[10px] font-mono">Push / Probe</text>
           </svg>
         </div>
       </div>
 
       {/* Filterable firewall rule table */}
-      <div className="p-6 rounded-xl bg-surface border border-line space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-bold">{t("firewall.requiredFirewallRules")} ({rules.length})</h3>
-          <div className="flex gap-1.5">
+      <ListPanel
+        table
+        title={t("firewall.requiredFirewallRules")}
+        count={rules.length}
+        action={
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("firewall.direction")}>
             {(
               [
                 ["all", t("firewall.all")],
@@ -231,22 +206,22 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                 ["site_relay", t("firewall.siteRelayLan2")],
               ] as const
             ).map(([k, lbl]) => (
-              <button
+              <Button
                 key={k}
+                size="sm"
+                variant={filterDir === k ? "secondary" : "ghost"}
+                aria-pressed={filterDir === k}
                 onClick={() => setFilterDir(k)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                  filterDir === k
-                    ? "bg-accent text-white"
-                    : "bg-raised text-ink"
-                }`}
               >
                 {lbl}
-              </button>
+                <span className="text-ink-faint font-normal tabular-nums">
+                  {k === "all" ? allRules.length : allRules.filter((r) => r.direction === k).length}
+                </span>
+              </Button>
             ))}
           </div>
-        </div>
-
-        <div className="overflow-x-auto">
+        }
+      >
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-ink-faint border-b border-line">
@@ -276,7 +251,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
                       </span>
                     )}
                   </td>
-                  <td className="py-3 pr-3 font-mono">{r.source}</td>
+                  <td className="py-3 pr-3 font-mono [overflow-wrap:anywhere]">{r.source}</td>
                   <td className="py-3 pr-3 font-mono font-semibold">{r.destination}</td>
                   <td className="py-3 pr-3 font-mono text-accent-ink">{r.port_proto}</td>
                   <td className="py-3 pr-3">
@@ -300,8 +275,7 @@ export function FirewallMatrixView({ tenantId, pushToast }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
+      </ListPanel>
     </div>
   );
 }

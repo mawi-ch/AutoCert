@@ -8,8 +8,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"net/http"
 	"net/url"
 	"strings"
@@ -48,7 +48,7 @@ func (s *SSHWebserverConnector) Type() string { return s.ServerKind }
 func (s *SSHWebserverConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg sshWebConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.Host == "" || cfg.FullChainPath == "" || cfg.PrivKeyPath == "" {
-		return fmt.Errorf("%s requires host, fullchain_path and privkey_path", s.ServerKind)
+		return i18n.New("msg.deploy.ssh_config_incomplete", s.ServerKind)
 	}
 	port := cfg.Port
 	if port == 0 {
@@ -87,7 +87,7 @@ func (s *SSHWebserverConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 	}
 	var creds sshCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.PrivateKeyPEM == "" {
-		return nil, errors.New("SSH deployment requires private_key_pem")
+		return nil, i18n.New("msg.deploy.ssh_key_missing")
 	}
 	if cfg.Port == 0 {
 		cfg.Port = 22
@@ -185,7 +185,7 @@ rm -f %q.bak %q.bak 2>/dev/null || true
 // the former variant only passed the thumbprint and could never install a certificate.
 type WinRMJEAConnector struct{}
 
-var errWinRMJEAReplaced = errors.New("the type winrm_jea is no longer supported – please recreate the target system with the template \"Windows Server via WinRM (agentless)\"")
+var errWinRMJEAReplaced = i18n.New("msg.deploy.winrm_jea_replaced")
 
 func (w *WinRMJEAConnector) Type() string { return "winrm_jea" }
 
@@ -206,7 +206,7 @@ func (c *CloudWebhookConnector) Type() string { return "cloud_webhook" }
 func validateWebhookHTTPSURL(raw string) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return errors.New("cloud_webhook url must use https://")
+		return i18n.New("msg.deploy.webhook_https")
 	}
 	return nil
 }
@@ -217,7 +217,7 @@ func (c *CloudWebhookConnector) ValidateConfig(raw json.RawMessage) error {
 		URL      string `json:"url"`
 	}
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.URL == "" {
-		return errors.New("cloud_webhook requires provider and url")
+		return i18n.New("msg.deploy.webhook_incomplete")
 	}
 	return validateWebhookHTTPSURL(cfg.URL)
 }

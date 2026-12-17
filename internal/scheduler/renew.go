@@ -272,7 +272,7 @@ func (s *Service) ReportDeploy(ctx context.Context, scope store.AccessScope, tar
 	dedup := "deploy-" + tg.ID
 	if err != nil {
 		_, _ = s.alerts.ReportProblem(ctx, scope, tg.TenantID, dedup, "critical",
-			store.Text("msg.alert.deploy_failed", tg.Name), store.Text("msg.alert.error", err.Error()))
+			store.Text("msg.alert.deploy_failed", tg.Name), store.ErrText(err))
 		return
 	}
 	s.alerts.ReportRecovery(ctx, scope, tg.TenantID, dedup)

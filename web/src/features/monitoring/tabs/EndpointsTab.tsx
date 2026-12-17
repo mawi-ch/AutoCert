@@ -212,7 +212,7 @@ export function EndpointsTab() {
                   {statusLabel(t, inc.state)}
                 </span>
               </div>
-              <div className="text-xs text-ink-muted mt-0.5 break-words">{inc.details}</div>
+              <div className="text-xs text-ink-muted mt-0.5 break-words"><ErrorText text={inc.details} /></div>
             </div>
             {inc.state !== "resolved" && (
               <Button size="sm" onClick={() => handleResolveIncident(inc.id)} disabled={busy}>

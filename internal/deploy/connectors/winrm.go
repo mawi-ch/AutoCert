@@ -13,6 +13,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"io"
 	"net"
 	"net/http"
@@ -59,7 +60,7 @@ func parseWinRMConfig(raw json.RawMessage) (winrmConfig, error) {
 	}
 	cfg.Host = strings.TrimSpace(cfg.Host)
 	if cfg.Host == "" || strings.ContainsAny(cfg.Host, "/?#@ ") {
-		return cfg, errors.New("winrm requires a valid host (FQDN or IP)")
+		return cfg, i18n.New("msg.deploy.winrm_host_invalid")
 	}
 	if cfg.Port == 0 {
 		cfg.Port = 5986
@@ -99,7 +100,7 @@ func (w *WinRMConnector) Deploy(ctx context.Context, bundle deploy.CertBundle, r
 	}
 	_ = json.Unmarshal(rawCreds, &creds)
 	if strings.TrimSpace(creds.Username) == "" || creds.Password == "" {
-		return nil, errors.New("winrm requires user name and password")
+		return nil, i18n.New("msg.deploy.winrm_creds_missing")
 	}
 	pfx, pw, err := winps.PFXWithOptions(bundle.CertPEM, bundle.ChainPEM, bundle.PrivateKeyPEM, cfg.LegacyPFX)
 	if err != nil {
@@ -209,11 +210,11 @@ func newWinRMClient(cfg winrmConfig, user, pass string) *winrmClient {
 		tlsCfg.InsecureSkipVerify = true
 		tlsCfg.VerifyPeerCertificate = func(raw [][]byte, _ [][]*x509.Certificate) error {
 			if len(raw) == 0 {
-				return errors.New("winrm: server presented no certificate")
+				return i18n.New("msg.deploy.winrm_no_cert")
 			}
 			sum := sha256.Sum256(raw[0])
 			if hex.EncodeToString(sum[:]) != want {
-				return errors.New("winrm: thumbprint of the server certificate does not match")
+				return i18n.New("msg.deploy.winrm_pin_mismatch")
 			}
 			return nil
 		}
@@ -300,7 +301,7 @@ func (c *winrmClient) post(ctx context.Context, envelope string) (*wsmanResponse
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, errors.New("winrm: sign-in rejected (check user, password or missing permissions)")
+		return nil, i18n.New("msg.deploy.winrm_auth_rejected")
 	}
 	var out wsmanResponse
 	if err := xml.Unmarshal(raw, &out); err != nil {

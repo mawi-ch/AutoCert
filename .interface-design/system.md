@@ -111,5 +111,5 @@ incidents, ACME accounts, DNS providers, tenants, users, EST profiles, CRL publi
 audit archive, SSO, AD enrollment, account, probe, order certificate, EAB, root/sub-CA creation. Form buttons are
 `ui/Button` at normal size, right-aligned (only the login page keeps a full-width button). An on/off switch shows only
 the action that is possible now. Toasts sit top right (`top-16`), never over side-panel or dialog footers. Every
-`<details>` summary gets a chevron from `index.css` unless it has `summary-plain` (menus). Not yet migrated: wizard,
-modules, firewall matrix and help keep their older inner layout.
+`<details>` summary gets a chevron from `index.css` unless it has `summary-plain` (menus). Setup wizard and firewall matrix
+use the same pieces (firewall rules as a `ListPanel` table with a direction filter). Help keeps its own dialog layout.

@@ -9,8 +9,9 @@ const publicAcme: Messages["publicAcme"] = {
   publicAcmeAccountCreated: "ACME account with ECDSA P-256 key created.",
   deleteAcmeAccount: "Delete ACME account?",
   removedAccountKeyLost:
-    "“{name}” will be removed. The account key is lost for good; existing certificates can no longer be revoked with it.",
-  acmeAccountRemoved: "ACME account removed.",
+    "“{name}” will be deactivated at the CA and removed. The account key is lost for good; existing certificates can no longer be revoked with it.",
+  acmeAccountRemoved: "ACME account deactivated at the CA and removed.",
+  acmeAccountRemovedNotDeactivated: "ACME account removed, but the CA could not be reached – the account is still active there. Details in the audit log.",
   publicCertificateIssuedSuccessfully:
     "Public certificate issued successfully via DNS-01!",
   n100OutboundOnlyInbound:

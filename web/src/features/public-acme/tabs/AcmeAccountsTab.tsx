@@ -63,8 +63,8 @@ export function AcmeAccountsTab() {
     if (!decision.ok) return;
     setBusy(true);
     try {
-      await apiRequest(`/api/v1/acme/accounts/${id}`, { method: "DELETE" });
-      pushToast("ok", t("publicAcme.acmeAccountRemoved"));
+      const out = await apiRequest<{ deactivated: boolean }>(`/api/v1/acme/accounts/${id}`, { method: "DELETE" });
+      pushToast(out.deactivated ? "ok" : "err", t(out.deactivated ? "publicAcme.acmeAccountRemoved" : "publicAcme.acmeAccountRemovedNotDeactivated"));
       await loadAll();
     } catch (err) {
       pushToast("err", (err as Error).message);

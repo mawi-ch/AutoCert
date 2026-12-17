@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"strings"
 	"time"
 
@@ -30,7 +31,7 @@ func (h *HAProxyConnector) Type() string { return "haproxy" }
 func (h *HAProxyConnector) ValidateConfig(raw json.RawMessage) error {
 	var cfg haProxyConfig
 	if err := json.Unmarshal(raw, &cfg); err != nil || strings.TrimSpace(cfg.Host) == "" || strings.TrimSpace(cfg.BundlePath) == "" {
-		return fmt.Errorf("haproxy requires host and bundle_path")
+		return i18n.New("msg.deploy.haproxy_config_incomplete")
 	}
 	port := cfg.Port
 	if port <= 0 {
@@ -66,7 +67,7 @@ func (h *HAProxyConnector) Deploy(ctx context.Context, bundle deploy.CertBundle,
 	}
 	var creds sshCreds
 	if err := json.Unmarshal(rawCreds, &creds); err != nil || creds.PrivateKeyPEM == "" {
-		return nil, fmt.Errorf("haproxy SSH private key missing in the vault")
+		return nil, i18n.New("msg.deploy.ssh_key_missing")
 	}
 	if cfg.Port <= 0 {
 		cfg.Port = 22

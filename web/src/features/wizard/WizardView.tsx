@@ -39,9 +39,11 @@ import {
   type StepId,
   type TrackId,
 } from "./useOnboarding";
+import { Button } from "../../components/ui/Button";
+import { fieldInput } from "../../components/ui/Steps";
 
 const card =
-  "p-5 rounded-xl bg-surface border border-line";
+  "px-5 py-4 rounded-xl bg-surface border border-line";
 
 function PublicAcmeStep({ children }: { children: ReactNode }) {
   const { selectedTenantId, token, pushToast, loadTenantScopedData } = useApp();
@@ -151,11 +153,10 @@ function BasicStep({
       setBusy(false);
     }
   }
-  const input =
-    "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono";
+  const input = fieldInput;
   const check = "flex items-start gap-2.5 text-sm cursor-pointer";
   return (
-    <form onSubmit={save} className={`${card} space-y-3 max-w-2xl`}>
+    <form onSubmit={save} className={`${card} space-y-3 max-w-3xl`}>
       {id === "address" && (
         <>
           <Field
@@ -234,13 +235,11 @@ function BasicStep({
           </p>
         </fieldset>
       )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-      >
-        {t("wizard.crlBaseSave")}
-      </button>
+      <div className="flex justify-end">
+        <Button variant="primary" type="submit" disabled={busy}>
+          {t("wizard.crlBaseSave")}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -323,13 +322,9 @@ export function WizardView() {
         return <AlertingStep />;
       default: // deployment and MFA: own pages with more context
         return (
-          <button
-            type="button"
-            onClick={() => navigate(s.tab, s.sub)}
-            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-          >
+          <Button variant="primary" onClick={() => navigate(s.tab, s.sub)}>
             {t("wizard.openPage", { page: s.label })}
-          </button>
+          </Button>
         );
     }
   };
@@ -349,7 +344,7 @@ export function WizardView() {
               aria-current={i === index ? "step" : undefined}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                 i === index
-                  ? "bg-accent text-white border-accent"
+                  ? "bg-accent-soft text-accent-ink border-accent-ink/40"
                   : "bg-surface border-line hover:border-accent-ink"
               }`}
             >
@@ -373,11 +368,8 @@ export function WizardView() {
         ))}
       </ol>
 
-      <section
-        aria-labelledby="wizard-step"
-        className={`${card} border-accent-ink/30 bg-accent-soft`}
-      >
-        <h3 id="wizard-step" className="font-semibold flex items-center gap-2">
+      <section aria-labelledby="wizard-step" className="max-w-3xl">
+        <h3 id="wizard-step" className="text-base font-semibold flex flex-wrap items-center gap-2">
           {step.label}
           {step.done && (
             <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
@@ -408,37 +400,28 @@ export function WizardView() {
       <div key={`${track.id}-${step.id}`}>{body(step)}</div>
 
       <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-line">
-        <button
-          type="button"
-          onClick={() => (index > 0 ? go(index - 1) : navigate("dashboard"))}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-raised text-sm font-semibold cursor-pointer"
-        >
+        <Button variant="ghost" onClick={() => (index > 0 ? go(index - 1) : navigate("dashboard"))}>
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />{" "}
           {index > 0 ? t("wizard.back") : t("wizard.toDashboard")}
-        </button>
+        </Button>
         <div className="flex flex-wrap gap-2">
           {!step.done && !step.skipped && (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 setSkipped(track.id, step.id, true);
                 if (last) navigate("dashboard");
                 else go(index + 1);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-line-strong hover:bg-raised text-sm font-semibold cursor-pointer"
             >
               <SkipForward className="w-4 h-4" aria-hidden="true" />{" "}
               {t("wizard.skip")}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={() => (last ? navigate("dashboard") : go(index + 1))}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-          >
+          {/* Next is the main action only once the step is done; before that it is the step's own save. */}
+          <Button variant={step.done || step.skipped ? "primary" : "secondary"} onClick={() => (last ? navigate("dashboard") : go(index + 1))}>
             {last ? t("wizard.finish") : t("wizard.next")}{" "}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>

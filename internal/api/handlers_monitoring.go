@@ -38,7 +38,7 @@ func (p *Platform) handleLiveProbe(w http.ResponseWriter, r *http.Request, _ *au
 	}
 	res, err := monitor.ProbeEndpoint(r.Context(), req.Host, req.Port, req.Protocol, req.SNI, req.ExpectedThumbprint)
 	if err != nil {
-		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", store.Text("msg.alert.endpoint_unreachable", req.Host), store.Text("msg.alert.error", err.Error()))
+		_, _ = p.Alerts.ReportProblem(r.Context(), scope, scope.TenantID, fmt.Sprintf("probe:%s:%d", req.Host, req.Port), "critical", store.Text("msg.alert.endpoint_unreachable", req.Host), store.ErrText(err))
 		writeJSON(w, http.StatusOK, map[string]any{"probe": res, "error": err.Error()})
 		return
 	}

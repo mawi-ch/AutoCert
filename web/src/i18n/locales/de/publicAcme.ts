@@ -7,8 +7,9 @@ export default {
   publicAcmeAccountCreated: "ACME-Konto inkl. ECDSA-P-256-Schlüssel angelegt.",
   deleteAcmeAccount: "ACME-Konto löschen?",
   removedAccountKeyLost:
-    "„{name}“ wird entfernt. Der Kontoschlüssel ist danach unwiederbringlich verloren; bestehende Zertifikate können damit nicht mehr widerrufen werden.",
-  acmeAccountRemoved: "ACME-Konto entfernt.",
+    "„{name}“ wird bei der CA deaktiviert und entfernt. Der Kontoschlüssel ist danach unwiederbringlich verloren; bestehende Zertifikate können damit nicht mehr widerrufen werden.",
+  acmeAccountRemoved: "ACME-Konto bei der CA deaktiviert und entfernt.",
+  acmeAccountRemovedNotDeactivated: "ACME-Konto entfernt, aber die CA war nicht erreichbar – das Konto ist dort noch aktiv. Details im Audit-Log.",
   publicCertificateIssuedSuccessfully:
     "Öffentliches Zertifikat erfolgreich per DNS-01 ausgestellt!",
   n100OutboundOnlyInbound:

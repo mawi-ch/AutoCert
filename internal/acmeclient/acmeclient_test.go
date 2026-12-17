@@ -215,6 +215,7 @@ func TestRFC2136AndWebhookValidation(t *testing.T) {
 func TestRevokePublicCertRFC8555(t *testing.T) {
 	var revokeCalls atomic.Int32
 	var gotReason atomic.Int32
+	var deactivated atomic.Bool
 	var srvURL string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Replay-Nonce", "nonce-next")
@@ -228,6 +229,9 @@ func TestRevokePublicCertRFC8555(t *testing.T) {
 			})
 		case "/new-nonce":
 			w.WriteHeader(http.StatusNoContent)
+		case "/new-account":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"type":"urn:ietf:params:acme:error:accountDoesNotExist","detail":"No account exists with the provided key"}`))
 		case "/revoke-cert":
 			var body struct {
 				Payload string `json:"payload"`
@@ -253,6 +257,33 @@ func TestRevokePublicCertRFC8555(t *testing.T) {
 				return
 			}
 			w.WriteHeader(http.StatusOK)
+		case "/acct/1":
+			// RFC 8555 §7.3.6: POST to the account URL, signed with kid, payload {"status":"deactivated"}.
+			var body struct {
+				Protected string `json:"protected"`
+				Payload   string `json:"payload"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			rawProt, _ := base64.RawURLEncoding.DecodeString(body.Protected)
+			raw, _ := base64.RawURLEncoding.DecodeString(body.Payload)
+			var prot struct {
+				KID string `json:"kid"`
+			}
+			var p struct {
+				Status string `json:"status"`
+			}
+			_ = json.Unmarshal(rawProt, &prot)
+			_ = json.Unmarshal(raw, &p)
+			if prot.KID != srvURL+"/acct/1" || p.Status != "deactivated" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if deactivated.Swap(true) {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"type":"urn:ietf:params:acme:error:unauthorized","detail":"Account is not valid, has status \"deactivated\""}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"status":"deactivated"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -307,6 +338,17 @@ func TestRevokePublicCertRFC8555(t *testing.T) {
 	}
 	if err := mgr.RevokePublicCert(context.Background(), super, cert, acc, 1); err != nil {
 		t.Fatalf("alreadyRevoked should succeed idempotently, got: %v", err)
+	}
+	if err := mgr.DeactivateAccount(context.Background(), super, acc); err != nil || !deactivated.Load() {
+		t.Fatalf("DeactivateAccount failed: %v", err)
+	}
+	if err := mgr.DeactivateAccount(context.Background(), super, acc); err != nil {
+		t.Fatalf("an already deactivated account should count as success, got: %v", err)
+	}
+	unknown := *acc
+	unknown.AccountURL = ""
+	if err := mgr.DeactivateAccount(context.Background(), super, &unknown); err != nil {
+		t.Fatalf("an account the CA never knew should count as success, got: %v", err)
 	}
 }
 

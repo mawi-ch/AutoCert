@@ -392,13 +392,30 @@ func (p *Platform) handleCreateACMEAccount(w http.ResponseWriter, r *http.Reques
 
 func (p *Platform) handleDeleteACMEAccount(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	id := r.PathValue("id")
+	acc, err := p.Repo.GetACMEAccount(scope, id)
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	// Deactivate at the CA first (RFC 8555 §7.3.6); an unreachable CA must not block removing the account here.
+	details := map[string]string{"deactivated": "false"}
+	if p.ACMEClient != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		dErr := p.ACMEClient.DeactivateAccount(ctx, scope, acc)
+		cancel()
+		if dErr == nil {
+			details["deactivated"] = "true"
+		} else {
+			details["deactivation_error"] = dErr.Error()
+		}
+	}
 	if err := p.Repo.DeleteACMEAccount(scope, id); err != nil {
 		p.failErr(w, r, http.StatusBadRequest, err)
 		return
 	}
-	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "acme.public_account_deleted", "acme_account", id, nil)
+	p.Audit.Record(scope.TenantID, claims.Username, r.RemoteAddr, "acme.public_account_deleted", "acme_account", id, details)
 	p.Repo.SyncAudit()
-	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	writeJSON(w, http.StatusOK, map[string]any{"status": "deleted", "deactivated": details["deactivated"] == "true"})
 }
 
 var acmeProfileRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)

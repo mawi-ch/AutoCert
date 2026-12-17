@@ -2,10 +2,7 @@ import type { Messages } from "../../types";
 
 const firewall: Messages["firewall"] = {
   firewallRuleListExported: "Firewall rule list exported as CSV.",
-  inboundCore: "Inbound (Core)",
   outboundServer: "Outbound (Server)",
-  siteRelayLan: "Site-Relay (LAN)",
-  externalAgents: "External Agents",
   recalculate: "Recalculate",
   exportCsvRules: "Export CSV Rules",
   graphicalNetworkPortArchitecture:

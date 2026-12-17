@@ -1,6 +1,11 @@
 package store
 
-import "github.com/mawi-ch/AutoCert/internal/i18n"
+import (
+	"errors"
+	"fmt"
+
+	"github.com/mawi-ch/AutoCert/internal/i18n"
+)
 
 // I18nText is a stored, translatable text: message key (msg.…) with arguments.
 // The arguments are strings so they are persisted losslessly (format verb %s in the catalog).
@@ -35,4 +40,17 @@ func (inc *Incident) Localized(lang i18n.Lang) *Incident {
 	}
 	cp.TitleText, cp.DetailsText = nil, nil
 	return &cp
+}
+
+// ErrText keeps a localizable error translatable; any other error is stored as technical text under msg.alert.error.
+func ErrText(err error) I18nText {
+	var e *i18n.Error
+	if errors.As(err, &e) {
+		args := make([]string, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = fmt.Sprint(a)
+		}
+		return Text(e.Key, args...)
+	}
+	return Text("msg.alert.error", err.Error())
 }

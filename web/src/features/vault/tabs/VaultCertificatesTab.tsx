@@ -269,7 +269,7 @@ export function VaultCertificatesTab() {
                       />
                     </td>
                   )}
-                  <td className={`inline-block lg:table-cell lg:py-2.5 ${canPick ? "lg:pl-3" : "lg:pl-5"} lg:pr-3 lg:max-w-[18rem]`}>
+                  <td className={`inline-block align-top max-w-[calc(100%-2rem)] lg:max-w-[18rem] lg:table-cell lg:py-2.5 ${canPick ? "lg:pl-3" : "lg:pl-5"} lg:pr-3`}>
                     <button
                       type="button"
                       onClick={() => openCertDetails(c.id)}

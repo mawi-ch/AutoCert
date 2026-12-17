@@ -789,53 +789,16 @@ func (m *Manager) RevokePublicCert(ctx context.Context, scope store.AccessScope,
 	if acmeAcc == nil {
 		return errors.New("ACME account missing for public ACME revocation")
 	}
-	tenant, err := m.repo.GetTenant(scope, cert.TenantID)
-	if err != nil {
-		return err
-	}
-	accKeyPEM, err := m.vault.OpenTenantSecret(cert.TenantID, tenant.WrappedDEK, "acme_acc_key", acmeAcc.ID, acmeAcc.AccountKeySealed)
-	if err != nil {
-		return err
-	}
-	defer acrypto.ZeroBytes(accKeyPEM)
-
-	signerAny, err := pki.ParsePrivateKeyPEM(accKeyPEM)
-	if err != nil {
-		return err
-	}
-	accPriv, ok := signerAny.(*ecdsa.PrivateKey)
-	if !ok {
-		return errors.New("ACME account key must be ECDSA P-256")
-	}
-
 	leaf, err := pki.ParseCertPEM(cert.CertPEM)
 	if err != nil {
 		return fmt.Errorf("invalid certificate PEM: %w", err)
 	}
-	dir, err := m.fetchDirectory(ctx, acmeAcc.DirectoryURL)
+	accPriv, dir, nonce, kidURL, err := m.accountSession(ctx, scope, acmeAcc)
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(dir.RevokeCert) == "" {
 		return errors.New("ACME directory does not expose a revokeCert endpoint")
-	}
-	nonce, err := m.fetchNonce(ctx, dir.NewNonce)
-	if err != nil {
-		return err
-	}
-
-	kidURL := acmeAcc.AccountURL
-	if kidURL == "" {
-		_, loc, nextNonce, aErr := m.signedPost(ctx, dir.NewAccount, nonce, accPriv, "", map[string]any{
-			"onlyReturnExisting": true,
-		})
-		if aErr != nil {
-			return fmt.Errorf("ACME account lookup failed: %w", aErr)
-		}
-		if nextNonce != "" {
-			nonce = nextNonce
-		}
-		kidURL = loc
 	}
 
 	payload := map[string]any{
@@ -852,6 +815,66 @@ func (m *Manager) RevokePublicCert(ctx context.Context, scope store.AccessScope,
 		return rErr
 	}
 	return nil
+}
+
+// DeactivateAccount deactivates the account at the CA (RFC 8555 §7.3.6), so a deleted account is not left active
+// with its contact address. An account the CA already reports as deactivated counts as success.
+func (m *Manager) DeactivateAccount(ctx context.Context, scope store.AccessScope, acmeAcc *store.ACMEAccount) error {
+	accPriv, _, nonce, kidURL, err := m.accountSession(ctx, scope, acmeAcc)
+	if err != nil {
+		// The CA never knew this key (RFC 8555 §7.3.1): nothing is active there.
+		if strings.Contains(err.Error(), "urn:ietf:params:acme:error:accountDoesNotExist") {
+			return nil
+		}
+		return err
+	}
+	_, _, _, err = m.signedPost(ctx, kidURL, nonce, accPriv, kidURL, map[string]any{"status": "deactivated"})
+	if err != nil && strings.Contains(err.Error(), "urn:ietf:params:acme:error:unauthorized") && strings.Contains(err.Error(), "deactivated") {
+		return nil
+	}
+	return err
+}
+
+// accountSession opens the account key and returns it with the directory, a fresh nonce and the account URL (kid).
+// Without a stored account URL it looks the account up (RFC 8555 §7.3.1, onlyReturnExisting).
+func (m *Manager) accountSession(ctx context.Context, scope store.AccessScope, acmeAcc *store.ACMEAccount) (*ecdsa.PrivateKey, *acmeDirectory, string, string, error) {
+	tenant, err := m.repo.GetTenant(scope, acmeAcc.TenantID)
+	if err != nil {
+		return nil, nil, "", "", err
+	}
+	accKeyPEM, err := m.vault.OpenTenantSecret(acmeAcc.TenantID, tenant.WrappedDEK, "acme_acc_key", acmeAcc.ID, acmeAcc.AccountKeySealed)
+	if err != nil {
+		return nil, nil, "", "", err
+	}
+	defer acrypto.ZeroBytes(accKeyPEM)
+	signerAny, err := pki.ParsePrivateKeyPEM(accKeyPEM)
+	if err != nil {
+		return nil, nil, "", "", err
+	}
+	accPriv, ok := signerAny.(*ecdsa.PrivateKey)
+	if !ok {
+		return nil, nil, "", "", errors.New("ACME account key must be ECDSA P-256")
+	}
+	dir, err := m.fetchDirectory(ctx, acmeAcc.DirectoryURL)
+	if err != nil {
+		return nil, nil, "", "", err
+	}
+	nonce, err := m.fetchNonce(ctx, dir.NewNonce)
+	if err != nil {
+		return nil, nil, "", "", err
+	}
+	kidURL := acmeAcc.AccountURL
+	if kidURL == "" {
+		_, loc, nextNonce, aErr := m.signedPost(ctx, dir.NewAccount, nonce, accPriv, "", map[string]any{"onlyReturnExisting": true})
+		if aErr != nil {
+			return nil, nil, "", "", fmt.Errorf("ACME account lookup failed: %w", aErr)
+		}
+		if nextNonce != "" {
+			nonce = nextNonce
+		}
+		kidURL = loc
+	}
+	return accPriv, dir, nonce, kidURL, nil
 }
 
 // caaIssuers returns all CAA identities from the directory (RFC 8555 §7.1.1), or falls back to the known list.

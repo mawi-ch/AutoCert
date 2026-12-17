@@ -169,7 +169,7 @@ func TestWinRMErrors(t *testing.T) {
 	srv := httptest.NewTLSServer(fakeWSMan(t, &scripts, 1))
 	defer srv.Close()
 	// Wrong thumbprint: no connection, credentials are not sent.
-	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, strings.Repeat("0", 64), "store"), creds); err == nil || !strings.Contains(err.Error(), "thumbprint") {
+	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, srv, strings.Repeat("0", 64), "store"), creds); err == nil || i18n.Key(err) != "msg.deploy.winrm_pin_mismatch" {
 		t.Errorf("wrong fingerprint: %v", err)
 	}
 	// Without a thumbprint the normal certificate check applies (the test certificate is not trusted).
@@ -184,7 +184,7 @@ func TestWinRMErrors(t *testing.T) {
 
 	unauth := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(401) }))
 	defer unauth.Close()
-	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, unauth, pinOf(unauth), "store"), creds); err == nil || !strings.Contains(err.Error(), "sign-in rejected") {
+	if _, err := (&WinRMConnector{}).Deploy(context.Background(), bundle, serverCfg(t, unauth, pinOf(unauth), "store"), creds); err == nil || i18n.Key(err) != "msg.deploy.winrm_auth_rejected" {
 		t.Errorf("401: %v", err)
 	}
 }
