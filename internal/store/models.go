@@ -139,7 +139,7 @@ type Certificate struct {
 	CertPEM               string             `json:"cert_pem"`
 	ChainPEM              string             `json:"chain_pem"`
 	PrivateKeySealed      *crypto.SealedBlob `json:"private_key_sealed,omitempty"`
-	Status                string             `json:"status"` // pending, issued, expiring_soon, expired, revoked, error
+	Status                string             `json:"status"` // pending, issued, renewed, expired, revoked, error
 	RevokedAt             *time.Time         `json:"revoked_at,omitempty"`
 	RevocationReason      int                `json:"revocation_reason,omitempty"`
 	NotBefore             time.Time          `json:"not_before"`

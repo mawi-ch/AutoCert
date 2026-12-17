@@ -5,7 +5,6 @@ export function statusLabel(t: TFunction, value: string): string {
   const labels: Record<string, string> = {
     pending: t("common.stPending"),
     issued: t("common.stIssued"),
-    expiring_soon: t("common.stExpiringSoon"),
     expired: t("common.stExpired"),
     revoked: t("common.stRevoked"),
     renewed: t("common.stRenewed"),

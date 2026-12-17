@@ -50,7 +50,6 @@ const common: Messages["common"] = {
     "Patterns: exact name (www.example.com), *.example.com for all subdomains (not example.com itself), nas*.example.com with a wildcard in the first label only, * for everything. Separate several with commas.",
   stPending: "Pending",
   stIssued: "Issued",
-  stExpiringSoon: "Expiring soon",
   stExpired: "Expired",
   stRevoked: "Revoked",
   stRenewed: "Replaced",

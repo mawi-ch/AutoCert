@@ -48,7 +48,6 @@ export default {
     "Muster: exakter Name (www.example.com), *.example.com für alle Subdomains (nicht example.com selbst), nas*.example.com mit Platzhalter nur im ersten Label, * für alles. Mehrere durch Komma trennen.",
   stPending: "Ausstehend",
   stIssued: "Ausgestellt",
-  stExpiringSoon: "Läuft bald ab",
   stExpired: "Abgelaufen",
   stRevoked: "Gesperrt",
   stRenewed: "Ersetzt",

@@ -27,7 +27,7 @@ func (s *Service) SetPublicACME(m *acmeclient.Manager) { s.acme = m }
 // LiveStatus: certificates that are still in use (not replaced, revoked or failed).
 func LiveStatus(c *store.Certificate) bool {
 	switch c.Status {
-	case "issued", "active", "expiring_soon":
+	case "issued", "active":
 		return true
 	}
 	return false
