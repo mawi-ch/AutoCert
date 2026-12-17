@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **ARI in the internal ACME server (RFC 9773):** The directory of a sub-CA lists `renewalInfo`. ACME clients such as Caddy/certmagic, win-acme, certbot or acme.sh ask for the renewal window themselves (2/3 to 5/6 of the lifetime, immediately for revoked certificates) and point to the old certificate with `replaces`; AutoCert links both, so the old one is no longer reported as expiring. Not for the public ACME proxy.
 - **Preferred chain:** A public ACME account can name a preferred certificate chain (common name of the issuer of the topmost certificate, like certbot's `--preferred-chain`). If the CA offers a matching alternate chain (RFC 8555 §7.4.2, `Link: rel="alternate"`), it is stored; otherwise the default chain.
 - **Issuer fallback:** A public certificate can have a second ACME account (*Details › Targets & Lifecycle*, `fallback_acme_account_id`). After three failed renewals in a row the scheduler orders there; afterwards the two accounts swap roles. The switch shows up in the timeline.
+- **Agent status:** The agent list shows the expiry of the mTLS certificate, open and failed jobs, a hint when the version differs from the server, and the last contact in the time zone and language of the UI. `GET /api/v1/agents` adds `mtls_not_after`, `jobs` and `outdated`.
 
 ---
 

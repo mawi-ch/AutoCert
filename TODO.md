@@ -7,12 +7,11 @@ Open items from the repo audit of 2026-12-11 and the comparison with certmagic, 
 
 - **Audit table cannot shrink:** `autocert_audit` grows by one row per entry forever, and the full chain is still loaded into
   memory at startup. Fine for years at normal load; if it ever matters, add archiving (export + signed checkpoint) rather than deleting rows.
-- **Certificate timeline gaps:** steps of failed *new* public orders and DNS tests stay in memory only (`internal/api/acme_jobs.go`); timeline rows are not part of backups and are not deleted with their tenant.
+- **Certificate timeline gaps:** steps of failed *new* public orders and DNS tests stay in memory only (`internal/api/acme_jobs.go`); timeline rows are not part of backups.
 
 ## Next (RFC fidelity and interoperability)
 
 - **tls-alpn-01 (RFC 8737) in the internal ACME server:** the FortiGate ACME client prefers it; today only http-01 and dns-01.
-- **Agent status:** mTLS certificate expiry, open and failed jobs per agent, outdated-version hint, last contact in local time.
 
 ## Later, only on demand
 

@@ -8,9 +8,10 @@ import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { CopyButton } from "../../../components/CopyButton";
 import { triggerTextDownload } from "../../../lib/download";
+import { fmtTimestamp } from "../../vault/CertInspectPanel";
 
 export function AgentsTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
   const { navigate } = useApp();
@@ -381,14 +382,16 @@ export function AgentsTab() {
               onClick={() => downloadBinary("autocert-agent-linux-amd64")}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux Agent (amd64)
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
+              Agent (amd64)
             </button>
             <button
               type="button"
               onClick={() => downloadBinary("autocert-agent-linux-arm64")}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux Agent (arm64)
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
+              Agent (arm64)
             </button>
           </div>
         </div>
@@ -483,8 +486,7 @@ export function AgentsTab() {
               (() => {
                 const isWin =
                   onboardingResult.agent.os_arch.startsWith("windows");
-                const isArm =
-                  onboardingResult.agent.os_arch === "linux/arm64";
+                const isArm = onboardingResult.agent.os_arch === "linux/arm64";
                 const exe = isWin
                   ? "autocert-agent-windows-amd64.exe"
                   : isArm
@@ -699,9 +701,37 @@ export function AgentsTab() {
                       <div className="text-xs text-slate-500 mt-0.5">
                         {t("common.status2")} {a.status}{" "}
                         {a.last_seen_at
-                          ? `· ${t("targets.lastSeen", { time: a.last_seen_at.slice(0, 19).replace("T", " ") })}`
+                          ? `· ${t("targets.lastSeen", { time: fmtTimestamp(a.last_seen_at, lang).local })}`
                           : ""}
                       </div>
+                      {a.mtls_not_after && (
+                        <div
+                          className={`text-xs mt-0.5 ${Date.parse(a.mtls_not_after) - Date.now() < 30 * 86400000 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-slate-500"}`}
+                        >
+                          {t("targets.mtlsValidUntil", {
+                            date: fmtTimestamp(a.mtls_not_after, lang).local,
+                          })}
+                        </div>
+                      )}
+                      {a.jobs?.open || a.jobs?.failed ? (
+                        <div className="text-xs mt-0.5 text-slate-500">
+                          {a.jobs.open > 0 &&
+                            t("targets.agentJobsOpen", { count: a.jobs.open })}
+                          {a.jobs.open > 0 && a.jobs.failed > 0 && " · "}
+                          {a.jobs.failed > 0 && (
+                            <span className="text-rose-600 dark:text-rose-400">
+                              {t("targets.agentJobsFailed", {
+                                count: a.jobs.failed,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      ) : null}
+                      {a.outdated && (
+                        <div className="text-xs mt-0.5 text-amber-600 dark:text-amber-400">
+                          {t("targets.agentOutdated")}
+                        </div>
+                      )}
                     </div>
                     {can("manage_pki") && (
                       <button

@@ -416,3 +416,31 @@ func (r *Repository) GetAgentJob(scope AccessScope, id string) (*AgentJob, error
 	cp.PayloadJSON, cp.PayloadSealed = nil, nil
 	return &cp, nil
 }
+
+// AgentJobCount is the number of open (queued, leased) and failed (failed, expired) jobs of an agent; finished
+// jobs only count while they are kept (agentJobRetention).
+type AgentJobCount struct {
+	Open   int `json:"open"`
+	Failed int `json:"failed"`
+}
+
+// AgentJobCounts returns the job counts per agent ID within the scope.
+func (r *Repository) AgentJobCounts(scope AccessScope) map[string]AgentJobCount {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := map[string]AgentJobCount{}
+	for _, j := range r.state.AgentJobs {
+		if !matchesTenantFilter(scope, j.TenantID) {
+			continue
+		}
+		c := out[j.AgentID]
+		switch j.State {
+		case "queued", "leased":
+			c.Open++
+		case "failed", "expired":
+			c.Failed++
+		}
+		out[j.AgentID] = c
+	}
+	return out
+}

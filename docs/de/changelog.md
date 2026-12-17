@@ -29,6 +29,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **ARI im internen ACME-Server (RFC 9773):** Das Directory einer Sub-CA nennt `renewalInfo`. ACME-Clients wie Caddy/certmagic, win-acme, certbot oder acme.sh fragen damit selbst nach dem Erneuerungsfenster (2/3 bis 5/6 der Laufzeit, bei widerrufenen Zertifikaten sofort) und verweisen mit `replaces` auf das alte Zertifikat; AutoCert verknüpft beide, sodass das alte nicht mehr als ablaufend gemeldet wird. Nicht beim Public-ACME-Proxy.
 - **Bevorzugte Kette:** Ein öffentliches ACME-Konto kann eine bevorzugte Zertifikatskette angeben (Common Name des Ausstellers des obersten Zertifikats, wie `--preferred-chain` bei certbot). Bietet die CA passende alternative Ketten an (RFC 8555 §7.4.2, `Link: rel="alternate"`), wird diese gespeichert; sonst die Standardkette.
 - **Ausweich-CA (Issuer-Fallback):** Ein öffentliches Zertifikat kann ein zweites ACME-Konto haben (*Details › Ziele & Lifecycle*, `fallback_acme_account_id`). Nach drei fehlgeschlagenen Erneuerungen in Folge bestellt der Scheduler dort; danach tauschen die beiden Konten die Rollen. Der Wechsel steht im Verlauf.
+- **Agenten-Status:** Die Agenten-Liste zeigt das Ablaufdatum des mTLS-Zertifikats, offene und fehlgeschlagene Jobs, einen Hinweis bei abweichender Version und den letzten Kontakt in der Zeitzone und Sprache der Oberfläche. `GET /api/v1/agents` liefert dazu `mtls_not_after`, `jobs` und `outdated`.
 
 ---
 

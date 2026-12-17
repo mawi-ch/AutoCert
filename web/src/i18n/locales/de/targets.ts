@@ -89,6 +89,10 @@ export default {
     "Das Skript enthält den privaten Schlüssel des Agents – nach der Installation löschen.",
   installSingleFiles: "Einzelne Dateien für die manuelle Installation",
   lastSeen: "Zuletzt gesehen: {time}",
+  mtlsValidUntil: "mTLS-Zertifikat gültig bis {date}",
+  agentJobsOpen: "{count} Jobs offen",
+  agentJobsFailed: "{count} Jobs fehlgeschlagen",
+  agentOutdated: "Andere Version als der Server – Agent aktualisieren",
   noIssuingCa:
     "Ein Agent meldet sich mit einem Zertifikat an, das eine ausstellende Sub-CA erzeugt. Lege zuerst eine an.",
   noIssuingCaAction: "Sub-CA einrichten",

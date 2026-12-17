@@ -87,6 +87,10 @@ const targets: Messages["targets"] = {
     "The script contains the agent's private key – delete it after installation.",
   installSingleFiles: "Individual files for manual installation",
   lastSeen: "Last seen: {time}",
+  mtlsValidUntil: "mTLS certificate valid until {date}",
+  agentJobsOpen: "{count} jobs open",
+  agentJobsFailed: "{count} jobs failed",
+  agentOutdated: "Different version than the server – update the agent",
   noIssuingCa:
     "An agent signs in with a certificate issued by an issuing sub-CA. Create one first.",
   noIssuingCaAction: "Set up sub-CA",

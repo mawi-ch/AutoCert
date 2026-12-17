@@ -237,6 +237,9 @@ export interface AgentItem {
   mtls_cert_thumbprint?: string;
   status: string;
   last_seen_at?: string;
+  mtls_not_after?: string;
+  jobs?: { open: number; failed: number };
+  outdated?: boolean;
   created_at: string;
 }
 

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mawi-ch/AutoCert/internal/store"
 )
 
 func TestAgentInstallScripts(t *testing.T) {
@@ -64,7 +66,7 @@ func TestAgentCAIncludesServerTLSCert(t *testing.T) {
 	e.plat.Cfg.TLSCertFile = f
 	code, body := e.do("pki", "POST", "/api/v1/agents", map[string]any{"name": "relay", "os_arch": "linux/amd64", "issuing_ca_id": e.subID})
 	if code != 201 {
-		t.Fatalf("Agent anlegen: %d %s", code, body)
+		t.Fatalf("create agent: %d %s", code, body)
 	}
 	var out struct {
 		Chain   string `json:"mtls_chain_pem"`
@@ -76,5 +78,51 @@ func TestAgentCAIncludesServerTLSCert(t *testing.T) {
 	}
 	if !strings.Contains(out.Compose, "AUTOCERT_AGENT_CONTAINER") {
 		t.Error("docker_compose missing")
+	}
+}
+
+func TestAgentListShowsStatus(t *testing.T) {
+	e := newRBACEnv(t)
+	code, body := e.do("pki", "POST", "/api/v1/agents", map[string]any{"name": "web01", "os_arch": "windows/amd64", "issuing_ca_id": e.subID})
+	if code != 201 {
+		t.Fatalf("create agent: %d %s", code, body)
+	}
+	var created struct {
+		Agent store.Agent `json:"agent"`
+	}
+	_ = json.Unmarshal([]byte(body), &created)
+	super := store.AccessScope{IsSuperAdmin: true}
+	ag, _ := e.plat.Repo.GetAgent(super, created.Agent.ID)
+	ag.Version = "0.0.1-old"
+	_ = e.plat.Repo.SaveAgent(super, ag)
+	for range 2 {
+		if err := e.plat.Repo.EnqueueAgentJob(super, &store.AgentJob{TenantID: e.tenant.ID, AgentID: ag.ID, JobType: "tls_probe"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	leased := e.plat.Repo.LeaseAgentJobs(ag.ID)
+	if len(leased) != 2 || e.plat.Repo.CompleteAgentJob(ag.ID, leased[0].ID, false, "probe failed") != nil {
+		t.Fatalf("lease and fail a job: %d", len(leased))
+	}
+
+	code, body = e.do("tauditor", "GET", "/api/v1/agents", nil)
+	var list []struct {
+		ID           string              `json:"id"`
+		MTLSNotAfter *time.Time          `json:"mtls_not_after"`
+		Jobs         store.AgentJobCount `json:"jobs"`
+		Outdated     bool                `json:"outdated"`
+	}
+	if err := json.Unmarshal([]byte(body), &list); code != 200 || err != nil || len(list) != 1 {
+		t.Fatalf("list agents: %d %v %s", code, err, body)
+	}
+	got := list[0]
+	if got.MTLSNotAfter == nil || got.MTLSNotAfter.Before(time.Now().Add(300*24*time.Hour)) || !got.Outdated {
+		t.Fatalf("status fields: %+v", got)
+	}
+	if strings.Contains(body, "enrollment_token_hash") {
+		t.Fatal("enrollment token hash leaked")
+	}
+	if got.Jobs != (store.AgentJobCount{Open: 1, Failed: 1}) {
+		t.Fatalf("jobs: %+v", got.Jobs)
 	}
 }

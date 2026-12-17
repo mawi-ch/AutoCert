@@ -9,14 +9,41 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/store"
+	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
+// agentView adds status information to an agent: when its mTLS client certificate expires, its jobs and
+// whether it runs another version than the server.
+type agentView struct {
+	*store.Agent
+	MTLSNotAfter *time.Time          `json:"mtls_not_after,omitempty"`
+	Jobs         store.AgentJobCount `json:"jobs"`
+	Outdated     bool                `json:"outdated"`
+}
+
 func (p *Platform) handleListAgents(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
-	writeJSON(w, http.StatusOK, scrubAgents(p.Repo.ListAgents(scope)))
+	notAfter := map[string]time.Time{}
+	for _, c := range p.Repo.ListCertificates(scope) {
+		if c.ManagedBy == "agent_mtls" && c.Status != "revoked" {
+			notAfter[strings.ToUpper(c.ThumbprintSHA256)] = c.NotAfter
+		}
+	}
+	jobs := p.Repo.AgentJobCounts(scope)
+	agents := scrubAgents(p.Repo.ListAgents(scope))
+	out := make([]agentView, 0, len(agents))
+	for _, a := range agents {
+		v := agentView{Agent: a, Jobs: jobs[a.ID], Outdated: a.Version != "" && a.Version != version.Version}
+		if t, ok := notAfter[strings.ToUpper(a.MTLSCertThumbprint)]; ok {
+			v.MTLSNotAfter = &t
+		}
+		out = append(out, v)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (p *Platform) handleCreateAgent(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
