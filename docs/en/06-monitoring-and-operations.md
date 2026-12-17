@@ -51,7 +51,11 @@ Every audit log entry contains the SHA-256 hash of its predecessor (`prev_hash`)
 autocert-cli --url https://autocert.intern.lan:8443 --token "$TOKEN" audit-verify
 ```
 
-**Archiving:** The chain grows with every entry and is loaded completely at startup. Under *System → Audit* a GlobalSuperAdmin exports all entries before a date as a JSON file (`GET /api/v1/audit/archive?before=YYYY-MM-DD`) and then removes them from the database (`POST /api/v1/audit/archive` with `up_to_seq`, the `entry_hash` of the last exported entry and their own password). The hash proves that the export exists; the newest entry always stays. A checkpoint signed with the audit HMAC key (`audit_checkpoint` in the state) marks the last archived entry: if entries at the start are deleted afterwards or the checkpoint is missing, verification fails. Each archive file contains the checkpoint of the previous file and can be verified on its own with it; consecutive files together form the complete chain. The archiving itself is logged as `audit.archived`.
+**Archiving:** The chain grows with every entry and is loaded completely at startup. Under *System → Audit* a GlobalSuperAdmin exports all entries before a date as a JSON file (`GET /api/v1/audit/archive?before=YYYY-MM-DD`) and then removes them from the database (`POST /api/v1/audit/archive` with `up_to_seq`, the `entry_hash` of the last exported entry and their own password). The hash proves that the export exists; the newest entry always stays. A checkpoint signed with the audit HMAC key (`audit_checkpoint` in the state) marks the last archived entry: if entries at the start are deleted afterwards or the checkpoint is missing, verification fails. Each archive file contains the checkpoint of the previous file and can be verified on its own with it; consecutive files together form the complete chain. The archiving itself is logged as `audit.archived`. Verify offline (oldest archive first; MACs included with `AUTOCERT_MASTER_KEY_FILE`):
+
+```bash
+autocert-cli audit-archive-verify autocert-audit-1-500.json autocert-audit-501-900.json
+```
 
 ---
 

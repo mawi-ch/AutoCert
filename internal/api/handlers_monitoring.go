@@ -84,14 +84,6 @@ func (p *Platform) handleVerifyAudit(w http.ResponseWriter, _ *http.Request, _ *
 
 // --- Enrollment / Agent Handlers (Agent-Port :8446) ---
 
-// auditArchive is the export file of archived audit entries. With the previous checkpoint (nil: from the genesis)
-// the file can be verified on its own; checkpoints of consecutive files link them into one chain.
-type auditArchive struct {
-	Format     string            `json:"format"`
-	Checkpoint *audit.Checkpoint `json:"checkpoint,omitempty"`
-	Entries    []audit.Entry     `json:"entries"`
-}
-
 // handleExportAuditArchive returns the entries older than ?before= (date, UTC) for archiving; the newest
 // entry always stays. Changes nothing: handleArchiveAudit removes the entries once the file was saved.
 func (p *Platform) handleExportAuditArchive(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
@@ -115,7 +107,7 @@ func (p *Platform) handleExportAuditArchive(w http.ResponseWriter, r *http.Reque
 	}
 	last := all[n-1]
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="autocert-audit-%d-%d.json"`, all[0].Seq, last.Seq))
-	writeJSON(w, http.StatusOK, auditArchive{Format: "autocert-audit-archive/v1", Checkpoint: p.Audit.Checkpoint(), Entries: all[:n]})
+	writeJSON(w, http.StatusOK, audit.ArchiveFile{Format: audit.ArchiveFormat, Checkpoint: p.Audit.Checkpoint(), Entries: all[:n]})
 }
 
 // handleArchiveAudit removes the entries up to up_to_seq. entry_hash must be the hash of that entry, taken from

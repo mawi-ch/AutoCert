@@ -161,6 +161,13 @@ func main() {
 		}
 	case "audit-verify":
 		call(http.MethodGet, "/api/v1/audit/verify", nil)
+	case "audit-archive-verify":
+		if len(args) < 2 {
+			fatalf("Usage: audit-archive-verify <archive.json> [<next archive.json> ...]")
+		}
+		if err := auditArchiveVerify(args[1:]); err != nil {
+			fatalf("%v", err)
+		}
 	case "rotate-kek":
 		if err := rotateKEK(args[1:]); err != nil {
 			fatalf("%v", err)
@@ -207,6 +214,7 @@ Commands:
   probe <host> <port> [proto]         Run an active live TLS/STARTTLS/LDAPS/RDP check
   monitoring                          Fetch the PRTG / Checkmk / Zabbix JSON summary
   audit-verify                        Verify the cryptographic SHA-256 audit hash chain
+  audit-archive-verify <file>...      Verify audit archive files offline, oldest first (MACs with AUTOCERT_MASTER_KEY_FILE)
   backup-verify <file.enc>            Decrypt and verify a backup offline (AUTOCERT_MASTER_KEY_FILE)
   backup-extract <file.enc> <out>     Decrypt a backup and store it as JSON (0600)
   backup-restore <file.acbk> [dir]    Restore a backup download into an empty data directory (server stopped;

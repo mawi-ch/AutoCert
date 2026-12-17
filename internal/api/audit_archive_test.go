@@ -36,7 +36,7 @@ func TestAuditArchive(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("export: %d %s", code, body)
 	}
-	var file auditArchive
+	var file audit.ArchiveFile
 	if err := json.Unmarshal([]byte(body), &file); err != nil || len(file.Entries) < 2 || file.Checkpoint != nil {
 		t.Fatalf("export file: %v %s", err, body)
 	}

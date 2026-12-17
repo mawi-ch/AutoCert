@@ -394,3 +394,26 @@ func (l *Logger) RekeyMAC(oldKey, newKey []byte) error {
 	l.macKey = append([]byte(nil), newKey...)
 	return nil
 }
+
+// ArchiveFormat identifies archive files written by the audit archive export.
+const ArchiveFormat = "autocert-audit-archive/v1"
+
+// ArchiveFile is the export file of archived entries. Checkpoint is the one before the first entry (nil: genesis),
+// so a file can be checked on its own and consecutive files link into one chain.
+type ArchiveFile struct {
+	Format     string      `json:"format"`
+	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
+	Entries    []Entry     `json:"entries"`
+}
+
+// VerifyArchive checks the hash chain of an archive file; with key (the audit MAC key) also the MACs of the entries
+// and of the checkpoint. It returns the sequence number of the last entry.
+func VerifyArchive(f ArchiveFile, key []byte) (bool, int64, error) {
+	if f.Format != ArchiveFormat {
+		return false, 0, fmt.Errorf("unknown archive format %q", f.Format)
+	}
+	if len(f.Entries) == 0 {
+		return false, 0, errors.New("archive file has no entries")
+	}
+	return verifyKeyed(f.Checkpoint, f.Entries, key)
+}
