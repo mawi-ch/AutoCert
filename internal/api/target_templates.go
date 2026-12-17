@@ -215,6 +215,22 @@ func buildTargetTemplates() []targetTemplate {
 			CredentialFields: []targetFieldSpec{},
 		},
 		{
+			Type:              "agent_windows_iis_ccs",
+			Name:              "Microsoft IIS Central Certificate Store (CCS)",
+			Category:          "agent_local",
+			DefaultMode:       "agent_local",
+			SupportsSiteRelay: false,
+			Description:       "Legt pro DNS-Name eine PFX-Datei (www.firma.ch.pfx, Wildcard _.firma.ch.pfx) in den Ordner des zentralen Zertifikatspeichers. IIS lädt sie selbst, Bindings bleiben unverändert.",
+			ConfigFields: []targetFieldSpec{
+				{Key: "ccs_path", Label: "CCS-Ordner (lokal oder UNC)", InputType: "text", Required: true, Placeholder: `\\fileserver\iis-certs`,
+					Hint: "Derselbe Ordner wie unter IIS > Zentralisierter Zertifikatspeicher. Das Agent-Dienstkonto braucht Schreibrecht (bei einer Freigabe: das Computerkonto)."},
+			},
+			CredentialFields: []targetFieldSpec{
+				{Key: "pfx_password", Label: "PFX-Passwort des Zertifikatspeichers", InputType: "password", Required: true,
+					Hint: "Das in IIS hinterlegte Kennwort für private Schlüssel; alle PFX-Dateien im Speicher nutzen es."},
+			},
+		},
+		{
 			Type:              "agent_linux",
 			Name:              "Lokaler Linux-Dienst (NGINX / Postfix / HAProxy)",
 			Category:          "agent_local",

@@ -450,7 +450,7 @@ func pollAndExecuteJobs(
 				if cfg.mode == "relay" {
 					ok, msg = false, "agent running in relay-only mode: local installer job rejected"
 				} else {
-					res, iErr := localInstaller.Install(jobCtx, p.ConnectorType, p.Bundle, p.Config)
+					res, iErr := localInstaller.Install(jobCtx, p.ConnectorType, p.Bundle, p.Config, p.Credentials)
 					if iErr != nil {
 						ok, msg = false, iErr.Error()
 					} else {

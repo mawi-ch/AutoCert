@@ -250,6 +250,7 @@ var de = map[string]string{
 	"msg.deploy.ok_agent_exchange":              "Exchange-Zertifikat aktiviert (%s): %s",
 	"msg.deploy.ok_agent_nps":                   "NPS-RADIUS-EAP-Zertifikat eingebunden und IAS-Dienst aktualisiert: %s",
 	"msg.deploy.ok_agent_rds":                   "RDS-/Terminalserver-Rollen aktualisiert: %s",
+	"msg.deploy.ok_agent_iis_ccs":               "IIS Central Certificate Store aktualisiert: %s",
 	"msg.deploy.ok_agent_iis":                   "IIS-HTTPS-Bindung aktualisiert: %s",
 	"msg.deploy.ok_agent_linux":                 "Lokales Linux-Zertifikat installiert und Dienst neu geladen",
 	"msg.alert.error":                           "Fehler: %s",

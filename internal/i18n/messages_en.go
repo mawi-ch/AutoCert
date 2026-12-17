@@ -250,6 +250,7 @@ var en = map[string]string{
 	"msg.deploy.ok_agent_exchange":              "Exchange certificate enabled (%s): %s",
 	"msg.deploy.ok_agent_nps":                   "NPS RADIUS EAP certificate bound and IAS service updated: %s",
 	"msg.deploy.ok_agent_rds":                   "RDS / terminal server roles updated: %s",
+	"msg.deploy.ok_agent_iis_ccs":               "IIS Central Certificate Store updated: %s",
 	"msg.deploy.ok_agent_iis":                   "IIS HTTPS binding updated: %s",
 	"msg.deploy.ok_agent_linux":                 "Local Linux certificate installed and service reloaded",
 	"msg.alert.error":                           "Error: %s",

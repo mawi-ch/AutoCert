@@ -31,7 +31,7 @@ func NewLocalInstaller(workDir string) *LocalInstaller {
 	return &LocalInstaller{WorkDir: workDir}
 }
 
-func (li *LocalInstaller) Install(ctx context.Context, connectorType string, bundle deploy.CertBundle, rawCfg json.RawMessage) (*deploy.DeployResult, error) {
+func (li *LocalInstaller) Install(ctx context.Context, connectorType string, bundle deploy.CertBundle, rawCfg, rawCreds json.RawMessage) (*deploy.DeployResult, error) {
 	switch connectorType {
 	case "agent_windows_dc":
 		return li.installWindowsDomainController(ctx, bundle, rawCfg)
@@ -43,6 +43,8 @@ func (li *LocalInstaller) Install(ctx context.Context, connectorType string, bun
 		return li.installWindowsRDS(ctx, bundle, rawCfg)
 	case "agent_windows_iis":
 		return li.installWindowsIIS(ctx, bundle, rawCfg)
+	case "agent_windows_iis_ccs":
+		return installIISCentralStore(bundle, rawCfg, rawCreds)
 	case "agent_linux":
 		return li.installLinuxLocal(ctx, bundle, rawCfg)
 	default:

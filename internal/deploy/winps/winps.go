@@ -36,13 +36,33 @@ func PFX(certPEM, chainPEM, keyPEM string) (pfx []byte, password string, err err
 
 // PFXWithOptions packs certificate, chain and key, optionally using LegacyDES (3DES/RC2/SHA-1) for Windows Server 2016 and older.
 func PFXWithOptions(certPEM, chainPEM, keyPEM string, legacy bool) (pfx []byte, password string, err error) {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return nil, "", err
+	}
+	password = hex.EncodeToString(buf)
+	enc := pkcs12.Modern
+	if legacy {
+		enc = pkcs12.LegacyDES
+	}
+	pfx, err = encodePFX(enc, certPEM, chainPEM, keyPEM, password)
+	return pfx, password, err
+}
+
+// PFXWithPassword packs certificate, chain and key with a given password (IIS Central Certificate Store: all files
+// share the password configured in IIS).
+func PFXWithPassword(certPEM, chainPEM, keyPEM, password string) ([]byte, error) {
+	return encodePFX(pkcs12.Modern, certPEM, chainPEM, keyPEM, password)
+}
+
+func encodePFX(enc *pkcs12.Encoder, certPEM, chainPEM, keyPEM, password string) ([]byte, error) {
 	leaf, err := pki.ParseCertPEM(certPEM)
 	if err != nil {
-		return nil, "", fmt.Errorf("invalid certificate: %w", err)
+		return nil, fmt.Errorf("invalid certificate: %w", err)
 	}
 	key, err := pki.ParsePrivateKeyPEM([]byte(keyPEM))
 	if err != nil {
-		return nil, "", fmt.Errorf("invalid private key: %w", err)
+		return nil, fmt.Errorf("invalid private key: %w", err)
 	}
 	var cas []*x509.Certificate
 	for rest := []byte(chainPEM); ; {
@@ -55,20 +75,11 @@ func PFXWithOptions(certPEM, chainPEM, keyPEM string, legacy bool) (pfx []byte, 
 			cas = append(cas, c)
 		}
 	}
-	buf := make([]byte, 24)
-	if _, err := rand.Read(buf); err != nil {
-		return nil, "", err
-	}
-	password = hex.EncodeToString(buf)
-	enc := pkcs12.Modern
-	if legacy {
-		enc = pkcs12.LegacyDES
-	}
-	pfx, err = enc.Encode(key, leaf, cas, password)
+	pfx, err := enc.Encode(key, leaf, cas, password)
 	if err != nil {
-		return nil, "", fmt.Errorf("PFX creation failed: %w", err)
+		return nil, fmt.Errorf("PFX creation failed: %w", err)
 	}
-	return pfx, password, nil
+	return pfx, nil
 }
 
 // ImportScript imports the PFX from the variables $pfxB64 and $pfxPw: certificate with key into
