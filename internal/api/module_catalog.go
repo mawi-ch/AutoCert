@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
@@ -112,10 +113,13 @@ func repairManifestBytes(repo *store.Repository, cat *modules.Catalog) {
 	}
 }
 
-// sameJSON reports whether a and b are the same JSON document apart from insignificant whitespace.
+// sameJSON reports whether a and b decode to the same JSON document: the old save also escaped &, < and > (& …).
 func sameJSON(a, b []byte) bool {
-	var ca, cb bytes.Buffer
-	return len(a) > 0 && json.Compact(&ca, a) == nil && json.Compact(&cb, b) == nil && bytes.Equal(ca.Bytes(), cb.Bytes())
+	var va, vb any
+	da, db := json.NewDecoder(bytes.NewReader(a)), json.NewDecoder(bytes.NewReader(b))
+	da.UseNumber()
+	db.UseNumber()
+	return len(a) > 0 && da.Decode(&va) == nil && db.Decode(&vb) == nil && reflect.DeepEqual(va, vb)
 }
 
 // SetupOfficialModules runs at startup before LoadActiveModules: it installs missing bundled modules (newer bundled

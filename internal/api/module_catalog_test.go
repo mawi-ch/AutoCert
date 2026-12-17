@@ -215,14 +215,15 @@ func TestBulkModuleUpdateAndActivatePending(t *testing.T) {
 	}
 }
 
-// Older versions stored the manifest as a compacted JSON object, which broke the signature after a restart.
+// Older versions stored the manifest as a json.RawMessage (compacted, & escaped as \u0026), which broke the signature
+// after a restart. godaddy contains such a character.
 func TestModuleManifestBytesSurviveSaveAndAreRepaired(t *testing.T) {
 	e := newRBACEnv(t)
 	t.Cleanup(func() { modules.SetActive(nil) })
 	SetupOfficialModules(e.plat.Repo, e.plat.Audit)
 	super := store.AccessScope{IsSuperAdmin: true}
-	m, err := e.plat.Repo.GetModule(super, "autocert.cloudflare")
-	if err != nil || !officiallySigned(m) {
+	m, err := e.plat.Repo.GetModule(super, "autocert.godaddy")
+	if err != nil || !officiallySigned(m) || !bytes.ContainsAny(m.Manifest, "&<>") {
 		t.Fatalf("bundled module not signed: %v", err)
 	}
 
@@ -233,20 +234,23 @@ func TestModuleManifestBytesSurviveSaveAndAreRepaired(t *testing.T) {
 		t.Fatalf("manifest bytes changed by a save: %v", err)
 	}
 
-	// Legacy format: manifest as a compacted object; the startup repair restores the signed bytes.
-	var legacy bytes.Buffer
-	_ = json.Compact(&legacy, m.Manifest)
-	raw = []byte(strings.Replace(string(raw), string(mustJSON(t, string(m.Manifest))), legacy.String(), 1))
+	// Legacy format, written exactly as before; the startup repair restores the signed bytes.
+	raw = mustJSON(t, struct {
+		ID        string          `json:"id"`
+		Manifest  json.RawMessage `json:"manifest"`
+		Signature string          `json:"signature"`
+	}{m.ID, json.RawMessage(m.Manifest), m.Signature})
 	var old store.Module
 	if err := json.Unmarshal(raw, &old); err != nil || officiallySigned(&old) {
 		t.Fatalf("test setup: legacy manifest should not verify: %v", err)
 	}
-	old.ActiveManifest = old.Manifest
-	if err := e.plat.Repo.SaveModule(super, &old); err != nil {
+	legacy := *m
+	legacy.Manifest, legacy.ActiveManifest = old.Manifest, old.Manifest
+	if err := e.plat.Repo.SaveModule(super, &legacy); err != nil {
 		t.Fatal(err)
 	}
 	SetupOfficialModules(e.plat.Repo, e.plat.Audit)
-	fixed, _ := e.plat.Repo.GetModule(super, "autocert.cloudflare")
+	fixed, _ := e.plat.Repo.GetModule(super, "autocert.godaddy")
 	if !officiallySigned(fixed) || string(fixed.ActiveManifest) != string(fixed.Manifest) {
 		t.Fatal("legacy manifest not repaired")
 	}
