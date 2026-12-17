@@ -169,15 +169,16 @@ type Certificate struct {
 // ACMEServerAccount is a client account at the internal ACME server or public proxy (RFC 8555 §7.3).
 // Only the public key (JWK) is stored; orders and nonces stay in memory.
 type ACMEServerAccount struct {
-	ID          string          `json:"id"`
-	TenantID    string          `json:"tenant_id"`
-	CASlug      string          `json:"ca_slug"` // Directory path: sub-CA slug or public/<dnsProviderID>
-	EABKID      string          `json:"eab_kid,omitempty"`
-	JWK         json.RawMessage `json:"jwk"`
-	Thumbprint  string          `json:"thumbprint"`
-	Contact     []string        `json:"contact,omitempty"`
-	Deactivated bool            `json:"deactivated,omitempty"`
-	CreatedAt   time.Time       `json:"created_at"`
+	ID                  string          `json:"id"`
+	TenantID            string          `json:"tenant_id"`
+	CASlug              string          `json:"ca_slug"` // Directory path: sub-CA slug or public/<dnsProviderID>
+	EABKID              string          `json:"eab_kid,omitempty"`
+	JWK                 json.RawMessage `json:"jwk"`
+	Thumbprint          string          `json:"thumbprint"`
+	PreviousThumbprints []string        `json:"previous_thumbprints,omitempty"` // keys before key changes (dns-persist-01 records)
+	Contact             []string        `json:"contact,omitempty"`
+	Deactivated         bool            `json:"deactivated,omitempty"`
+	CreatedAt           time.Time       `json:"created_at"`
 }
 
 type EABToken struct {

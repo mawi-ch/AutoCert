@@ -31,6 +31,8 @@ export const stepTexts: Record<string, MessageKey> = {
   finalized: "publicAcme.stepFinalized",
   issued: "publicAcme.stepIssued",
   cleanup: "publicAcme.stepCleanup",
+  persist_found: "publicAcme.stepPersistFound",
+  persist_hint: "publicAcme.stepPersistHint",
 };
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString(currentLang());

@@ -139,6 +139,8 @@ const publicAcme: Messages["publicAcme"] = {
   stepTxtSet: "TXT record set: {record}",
   stepPropagationWait:
     "Waiting for the authoritative name servers to serve the TXT ({servers}, at most {timeout} s)",
+  stepPersistFound: "Persistent record {record} found – dns-persist-01 without a new TXT record",
+  stepPersistHint: "The CA offers dns-persist-01: set {record} TXT \"{value}\" once, then {name} needs no TXT record per order",
   stepPropagationOk: "TXT visible on all authoritative name servers",
   stepChallengeTriggered: "Challenge for {name} triggered at the CA",
   stepValidating: "The CA is checking the TXT record …",

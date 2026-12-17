@@ -478,3 +478,18 @@ func ForbiddenAnyWithAccount(ctx context.Context, server string, issuers []strin
 	}
 	return nil
 }
+
+// LookupTXT returns the TXT values of name from the recursive server (it follows CNAMEs itself).
+func LookupTXT(ctx context.Context, server, name string) ([]string, error) {
+	r, err := query(ctx, server, strings.TrimSuffix(strings.ToLower(name), "."), typeTXT, true)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, a := range r.Answer {
+		if a.Type == typeTXT {
+			out = append(out, txtStrings(a.Data))
+		}
+	}
+	return out, nil
+}

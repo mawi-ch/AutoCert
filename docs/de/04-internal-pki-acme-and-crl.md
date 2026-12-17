@@ -52,6 +52,10 @@ Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifika
 
 ---
 
+### dns-persist-01
+
+Der interne ACME-Server bietet dns-persist-01 nach `draft-ietf-acme-dns-persist-03` an, sofern seine Adresse ein Domainname ist (keine IP-Adresse): Issuer-Name ist der Host der Server-URL, `accountHashPrefix` steht im Directory (`meta`). Geprüft wird bei jedem Versuch frisch im DNS: Issuer exakt, `accounturi` als Hash über den aktuellen und alle früheren Kontoschlüssel (nach `keyChange`), `policy=wildcard` für Wildcards und für `ancestorDomain`, `persistUntil`. Eine Bestellung gilt nicht länger als `persistUntil`. Nicht unterstützt: IP-Identifier (`_ip-validation-persist`) und Just-in-Time-Validierung.
+
 ## 4. Schlüsselalgorithmen: Was verstehen die Clients?
 
 Die Auswahlfelder zeigen dazu jeweils einen Hinweis. Kurzfassung:

@@ -52,6 +52,10 @@ In the menu **Certificate Vault (.pfx) & Revocation Lists** the following functi
 
 ---
 
+### dns-persist-01
+
+The internal ACME server offers dns-persist-01 per `draft-ietf-acme-dns-persist-03` when its address is a domain name (not an IP address): the issuer name is the host of the server URL, `accountHashPrefix` is in the directory (`meta`). Every attempt checks DNS afresh: exact issuer, `accounturi` as a hash over the current and all earlier account keys (after `keyChange`), `policy=wildcard` for wildcards and for `ancestorDomain`, `persistUntil`. An order does not outlive `persistUntil`. Not supported: IP identifiers (`_ip-validation-persist`) and just-in-time validation.
+
 ## 4. Key Algorithms: What Do Clients Understand?
 
 Each select field shows a hint. In short:

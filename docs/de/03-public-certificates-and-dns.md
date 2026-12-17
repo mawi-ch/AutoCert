@@ -80,3 +80,11 @@ Die Lösung ist ein **einmaliger CNAME-Eintrag** auf deiner Hauptdomain (`exampl
 - **Proportionale Laufzeitschwellen & Exponentielles Backoff:** Für kurze Laufzeiten (z. B. 47 Tage oder 6 Tage) skalieren Warn- und Kritisch-Schwellen proportional mit (`min(21d, Laufzeit/3)` bzw. `min(7d, Laufzeit/6)`). Bei Fehlern bremst exponentielles Backoff (`15m → 1h → 4h → 12h`, unter Beachtung von `Retry-After`).
 - **Domain-Einschränkung pro DNS-Provider (`allowed_domains`):** Schränkt einen DNS-Provider im Mandanten auf bestimmte Zonen/Muster ein.
 - **Echter Widerruf (RFC 8555 §7.6):** Ein Klick auf *Widerrufen* sperrt öffentliche ACME-Zertifikate zuerst direkt bei der öffentlichen CA (`revokeCert`, Fail-Closed) und erst nach Bestätigung im lokalen Bestand.
+
+## 7. dns-persist-01: einmal setzen statt pro Bestellung
+
+Mit dns-persist-01 (Entwurf `draft-ietf-acme-dns-persist`) beweist ein **dauerhafter** TXT-Eintrag unter `_validation-persist.<domain>` die Kontrolle über die Domain. AutoCert braucht dann keinen Schreibzugriff mehr auf den DNS. Stand Dezember 2026: Google Trust Services bietet es produktiv an, Let's Encrypt erst in Staging.
+
+- Bietet die CA bei einer Bestellung dns-persist-01 an und fehlt der Eintrag, läuft die Bestellung wie gewohnt über dns-01. Im Bestell-Log steht dann der Eintrag, den du **einmal** setzt – bei Wildcards mit `policy=wildcard`, der dann auch alle Subdomains abdeckt.
+- Ist der Eintrag vorhanden, nutzt AutoCert ihn und setzt keinen TXT-Eintrag mehr.
+- Die Version erkennt AutoCert am Challenge-Objekt: ab Entwurf -02 (`issuerDomainNames`) enthält `accounturi` einen Hash aus Domain, Kontoschlüssel und Konto-URL, bei -01 (`issuer-domain-names`) die Konto-URL selbst. Ein Wechsel des ACME-Kontos oder seines Schlüssels braucht deshalb einen neuen Eintrag.

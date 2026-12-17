@@ -32,6 +32,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/dnspersist"
 	"github.com/mawi-ch/AutoCert/internal/netguard"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -104,6 +105,7 @@ type acmeAuthz struct {
 	Token       string // http-01
 	DNSToken    string // dns-01 (own token per challenge, RFC 8555 §8)
 	ALPNToken   string // tls-alpn-01 (RFC 8737)
+	PersistR    string // dns-persist-01: validated domain (identifier or ancestorDomain), fixed by the first POST
 	Status      string // pending, valid, invalid
 	Tried       string // challenge type that was validated
 	Error       string // reason when invalid (RFC 8555 §8: error in the challenge object)
@@ -114,6 +116,7 @@ const (
 	challHTTP01    = "http-01"
 	challDNS01     = "dns-01"
 	challTLSALPN01 = "tls-alpn-01"
+	challPersist   = dnspersist.ChallengeType // draft-ietf-acme-dns-persist-03
 )
 
 type acmeIdentifier struct {
@@ -350,6 +353,12 @@ func (s *Server) handleDirectory(w http.ResponseWriter, src *acmeSource) {
 	}
 	if !src.proxy {
 		dir["renewalInfo"] = prefix + "/renewal-info" // RFC 9773 §3
+		if iss := s.persistIssuer(); iss != "" {
+			// draft-ietf-acme-dns-persist-03 §3.2: issuer names and hash prefix for pre-provisioned records
+			meta := dir["meta"].(map[string]any)
+			meta["issuerDomainNames"] = []string{iss}
+			meta["accountHashPrefix"] = prefix + "/account-hash/"
+		}
 	}
 	writeJSON(w, http.StatusOK, dir)
 }
@@ -711,7 +720,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		if aid, t, ok := strings.Cut(id, "."); ok {
 			id, challType = aid, t
 		}
-		if challType != challHTTP01 && challType != challDNS01 && challType != challTLSALPN01 {
+		if challType != challHTTP01 && challType != challDNS01 && challType != challTLSALPN01 && (challType != challPersist || !s.persistOffered(src.slug)) {
 			notFound()
 			return
 		}
@@ -758,6 +767,12 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, src *acm
 		}
 		// RFC 8555 §6.3 / §7.5.1: only trigger validation when payload != nil ({});
 		// POST-as-GET (empty payload) inspects the current challenge status without burning pending authz.
+		if req.payload != nil && challType == challPersist {
+			if msg := s.setPersistDomain(az, req.payload); msg != "" {
+				writeACMEError(w, http.StatusBadRequest, "malformed", msg)
+				return
+			}
+		}
 		if req.payload != nil {
 			s.validateChallenge(r.Context(), req, order, az, challType, pol)
 		}
@@ -811,7 +826,9 @@ func (s *Server) validateChallenge(ctx context.Context, req *jwsRequest, order *
 		ctx = context.WithValue(ctx, http01AllowedDomainsKey{}, pol.domains)
 	}
 	status, reason := "valid", ""
-	if challType == challDNS01 {
+	if challType == challPersist {
+		status, reason = s.validatePersist(ctx, req, order, az)
+	} else if challType == challDNS01 {
 		sum := sha256.Sum256([]byte(az.DNSToken + "." + req.thumbprint))
 		want := base64.RawURLEncoding.EncodeToString(sum[:])
 		name := "_acme-challenge." + strings.TrimPrefix(az.Identifier.Value, "*.")
@@ -1235,6 +1252,7 @@ func (s *Server) handleKeyChange(w http.ResponseWriter, r *http.Request, src *ac
 		return
 	}
 	stored.JWK = inner.jwkRaw
+	stored.PreviousThumbprints = append(stored.PreviousThumbprints, oldThumb) // dns-persist-01 records may name an earlier key
 	stored.Thumbprint = inner.thumbprint
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "internal-acme"}
 	if err := s.repo.SaveACMEServerAccount(super, stored); err != nil {
@@ -1390,13 +1408,13 @@ func (s *Server) authzJSONLocked(a *acmeAuthz) map[string]any {
 
 // offers: wildcards only via dns-01 (RFC 8555 §7.1.3; RFC 8737 §3 rules out tls-alpn-01), otherwise all three.
 func offers(a *acmeAuthz, challType string) bool {
-	return challType == challDNS01 || !strings.HasPrefix(a.Identifier.Value, "*.")
+	return challType == challDNS01 || challType == challPersist || !strings.HasPrefix(a.Identifier.Value, "*.")
 }
 
 func (s *Server) challengesJSONLocked(a *acmeAuthz) []map[string]any {
 	out := []map[string]any{}
-	for _, t := range []string{challHTTP01, challDNS01, challTLSALPN01} {
-		if offers(a, t) {
+	for _, t := range []string{challHTTP01, challDNS01, challTLSALPN01, challPersist} {
+		if offers(a, t) && (t != challPersist || s.persistOffered(s.orders[a.OrderID].CASlug)) {
 			out = append(out, s.challengeJSONLocked(a, t))
 		}
 	}
@@ -1419,6 +1437,10 @@ func (s *Server) challengeJSONLocked(a *acmeAuthz, challType string) map[string]
 		"status": status,
 		"url":    s.base(s.orders[a.OrderID].CASlug) + "/chall/" + a.ID + "." + challType,
 		"token":  token,
+	}
+	if challType == challPersist { // draft-ietf-acme-dns-persist-03 §3.1: no token, the issuer names instead
+		delete(out, "token")
+		out["issuerDomainNames"] = []string{s.persistIssuer()}
 	}
 	if status == "valid" && !a.ValidatedAt.IsZero() {
 		out["validated"] = a.ValidatedAt.UTC().Format(time.RFC3339)

@@ -138,6 +138,8 @@ export default {
   stepTxtSet: "TXT-Eintrag gesetzt: {record}",
   stepPropagationWait:
     "Warte, bis die autoritativen Nameserver den TXT liefern ({servers}, höchstens {timeout} s)",
+  stepPersistFound: "Dauerhafter Eintrag {record} vorhanden – dns-persist-01 ohne neuen TXT-Eintrag",
+  stepPersistHint: "Die CA bietet dns-persist-01: Setze einmalig {record} TXT \"{value}\", dann braucht {name} keine TXT-Einträge pro Bestellung mehr",
   stepPropagationOk: "TXT auf allen autoritativen Nameservern sichtbar",
   stepChallengeTriggered: "Challenge für {name} bei der CA ausgelöst",
   stepValidating: "Die CA prüft den TXT-Eintrag …",

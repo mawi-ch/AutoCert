@@ -319,16 +319,19 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 			Identifier struct {
 				Value string `json:"value"`
 			} `json:"identifier"`
-			Challenges []struct {
-				Type  string `json:"type"`
-				URL   string `json:"url"`
-				Token string `json:"token"`
-			} `json:"challenges"`
+			Wildcard   bool            `json:"wildcard"`
+			Challenges []acmeChallenge `json:"challenges"`
 		}
 		if err := json.Unmarshal(authzRaw, &authz); err != nil {
 			return nil, err
 		}
 		if authz.Status == "valid" {
+			continue
+		}
+		if used, pErr := m.tryDNSPersist(ctx, subject, dir, authz.Identifier.Value, authz.Wildcard, authz.Challenges, &accPriv.PublicKey, kidURL); pErr != nil {
+			return nil, pErr
+		} else if used != "" {
+			pending = append(pending, pendingChallenge{name: authz.Identifier.Value, url: used})
 			continue
 		}
 
@@ -361,6 +364,9 @@ func (m *Manager) order(ctx context.Context, scope store.AccessScope, tenantID, 
 	timeout := propagationTimeout(dnsProv)
 	deadline := time.Now().Add(timeout)
 	for _, pc := range pending {
+		if pc.rec == "" { // dns-persist-01: the record is already in place
+			continue
+		}
 		if err := m.waitTXT(ctx, subject, pc.rec, pc.val, deadline, timeout); err != nil {
 			return nil, err
 		}
@@ -673,8 +679,10 @@ type acmeDirectory struct {
 	RevokeCert  string `json:"revokeCert"`
 	RenewalInfo string `json:"renewalInfo"`
 	Meta        struct {
-		CAAIdentities []string          `json:"caaIdentities"`
-		Profiles      map[string]string `json:"profiles"`
+		CAAIdentities     []string          `json:"caaIdentities"`
+		Profiles          map[string]string `json:"profiles"`
+		IssuerDomainNames []string          `json:"issuerDomainNames"` // draft-ietf-acme-dns-persist-03 §3.2
+		AccountHashPrefix string            `json:"accountHashPrefix"`
 	} `json:"meta"`
 }
 

@@ -80,3 +80,11 @@ The solution is a **one-time CNAME record** on your main domain (`example.org`):
 - **Proportional thresholds & exponential backoff:** Short-lived certificates (such as 47d or 6d) scale expiry warnings proportionally (`min(21d, lifetime/3)` and `min(7d, lifetime/6)`). Failed renewals back off exponentially (`15m → 1h → 4h → 12h`, respecting `Retry-After`).
 - **Per-DNS-provider `allowed_domains`:** Optionally restricts which domains a DNS provider may request/update.
 - **Real revocation (RFC 8555 §7.6):** Revoking a `public_acme` certificate first sends a signed `revokeCert` call to the public CA (fail-closed) before updating local state.
+
+## 7. dns-persist-01: set once instead of per order
+
+With dns-persist-01 (draft `draft-ietf-acme-dns-persist`), a **persistent** TXT record at `_validation-persist.<domain>` proves control of the domain. AutoCert then no longer needs write access to DNS. As of December 2026, Google Trust Services offers it in production, Let's Encrypt only in staging.
+
+- If the CA offers dns-persist-01 for an order and the record is missing, the order runs via dns-01 as usual. The order log then shows the record you set **once** – for wildcards with `policy=wildcard`, which then also covers all subdomains.
+- If the record is present, AutoCert uses it and sets no TXT record any more.
+- AutoCert recognises the version from the challenge object: from draft -02 (`issuerDomainNames`) `accounturi` holds a hash of domain, account key and account URL, with -01 (`issuer-domain-names`) the account URL itself. Changing the ACME account or its key therefore needs a new record.
