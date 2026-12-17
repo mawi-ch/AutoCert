@@ -16,7 +16,7 @@ const adEnrollment: Messages["adEnrollment"] = {
   submitCsrViaMs: "Submit CSR via MS-WSTEP / JSON",
   n3AutocertWinCa: "3. AutoCert Win-CA",
   signsIssuingSubCa: "Signs with the issuing sub-CA",
-  embedsStrongSidKb5014754: "Embeds the user/computer SID (strong mapping)",
+  embedsStrongSidKb5014754: "Embeds the SID (strong mapping)",
   servesCrlOcsp8080: "Serves CRL/OCSP on :8080",
   adTemplatesProvisionerAccess: "AD Templates & Provisioner Access",
   issuingSubCa: "Issuing sub-CA *",

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- **Devices & clients tidied up:** ACME, EAB tokens, EST and Windows AD each have their own tab. EAB tokens are a list; a new token is created in a side panel and its HMAC key is then shown once above the list.
+- **One width:** All settings and form pages (basic settings, security & backup, alert channels, SSO, AD, root/sub-CA) share the same width; lists use the full width.
 - **Consistent terms:** The UI, server messages and manual now say “system” instead of “target” (and “target system”) throughout.
 - **More errors with cause and remedy:** Besides DNS, refused connection, timeout, sign-in and TLS, the UI now also recognizes a changed host key, a disallowed target path, a command not on the allowlist, a failed test/reload with rollback, credentials that cannot be decrypted and a full disk.
 - **Deployment and publication status in the UI language:** The outcome of the last deployment (systems) and the last CRL publication (publishers) is stored as a message key and shown to each person in their language – also when an agent deployed. Agents report the key and values instead of a finished sentence; the server accepts only known deployment messages. Existing entries are not converted, their status is right again after the next deployment; agents need an update, otherwise their result appears as raw text.

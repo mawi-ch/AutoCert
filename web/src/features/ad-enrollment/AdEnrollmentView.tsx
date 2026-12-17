@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { secretInputProps } from "../../lib/noAutofill";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { Button } from "../../components/ui/Button";
-import { Section } from "../../components/ui/Section";
+import { Section, formWidth } from "../../components/ui/Section";
 
 interface Props {
   tenantId: string;
@@ -118,7 +118,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
   }
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${formWidth}`}>
       {/* Global module switch */}
       <div className="px-5 py-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-3xl space-y-1">

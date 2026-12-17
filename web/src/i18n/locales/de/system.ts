@@ -159,7 +159,7 @@ export default {
     "Das Modul ist nicht von einem vertrauenswürdigen Herausgeber signiert. Aktiviere es nur, wenn du die Aufrufe geprüft hast.",
   modPublisher: "Herausgeber",
   modHost: "Ziel-Host",
-  modHostFromField: "aus dem Feld base_url (pro Ziel/Provider)",
+  modHostFromField: "aus dem Feld base_url (pro System/Provider)",
   modFields: "Felder",
   modSource: "Herkunft",
   modUsage: "Verwendet von",

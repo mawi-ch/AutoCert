@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+/** Width of every settings or form page (lists, tables and matrices use the full width). */
+export const formWidth = "max-w-5xl";
+
 /** A settings block: the same header as ListPanel (title, one sentence, action right), then padded content. */
 export function Section({
   title,

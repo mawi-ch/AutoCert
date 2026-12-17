@@ -85,7 +85,6 @@ const pki: Messages["pki"] = {
     "Internal certificate (own issuing sub-CA): https://<server>:8444/acme/<sub-ca-slug>/directory + EAB of that sub-CA",
   publicCertLetS:
     "Public Cert (Let's Encrypt via DNS-01): https://<server>:8444/acme/public/<dns-provider-id>/directory + EAB",
-  internalAcmeEabGenerator: "Internal ACME EAB Generator (Synology / win-acme)",
   descriptionEGSynology: "Description (e.g. Synology NAS01)",
   allowedFqdnsWildcardsE:
     "Allowed FQDNs / Wildcards (e.g. nas01.example.com,*.nas.example.com)",
@@ -108,6 +107,11 @@ const pki: Messages["pki"] = {
   eabAccountOverrideHelp:
     "Optional: bind this EAB token to a specific public ACME account (e.g. staging vs. production) on the same DNS provider.",
   eabCidrsOptional: "Source networks (optional), e.g. 10.10.0.0/16",
+  eabFor: "Valid for",
+  eabNew: "New EAB token",
+  eabListTitle: "EAB tokens",
+  eabListHint: "With a token an ACME client creates an account – only for the names and networks entered.",
+  eabCreatedOnce: "Token created. The HMAC key is shown only now – copy it into the client.",
   crlUrlsSaved:
     "Revocation and AIA URLs for {slug} saved – applies to newly issued certificates.",
   crlUrlsLabel: "Edit revocation and AIA URLs of {slug}",

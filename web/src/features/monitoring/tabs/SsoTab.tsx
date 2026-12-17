@@ -5,7 +5,7 @@ import { useMonitoringCtx } from "../MonitoringContext";
 import { secretInputProps } from "../../../lib/noAutofill";
 import { Field } from "../../../components/Field";
 import { Button } from "../../../components/ui/Button";
-import { Section } from "../../../components/ui/Section";
+import { Section, formWidth } from "../../../components/ui/Section";
 import { fieldInput } from "../../../components/ui/Steps";
 
 export function SsoTab() {
@@ -51,7 +51,7 @@ export function SsoTab() {
   return (
     <>
       {isSuperAdmin && (
-        <form onSubmit={handleSaveSSO} className="space-y-4">
+        <form onSubmit={handleSaveSSO} className={`space-y-4 ${formWidth}`}>
           <p role="note" className="p-4 rounded-xl border border-accent-ink/30 bg-accent-soft text-sm text-ink">
             {t("monitoring.ssoNotice")}
           </p>

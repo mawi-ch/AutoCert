@@ -73,7 +73,6 @@ const vault: Messages["vault"] = {
   issuedSubCaCertificate: "Issued sub-CA certificate (PEM",
   certificateChainInclRoot: "Certificate chain incl. root CA (PEM)",
   activateSubCaNow: "Activate sub-CA now",
-  issuedInternalAcmeEab: "Issued EAB tokens ({count})",
   eabTokensCreatedYet: "No EAB tokens created yet.",
   description: "Description",
   allowedFqdns: "Allowed FQDNs",

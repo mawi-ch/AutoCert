@@ -84,7 +84,6 @@ export default {
     "Internes Zertifikat (eigene ausstellende Sub-CA): https://<server>:8444/acme/<sub-ca-slug>/directory + EAB dieser Sub-CA",
   publicCertLetS:
     "Öffentliches Zertifikat (Let's Encrypt via DNS-01): https://<server>:8444/acme/public/<dns-provider-id>/directory + EAB",
-  internalAcmeEabGenerator: "Interner ACME EAB-Generator (Synology / win-acme)",
   descriptionEGSynology: "Beschreibung (z. B. Synology NAS01)",
   allowedFqdnsWildcardsE:
     "Erlaubte FQDNs / Wildcards (z. B. nas01.example.com,*.nas.example.com)",
@@ -107,6 +106,11 @@ export default {
   eabAccountOverrideHelp:
     "Optional: Ermöglicht pro EAB-Token ein eigenes ACME-Konto (z. B. Staging vs. Produktion) auf demselben DNS-Provider.",
   eabCidrsOptional: "Quell-Netze (optional), z. B. 10.10.0.0/16",
+  eabFor: "Gilt für",
+  eabNew: "Neuer EAB-Token",
+  eabListTitle: "EAB-Token",
+  eabListHint: "Mit einem Token legt ein ACME-Client ein Konto an – nur für die eingetragenen Namen und Netze.",
+  eabCreatedOnce: "Token erstellt. Der HMAC-Schlüssel ist nur jetzt sichtbar – kopiere ihn in den Client.",
   crlUrlsSaved:
     "Sperr- und AIA-URLs für {slug} gespeichert – gilt für neu ausgestellte Zertifikate.",
   crlUrlsLabel: "Sperr- und AIA-URLs von {slug} bearbeiten",

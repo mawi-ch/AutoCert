@@ -48,7 +48,9 @@ export default {
   newSystemHint: "Server, Firewall oder Dienst, auf den Zertifikate ausgerollt werden.",
   newAgent: "Agent registrieren",
   newAgentHint: "Für Windows- und Linux-Server ohne eingehende Ports.",
-  clientAccessNav: "ACME & EAB-Token",
+  clientAccessNav: "ACME",
+  clientAccessEab: "EAB-Token",
+  clientAccessEst: "EST (Geräte)",
   ssoNav: "Anmeldung & SSO",
   clientAccessHint:
     "Womit sich Server und Geräte an AutoCert wenden: interner ACME (eigene CA) und Public-ACME-Proxy (öffentliche Zertifikate über deine DNS-Provider). Beide laufen auf dem ACME-Port; je Quelle legst du fest, ob ein EAB-Token Pflicht ist.",
@@ -58,11 +60,11 @@ export default {
   publicProxyEmpty: "Zuerst DNS-Provider anlegen",
   internalAcmeTitle: "Interner ACME (eigene CA)",
   internalAcmeHint:
-    "Eine Verzeichnis-URL je Issuing Sub-CA. Standard: Anmeldung nur mit EAB-Token. Ohne EAB nur aus festgelegten Netzen und für festgelegte Domains; jeder Name wird dann per http-01 (Port 80 am Ziel) geprüft.",
+    "Eine Verzeichnis-URL je Issuing Sub-CA. Standard: Anmeldung nur mit EAB-Token. Ohne EAB nur aus festgelegten Netzen und für festgelegte Domains; jeder Name wird dann per http-01 (Port 80 am Client) geprüft.",
   acmeAccessSaved: "ACME-Zugang für {name} gespeichert.",
   requireEab: "EAB verlangen",
   requireEabOn:
-    "Nur Clients mit EAB-Token (siehe unten) können ein Konto anlegen.",
+    "Nur Clients mit EAB-Token (Tab „EAB-Token“) können ein Konto anlegen.",
   requireEabOff:
     "Auch ohne EAB – aber nur aus diesen Netzen und für diese Domains (beides Pflicht).",
   openDomains: "Erlaubte Domains, z. B. *.intern.lan",

@@ -73,7 +73,6 @@ export default {
   issuedSubCaCertificate: "Ausgestelltes Sub-CA-Zertifikat (PEM",
   certificateChainInclRoot: "Zertifikatskette inkl. Root-CA (PEM)",
   activateSubCaNow: "Sub-CA jetzt aktivieren",
-  issuedInternalAcmeEab: "Ausgestellte EAB-Token ({count})",
   eabTokensCreatedYet: "Noch keine EAB-Tokens erstellt.",
   description: "Beschreibung",
   allowedFqdns: "Erlaubte FQDNs",
@@ -149,7 +148,7 @@ export default {
   chkKeyFail:
     "Der gespeicherte private Schlüssel passt nicht zum Zertifikat oder ist nicht lesbar.",
   chkKeyExternal:
-    "Privater Schlüssel liegt nicht in AutoCert (z. B. CSR von extern) – Verteilung mit Schlüssel nicht möglich.",
+    "Privater Schlüssel liegt nicht in AutoCert (z. B. CSR von extern) – Ausrollen mit Schlüssel nicht möglich.",
   chkStrengthOk: "Schlüssel und Signatur sind stark genug ({key}, {sig}).",
   chkStrengthFail:
     "Schlüssel oder Signatur zu schwach ({key}, {sig}) – neu ausstellen.",

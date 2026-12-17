@@ -8,6 +8,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Geändert
+- **Geräte & Clients aufgeräumt:** ACME, EAB-Token, EST und Windows AD sind je ein eigener Tab. EAB-Token erscheinen als Liste; ein neuer Token entsteht im Seitenpanel, der HMAC-Schlüssel wird danach einmalig über der Liste gezeigt.
+- **Einheitliche Breite:** Alle Einstellungs- und Formularseiten (Grundeinstellungen, Sicherheit & Backup, Alarmkanäle, SSO, AD, Root-/Sub-CA) haben dieselbe Breite; Listen nutzen die volle Breite.
 - **Einheitliche Begriffe:** Oberfläche, Server-Meldungen und Handbuch sagen durchgehend „System“ statt „Zielsystem“ bzw. „Ziel“ und „ausrollen“ statt „verteilen“.
 - **Mehr Fehler mit Ursache und Massnahme:** Neben DNS, abgelehnter Verbindung, Zeitüberschreitung, Anmeldung und TLS erkennt die Oberfläche jetzt auch einen geänderten Host-Schlüssel, einen nicht erlaubten Zielpfad, einen nicht freigegebenen Befehl, einen fehlgeschlagenen Test/Reload mit Rollback, nicht entschlüsselbare Zugangsdaten und einen vollen Datenträger.
 - **Ausroll- und Veröffentlichungsstatus in der Sprache der Oberfläche:** Das Ergebnis des letzten Ausrollens (Systeme) und der letzten CRL-Veröffentlichung (Publisher) wird als Meldungsschlüssel gespeichert und für jede Person in ihrer Sprache angezeigt – auch wenn ein Agent ausgerollt hat. Agenten melden dafür Schlüssel und Werte statt eines fertigen Satzes; der Server übernimmt nur bekannte Ausroll-Meldungen. Bisher gespeicherte Einträge werden nicht umgestellt, ihr Status stimmt erst nach dem nächsten Ausrollen wieder; Agenten müssen aktualisiert werden, sonst erscheint ihr Ergebnis als Rohtext.

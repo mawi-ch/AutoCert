@@ -70,7 +70,7 @@ export default {
   alertWhenExpiry:
     "Das Zertifikat eines überwachten Endpunkts läuft bald ab, ist ungültig oder nicht das erwartete (Fingerabdruck).",
   alertWhenFailure:
-    "Eine automatische Erneuerung oder eine Verteilung auf ein Ziel ist fehlgeschlagen.",
+    "Eine automatische Erneuerung oder das Ausrollen auf ein System ist fehlgeschlagen.",
   alertWhenInventory:
     "Ein Zertifikat in AutoCert läuft bald ab und wird nicht automatisch erneuert (importiert oder von einem ACME-Client bezogen) – ab der Erneuerungsfrist, kritisch ab 3 Tagen.",
   channelConfigured: "eingerichtet",

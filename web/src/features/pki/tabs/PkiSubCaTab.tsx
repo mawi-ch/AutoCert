@@ -9,7 +9,7 @@ import { triggerTextDownload } from "../../../lib/download";
 import { pkiInput, slugPattern, countryPattern } from "./PkiRootTab";
 import { secretInputProps } from "../../../lib/noAutofill";
 import { Button } from "../../../components/ui/Button";
-import { Section } from "../../../components/ui/Section";
+import { Section, formWidth } from "../../../components/ui/Section";
 
 const splitCSV = (raw: string) =>
   raw
@@ -93,7 +93,7 @@ export function PkiSubCaTab() {
   return (
     <>
       <p className="text-sm text-ink-muted max-w-3xl">{t("pki.subPageIntro")}</p>
-      <Section title={t("pki.n2DeriveIssuingSub")} hint={t("pki.selectInternalRootCa")} className="max-w-3xl">
+      <Section title={t("pki.n2DeriveIssuingSub")} hint={t("pki.selectInternalRootCa")} className={formWidth}>
         <form onSubmit={handleCreate} className="space-y-3">
           <Field label={t("pki.fieldSigner")}>
             <select value={parent} onChange={(e) => setParent(e.target.value)} className={pkiInput}>

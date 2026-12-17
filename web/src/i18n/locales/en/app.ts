@@ -49,7 +49,9 @@ const app: Messages["app"] = {
   newSystemHint: "Server, firewall or service that certificates are rolled out to.",
   newAgent: "Register an agent",
   newAgentHint: "For Windows and Linux servers without inbound ports.",
-  clientAccessNav: "ACME & EAB tokens",
+  clientAccessNav: "ACME",
+  clientAccessEab: "EAB tokens",
+  clientAccessEst: "EST (devices)",
   ssoNav: "Sign-in & SSO",
   clientAccessHint:
     "How servers and devices talk to AutoCert: internal ACME (your own CA) and the public ACME proxy (public certificates through your DNS providers). Both run on the ACME port; per source you decide whether an EAB token is required.",
@@ -59,11 +61,11 @@ const app: Messages["app"] = {
   publicProxyEmpty: "Create a DNS provider first",
   internalAcmeTitle: "Internal ACME (own CA)",
   internalAcmeHint:
-    "One directory URL per issuing sub-CA. Default: sign-up only with an EAB token. Without EAB only from defined networks and for defined domains; every name is then validated via http-01 (port 80 on the target).",
+    "One directory URL per issuing sub-CA. Default: sign-up only with an EAB token. Without EAB only from defined networks and for defined domains; every name is then validated via http-01 (port 80 on the client).",
   acmeAccessSaved: "ACME access for {name} saved.",
   requireEab: "Require EAB",
   requireEabOn:
-    "Only clients with an EAB token (see below) can create an account.",
+    "Only clients with an EAB token (tab “EAB tokens”) can create an account.",
   requireEabOff:
     "Also without EAB – but only from these networks and for these domains (both required).",
   openDomains: "Allowed domains, e.g. *.intern.lan",

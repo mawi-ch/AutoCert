@@ -66,7 +66,7 @@ export default {
   checkEndpointLiveNow: "Endpunkt jetzt live prüfen",
   liveMeasurementResult: "Live-Messergebnis",
   probeEmpty: "Noch keine Prüfung. Gib Host, Port und Protokoll ein, z. B. github.com:443.",
-  deploymentTriggered: "Verteilung ausgelöst.",
+  deploymentTriggered: "Ausrollen gestartet.",
   firewallHintTarget: "System {name}",
   firewallHintAgent: "Agent {name}",
   installTitle: "Agent „{name}“ registriert – so installierst du ihn",

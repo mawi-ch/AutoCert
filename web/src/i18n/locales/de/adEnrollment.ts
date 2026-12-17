@@ -16,7 +16,7 @@ export default {
   n3AutocertWinCa: "3. AutoCert Win-CA",
   signsIssuingSubCa: "Signiert mit der ausstellenden Sub-CA",
   embedsStrongSidKb5014754:
-    "Bettet die Benutzer-/Computer-SID ein (Strong Mapping)",
+    "Bettet die SID ein (Strong Mapping)",
   servesCrlOcsp8080: "Prüft CRL/OCSP auf :8080",
   adTemplatesProvisionerAccess: "AD-Vorlagen & Provisioner-Zugang",
   issuingSubCa: "Ausstellende Sub-CA *",
