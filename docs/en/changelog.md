@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - **Certificate timeline:** Every certificate has a lasting timeline across all its renewals (*Certificates › Details › Targets & Lifecycle*): ACME order steps – now also for automatic renewals –, renewals and failures, ARI window changes, deployments per target and revocations. Stored in the new SQLite table `autocert_cert_events` (at most 500 entries per certificate chain), available via `GET /api/v1/certificates/{id}/events`. Not part of backups.
 - **Next renewal:** The detail view shows when the scheduler renews the certificate (threshold or point in the ARI window), failed attempts with the next attempt, and per target whether the current certificate is rolled out. The API adds `next_renewal_at` to certificates and `deployed_cert_id` and `deploy_fail_count` to targets.
+- **ARI in the internal ACME server (RFC 9773):** The directory of a sub-CA lists `renewalInfo`. ACME clients such as Caddy/certmagic, win-acme, certbot or acme.sh ask for the renewal window themselves (2/3 to 5/6 of the lifetime, immediately for revoked certificates) and point to the old certificate with `replaces`; AutoCert links both, so the old one is no longer reported as expiring. Not for the public ACME proxy.
 
 ---
 

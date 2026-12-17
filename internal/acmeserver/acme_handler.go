@@ -84,14 +84,15 @@ type acmeAccountSession struct {
 }
 
 type acmeOrderSession struct {
-	ID          string
-	AccountID   string
-	CASlug      string
-	Status      string // pending, ready, processing, valid, invalid
-	Identifiers []acmeIdentifier
-	AuthzIDs    []string
-	CertPEM     string
-	Expires     time.Time
+	ID             string
+	AccountID      string
+	CASlug         string
+	Status         string // pending, ready, processing, valid, invalid
+	Identifiers    []acmeIdentifier
+	AuthzIDs       []string
+	CertPEM        string
+	Expires        time.Time
+	ReplacesCertID string // RFC 9773 §5: certificate this order replaces (internal CA only)
 }
 
 type acmeAuthz struct {
@@ -294,6 +295,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleRevokeCert(w, r, src)
 	case "key-change":
 		s.handleKeyChange(w, r, src)
+	case "renewal-info":
+		s.handleRenewalInfo(w, r, src, id)
 	case "acct", "order", "authz", "chall", "finalize", "cert":
 		if id == "" {
 			writeACMEError(w, http.StatusNotFound, "malformed", "resource ID missing")
@@ -329,7 +332,7 @@ func (s *Server) source(caSlug string) (*acmeSource, *acmeErr) {
 
 func (s *Server) handleDirectory(w http.ResponseWriter, src *acmeSource) {
 	prefix := s.base(src.slug)
-	writeJSON(w, http.StatusOK, map[string]any{
+	dir := map[string]any{
 		"newNonce":   prefix + "/new-nonce",
 		"newAccount": prefix + "/new-account",
 		"newOrder":   prefix + "/new-order",
@@ -339,7 +342,11 @@ func (s *Server) handleDirectory(w http.ResponseWriter, src *acmeSource) {
 			"externalAccountRequired": src.open == nil,
 			"website":                 s.baseURL,
 		},
-	})
+	}
+	if !src.proxy {
+		dir["renewalInfo"] = prefix + "/renewal-info" // RFC 9773 §3
+	}
+	writeJSON(w, http.StatusOK, dir)
 }
 
 type eabJWS struct {
@@ -551,6 +558,7 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 	}
 	var body struct {
 		Identifiers []acmeIdentifier `json:"identifiers"`
+		Replaces    string           `json:"replaces"` // RFC 9773 §5
 	}
 	if err := json.Unmarshal(req.payload, &body); err != nil || len(body.Identifiers) == 0 {
 		writeACMEError(w, http.StatusBadRequest, "malformed", "no identifiers given in the order")
@@ -581,6 +589,11 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 		}
 	}
 
+	replaces, e := s.checkReplaces(src, body.Replaces, body.Identifiers)
+	if e != nil {
+		fail(w, e)
+		return
+	}
 	now := s.now().UTC()
 	order := &acmeOrderSession{
 		ID:          store.NewUUID(),
@@ -590,6 +603,7 @@ func (s *Server) handleNewOrder(w http.ResponseWriter, r *http.Request, src *acm
 		Identifiers: body.Identifiers,
 		Expires:     now.Add(24 * time.Hour),
 	}
+	order.ReplacesCertID = replaces
 	authzStatus := "pending"
 	if pol.preauth {
 		authzStatus, order.Status = "valid", "ready"
@@ -1020,6 +1034,9 @@ func (s *Server) handleFinalize(w http.ResponseWriter, r *http.Request, src *acm
 			failProcessing()
 			writeACMEError(w, http.StatusInternalServerError, "serverInternal", err.Error())
 			return
+		}
+		if order.ReplacesCertID != "" {
+			s.linkReplacement(order.ReplacesCertID, issued)
 		}
 		rawChain := strings.TrimRight(issued.CertPEM, "\r\n") + "\n" + strings.TrimLeft(issued.ChainPEM, "\r\n")
 		chain, auditEntityID, auditCN, auditSerial = stripRootCertsFromPEMBundle(rawChain), issued.ID, issued.CommonName, issued.SerialNumber

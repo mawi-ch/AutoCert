@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/pki"
@@ -237,6 +239,66 @@ func TestACMEServerFlows(t *testing.T) {
 			t.Fatalf("Download: %d", code)
 		}
 		owner, issued = c, o
+	})
+
+	t.Run("ARI: renewalInfo and replaces (RFC 9773)", func(t *testing.T) {
+		if owner == nil {
+			t.Skip("previous test failed")
+		}
+		resp, err := ts.Client().Get(owner.dir + "/directory")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var dir map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&dir)
+		resp.Body.Close()
+		ri, _ := dir["renewalInfo"].(string)
+		if ri == "" {
+			t.Fatal("directory must advertise renewalInfo")
+		}
+		_, _, pemBytes := owner.send(issued["certificate"].(string), owner.signed(issued["certificate"].(string), nil, ""))
+		blk, _ := pem.Decode(pemBytes)
+		leaf, err := x509.ParseCertificate(blk.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		certID, err := acmeclient.ComputeARICertID(leaf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err = ts.Client().Get(ri + "/" + certID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var info struct {
+			SuggestedWindow struct{ Start, End time.Time } `json:"suggestedWindow"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&info)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || resp.Header.Get("Retry-After") == "" ||
+			!info.SuggestedWindow.Start.After(leaf.NotBefore) || !info.SuggestedWindow.End.Before(leaf.NotAfter) ||
+			!info.SuggestedWindow.Start.Before(info.SuggestedWindow.End) {
+			t.Fatalf("renewalInfo: %d %+v", resp.StatusCode, info)
+		}
+		if resp, _ := ts.Client().Get(ri + "/AAAA.AAAA"); resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("unknown certificate identifier: %d", resp.StatusCode)
+		}
+
+		ids := []map[string]string{{"type": "dns", "value": "www.alpha.intern"}}
+		code, o := owner.post(owner.dir+"/new-order", map[string]any{"identifiers": ids, "replaces": certID})
+		if code != http.StatusCreated {
+			t.Fatalf("order with replaces: %d %s", code, owner.last)
+		}
+		if code, _ := owner.finalize(o, "www.alpha.intern"); code != http.StatusOK {
+			t.Fatalf("finalize with replaces: %d %s", code, owner.last)
+		}
+		old, err := repo.FindCertBySerial(subA.ID, strings.ToUpper(hex.EncodeToString(leaf.SerialNumber.Bytes())))
+		if err != nil || old.RenewedByID == "" || old.Status != "renewed" {
+			t.Fatalf("replaced certificate not linked: %+v %v", old, err)
+		}
+		if code, _ := owner.post(owner.dir+"/new-order", map[string]any{"identifiers": ids, "replaces": certID}); code != http.StatusConflict || owner.last != "alreadyReplaced" {
+			t.Fatalf("second replacement must fail with alreadyReplaced: %d %s", code, owner.last)
+		}
 	})
 
 	t.Run("Konto übersteht einen Neustart", func(t *testing.T) {

@@ -12,8 +12,6 @@ Open items from the repo audit of 2026-12-11 and the comparison with certmagic, 
 
 ## Next (RFC fidelity and interoperability)
 
-- **ARI in the internal ACME server** (RFC 9773: `renewalInfo` in the directory, `replaces` in newOrder). Lets Caddy/certmagic,
-  win-acme, certbot and acme.sh renew in time on their own, and lets AutoCert trigger a mass renewal after a sub-CA revocation.
 - **Alternate chains** (RFC 8555 §7.4.2, `Link: rel="alternate"`): `preferred_chain` per ACME account.
 - **Docs: other ACME clients against AutoCert** (chapter 04, de+en): win-acme (`--baseuri` + EAB), Caddy/certmagic
   (`acme_ca`, `acme_eab`), acme.sh (`--server`), certbot – for the internal CA and the public ACME proxy.
