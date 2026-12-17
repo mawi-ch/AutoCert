@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -80,6 +81,43 @@ func officiallySigned(m *store.Module) bool {
 	return m.Signature != "" && modules.Verify(modules.OfficialKeyHex, m.Manifest, m.Signature)
 }
 
+// repairManifestBytes restores the signed bytes of official modules that older versions stored re-formatted (a
+// compacted json.RawMessage, which no longer matched the signature after a restart). Only when the stored manifest
+// has the same content and signature as the bundled package: anything else stays as it is and shows as unsigned.
+func repairManifestBytes(repo *store.Repository, cat *modules.Catalog) {
+	scope := systemScope()
+	for _, e := range cat.Modules {
+		m, err := repo.GetModule(scope, e.ID)
+		if err != nil || officiallySigned(m) {
+			continue
+		}
+		data, err := bundledModule(e)
+		if err != nil {
+			continue
+		}
+		pkg, err := modules.ReadZip(data)
+		if err != nil || pkg.Signature != m.Signature || !modules.Verify(modules.OfficialKeyHex, pkg.Manifest, pkg.Signature) ||
+			!sameJSON(m.Manifest, pkg.Manifest) {
+			continue
+		}
+		m.Manifest = pkg.Manifest
+		if sameJSON(m.ActiveManifest, pkg.Manifest) {
+			m.ActiveManifest = pkg.Manifest
+		}
+		if err := repo.SaveModule(scope, m); err != nil {
+			log.Printf("[Module] %s: signed manifest not restored: %v", m.ID, err)
+			continue
+		}
+		log.Printf("[Module] %s: signed manifest bytes restored", m.ID)
+	}
+}
+
+// sameJSON reports whether a and b are the same JSON document apart from insignificant whitespace.
+func sameJSON(a, b []byte) bool {
+	var ca, cb bytes.Buffer
+	return len(a) > 0 && json.Compact(&ca, a) == nil && json.Compact(&cb, b) == nil && bytes.Equal(ca.Bytes(), cb.Bytes())
+}
+
 // SetupOfficialModules runs at startup before LoadActiveModules: it installs missing bundled modules (newer bundled
 // versions of official modules become pending updates), switches legacy built-in types to their modules and
 // activates official modules that targets or DNS providers use. Errors are logged, startup continues.
@@ -90,6 +128,7 @@ func SetupOfficialModules(repo *store.Repository, auditLog *audit.Logger) {
 		log.Printf("[Module] bundled catalog unreadable: %v", err)
 		return
 	}
+	repairManifestBytes(repo, cat)
 	for _, e := range cat.Modules {
 		old, getErr := repo.GetModule(scope, e.ID)
 		if getErr == nil && !(old.Kind == e.Kind && officiallySigned(old) && modules.NewerVersion(e.Version, old.Version)) {

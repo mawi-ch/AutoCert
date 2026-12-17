@@ -7,6 +7,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Behoben
+- **Module nach einem Neustart „nicht signiert“:** Das Modul-Manifest wurde beim Speichern neu formatiert, sodass die Signatur nach jedem Neustart nicht mehr passte. Dadurch wurden auch neuere mitgelieferte Versionen und die Sammel-Freigabe übersprungen. Das Manifest wird jetzt unverändert gespeichert; betroffene offizielle Module werden beim Start aus den mitgelieferten Paketen wiederhergestellt. Module, die es dort nicht in derselben Version gibt, bitte neu installieren.
+
 ---
 
 ## [0.9.11-alpha] – 2026-12-17

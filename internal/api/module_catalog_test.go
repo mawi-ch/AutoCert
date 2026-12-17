@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -212,4 +213,50 @@ func TestBulkModuleUpdateAndActivatePending(t *testing.T) {
 	if unAfter.ActiveVersion != "0.1.0" {
 		t.Errorf("unsigned module must stay on 0.1.0, got %q", unAfter.ActiveVersion)
 	}
+}
+
+// Older versions stored the manifest as a compacted JSON object, which broke the signature after a restart.
+func TestModuleManifestBytesSurviveSaveAndAreRepaired(t *testing.T) {
+	e := newRBACEnv(t)
+	t.Cleanup(func() { modules.SetActive(nil) })
+	SetupOfficialModules(e.plat.Repo, e.plat.Audit)
+	super := store.AccessScope{IsSuperAdmin: true}
+	m, err := e.plat.Repo.GetModule(super, "autocert.cloudflare")
+	if err != nil || !officiallySigned(m) {
+		t.Fatalf("bundled module not signed: %v", err)
+	}
+
+	// New format: a JSON round trip keeps the signed bytes.
+	raw, _ := json.Marshal(m)
+	var back store.Module
+	if err := json.Unmarshal(raw, &back); err != nil || !officiallySigned(&back) {
+		t.Fatalf("manifest bytes changed by a save: %v", err)
+	}
+
+	// Legacy format: manifest as a compacted object; the startup repair restores the signed bytes.
+	var legacy bytes.Buffer
+	_ = json.Compact(&legacy, m.Manifest)
+	raw = []byte(strings.Replace(string(raw), string(mustJSON(t, string(m.Manifest))), legacy.String(), 1))
+	var old store.Module
+	if err := json.Unmarshal(raw, &old); err != nil || officiallySigned(&old) {
+		t.Fatalf("test setup: legacy manifest should not verify: %v", err)
+	}
+	old.ActiveManifest = old.Manifest
+	if err := e.plat.Repo.SaveModule(super, &old); err != nil {
+		t.Fatal(err)
+	}
+	SetupOfficialModules(e.plat.Repo, e.plat.Audit)
+	fixed, _ := e.plat.Repo.GetModule(super, "autocert.cloudflare")
+	if !officiallySigned(fixed) || string(fixed.ActiveManifest) != string(fixed.Manifest) {
+		t.Fatal("legacy manifest not repaired")
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

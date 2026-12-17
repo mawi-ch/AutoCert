@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Modules "not signed" after a restart:** The module manifest was re-formatted on save, so its signature no longer matched after every restart. This also skipped newer bundled versions and bulk activation. The manifest is now stored unchanged; affected official modules are restored from the bundled packages at startup. Reinstall modules that are not bundled in the same version.
+
 ---
 
 ## [0.9.11-alpha] – 2026-12-17

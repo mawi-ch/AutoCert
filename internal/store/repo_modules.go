@@ -13,21 +13,49 @@ import (
 // Manifest is the most recently installed version; ActiveManifest the one approved by the superadmin that actually
 // runs (nil = inactive). A new version only takes effect after a new approval.
 type Module struct {
-	ID             string          `json:"id"`
-	Kind           string          `json:"kind"`
-	Version        string          `json:"version"`
-	Name           string          `json:"name"`
-	Publisher      string          `json:"publisher"`
-	Manifest       json.RawMessage `json:"manifest"`
-	Signature      string          `json:"signature,omitempty"`
-	Readme         string          `json:"readme,omitempty"`
-	Source         string          `json:"source"`
-	InstalledBy    string          `json:"installed_by"`
-	InstalledAt    time.Time       `json:"installed_at"`
-	ActiveManifest json.RawMessage `json:"active_manifest,omitempty"`
-	ActiveVersion  string          `json:"active_version,omitempty"`
-	ActivatedBy    string          `json:"activated_by,omitempty"`
-	ActivatedAt    *time.Time      `json:"activated_at,omitempty"`
+	ID             string        `json:"id"`
+	Kind           string        `json:"kind"`
+	Version        string        `json:"version"`
+	Name           string        `json:"name"`
+	Publisher      string        `json:"publisher"`
+	Manifest       ManifestBytes `json:"manifest"`
+	Signature      string        `json:"signature,omitempty"`
+	Readme         string        `json:"readme,omitempty"`
+	Source         string        `json:"source"`
+	InstalledBy    string        `json:"installed_by"`
+	InstalledAt    time.Time     `json:"installed_at"`
+	ActiveManifest ManifestBytes `json:"active_manifest,omitempty"`
+	ActiveVersion  string        `json:"active_version,omitempty"`
+	ActivatedBy    string        `json:"activated_by,omitempty"`
+	ActivatedAt    *time.Time    `json:"activated_at,omitempty"`
+}
+
+// ManifestBytes keeps module.json byte for byte: the module signature covers the exact bytes. It is stored as a JSON
+// string; a json.RawMessage would be re-formatted (compacted) on every save and fail verification after a restart.
+// Older states hold the manifest as a JSON object: it is read as is (see repairManifestBytes in internal/api).
+type ManifestBytes []byte
+
+func (b ManifestBytes) MarshalJSON() ([]byte, error) {
+	if b == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(string(b))
+}
+
+func (b *ManifestBytes) UnmarshalJSON(data []byte) error {
+	switch {
+	case string(data) == "null":
+		*b = nil
+	case len(data) > 0 && data[0] == '"':
+		var s string
+		if err := json.Unmarshal(data, &s); err != nil {
+			return err
+		}
+		*b = ManifestBytes(s)
+	default:
+		*b = append(ManifestBytes(nil), data...)
+	}
+	return nil
 }
 
 // TrustedModuleKey is an Ed25519 key of a module publisher that the superadmin trusts.
