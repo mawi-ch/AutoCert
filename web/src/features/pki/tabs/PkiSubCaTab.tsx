@@ -8,6 +8,8 @@ import { CopyButton } from "../../../components/CopyButton";
 import { triggerTextDownload } from "../../../lib/download";
 import { pkiInput, slugPattern, countryPattern } from "./PkiRootTab";
 import { secretInputProps } from "../../../lib/noAutofill";
+import { Button } from "../../../components/ui/Button";
+import { Section } from "../../../components/ui/Section";
 
 const splitCSV = (raw: string) =>
   raw
@@ -91,9 +93,7 @@ export function PkiSubCaTab() {
   return (
     <>
       <p className="text-sm text-ink-muted max-w-3xl">{t("pki.subPageIntro")}</p>
-      <div className="p-6 rounded-xl bg-surface border border-line max-w-3xl">
-        <h3 className="text-base font-bold mb-1">{t("pki.n2DeriveIssuingSub")}</h3>
-        <p className="text-xs text-ink-muted mb-4">{t("pki.selectInternalRootCa")}</p>
+      <Section title={t("pki.n2DeriveIssuingSub")} hint={t("pki.selectInternalRootCa")} className="max-w-3xl">
         <form onSubmit={handleCreate} className="space-y-3">
           <Field label={t("pki.fieldSigner")}>
             <select value={parent} onChange={(e) => setParent(e.target.value)} className={pkiInput}>
@@ -197,13 +197,15 @@ export function PkiSubCaTab() {
               </div>
             </details>
           </div>
-          <button type="submit" disabled={busy} className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
-            {parent ? t("pki.signActivateIssuingSub") : t("pki.generateSubCaCsr")}
-          </button>
+          <div className="flex justify-end">
+            <Button variant="primary" type="submit" disabled={busy}>
+              {parent ? t("pki.signActivateIssuingSub") : t("pki.generateSubCaCsr")}
+            </Button>
+          </div>
         </form>
         {generatedCSR && (
           <div className="mt-3 space-y-2">
-            <pre className="p-3 rounded-xl bg-slate-950 text-xs text-emerald-300 overflow-x-auto">{generatedCSR}</pre>
+            <pre className="p-3 rounded-lg bg-inset border border-line text-xs font-mono overflow-x-auto">{generatedCSR}</pre>
             <div className="flex flex-wrap gap-2">
               <CopyButton text={generatedCSR} />
               <button
@@ -216,7 +218,7 @@ export function PkiSubCaTab() {
             </div>
           </div>
         )}
-      </div>
+      </Section>
     </>
   );
 }

@@ -5,6 +5,8 @@ import { CAItem, apiRequest, downloadAuthorizedFile } from "../../api";
 import { useI18n } from "../../i18n";
 import { secretInputProps } from "../../lib/noAutofill";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { Button } from "../../components/ui/Button";
+import { Section } from "../../components/ui/Section";
 
 interface Props {
   tenantId: string;
@@ -118,11 +120,11 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
   return (
     <div className="space-y-6">
       {/* Global module switch */}
-      <div className="p-6 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-2xl space-y-1">
-          <div className="flex items-center gap-2.5">
-            <Laptop className="w-5 h-5 text-accent-ink" />
-            <h3 className="text-base font-bold">
+      <div className="px-5 py-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
+        <div className="max-w-3xl space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Laptop className="w-4 h-4 text-accent-ink" aria-hidden="true" />
+            <h3 className="text-sm font-semibold">
               {t("adEnrollment.modularWindowsCaAd")} (Port {cfg?.win_ca_listen_addr || ":8445"})
             </h3>
             <span
@@ -143,29 +145,22 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
         </div>
 
         {isSuperAdmin && cfg && (
-          <div className="flex gap-2">
-            <button
-              onClick={() => handleToggleModule(true)}
-              disabled={busy || cfg.win_ca_enabled}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
-            >
-              <Power className="w-3.5 h-3.5" /> {t("adEnrollment.enableModule")}
-            </button>
-            <button
-              onClick={() => handleToggleModule(false)}
-              disabled={busy || !cfg.win_ca_enabled}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
-            >
-              <Power className="w-3.5 h-3.5" /> {t("adEnrollment.disableModule")}
-            </button>
-          </div>
+          cfg.win_ca_enabled ? (
+            <Button size="sm" onClick={() => handleToggleModule(false)} disabled={busy}>
+              <Power className="w-3.5 h-3.5" aria-hidden="true" /> {t("adEnrollment.disableModule")}
+            </Button>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => handleToggleModule(true)} disabled={busy}>
+              <Power className="w-3.5 h-3.5" aria-hidden="true" /> {t("adEnrollment.enableModule")}
+            </Button>
+          )
         )}
       </div>
 
       {/* Architecture graphic: open only while the module is off */}
       <details
         open={!cfg?.win_ca_enabled}
-        className="p-5 rounded-xl bg-surface border border-line space-y-3"
+        className="px-5 py-4 rounded-xl bg-surface border border-line space-y-3"
       >
         <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
           <h3 className="text-sm font-bold inline-flex items-center gap-2">
@@ -255,12 +250,15 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
         </div>
       </details>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {/* Configuration */}
-        <div className="lg:col-span-6 p-6 rounded-xl bg-surface border border-line space-y-4">
-          <h3 className="text-base font-bold flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-accent-ink" /> {t("adEnrollment.adTemplatesProvisionerAccess")}
-          </h3>
+        <Section
+          title={
+            <>
+              <ShieldCheck className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("adEnrollment.adTemplatesProvisionerAccess")}
+            </>
+          }
+        >
           {cfg && (
             <form onSubmit={handleSaveConfig} className="space-y-3">
               <div>
@@ -355,35 +353,42 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={busy || !isSuperAdmin}
-                className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-              >
-                {t("adEnrollment.saveAdAutoEnrollment")}
-              </button>
+              <div className="flex justify-end">
+                <Button variant="primary" type="submit" disabled={busy || !isSuperAdmin}>
+                  {t("adEnrollment.saveAdAutoEnrollment")}
+                </Button>
+              </div>
             </form>
           )}
-        </div>
+        </Section>
 
         {/* GPO Export & CEP/CES URLs */}
-        <div className="lg:col-span-6 p-6 rounded-xl bg-surface border border-line space-y-4">
-          <h3 className="text-base font-bold">{t("adEnrollment.gpoDeploymentWindowsCep")}</h3>
-          <p className="text-xs text-ink-muted">
-            {t("adEnrollment.powershellPackageAutomaticallyPublishes")}
-          </p>
+        <Section
+          title={t("adEnrollment.gpoDeploymentWindowsCep")}
+          hint={t("adEnrollment.powershellPackageAutomaticallyPublishes")}
+          action={
+            <Button
+              size="sm"
+              onClick={() =>
+                downloadAuthorizedFile("/api/v1/ad/enrollment/gpo-script", "Deploy-AutoCertGPO.ps1").catch((err) =>
+                  pushToast("err", (err as Error).message),
+                )
+              }
+              disabled={!cfg?.issuing_ca_id}
+            >
+              <Download className="w-4 h-4" aria-hidden="true" /> {t("adEnrollment.downloadDeployAutocertgpoPs1")}
+            </Button>
+          }
+        >
 
           {cfg && (
-            <div className="space-y-2.5 text-xs">
+            <div className="text-xs">
               {[
                 ["MS-XCEP Policy URL (CEP)", cfg.cep_url],
                 ["MS-WSTEP Enrollment URL (CES)", cfg.ces_url],
                 ["GPO JSON Enrollment URL", cfg.gpo_enroll_url],
               ].map(([lbl, val]) => (
-                <div
-                  key={lbl}
-                  className="p-3 rounded-xl bg-inset border border-line"
-                >
+                <div key={lbl} className="py-2 border-b border-line last:border-b-0 min-w-0">
                   <div className="text-[11px] font-semibold text-ink-faint mb-1">{lbl}</div>
                   <div className="flex items-center justify-between gap-2">
                     <code className="font-mono text-accent-ink break-all">{val}</code>
@@ -393,19 +398,7 @@ export function AdEnrollmentView({ tenantId, isSuperAdmin, cas, onFirewallChange
               ))}
             </div>
           )}
-
-          <button
-            onClick={() =>
-              downloadAuthorizedFile("/api/v1/ad/enrollment/gpo-script", "Deploy-AutoCertGPO.ps1").catch((err) =>
-                pushToast("err", (err as Error).message),
-              )
-            }
-            disabled={!cfg?.issuing_ca_id}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-          >
-            <Download className="w-4 h-4" /> {t("adEnrollment.downloadDeployAutocertgpoPs1")}
-          </button>
-        </div>
+        </Section>
       </div>
     </div>
   );

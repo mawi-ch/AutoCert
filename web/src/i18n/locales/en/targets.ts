@@ -65,7 +65,7 @@ const targets: Messages["targets"] = {
   microsoftRdpTerminalServer: "Microsoft RDP / terminal server TLS (3389)",
   checkEndpointLiveNow: "Check endpoint live now",
   liveMeasurementResult: "Live measurement result",
-  clickCheckEndpointLive: "Click “Check endpoint live now” on the left (e.g.",
+  probeEmpty: "No check yet. Enter host, port and protocol, e.g. github.com:443.",
   deploymentTriggered: "Deployment started.",
   firewallHintTarget: "Target {name}",
   firewallHintAgent: "Agent {name}",

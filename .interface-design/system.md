@@ -73,6 +73,7 @@ rose = failed/critical. Pattern for soft boxes: `border-<c>-500/30 bg-<c>-500/5`
 | `ui/Steps` | `StepBar` (n equal segments, h-1, earlier steps clickable, later only via Next), `Hint` (one per step, info icon in accent-ink, optional "More" into the manual), `fieldInput` (h-9, inset, line-strong), `fieldLabel` (text-xs ink-muted) |
 | `ui/ActionMenu` | `<details>` dropdown: icon, label, one-line hint per item; Esc closes |
 | `ui/ListPanel` (`ListPanel`, `FormPanel`, `listRow`) | list as the page: header `min-h-14 px-5 py-3`, title `text-sm font-semibold` + count, action right, optional one-line `hint`, rows `px-5 py-3` with `divide-y`, `table` mode for tables, `empty` = sentence + next step; `FormPanel` = side panel with Cancel / submit in the footer (button bound via `form` attribute) |
+| `ui/Section` | settings block: same header as `ListPanel` (title with optional icon, one-line `hint`, `action` right), body `px-5 py-4 space-y-4`; a page's form may span several sections with the save button below them on the right |
 | `Lifeline` | see signature; caption `text-xs ink-muted tabular-nums` |
 | `ErrorText` / `ErrorHintLine` | known failures (`lib/certState.ts` `errorHint`: dns, refused, timeout, auth, tls) as cause + action, raw text in "Technical message"; unknown errors stay raw |
 | `SubTabBar` | underline tabs (`border-b-2`), active tab marked in the accent |
@@ -106,6 +107,9 @@ code/log boxes that stay dark in both modes (`bg-slate-950`).
 
 Lists with a create form use `ListPanel` + `FormPanel` (`components/ui/ListPanel.tsx`): monitoring endpoints and
 incidents, ACME accounts, DNS providers, tenants, users, EST profiles, CRL publishers, the CAs in the PKI overview
-(full issue form at `#/pki/overview/issue`). Pages whose form *is* the content keep it in the page: settings
-(system, SSO, alert channels, AD enrollment), one-shot tools (probe, EAB generator, order certificate) and the
-root/sub-CA creation steps. Older views still build some buttons by hand instead of `ui/Button`.
+(full issue form at `#/pki/overview/issue`). Pages whose form *is* the content keep it in the page, split into `ui/Section`s: system settings, security & backup,
+audit archive, SSO, AD enrollment, account, probe, order certificate, EAB, root/sub-CA creation. Form buttons are
+`ui/Button` at normal size, right-aligned (only the login page keeps a full-width button). An on/off switch shows only
+the action that is possible now. Toasts sit top right (`top-16`), never over side-panel or dialog footers. Every
+`<details>` summary gets a chevron from `index.css` unless it has `summary-plain` (menus). Not yet migrated: wizard,
+modules, firewall matrix and help keep their older inner layout.

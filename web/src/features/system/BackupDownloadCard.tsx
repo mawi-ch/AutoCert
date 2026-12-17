@@ -6,8 +6,9 @@ import { useI18n } from "../../i18n";
 import { Field } from "../../components/Field";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 import { secretInputProps } from "../../lib/noAutofill";
-
-const input = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
+import { Button } from "../../components/ui/Button";
+import { Section } from "../../components/ui/Section";
+import { fieldInput } from "../../components/ui/Steps";
 
 /** Full backup as one password-encrypted file; restore offline with autocert-cli backup-restore. */
 export function BackupDownloadCard() {
@@ -33,27 +34,34 @@ export function BackupDownloadCard() {
   }
 
   return (
-    <form onSubmit={download} className="p-6 rounded-xl bg-surface border border-line space-y-3 max-w-3xl">
-      <h3 className="text-base font-bold flex items-center gap-2">
-        <Download className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("system.backupDownloadTitle")}
-      </h3>
-      <p className="text-xs text-ink-muted">{t("system.backupDownloadHint")}</p>
-      <p role="note" className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100">
-        {t("system.backupPasswordWarning")}
-      </p>
-      <div className="text-xs font-medium">
-        <span className="block mb-1">{t("system.backupPassword")}</span>
-        <PasswordConfirmFields minLength={12} placeholder={t("system.backupPassword")} value={password} onChange={setPassword} className={input} />
-      </div>
-      <Field label={t("system.backupCurrentPassword")}>
-        <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={input} />
-      </Field>
-      <button type="submit" disabled={busy} className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
-        {t("system.backupDownloadButton")}
-      </button>
-      <p className="text-[11px] text-ink-muted break-words">
-        {t("system.backupRestoreHint")} <code className="font-mono">autocert-cli backup-restore autocert-backup.acbk /data</code>
-      </p>
-    </form>
+    <Section
+      title={
+        <>
+          <Download className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("system.backupDownloadTitle")}
+        </>
+      }
+      hint={t("system.backupDownloadHint")}
+    >
+      <form onSubmit={download} className="space-y-3 max-w-2xl">
+        <p role="note" className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-400/50 text-xs text-amber-900 dark:text-amber-100">
+          {t("system.backupPasswordWarning")}
+        </p>
+        <div className="text-xs font-medium">
+          <span className="block mb-1">{t("system.backupPassword")}</span>
+          <PasswordConfirmFields minLength={12} placeholder={t("system.backupPassword")} value={password} onChange={setPassword} className={fieldInput} />
+        </div>
+        <Field label={t("system.backupCurrentPassword")}>
+          <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={fieldInput} />
+        </Field>
+        <div className="flex justify-end">
+          <Button variant="primary" type="submit" disabled={busy}>
+            {t("system.backupDownloadButton")}
+          </Button>
+        </div>
+        <p className="text-[11px] text-ink-muted break-words">
+          {t("system.backupRestoreHint")} <code className="font-mono">autocert-cli backup-restore autocert-backup.acbk /data</code>
+        </p>
+      </form>
+    </Section>
   );
 }

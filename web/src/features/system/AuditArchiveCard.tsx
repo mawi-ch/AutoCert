@@ -7,8 +7,9 @@ import { Field } from "../../components/Field";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { triggerBlobDownload } from "../../lib/download";
 import { secretInputProps } from "../../lib/noAutofill";
-
-const input = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
+import { Button } from "../../components/ui/Button";
+import { Section } from "../../components/ui/Section";
+import { fieldInput } from "../../components/ui/Steps";
 
 interface ArchiveFile {
   entries: { seq: number; entry_hash: string }[];
@@ -64,23 +65,22 @@ export function AuditArchiveCard() {
   }
 
   return (
-    <div className="p-6 rounded-xl bg-surface border border-line space-y-3 max-w-3xl">
-      <h3 className="text-base font-bold flex items-center gap-2">
-        <Archive className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("system.auditArchiveTitle")}
-      </h3>
-      <p className="text-xs text-ink-muted">{t("system.auditArchiveHint")}</p>
+    <Section
+      title={
+        <>
+          <Archive className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("system.auditArchiveTitle")}
+        </>
+      }
+      hint={t("system.auditArchiveHint")}
+      className="max-w-5xl"
+    >
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t("system.auditArchiveBefore")}>
-          <input type="date" required value={before} onChange={(e) => setBefore(e.target.value)} className={input} />
+          <input type="date" required value={before} onChange={(e) => setBefore(e.target.value)} className={fieldInput} />
         </Field>
-        <button
-          type="button"
-          onClick={exportArchive}
-          disabled={busy || !before}
-          className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-        >
+        <Button onClick={exportArchive} disabled={busy || !before}>
           {t("system.auditArchiveExport")}
-        </button>
+        </Button>
       </div>
       {exported && (
         <form onSubmit={removeArchived} className="space-y-3 pt-2 border-t border-line">
@@ -88,13 +88,15 @@ export function AuditArchiveCard() {
             {t("system.auditArchiveExported", { count: exported.count, from: exported.from, to: exported.to })}
           </p>
           <Field label={t("system.backupCurrentPassword")}>
-            <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={input} />
+            <input type="password" {...secretInputProps} required value={current} onChange={(e) => setCurrent(e.target.value)} className={fieldInput} />
           </Field>
-          <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold cursor-pointer">
-            {t("system.auditArchiveRemoveButton")}
-          </button>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={busy} className="text-rose-600 dark:text-rose-400">
+              {t("system.auditArchiveRemoveButton")}
+            </Button>
+          </div>
         </form>
       )}
-    </div>
+    </Section>
   );
 }

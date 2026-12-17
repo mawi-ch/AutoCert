@@ -1,11 +1,14 @@
 import { CheckCircle2, XCircle } from "lucide-react";
 import type { ToastMsg } from "../../app/types";
 
-/** Messages at the bottom right; they cover neither the top bar nor the navigation. Screen readers get them as a live region. */
+/**
+ * Messages at the top right below the top bar: never over the action buttons at the bottom of side panels and
+ * dialogs (Done, Save, Next). Screen readers get them as a live region.
+ */
 export function ToastStack({ toasts }: { toasts: ToastMsg[] }) {
   return (
     <div
-      className="pointer-events-none fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col items-end gap-2.5 sm:max-w-md"
+      className="pointer-events-none fixed top-16 right-4 left-4 sm:left-auto z-[70] flex flex-col items-end gap-2.5 sm:max-w-md"
       role="region"
       aria-live="polite"
     >

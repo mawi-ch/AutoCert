@@ -4,6 +4,8 @@ import { useI18n } from "../../../i18n";
 import { apiRequest, type ACMEAccountItem, type DNSProviderItem } from "../../../api";
 import { useApp } from "../../../app/AppContext";
 import { usePkiCtx } from "../PkiContext";
+import { Button } from "../../../components/ui/Button";
+import { Section } from "../../../components/ui/Section";
 
 export function PkiEabTab({
   onCreated,
@@ -87,8 +89,7 @@ export function PkiEabTab({
             <li>{t("pki.publicCertLetS")}</li>
           </ul>
         </div>
-        <div className="p-6 rounded-xl bg-surface border border-line max-w-2xl">
-          <h3 className="text-base font-bold mb-3">{t("pki.internalAcmeEabGenerator")}</h3>
+        <Section title={t("pki.internalAcmeEabGenerator")} className="max-w-3xl">
           {subCAs.length === 0 && providers.length === 0 && (
             <div
               role="status"
@@ -174,21 +175,19 @@ export function PkiEabTab({
               onChange={(e) => setEabCidrs(e.target.value)}
               className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
             />
-            <button
-              type="submit"
-              disabled={busy || !effectiveTarget}
-              className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-            >
-              {t("pki.generateEabToken")}
-            </button>
+            <div className="flex justify-end">
+              <Button variant="primary" type="submit" disabled={busy || !effectiveTarget}>
+                {t("pki.generateEabToken")}
+              </Button>
+            </div>
           </form>
           {eabSnippet && (
             <div className="mt-3 relative">
               <CopyButton text={eabSnippet} className="absolute top-2 right-2" />
-              <pre className="p-3 rounded-xl bg-slate-950 text-xs text-sky-300 overflow-x-auto">{eabSnippet}</pre>
+              <pre className="p-3 rounded-lg bg-inset border border-line text-xs font-mono overflow-x-auto">{eabSnippet}</pre>
             </div>
           )}
-        </div>
+        </Section>
       </div>
     </>
   );

@@ -111,3 +111,34 @@ html:not(.dark) .text-slate-400:not(#root :is(.bg-slate-950, .bg-slate-900, .bg-
     opacity: 0;
   }
 }
+
+/* Every <details> shows that it opens: a chevron left of the summary that turns when open. Summaries styled as
+   flex lose the browser's own marker, so the marker is ours everywhere. Unlayered on purpose: it must win over
+   padding utilities on the summary. `summary-plain` opts out (menus that look like buttons). */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary:not(.summary-plain) {
+  position: relative;
+  padding-left: 1.25rem;
+}
+details > summary:not(.summary-plain)::before {
+  content: "";
+  position: absolute;
+  left: 0.3rem;
+  top: 50%;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.6;
+  transform: translateY(-70%) rotate(-45deg);
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+details[open] > summary:not(.summary-plain)::before {
+  transform: translateY(-50%) rotate(45deg);
+}

@@ -30,7 +30,7 @@ export function ActionMenu({
         e.currentTarget.querySelector("summary")?.focus();
       }}
     >
-      <summary className={`list-none [&::-webkit-details-marker]:hidden ${buttonClass(variant, "sm")}`}>
+      <summary className={`summary-plain list-none [&::-webkit-details-marker]:hidden ${buttonClass(variant, "sm")}`}>
         {icon}
         {label}
         <ChevronDown className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />

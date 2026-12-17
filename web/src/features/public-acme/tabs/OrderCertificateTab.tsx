@@ -6,6 +6,9 @@ import { useApp } from "../../../app/AppContext";
 import { usePublicAcmeCtx } from "../PublicAcmeContext";
 import { DnsCheckPanel } from "../DnsCheckPanel";
 import { AcmeJobHistory, AcmeJobSteps, useAcmeJob, type AcmeJob } from "../AcmeJobLog";
+import { Button } from "../../../components/ui/Button";
+import { Section } from "../../../components/ui/Section";
+import { fieldInput } from "../../../components/ui/Steps";
 
 export function OrderCertificateTab() {
   const { t } = useI18n();
@@ -89,14 +92,15 @@ export function OrderCertificateTab() {
   }
   const running = busy || job?.status === "running";
   return (
-    <>
-      <div className="max-w-3xl p-6 rounded-xl bg-surface border border-line space-y-4">
-        <div>
-          <h3 className="text-lg font-bold">{t("publicAcme.requestPublicFqdnWildcard")}</h3>
-          <p className="text-xs text-ink-faint mt-1">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 items-start">
+      <Section
+        title={t("publicAcme.requestPublicFqdnWildcard")}
+        hint={
+          <>
             {t("publicAcme.automaticallySets")} <code>_acme-challenge</code> {t("publicAcme.txtRecordSelectedDns")}
-          </p>
-        </div>
+          </>
+        }
+      >
 
         {issued && (
           <div
@@ -104,13 +108,9 @@ export function OrderCertificateTab() {
             className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm flex flex-wrap items-center justify-between gap-3"
           >
             <span className="min-w-0 break-words">{t("publicAcme.issuedNextStep", { cn: issued })}</span>
-            <button
-              type="button"
-              onClick={() => navigate("targets", issuedId ? "targets/new/" + issuedId : undefined)}
-              className="shrink-0 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold cursor-pointer"
-            >
+            <Button variant="primary" size="sm" className="shrink-0" onClick={() => navigate("targets", issuedId ? "targets/new/" + issuedId : undefined)}>
               {t("publicAcme.deployNow")}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -147,7 +147,7 @@ export function OrderCertificateTab() {
                   value={ordAccId}
                   onChange={(e) => setOrdAccId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                  className={fieldInput}
                 >
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -162,7 +162,7 @@ export function OrderCertificateTab() {
                   value={ordDnsId}
                   onChange={(e) => setOrdDnsId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                  className={fieldInput}
                 >
                   {providers.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -181,7 +181,7 @@ export function OrderCertificateTab() {
                   onChange={(e) => setOrdName(e.target.value)}
                   required
                   placeholder={t("publicAcme.eGWildcardCompany")}
-                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                  className={fieldInput}
                 />
               </div>
               <div>
@@ -189,7 +189,7 @@ export function OrderCertificateTab() {
                 <select
                   value={ordKeyAlg}
                   onChange={(e) => setOrdKeyAlg(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                  className={fieldInput}
                 >
                   <option value="ECDSA-P256">{t("publicAcme.ecdsaP256Modern")}</option>
                   <option value="ECDSA-P384">ECDSA P-384</option>
@@ -207,7 +207,7 @@ export function OrderCertificateTab() {
                 <select
                   value={ordProfile}
                   onChange={(e) => setOrdProfile(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                  className={fieldInput}
                 >
                   <option value="">{t("publicAcme.acmeProfileDefault")}</option>
                   {Object.entries(profilesMap).map(([k, desc]) => (
@@ -229,7 +229,7 @@ export function OrderCertificateTab() {
                 onChange={(e) => setOrdCN(e.target.value)}
                 required
                 placeholder={t("publicAcme.orderCnPlaceholder")}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </div>
 
@@ -242,7 +242,7 @@ export function OrderCertificateTab() {
                 value={ordSANs}
                 onChange={(e) => setOrdSANs(e.target.value)}
                 placeholder={t("publicAcme.orderSanPlaceholder")}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </div>
 
@@ -253,13 +253,11 @@ export function OrderCertificateTab() {
                 .filter((s, i, all) => s && all.indexOf(s) === i)}
             />
 
-            <button
-              type="submit"
-              disabled={running}
-              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
-            >
-              {running ? t("publicAcme.runningAcmeDns01") : t("publicAcme.obtainCertificateNowVia")}
-            </button>
+            <div className="flex justify-end">
+              <Button variant="primary" type="submit" disabled={running}>
+                {running ? t("publicAcme.runningAcmeDns01") : t("publicAcme.obtainCertificateNowVia")}
+              </Button>
+            </div>
           </form>
         )}
 
@@ -269,11 +267,11 @@ export function OrderCertificateTab() {
             <AcmeJobSteps job={job} />
           </div>
         )}
-      </div>
+      </Section>
 
-      <div className="max-w-3xl mt-6 p-6 rounded-xl bg-surface border border-line">
+      <div className="rounded-xl bg-surface border border-line px-5 py-4 min-w-0">
         <AcmeJobHistory kind="order" refreshKey={historyKey} />
       </div>
-    </>
+    </div>
   );
 }

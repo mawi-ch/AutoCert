@@ -4,6 +4,9 @@ import { useI18n } from "../../../i18n";
 import { useMonitoringCtx } from "../MonitoringContext";
 import { secretInputProps } from "../../../lib/noAutofill";
 import { Field } from "../../../components/Field";
+import { Button } from "../../../components/ui/Button";
+import { Section } from "../../../components/ui/Section";
+import { fieldInput } from "../../../components/ui/Steps";
 
 export function SsoTab() {
   const { t } = useI18n();
@@ -48,15 +51,12 @@ export function SsoTab() {
   return (
     <>
       {isSuperAdmin && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <p role="note" className="lg:col-span-2 p-4 rounded-xl border border-accent-ink/30 bg-accent-soft text-sm text-ink">
+        <form onSubmit={handleSaveSSO} className="space-y-4">
+          <p role="note" className="p-4 rounded-xl border border-accent-ink/30 bg-accent-soft text-sm text-ink">
             {t("monitoring.ssoNotice")}
           </p>
-          <form
-            onSubmit={handleSaveSSO}
-            className="p-6 rounded-xl bg-surface border border-line space-y-4"
-          >
-            <h3 className="text-base font-bold">Active Directory (LDAPS Port 636)</h3>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <Section title="Active Directory (LDAPS Port 636)">
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
                 type="checkbox"
@@ -70,7 +70,7 @@ export function SsoTab() {
                 placeholder={t("common.ldapsHostPortE")}
                 value={sso.ad_ldaps_host_port}
                 onChange={(e) => setSso({ ...sso, ad_ldaps_host_port: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </Field>
             <Field label={t("monitoring.adDomainSuffixLabel")}>
@@ -78,7 +78,7 @@ export function SsoTab() {
                 placeholder={t("monitoring.defaultUpnDomainSuffix")}
                 value={sso.ad_domain_suffix}
                 onChange={(e) => setSso({ ...sso, ad_domain_suffix: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
@@ -86,7 +86,7 @@ export function SsoTab() {
                 <select
                   value={sso.ad_default_tenant_id}
                   onChange={(e) => setSso({ ...sso, ad_default_tenant_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                  className={fieldInput}
                 >
                   <option value="">{t("monitoring.defaultTenant")}</option>
                   {tenants.map((ten) => (
@@ -100,7 +100,7 @@ export function SsoTab() {
                 <select
                   value={sso.ad_default_role}
                   onChange={(e) => setSso({ ...sso, ad_default_role: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                  className={fieldInput}
                 >
                   <option value="TenantAuditor">{t("monitoring.tenantauditorReadOnly")}</option>
                   <option value="DeployOperator">DeployOperator</option>
@@ -110,9 +110,36 @@ export function SsoTab() {
               </Field>
             </div>
 
-            <hr className="border-line" />
+            <div className="pt-4 border-t border-line space-y-3">
+              <h4 className="text-xs font-semibold">{t("monitoring.adLdapsConnectionTest")}</h4>
+              <p className="text-xs text-ink-muted">{t("monitoring.testsTls12")}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label={t("monitoring.adTestUserLabel")}>
+                  <input
+                    placeholder={t("monitoring.testUserUpnE")}
+                    value={adTestUser}
+                    onChange={(e) => setAdTestUser(e.target.value)}
+                    className={fieldInput}
+                  />
+                </Field>
+                <Field label={t("monitoring.testPassword")}>
+                  <input
+                    type="password" {...secretInputProps}
+                    value={adTestPass}
+                    onChange={(e) => setAdTestPass(e.target.value)}
+                    className={fieldInput}
+                  />
+                </Field>
+              </div>
+              <div className="flex justify-end">
+                <Button variant="secondary" type="button" onClick={handleTestAD} disabled={busy || !sso.ad_ldaps_host_port}>
+                  {t("monitoring.testAdLdapsBind")}
+                </Button>
+              </div>
+            </div>
+          </Section>
 
-            <h3 className="text-base font-bold">Microsoft Entra ID (OIDC + PKCE S256)</h3>
+          <Section title="Microsoft Entra ID (OIDC + PKCE S256)">
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
                 type="checkbox"
@@ -126,7 +153,7 @@ export function SsoTab() {
                 placeholder="Entra Directory (Tenant) ID"
                 value={sso.entra_tenant_id}
                 onChange={(e) => setSso({ ...sso, entra_tenant_id: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </Field>
             <Field label={t("monitoring.entraClientIdLabel")}>
@@ -134,7 +161,7 @@ export function SsoTab() {
                 placeholder="Application (Client) ID"
                 value={sso.entra_client_id}
                 onChange={(e) => setSso({ ...sso, entra_client_id: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </Field>
             <Field label={t("monitoring.clientSecret")}>
@@ -143,7 +170,7 @@ export function SsoTab() {
                 placeholder={t("monitoring.clientSecretOptionalPublic")}
                 value={sso.entra_client_secret || ""}
                 onChange={(e) => setSso({ ...sso, entra_client_secret: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </Field>
             <Field label={t("monitoring.entraRedirectUrlLabel")}>
@@ -151,49 +178,18 @@ export function SsoTab() {
                 placeholder={t("monitoring.redirectUrlEG")}
                 value={sso.entra_redirect_url}
                 onChange={(e) => setSso({ ...sso, entra_redirect_url: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </Field>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-            >
-              {t("monitoring.saveSsoConfiguration")}
-            </button>
-          </form>
-
-          <div className="p-6 rounded-xl bg-surface border border-line space-y-4 h-fit">
-            <h3 className="text-base font-bold">{t("monitoring.adLdapsConnectionTest")}</h3>
-            <p className="text-xs text-ink-muted">{t("monitoring.testsTls12")}</p>
-            <Field label={t("monitoring.adTestUserLabel")}>
-              <input
-                placeholder={t("monitoring.testUserUpnE")}
-                value={adTestUser}
-                onChange={(e) => setAdTestUser(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
-              />
-            </Field>
-            <Field label={t("monitoring.testPassword")}>
-              <input
-                type="password" {...secretInputProps}
-                placeholder={t("monitoring.testPassword")}
-                value={adTestPass}
-                onChange={(e) => setAdTestPass(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
-              />
-            </Field>
-            <button
-              type="button"
-              onClick={handleTestAD}
-              disabled={busy || !sso.ad_ldaps_host_port}
-              className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-            >
-              {t("monitoring.testAdLdapsBind")}
-            </button>
+          </Section>
           </div>
-        </div>
+          <div className="flex justify-end">
+            <Button variant="primary" type="submit" disabled={busy}>
+              {t("monitoring.saveSsoConfiguration")}
+            </Button>
+          </div>
+        </form>
       )}
     </>
   );

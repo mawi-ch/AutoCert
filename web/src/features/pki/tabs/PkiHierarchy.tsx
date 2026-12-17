@@ -8,7 +8,7 @@ export function PkiHierarchy() {
   const { cas } = useApp();
   // Explanatory graphic only open as long as no CA exists yet.
   return (
-    <details open={cas.length === 0} className="p-5 rounded-xl bg-surface border border-line space-y-3">
+    <details open={cas.length === 0} className="px-5 py-4 rounded-xl bg-surface border border-line space-y-3">
       <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
         <h3 className="text-sm font-bold inline-flex items-center gap-2">
           <Award className="w-4 h-4 text-accent-ink" />

@@ -27,7 +27,6 @@ const system: Messages["system"] = {
   renewals: "· Renewals:",
   lastRun: "Last run:",
   runSchedulerNow: "Run Scheduler Now",
-  modularPkiFeaturesEndpoints: "Modular PKI Features, Endpoints & Parameters",
   togglePkiModulesGlobally:
     "Toggle PKI modules globally and configure each listener endpoint together with its IP ACL.",
   restartDockerHint:

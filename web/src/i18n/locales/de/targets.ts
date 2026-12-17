@@ -65,8 +65,7 @@ export default {
   microsoftRdpTerminalServer: "Microsoft RDP / Terminalserver TLS (3389)",
   checkEndpointLiveNow: "Endpunkt jetzt live prüfen",
   liveMeasurementResult: "Live-Messergebnis",
-  clickCheckEndpointLive:
-    "Klicke links auf „Endpunkt jetzt live prüfen“ (z. B.",
+  probeEmpty: "Noch keine Prüfung. Gib Host, Port und Protokoll ein, z. B. github.com:443.",
   deploymentTriggered: "Verteilung ausgelöst.",
   firewallHintTarget: "Zielsystem {name}",
   firewallHintAgent: "Agent {name}",

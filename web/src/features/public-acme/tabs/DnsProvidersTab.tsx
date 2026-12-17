@@ -433,13 +433,11 @@ export function DnsProvidersTab() {
                         </div>
                       ))}
 
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-                      >
-                        {t("publicAcme.saveDns01Provider")}
-                      </button>
+                      <div className="flex justify-end">
+                        <Button variant="primary" type="submit" disabled={busy}>
+                          {t("publicAcme.saveDns01Provider")}
+                        </Button>
+                      </div>
                     </form>
                   ) : (
                     <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 text-xs text-ink space-y-2 leading-relaxed">
@@ -464,7 +462,7 @@ export function DnsProvidersTab() {
         )}
 
         {/* CNAME calculator – collapsed, only needed for delegation */}
-        <details className="p-6 rounded-xl bg-surface border border-line space-y-4">
+        <details className="px-5 py-4 rounded-xl bg-surface border border-line space-y-4">
           <summary className="cursor-pointer">
             <h3 className="text-base font-bold inline-flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />{" "}
@@ -547,7 +545,7 @@ export function DnsProvidersTab() {
         </details>
 
         {/* Graphic explanation: direct API vs. CNAME delegation – collapsed, it is reference material */}
-        <details className="p-5 rounded-xl bg-surface border border-line space-y-3">
+        <details className="px-5 py-4 rounded-xl bg-surface border border-line space-y-3">
           <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer">
             <h3 className="text-sm font-bold inline-flex items-center gap-2">
               <Globe className="w-4 h-4 text-accent-ink" />

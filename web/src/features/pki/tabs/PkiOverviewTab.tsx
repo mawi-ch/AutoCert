@@ -563,13 +563,11 @@ export function PkiOverviewTab() {
               </Field>
             </div>
           </details>
-          <button
-            type="submit"
-            disabled={busy || subCAs.length === 0}
-            className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-          >
-            {t("pki.issueCertificateNow")}
-          </button>
+          <div className="flex justify-end">
+            <Button variant="primary" type="submit" disabled={busy || subCAs.length === 0}>
+              {t("pki.issueCertificateNow")}
+            </Button>
+          </div>
         </form>
       </SidePanel>
       )}

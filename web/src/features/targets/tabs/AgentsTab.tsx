@@ -10,6 +10,7 @@ import { fmtTimestamp } from "../../vault/CertInspectPanel";
 import { AgentInstallSteps, registerAgent, type AgentOnboarding } from "../AgentInstallSteps";
 import { Button, buttonClass } from "../../../components/ui/Button";
 import { SidePanel } from "../../../components/ui/SidePanel";
+import { ListPanel, listRow } from "../../../components/ui/ListPanel";
 
 const field = "w-full min-w-0 h-9 px-3 rounded-lg bg-inset border border-line-strong text-sm font-normal";
 
@@ -107,10 +108,217 @@ export function AgentsTab() {
   return (
     <>
       <div className="space-y-6">
+        {panelOpen && (
+          <SidePanel title={t("targets.connectAgentNew")} onClose={closePanel}>
+            <div className="space-y-5">
+            <form onSubmit={handleCreateAgent} className="space-y-3">
+              <label className="block text-xs font-medium">
+                {t("common.name")}
+                <input
+                  value={agentName}
+                  onChange={(e) => setAgentName(e.target.value)}
+                  required
+                  placeholder={t("targets.agentNameEG")}
+                  className={`${field} mt-1`}
+                />
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-medium min-w-0">
+                  {t("targets.connectAgentHost")}
+                  <input
+                    value={agentHost}
+                    onChange={(e) => setAgentHost(e.target.value)}
+                    className={`${field} mt-1`}
+                  />
+                </label>
+                <label className="block text-xs font-medium min-w-0">
+                  {t("targets.connectAgentOs")}
+                  <select value={agentOS} onChange={(e) => setAgentOS(e.target.value)} className={`${field} mt-1`}>
+                    <option value="windows/amd64">Windows Server (amd64)</option>
+                    <option value="linux/amd64">Linux (amd64)</option>
+                    <option value="linux/arm64">Linux (arm64)</option>
+                  </select>
+                </label>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={agentRelay}
+                  onChange={(e) => setAgentRelay(e.target.checked)}
+                />
+                {t("targets.enableSiteRelayRuns")}
+              </label>
+              {issuingCAs.length === 0 ? (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
+                  <p>{t("targets.noIssuingCa")}</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("pki", "sub")}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold cursor-pointer"
+                  >
+                    {t("targets.noIssuingCaAction")}
+                  </button>
+                </div>
+              ) : (
+                issuingCAs.length > 1 && (
+                  <div>
+                    <label
+                      htmlFor="agent-ca"
+                      className="block text-xs font-medium mb-1"
+                    >
+                      {t("targets.mtlsClientCertificateIssuing")}
+                    </label>
+                    <select
+                      id="agent-ca"
+                      value={caId}
+                      required
+                      onChange={(e) => setAgentCAId(e.target.value)}
+                      className={field}
+                    >
+                      <option value="">
+                        {t("targets.selectCaAgentCertificate")}
+                      </option>
+                      {issuingCAs.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.common_name} ({c.slug})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              )}
+              <button
+                type="submit"
+                disabled={busy || !caId}
+                className={`${buttonClass("primary")} w-full`}
+              >
+                {t("targets.registerAgentGenerateStart")}
+              </button>
+            </form>
+
+            {onboardingResult && <AgentInstallSteps result={onboardingResult} onError={(m) => pushToast("err", m)} />}
+            </div>
+          </SidePanel>
+        )}
+
+        <ListPanel
+          title={t("targets.registeredAgents", { count: agents.length })}
+          action={
+            <Button variant="primary" size="sm" onClick={() => setPanelOpen(true)}>
+              <Plus className="w-4 h-4" aria-hidden="true" /> {t("targets.connectAgentNew")}
+            </Button>
+          }
+          empty={agents.length === 0 ? <p>{t("targets.agentRegisteredTenantYet")}</p> : undefined}
+        >
+          {agents.map((a) => {
+            const word = agentWord(a);
+            return (
+              <li key={a.id} className={`${listRow} flex items-center justify-between gap-4`}>
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm flex items-center gap-2">
+                    <Wifi
+                      className={`w-3.5 h-3.5 ${word === "targets.agentOnline" ? "text-emerald-500" : "text-amber-500"}`}
+                      aria-hidden="true"
+                    />
+                    {a.name}
+                    {a.is_site_relay && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] bg-purple-500/15 text-purple-700 dark:text-purple-300">
+                        Site-Relay
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-ink-muted mt-1">
+                    {t(word)}
+                    {a.last_seen_at && !a.last_seen_at.startsWith("0001-")
+                      ? ` · ${t("targets.lastSeen", { time: fmtTimestamp(a.last_seen_at, lang).local })}`
+                      : ""}
+                    {" · "}
+                    {a.os_arch}
+                    {a.version ? ` · v${a.version}` : ""}
+                  </div>
+                  {a.mtls_not_after && (
+                    <div
+                      className={`text-xs mt-0.5 ${Date.parse(a.mtls_not_after) - Date.now() < 30 * 86400000 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-faint"}`}
+                    >
+                      {t("targets.mtlsValidUntil", {
+                        date: fmtTimestamp(a.mtls_not_after, lang).local,
+                      })}
+                    </div>
+                  )}
+                  {a.jobs?.open || a.jobs?.failed ? (
+                    <div className="text-xs mt-0.5 text-ink-faint">
+                      {a.jobs.open > 0 && t("targets.agentJobsOpen", { count: a.jobs.open })}
+                      {a.jobs.open > 0 && a.jobs.failed > 0 && " · "}
+                      {a.jobs.failed > 0 && (
+                        <span className="text-rose-600 dark:text-rose-400">
+                          {t("targets.agentJobsFailed", { count: a.jobs.failed })}
+                        </span>
+                      )}
+                    </div>
+                  ) : null}
+                  {a.outdated && (
+                    <div className="text-xs mt-0.5 text-amber-600 dark:text-amber-400">{t("targets.agentOutdated")}</div>
+                  )}
+                  <div className="text-[11px] text-ink-faint font-mono mt-0.5 break-all">{a.id}</div>
+                </div>
+                {can("manage_pki") && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteAgent(a.id)}
+                    disabled={busy}
+                    aria-label={t("targets.deleteAgent")}
+                    className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ListPanel>
+
+        {/* Binary download bar */}
+        <div className="px-5 py-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-bold flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-500" />{" "}
+              {t("targets.precompiledAutocertAgentBinaries")}
+            </h3>
+            <p className="text-xs text-ink-muted mt-0.5">
+              {t("targets.inboundFirewallPortsRequired")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => downloadBinary("autocert-agent-windows-amd64.exe")}
+              className={buttonClass("secondary", "sm")}
+            >
+              <Download className="w-3.5 h-3.5" /> Windows Agent (.exe)
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadBinary("autocert-agent-linux-amd64")}
+              className={buttonClass("secondary", "sm")}
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
+              Agent (amd64)
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadBinary("autocert-agent-linux-arm64")}
+              className={buttonClass("secondary", "sm")}
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
+              Agent (arm64)
+            </button>
+          </div>
+        </div>
+
         {/* Graphic agent explanation (local vs. site relay) */}
         <details
           open={agents.length === 0}
-          className="group p-6 rounded-xl bg-surface border border-line space-y-4"
+          className="group px-5 py-4 rounded-xl bg-surface border border-line space-y-4"
         >
           <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer list-none">
             <div>
@@ -353,226 +561,6 @@ export function AgentsTab() {
           </div>
         </details>
 
-        {/* Binary download bar */}
-        <div className="p-5 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />{" "}
-              {t("targets.precompiledAutocertAgentBinaries")}
-            </h3>
-            <p className="text-xs text-ink-muted mt-0.5">
-              {t("targets.inboundFirewallPortsRequired")}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => downloadBinary("autocert-agent-windows-amd64.exe")}
-              className={buttonClass("secondary", "sm")}
-            >
-              <Download className="w-3.5 h-3.5" /> Windows Agent (.exe)
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadBinary("autocert-agent-linux-amd64")}
-              className={buttonClass("secondary", "sm")}
-            >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
-              Agent (amd64)
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadBinary("autocert-agent-linux-arm64")}
-              className={buttonClass("secondary", "sm")}
-            >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Linux
-              Agent (arm64)
-            </button>
-          </div>
-        </div>
-
-        {panelOpen && (
-          <SidePanel title={t("targets.connectAgentNew")} onClose={closePanel}>
-            <div className="space-y-5">
-            <form onSubmit={handleCreateAgent} className="space-y-3">
-              <label className="block text-xs font-medium">
-                {t("common.name")}
-                <input
-                  value={agentName}
-                  onChange={(e) => setAgentName(e.target.value)}
-                  required
-                  placeholder={t("targets.agentNameEG")}
-                  className={`${field} mt-1`}
-                />
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block text-xs font-medium min-w-0">
-                  {t("targets.connectAgentHost")}
-                  <input
-                    value={agentHost}
-                    onChange={(e) => setAgentHost(e.target.value)}
-                    className={`${field} mt-1`}
-                  />
-                </label>
-                <label className="block text-xs font-medium min-w-0">
-                  {t("targets.connectAgentOs")}
-                  <select value={agentOS} onChange={(e) => setAgentOS(e.target.value)} className={`${field} mt-1`}>
-                    <option value="windows/amd64">Windows Server (amd64)</option>
-                    <option value="linux/amd64">Linux (amd64)</option>
-                    <option value="linux/arm64">Linux (arm64)</option>
-                  </select>
-                </label>
-              </div>
-              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={agentRelay}
-                  onChange={(e) => setAgentRelay(e.target.checked)}
-                />
-                {t("targets.enableSiteRelayRuns")}
-              </label>
-              {issuingCAs.length === 0 ? (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
-                  <p>{t("targets.noIssuingCa")}</p>
-                  <button
-                    type="button"
-                    onClick={() => navigate("pki", "sub")}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold cursor-pointer"
-                  >
-                    {t("targets.noIssuingCaAction")}
-                  </button>
-                </div>
-              ) : (
-                issuingCAs.length > 1 && (
-                  <div>
-                    <label
-                      htmlFor="agent-ca"
-                      className="block text-xs font-medium mb-1"
-                    >
-                      {t("targets.mtlsClientCertificateIssuing")}
-                    </label>
-                    <select
-                      id="agent-ca"
-                      value={caId}
-                      required
-                      onChange={(e) => setAgentCAId(e.target.value)}
-                      className={field}
-                    >
-                      <option value="">
-                        {t("targets.selectCaAgentCertificate")}
-                      </option>
-                      {issuingCAs.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.common_name} ({c.slug})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )
-              )}
-              <button
-                type="submit"
-                disabled={busy || !caId}
-                className={`${buttonClass("primary")} w-full`}
-              >
-                {t("targets.registerAgentGenerateStart")}
-              </button>
-            </form>
-
-            {onboardingResult && <AgentInstallSteps result={onboardingResult} onError={(m) => pushToast("err", m)} />}
-            </div>
-          </SidePanel>
-        )}
-
-          <div className="p-6 rounded-xl bg-surface border border-line">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <h3 className="text-base font-semibold">
-                {t("targets.registeredAgents", { count: agents.length })}
-              </h3>
-              <Button variant="primary" onClick={() => setPanelOpen(true)}>
-                <Plus className="w-4 h-4" aria-hidden="true" /> {t("targets.connectAgentNew")}
-              </Button>
-            </div>
-            {agents.length === 0 ? (
-              <p className="text-sm text-ink-faint">
-                {t("targets.agentRegisteredTenantYet")}
-              </p>
-            ) : (
-              <div className="divide-y divide-line border-t border-line">
-                {agents.map((a) => {
-                  const word = agentWord(a);
-                  return (
-                  <div
-                    key={a.id}
-                    className="py-3 flex items-center justify-between gap-4"
-                  >
-                    <div>
-                      <div className="font-semibold text-sm flex items-center gap-2">
-                        <Wifi
-                          className={`w-3.5 h-3.5 ${word === "targets.agentOnline" ? "text-emerald-500" : "text-amber-500"}`}
-                          aria-hidden="true"
-                        />
-                        {a.name}
-                        {a.is_site_relay && (
-                          <span className="px-2 py-0.5 rounded-full text-[11px] bg-purple-500/15 text-purple-700 dark:text-purple-300">
-                            Site-Relay
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-ink-muted font-mono mt-1">
-                        ID: {a.id} · {a.os_arch}{" "}
-                        {a.version ? `· v${a.version}` : ""}
-                      </div>
-                      <div className="text-xs text-ink-faint mt-0.5">
-                        {t(word)}{" "}
-                        {a.last_seen_at && !a.last_seen_at.startsWith("0001-")
-                          ? `· ${t("targets.lastSeen", { time: fmtTimestamp(a.last_seen_at, lang).local })}`
-                          : ""}
-                      </div>
-                      {a.mtls_not_after && (
-                        <div
-                          className={`text-xs mt-0.5 ${Date.parse(a.mtls_not_after) - Date.now() < 30 * 86400000 ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-ink-faint"}`}
-                        >
-                          {t("targets.mtlsValidUntil", {
-                            date: fmtTimestamp(a.mtls_not_after, lang).local,
-                          })}
-                        </div>
-                      )}
-                      {a.jobs?.open || a.jobs?.failed ? (
-                        <div className="text-xs mt-0.5 text-ink-faint">
-                          {a.jobs.open > 0 &&
-                            t("targets.agentJobsOpen", { count: a.jobs.open })}
-                          {a.jobs.open > 0 && a.jobs.failed > 0 && " · "}
-                          {a.jobs.failed > 0 && (
-                            <span className="text-rose-600 dark:text-rose-400">
-                              {t("targets.agentJobsFailed", {
-                                count: a.jobs.failed,
-                              })}
-                            </span>
-                          )}
-                        </div>
-                      ) : null}
-                      {a.outdated && (
-                        <div className="text-xs mt-0.5 text-amber-600 dark:text-amber-400">
-                          {t("targets.agentOutdated")}
-                        </div>
-                      )}
-                    </div>
-                    {can("manage_pki") && (
-                      <button
-                        onClick={() => handleDeleteAgent(a.id)}
-                        disabled={busy}
-                        aria-label={t("targets.deleteAgent")}
-                        className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
       </div>
     </>
   );

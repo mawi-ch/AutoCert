@@ -7,6 +7,8 @@ import { usePkiCtx } from "../PkiContext";
 import { PasswordConfirmFields } from "../../../components/PasswordConfirmFields";
 import { Field } from "../../../components/Field";
 import { PkiHierarchy } from "./PkiHierarchy";
+import { Button } from "../../../components/ui/Button";
+import { Section } from "../../../components/ui/Section";
 
 export const pkiInput = "w-full min-w-0 px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm";
 // Same rules as internal/api/validate.go (slugRe, countryRe).
@@ -72,9 +74,7 @@ export function PkiRootTab() {
     <>
       <p className="text-sm text-ink-muted max-w-3xl">{t("pki.rootPageIntro")}</p>
       <PkiHierarchy />
-      <div className="p-6 rounded-xl bg-surface border border-line max-w-3xl">
-        <h3 className="text-base font-bold mb-1">{t("pki.n1CreateOwnRoot")}</h3>
-        <p className="text-xs text-ink-muted mb-4">{t("pki.lockedRootPassphraseArgon2id")}</p>
+      <Section title={t("pki.n1CreateOwnRoot")} hint={t("pki.lockedRootPassphraseArgon2id")} className="max-w-3xl">
         <form onSubmit={handleCreate} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={t("pki.fieldCommonName")}>
@@ -114,11 +114,13 @@ export function PkiRootTab() {
             <PasswordConfirmFields minLength={12} placeholder={t("pki.rootOfflinePassphraseMin")} value={pass} onChange={setPass} className={pkiInput} />
             <span className="block mt-1 font-normal text-[11px] text-ink-muted">{t("pki.rootPassphraseHelp")}</span>
           </div>
-          <button type="submit" disabled={busy} className="w-full py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer">
-            {t("pki.createRootCa")}
-          </button>
+          <div className="flex justify-end">
+            <Button variant="primary" type="submit" disabled={busy}>
+              {t("pki.createRootCa")}
+            </Button>
+          </div>
         </form>
-      </div>
+      </Section>
     </>
   );
 }

@@ -11,6 +11,9 @@ import { RestartHint } from "../../../components/RestartHint";
 import { Callout } from "../../../components/Callout";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { DnsZoneServers } from "../DnsZoneServers";
+import { Button } from "../../../components/ui/Button";
+import { Section } from "../../../components/ui/Section";
+import { fieldInput } from "../../../components/ui/Steps";
 
 export function SystemAccessTab() {
   const { t } = useI18n();
@@ -103,24 +106,10 @@ export function SystemAccessTab() {
   return (
     <>
       {sysSettings && (
-        <form
-          onSubmit={handleSaveSystemSettings}
-          className="p-6 rounded-xl bg-surface border border-line space-y-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-bold">
-                {t("system.modularPkiFeaturesEndpoints")}
-              </h3>
-              <p className="text-xs text-ink-muted">
-                {t("system.togglePkiModulesGlobally")}
-              </p>
-            </div>
-          </div>
+        <form onSubmit={handleSaveSystemSettings} className="space-y-4 max-w-6xl">
+          <p className="text-xs text-ink-muted">{t("system.togglePkiModulesGlobally")}</p>
           <RestartHint />
-          <h4 className="text-sm font-bold text-ink">
-            {t("system.secAddress")}
-          </h4>
+          <Section title={t("system.secAddress")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium mb-1">
@@ -135,7 +124,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder="pki.example.com"
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
             </div>
             <div>
@@ -151,7 +140,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder="http://pki.example.com:8080, http://crl2.example.com:8080"
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
               {sysSettings.public_crl_base_url !== initialCRLBaseURL && (
                 <div className="mt-2">
@@ -162,9 +151,8 @@ export function SystemAccessTab() {
               )}
             </div>
           </div>
-          <h4 className="text-sm font-bold text-ink pt-2 border-t border-line">
-            {t("system.secFeatures")}
-          </h4>
+          </Section>
+          <Section title={t("system.secFeatures")}>
 
           {/* Combined modules, access points & IP ACLs */}
           <div className="rounded-xl border border-line bg-inset overflow-hidden">
@@ -465,9 +453,8 @@ export function SystemAccessTab() {
             </div>
           </div>
 
-          <h4 className="text-sm font-bold text-ink pt-2 border-t border-line">
-            {t("system.secSecurity")}
-          </h4>
+          </Section>
+          <Section title={t("system.secSecurity")}>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium mb-1">
@@ -483,7 +470,7 @@ export function SystemAccessTab() {
                     rate_limit_rps: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                className={fieldInput}
               />
             </div>
             <div>
@@ -500,7 +487,7 @@ export function SystemAccessTab() {
                     bruteforce_max_attempts: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                className={fieldInput}
               />
             </div>
             <div>
@@ -517,7 +504,7 @@ export function SystemAccessTab() {
                     bruteforce_lockout_minutes: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                className={fieldInput}
               />
             </div>
           </div>
@@ -538,9 +525,8 @@ export function SystemAccessTab() {
               <span className="text-[11px] text-ink-faint">{t("system.hstsIncludeSubdomainsHelp")}</span>
             </span>
           </label>
-          <h4 className="text-sm font-bold text-ink pt-2 border-t border-line">
-            {t("system.secOperations")}
-          </h4>
+          </Section>
+          <Section title={t("system.secOperations")}>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium mb-1">
@@ -556,7 +542,7 @@ export function SystemAccessTab() {
                     backup_retention_days: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                className={fieldInput}
               />
             </div>
             <label className="block text-xs font-medium">
@@ -574,7 +560,7 @@ export function SystemAccessTab() {
                     revoke_replaced_after_days: Number(e.target.value),
                   })
                 }
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                className={fieldInput}
               />
               <span className="block mt-1 font-normal text-ink-faint">
                 {t("system.revokeReplacedHelp")}
@@ -591,7 +577,7 @@ export function SystemAccessTab() {
                   })
                 }
                 placeholder={t("system.acmeDnsResolverPlaceholder")}
-                className="w-full px-3 py-2 rounded-lg bg-inset border border-line-strong text-sm font-mono"
+                className={fieldInput}
               />
               <span className="block mt-1 font-normal text-ink-faint">
                 {t("system.acmeDnsResolverHelp")}
@@ -606,14 +592,11 @@ export function SystemAccessTab() {
             }
           />
 
+          </Section>
           <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={busy || !sys?.is_superadmin}
-              className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-            >
+            <Button variant="primary" type="submit" disabled={busy || !sys?.is_superadmin}>
               {t("system.saveModulesParameters")}
-            </button>
+            </Button>
           </div>
         </form>
       )}

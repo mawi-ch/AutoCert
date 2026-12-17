@@ -2,11 +2,16 @@ import React, { useState } from "react";
 import { CopyButton } from "../../components/CopyButton";
 import QRCode from "qrcode";
 import { useI18n } from "../../i18n";
-import { KeyRound } from "lucide-react";
+import { KeyRound, UserCog } from "lucide-react";
 import { apiRequest, adoptSessionToken } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { PasswordConfirmFields } from "../../components/PasswordConfirmFields";
 import { secretInputProps } from "../../lib/noAutofill";
+import { Button } from "../../components/ui/Button";
+import { Section } from "../../components/ui/Section";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Field } from "../../components/Field";
+import { fieldInput } from "../../components/ui/Steps";
 
 export function AccountView() {
   const { t } = useI18n();
@@ -100,7 +105,10 @@ export function AccountView() {
   }
   if (!me) return null;
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div className="lg:col-span-2">
+        <PageHeader icon={<UserCog />} title={t("app.accountMfa")} />
+      </div>
       {me.restriction ? (
         <div
           role="alert"
@@ -121,10 +129,8 @@ export function AccountView() {
         )
       )}
       {recoveryCodes.length > 0 && (
-        <div className="lg:col-span-2 p-6 rounded-xl bg-surface border border-emerald-500/40">
-          <h3 className="text-lg font-bold mb-1">{t("account.recoveryCodesTitle")}</h3>
-          <p className="text-xs text-ink-faint mb-4">{t("account.recoveryCodesHint")}</p>
-          <ul className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4 font-mono text-sm">
+        <Section className="lg:col-span-2" title={t("account.recoveryCodesTitle")} hint={t("account.recoveryCodesHint")}>
+          <ul className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-sm">
             {recoveryCodes.map((c) => (
               <li key={c} className="p-2 rounded bg-inset text-center">
                 {c}
@@ -135,67 +141,67 @@ export function AccountView() {
             <CopyButton
               text={recoveryCodes.join("\n")}
               label={t("account.recoveryCodesCopy")}
-              className="px-4 py-2 rounded-xl text-sm"
+              className="h-9 px-4 rounded-lg text-sm"
             />
-            <button
-              type="button"
-              onClick={() => setRecoveryCodes([])}
-              className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-            >
+            <Button variant="primary" onClick={() => setRecoveryCodes([])}>
               {t("account.recoveryCodesDone")}
-            </button>
+            </Button>
           </div>
-        </div>
+        </Section>
       )}
-      <div className="p-6 rounded-xl bg-surface border border-line">
-        <h3 className="text-lg font-bold mb-1 flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-accent-ink" /> {t("account.changePassword")}
-        </h3>
-        <p className="text-xs text-ink-faint mb-4">{t("account.hashedUsingArgon2id64")}</p>
+      <Section
+        title={
+          <>
+            <KeyRound className="w-4 h-4 text-accent-ink" aria-hidden="true" /> {t("account.changePassword")}
+          </>
+        }
+        hint={t("account.hashedUsingArgon2id64")}
+      >
         <form onSubmit={handleChangePassword} className="space-y-3">
-          <input
-            type="password"
-            {...secretInputProps}
-            placeholder={t("account.currentPassword")}
-            value={oldPassword}
-            onChange={(e) => setOldPassword(e.target.value)}
-            required
-            className="w-full px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm"
-          />
-          <PasswordConfirmFields
-            minLength={10}
-            placeholder={t("account.newPasswordMin10")}
-            value={newPassword}
-            onChange={setNewPassword}
-            className="px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-          >
-            {t("account.savePassword")}
-          </button>
+          <Field label={t("account.currentPassword")}>
+            <input
+              type="password"
+              {...secretInputProps}
+              value={oldPassword}
+              onChange={(e) => setOldPassword(e.target.value)}
+              required
+              className={fieldInput}
+            />
+          </Field>
+          <div className="text-xs font-medium">
+            <span className="block mb-1">{t("account.newPasswordMin10")}</span>
+            <PasswordConfirmFields
+              minLength={10}
+              placeholder={t("account.newPasswordMin10")}
+              value={newPassword}
+              onChange={setNewPassword}
+              className={fieldInput}
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button variant="primary" type="submit" disabled={busy}>
+              {t("account.savePassword")}
+            </Button>
+          </div>
         </form>
-      </div>
+      </Section>
 
-      <div className="p-6 rounded-xl bg-surface border border-line">
-        <h3 className="text-lg font-bold mb-1">{t("account.twoFactorAuthenticationTotp")}</h3>
-        <p className="text-xs text-ink-faint mb-4">
-          {t("account.currentStatus")}{" "}
-          <strong className={me.totp_enabled ? "text-emerald-400" : "text-amber-400"}>
-            {me.totp_enabled ? t("account.enabledRfc6238") : t("account.enabledYet")}
-          </strong>
-        </p>
+      <Section
+        title={t("account.twoFactorAuthenticationTotp")}
+        hint={
+          <>
+            {t("account.currentStatus")}{" "}
+            <strong className={me.totp_enabled ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}>
+              {me.totp_enabled ? t("account.enabledRfc6238") : t("account.enabledYet")}
+            </strong>
+          </>
+        }
+      >
 
         {!mfaQRDataUrl ? (
-          <button
-            onClick={handleStartMFASetup}
-            disabled={busy}
-            className="py-2.5 px-4 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-          >
+          <Button variant={me.totp_enabled ? "secondary" : "primary"} onClick={handleStartMFASetup} disabled={busy}>
             {me.totp_enabled ? t("account.configureNewTotpDevice") : t("account.generateTotpQrCode")}
-          </button>
+          </Button>
         ) : (
           <form onSubmit={handleConfirmMFA} className="space-y-4">
             <div className="flex items-center gap-4">
@@ -212,20 +218,17 @@ export function AccountView() {
                 maxLength={6}
                 placeholder={t("account.n6DigitCode")}
                 required
-                className="flex-1 px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm tracking-widest"
+                aria-label={t("account.n6DigitCode")}
+                className={`${fieldInput} flex-1 tracking-widest`}
               />
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-5 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer"
-              >
+              <Button variant="primary" type="submit" disabled={busy}>
                 {t("account.enableMfa")}
-              </button>
+              </Button>
             </div>
           </form>
         )}
         {me.totp_enabled && !mfaQRDataUrl && (
-          <div className="mt-5 pt-4 border-t border-line space-y-3">
+          <div className="pt-4 border-t border-line space-y-3">
             <p className="text-xs text-ink-faint">
               {t("account.recoveryCodesLeft", {
                 count: me.recovery_codes_left ?? 0,
@@ -239,20 +242,15 @@ export function AccountView() {
                 onChange={(e) => setRegenPassword(e.target.value)}
                 placeholder={t("account.currentPassword")}
                 aria-label={t("account.currentPassword")}
-                className="flex-1 min-w-0 px-3.5 py-2 rounded-lg bg-inset border border-line-strong text-sm"
+                className={`${fieldInput} flex-1`}
               />
-              <button
-                type="button"
-                onClick={handleRegenerateCodes}
-                disabled={busy || !regenPassword}
-                className="px-4 py-2 rounded-xl border border-line-strong text-sm cursor-pointer"
-              >
+              <Button onClick={handleRegenerateCodes} disabled={busy || !regenPassword}>
                 {t("account.recoveryCodesRegenerate")}
-              </button>
+              </Button>
             </div>
           </div>
         )}
-      </div>
+      </Section>
     </div>
   );
 }

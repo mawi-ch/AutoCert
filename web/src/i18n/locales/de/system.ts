@@ -25,8 +25,6 @@ export default {
   renewals: "· Erneuerungen:",
   lastRun: "Letzter Lauf:",
   runSchedulerNow: "Scheduler jetzt ausführen",
-  modularPkiFeaturesEndpoints:
-    "Modulare PKI-Funktionen, Zugangspunkte & Parameter",
   togglePkiModulesGlobally:
     "Schalte PKI-Module global ein/aus und konfiguriere jeden Zugangspunkt direkt zusammen mit seiner IP-ACL.",
   restartDockerHint:

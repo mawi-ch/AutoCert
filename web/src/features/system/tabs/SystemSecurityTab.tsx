@@ -5,6 +5,8 @@ import { apiRequest, asArray, type Tenant, type SchedulerStatusItem } from "../.
 import { useApp } from "../../../app/AppContext";
 import { useSystemCtx } from "../SystemContext";
 import { BackupDownloadCard } from "../BackupDownloadCard";
+import { Button } from "../../../components/ui/Button";
+import { Section } from "../../../components/ui/Section";
 
 export function SystemSecurityTab() {
   const { t } = useI18n();
@@ -64,70 +66,61 @@ export function SystemSecurityTab() {
     }
   }
   return (
-    <>
+    <div className="space-y-4 max-w-5xl">
       {schedStatus && (
-        <div className="p-6 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="text-base font-bold flex items-center gap-2">
-              <Clock className="w-4 h-4 text-accent-ink" />
+        <Section
+          title={
+            <>
+              <Clock className="w-4 h-4 text-accent-ink" aria-hidden="true" />
               {t("system.automatedBackgroundScheduler")}
-              <span className="px-2 py-0.5 rounded-full text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-normal bg-raised text-ink-muted">
                 {t("system.everyMin", { interval_minutes: schedStatus.interval_minutes })}
               </span>
-            </h3>
-            <p className="text-xs text-ink-muted">{t("system.automaticallyRunsLiveTls")}</p>
-            <div className="text-xs font-mono text-ink-muted pt-1">
-              {t("system.runs")} {schedStatus.run_count} {t("system.probes")} {schedStatus.last_probes_count}{" "}
-              {t("system.renewals")} {schedStatus.last_renewed_count} · CRLs: {schedStatus.last_crls_count}
-              {schedStatus.last_run_at
-                ? ` · ${t("system.lastRun")} ${schedStatus.last_run_at.slice(0, 19).replace("T", " ")} UTC`
-                : ""}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleRunSchedulerNow}
-            disabled={busy || !sys?.is_superadmin}
-            className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
-          >
-            {t("system.runSchedulerNow")}
-          </button>
-        </div>
+            </>
+          }
+          hint={t("system.automaticallyRunsLiveTls")}
+          action={
+            <Button size="sm" onClick={handleRunSchedulerNow} disabled={busy || !sys?.is_superadmin}>
+              {t("system.runSchedulerNow")}
+            </Button>
+          }
+        >
+          <p className="text-xs text-ink-muted tabular-nums">
+            {t("system.runs")} {schedStatus.run_count} {t("system.probes")} {schedStatus.last_probes_count}{" "}
+            {t("system.renewals")} {schedStatus.last_renewed_count} · CRLs: {schedStatus.last_crls_count}
+            {schedStatus.last_run_at
+              ? ` · ${t("system.lastRun")} ${schedStatus.last_run_at.slice(0, 19).replace("T", " ")} UTC`
+              : ""}
+          </p>
+        </Section>
       )}
-      <div className="p-6 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-6">
-        <div className="max-w-2xl space-y-1.5">
-          <div className="flex items-center gap-2.5">
+      <Section
+        title={
+          <>
             {sys?.db_encryption_enabled ? (
-              <Lock className="w-5 h-5 text-accent-ink" />
+              <Lock className="w-4 h-4 text-accent-ink" aria-hidden="true" />
             ) : (
-              <Unlock className="w-5 h-5 text-amber-400" />
+              <Unlock className="w-4 h-4 text-amber-500" aria-hidden="true" />
             )}
-            <h3 className="text-lg font-bold">
-              {t("system.dbFieldEncryption")}{" "}
-              {sys?.db_encryption_enabled ? t("system.aes256GcmEnvelope") : t("system.offPlaintextDb")}
-            </h3>
-          </div>
-          <p className="text-xs text-ink-faint leading-relaxed">{t("system.controlsWhetherPrivateKeys")}</p>
-        </div>
-
-        <div className="flex gap-3">
-          <button
-            onClick={() => handleToggleEncryption(true)}
-            disabled={busy || sys?.db_encryption_enabled === true}
-            className="px-4 py-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-          >
-            {t("system.enableEncryptionAes256")}
-          </button>
-          <button
-            onClick={() => handleToggleEncryption(false)}
-            disabled={busy || sys?.db_encryption_enabled === false}
-            className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-          >
-            {t("system.disableEncryptionPlaintext")}
-          </button>
-        </div>
-      </div>
+            {t("system.dbFieldEncryption")}{" "}
+            {sys?.db_encryption_enabled ? t("system.aes256GcmEnvelope") : t("system.offPlaintextDb")}
+          </>
+        }
+        action={
+          sys?.db_encryption_enabled ? (
+            <Button size="sm" onClick={() => handleToggleEncryption(false)} disabled={busy}>
+              {t("system.disableEncryptionPlaintext")}
+            </Button>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => handleToggleEncryption(true)} disabled={busy || !sys}>
+              {t("system.enableEncryptionAes256")}
+            </Button>
+          )
+        }
+      >
+        <p className="text-xs text-ink-muted">{t("system.controlsWhetherPrivateKeys")}</p>
+      </Section>
       {sys?.is_superadmin && <BackupDownloadCard />}
-    </>
+    </div>
   );
 }
