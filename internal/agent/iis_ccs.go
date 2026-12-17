@@ -1,18 +1,22 @@
 package agent
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/deploy/winps"
 	"github.com/mawi-ch/AutoCert/internal/pki"
+	"software.sslmate.com/src/go-pkcs12"
 )
 
 var ccsNameRe = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
@@ -70,9 +74,13 @@ func installIISCentralStore(bundle deploy.CertBundle, rawCfg, rawCreds json.RawM
 	if len(written) == 0 {
 		return nil, errors.New("iis_ccs: the certificate has no DNS name")
 	}
+	result := strings.Join(written, ", ")
+	if removed := removeReplacedCCSFiles(dir, written, bundle, creds.PFXPassword); len(removed) > 0 {
+		result += " – removed: " + strings.Join(removed, ", ")
+	}
 	return &deploy.DeployResult{
 		ObjectName: bundle.ThumbprintSHA1,
-		MessageKey: "msg.deploy.ok_agent_iis_ccs", MessageArgs: []any{strings.Join(written, ", ")},
+		MessageKey: "msg.deploy.ok_agent_iis_ccs", MessageArgs: []any{result},
 		DeployedAt: time.Now().UTC(),
 	}, nil
 }
@@ -92,4 +100,38 @@ func writeFileAtomic(dir, name string, data []byte) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), filepath.Join(dir, name))
+}
+
+// removeReplacedCCSFiles deletes files of names the new certificate no longer covers, but only files that open with
+// the store password and hold exactly the certificate this target deployed before; anything else stays untouched.
+func removeReplacedCCSFiles(dir string, written []string, bundle deploy.CertBundle, password string) []string {
+	prev := strings.ToUpper(bundle.PreviousThumbprintSHA1)
+	if prev == "" || strings.EqualFold(prev, bundle.ThumbprintSHA1) {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var removed []string
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.EqualFold(filepath.Ext(name), ".pfx") || slices.Contains(written, name) {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		data, err := os.ReadFile(path)
+		if err != nil || len(data) > 1<<20 {
+			continue
+		}
+		_, leaf, _, err := pkcs12.DecodeChain(data, password)
+		if err != nil {
+			continue
+		}
+		sum := sha1.Sum(leaf.Raw)
+		if strings.ToUpper(hex.EncodeToString(sum[:])) == prev && os.Remove(path) == nil {
+			removed = append(removed, name)
+		}
+	}
+	return removed
 }

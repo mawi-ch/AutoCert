@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - **Scheduled backups include certificate timelines:** The automatic `.enc` backups now also contain the certificate timelines (field `cert_events`, visible with `autocert-cli backup-extract`).
 - **Steps of failed orders and DNS tests are kept:** When a new public ACME order or a DNS-01 test fails, the audit entry (`cert.public_acme_failed`, `dns.provider_tested`) now holds all steps with their times (`steps`, replaces `last_step`). Before, they were lost on a restart.
+- **IIS CCS cleans up:** PFX files of DNS names a renewed certificate no longer contains are deleted – only if they hold the previously deployed certificate.
 
 ### Security
 - **Outbound connections through a proxy:** With `HTTPS_PROXY`/`HTTP_PROXY`, AutoCert checks the target itself and opens the CONNECT tunnel to the checked IP. The proxy no longer resolves the name a second time, so DNS rebinding between the two lookups is no longer possible. Targets only the proxy can resolve are still passed to it by name.
