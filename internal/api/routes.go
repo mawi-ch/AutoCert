@@ -187,6 +187,9 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/acme/eab", p.withAuth(auth.PermReadTenant, p.handleListEABTokens))
 	mux.HandleFunc("POST /api/v1/acme/eab", p.withAuth(auth.PermManagePKI, p.handleCreateEAB))
 	mux.HandleFunc("DELETE /api/v1/acme/eab/{id}", p.withAuth(auth.PermManagePKI, p.handleRevokeEABToken))
+	mux.HandleFunc("GET /api/v1/est-profiles", p.withAuth(auth.PermReadTenant, p.handleListESTProfiles))
+	mux.HandleFunc("POST /api/v1/est-profiles", p.withAuth(auth.PermManagePKI, p.handleCreateESTProfile))
+	mux.HandleFunc("DELETE /api/v1/est-profiles/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteESTProfile))
 
 	mux.HandleFunc("GET /api/v1/crl-publishers", p.withAuth(auth.PermReadTenant, p.handleListCRLPublishers))
 	mux.HandleFunc("POST /api/v1/crl-publishers", p.withAuth(auth.PermManagePKI, p.handleCreateCRLPublisher))
@@ -244,6 +247,9 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 func (p *Platform) BuildEnrollmentHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/acme/", p.ACMEServer)
+	mux.HandleFunc("GET /.well-known/est/{label}/cacerts", p.handleESTCACerts)
+	mux.HandleFunc("POST /.well-known/est/{label}/simpleenroll", p.handleESTEnroll)
+	mux.HandleFunc("POST /.well-known/est/{label}/simplereenroll", p.handleESTEnroll)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "acme-8444"})
 	})

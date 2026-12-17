@@ -140,3 +140,24 @@ end
 - **FortiOS 7.6.3 and later** support EAB: create an EAB token for the proxy. HMAC errors were reported for some 7.6 builds; check the release notes of your build.
 - The FortiGate must trust the TLS certificate of port `8444`: import the issuing CA as *Remote CA Certificate*.
 - The FortiGate orders one name per certificate.
+
+## 6. EST for devices (RFC 7030)
+
+Switches, access points, printers and other network devices that cannot do ACME often get their certificate through EST (*Enrollment over Secure Transport*). AutoCert offers EST on the TLS listener `:8444`.
+
+1. Under **Client access → EST for devices**, create a profile: label (becomes part of the URL), issuing sub-CA, validity (at most 397 days) and allowed domains (same patterns as for EAB).
+2. AutoCert shows URL, user and a generated password **once**. Only a hash of the password is stored.
+3. Enter in the device:
+   - EST server: `https://<server>:8444/.well-known/est/<label>/`
+   - user and password (HTTP Basic)
+   - trust anchor: the root CA, or the device fetches the chain via `cacerts`.
+
+| Path | Purpose |
+| :--- | :--- |
+| `GET …/cacerts` | Chain of the issuing sub-CA (no sign-in, RFC 7030 §4.1) |
+| `POST …/simpleenroll` | New certificate from a PKCS#10 request (§4.2.1) |
+| `POST …/simplereenroll` | Renewal (§4.2.2): only with the same names as a still valid certificate of this profile |
+
+Rules: the request may contain DNS names only (no IP addresses, e-mail addresses or wildcards), every name must match the allowed domains, and the limits of the sub-CA (name constraints, maximum validity) apply. AutoCert issues a TLS server certificate with the owner `est:<label>`. Failed sign-ins block the source as with the login. Every issuance is in the audit log (`est.enrolled`).
+
+Not supported: server-side key generation (`serverkeygen`), CSR attributes (`csrattrs`), full CMC and sign-in with a TLS client certificate.

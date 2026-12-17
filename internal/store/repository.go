@@ -48,6 +48,7 @@ type persistedState struct {
 	ACMEServerAccounts map[string]*ACMEServerAccount    `json:"acme_server_accounts"`
 	Certificates       map[string]*Certificate          `json:"certificates"`
 	EABTokens          map[string]*EABToken             `json:"eab_tokens"`
+	ESTProfiles        map[string]*ESTProfile           `json:"est_profiles,omitempty"`
 	Publishers         map[string]*CRLPublisher         `json:"publishers"`
 	Agents             map[string]*Agent                `json:"agents"`
 	Targets            map[string]*Target               `json:"targets"`
@@ -75,6 +76,7 @@ func newEmptyState() persistedState {
 		ACMEServerAccounts: make(map[string]*ACMEServerAccount),
 		Certificates:       make(map[string]*Certificate),
 		EABTokens:          make(map[string]*EABToken),
+		ESTProfiles:        make(map[string]*ESTProfile),
 		Publishers:         make(map[string]*CRLPublisher),
 		Agents:             make(map[string]*Agent),
 		Targets:            make(map[string]*Target),
@@ -111,6 +113,9 @@ func (s *persistedState) ensureMaps() {
 	}
 	if s.EABTokens == nil {
 		s.EABTokens = make(map[string]*EABToken)
+	}
+	if s.ESTProfiles == nil {
+		s.ESTProfiles = make(map[string]*ESTProfile)
 	}
 	if s.Publishers == nil {
 		s.Publishers = make(map[string]*CRLPublisher)

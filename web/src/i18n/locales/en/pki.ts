@@ -198,6 +198,20 @@ const pki: Messages["pki"] = {
   rotateOcspResponder: "Rotate OCSP responder",
   ocspResponderIssued: "Delegated OCSP responder certificate issued for “{name}”.",
   ocspResponderActiveBadge: "OCSP responder until {date}",
+  estTitle: "EST for devices (RFC 7030)",
+  estHint: "Switches, access points, printers and other devices get their certificate through EST. Each profile has its own address, user and password; you set the sub-CA, validity and allowed domains here.",
+  estLabel: "Label (part of the URL, e.g. switches)",
+  estDescription: "Description (optional)",
+  estIssuingCa: "Issuing sub-CA",
+  estValidityDays: "Validity (days)",
+  estCreate: "Create EST profile",
+  estCreatedOnce: "Profile created. The password is shown only now – copy it into the device configuration.",
+  estUrl: "URL",
+  estUsername: "User",
+  estPassword: "Password",
+  estProfileInfo: "Sub-CA {ca} · {days} days · {domains}",
+  estDelete: "Delete EST profile",
+  estDeleteConfirm: "Delete EST profile {label}? Devices using it can no longer get certificates.",
 };
 
 export default pki;

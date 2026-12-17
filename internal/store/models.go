@@ -427,3 +427,17 @@ type ACMEOpenAccess struct {
 	AllowedCIDRs   []string `json:"allowed_cidrs"`
 	AllowWildcards bool     `json:"allow_wildcards,omitempty"`
 }
+
+// ESTProfile is an RFC 7030 enrollment endpoint /.well-known/est/<Label>/ of a tenant. Clients authenticate with
+// HTTP Basic (user = Label); certificates come from IssuingCAID and may only name AllowedDomains.
+type ESTProfile struct {
+	ID             string    `json:"id"`
+	TenantID       string    `json:"tenant_id"`
+	Label          string    `json:"label"`
+	Description    string    `json:"description,omitempty"`
+	IssuingCAID    string    `json:"issuing_ca_id"`
+	ValidityDays   int       `json:"validity_days"`
+	AllowedDomains []string  `json:"allowed_domains"`
+	PasswordHash   string    `json:"password_hash"` // never sent to clients: handlers answer with a view without it
+	CreatedAt      time.Time `json:"created_at"`
+}

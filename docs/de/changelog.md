@@ -15,6 +15,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Audit-Archiv prüfen:** `autocert-cli audit-archive-verify <datei>…` prüft exportierte Audit-Archive offline – Hashkette, Anschluss aufeinanderfolgender Dateien und mit `AUTOCERT_MASTER_KEY_FILE` alle MACs.
 - **IIS-Site-Erkennung über den Agent:** Beim Anlegen eines IIS-Ziels listet „IIS-Sites vom Agent laden“ die Sites und HTTPS-Bindings des Windows-Servers. Die Auswahl füllt Site-Name, Host-Header und Port aus (Kapitel 5).
 - **IIS Central Certificate Store:** Neues Agent-Ziel `agent_windows_iis_ccs` legt pro DNS-Name eine PFX-Datei mit dem CCS-Kennwort in den zentralen Zertifikatspeicher (lokal oder Freigabe). IIS lädt sie selbst (Kapitel 5).
+- **EST-Server (RFC 7030):** Geräte wie Switches, Access Points und Drucker holen Zertifikate über `/.well-known/est/<bezeichnung>/` auf `:8444` (`cacerts`, `simpleenroll`, `simplereenroll`). Pro Profil: Sub-CA, Gültigkeit, erlaubte Domains, eigener Benutzer mit erzeugtem Passwort (Kapitel 4).
 
 ### Geändert
 - **Geplante Backups mit Zertifikats-Zeitleiste:** Die automatischen `.enc`-Backups enthalten jetzt auch die Zeitleisten der Zertifikate (Feld `cert_events`, sichtbar mit `autocert-cli backup-extract`).

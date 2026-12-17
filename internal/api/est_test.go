@@ -1,0 +1,111 @@
+package api
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/mawi-ch/AutoCert/internal/store"
+)
+
+func TestESTEnrollment(t *testing.T) {
+	e := newRBACEnv(t)
+	body := map[string]any{"label": "Switches", "issuing_ca_id": e.subID, "validity_days": 30, "allowed_domains": []string{"*.net.test.intern"}}
+	if code, _ := e.do("tauditor", "POST", "/api/v1/est-profiles", body); code != 403 {
+		t.Fatalf("auditor must not create EST profiles, got %d", code)
+	}
+	code, resp := e.do("pki", "POST", "/api/v1/est-profiles", body)
+	if code != 201 {
+		t.Fatalf("create: %d %s", code, resp)
+	}
+	var created struct {
+		Username, Password string
+	}
+	_ = json.Unmarshal([]byte(resp), &created)
+	if created.Username != "switches" || len(created.Password) < 30 {
+		t.Fatalf("unexpected credentials %+v", created)
+	}
+	if _, list := e.do("tauditor", "GET", "/api/v1/est-profiles", nil); strings.Contains(list, "password") || !strings.Contains(list, "switches") {
+		t.Fatalf("list must show the profile without its password hash: %s", list)
+	}
+
+	h := e.plat.BuildEnrollmentHandler()
+	est := func(method, path, user, pass string, payload []byte) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "/.well-known/est/switches/"+path, bytes.NewReader(payload))
+		req.RemoteAddr = "10.0.0.9:5555"
+		if user != "" {
+			req.SetBasicAuth(user, pass)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	sub, _ := e.plat.Repo.GetCA(store.AccessScope{TenantID: e.tenant.ID}, e.subID)
+	subBlk, _ := pem.Decode([]byte(sub.CertPEM))
+	if rec := est("GET", "cacerts", "", "", nil); rec.Code != 200 || !bytes.Contains(b64(t, rec.Body.String()), subBlk.Bytes) {
+		t.Fatalf("cacerts must return the issuing CA: %d", rec.Code)
+	}
+
+	csr := func(names ...string) []byte {
+		key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		der, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: names[0]}, DNSNames: names}, key)
+		return []byte(base64.StdEncoding.EncodeToString(der))
+	}
+	if rec := est("POST", "simpleenroll", "", "", csr("sw1.net.test.intern")); rec.Code != 401 || rec.Header().Get("WWW-Authenticate") == "" {
+		t.Fatalf("missing credentials: %d", rec.Code)
+	}
+	if rec := est("POST", "simpleenroll", "switches", "wrong", csr("sw1.net.test.intern")); rec.Code != 401 {
+		t.Fatalf("wrong password: %d", rec.Code)
+	}
+	if rec := est("POST", "simpleenroll", "switches", created.Password, csr("sw1.example.com")); rec.Code != 403 {
+		t.Fatalf("foreign domain must be refused: %d %s", rec.Code, rec.Body)
+	}
+	if rec := est("POST", "simplereenroll", "switches", created.Password, csr("sw1.net.test.intern")); rec.Code != 403 {
+		t.Fatalf("re-enrollment without a current certificate must be refused: %d", rec.Code)
+	}
+	rec := est("POST", "simpleenroll", "switches", created.Password, csr("sw1.net.test.intern"))
+	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/pkcs7-mime") {
+		t.Fatalf("enroll: %d %s", rec.Code, rec.Body)
+	}
+	var issued *store.Certificate
+	for _, c := range e.plat.Repo.ListCertificates(store.AccessScope{TenantID: e.tenant.ID}) {
+		if c.Owner == "est:switches" {
+			issued = c
+		}
+	}
+	if issued == nil {
+		t.Fatal("issued certificate not stored")
+	}
+	leaf, _ := pem.Decode([]byte(issued.CertPEM))
+	if !bytes.Contains(b64(t, rec.Body.String()), leaf.Bytes) {
+		t.Fatal("response must contain the issued certificate")
+	}
+	if rec := est("POST", "simplereenroll", "switches", created.Password, csr("sw1.net.test.intern")); rec.Code != 200 {
+		t.Fatalf("re-enrollment with the same names: %d %s", rec.Code, rec.Body)
+	}
+	if rec := est("POST", "simplereenroll", "switches", created.Password, csr("sw1.net.test.intern", "sw2.net.test.intern")); rec.Code != 403 {
+		t.Fatalf("re-enrollment with other names must be refused: %d", rec.Code)
+	}
+	if rec := est("GET", "cacerts", "", "", nil); rec.Code != http.StatusOK {
+		t.Fatal("cacerts must stay public")
+	}
+}
+
+func b64(t *testing.T, s string) []byte {
+	t.Helper()
+	der, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der
+}

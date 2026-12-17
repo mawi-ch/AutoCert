@@ -140,3 +140,24 @@ end
 - **FortiOS ab 7.6.3** unterstützt EAB: Lege ein EAB-Token für den Proxy an. In einzelnen 7.6-Builds sind Fehler mit dem HMAC gemeldet; prüfe die Release Notes deines Builds.
 - Die FortiGate muss dem TLS-Zertifikat von Port `8444` vertrauen: Importiere die ausstellende CA als *Remote CA Certificate*.
 - Pro Zertifikat bestellt die FortiGate einen Namen.
+
+## 6. EST für Geräte (RFC 7030)
+
+Switches, Access Points, Drucker und andere Netzwerkgeräte, die kein ACME können, holen ihr Zertifikat oft über EST (*Enrollment over Secure Transport*). AutoCert bietet EST auf dem TLS-Listener `:8444` an.
+
+1. Unter **Client-Zugang → EST für Geräte** ein Profil anlegen: Bezeichnung (wird Teil der URL), ausstellende Sub-CA, Gültigkeit (höchstens 397 Tage) und erlaubte Domains (gleiche Muster wie bei EAB).
+2. AutoCert zeigt URL, Benutzer und ein erzeugtes Passwort **einmal** an. Gespeichert wird nur ein Hash des Passworts.
+3. Im Gerät eintragen:
+   - EST-Server: `https://<server>:8444/.well-known/est/<bezeichnung>/`
+   - Benutzer und Passwort (HTTP Basic)
+   - Vertrauensanker: die Root-CA, oder das Gerät holt die Kette über `cacerts`.
+
+| Pfad | Zweck |
+| :--- | :--- |
+| `GET …/cacerts` | Kette der ausstellenden Sub-CA (ohne Anmeldung, RFC 7030 §4.1) |
+| `POST …/simpleenroll` | Neues Zertifikat aus einer PKCS#10-Anfrage (§4.2.1) |
+| `POST …/simplereenroll` | Erneuerung (§4.2.2): nur mit denselben Namen wie ein noch gültiges Zertifikat dieses Profils |
+
+Regeln: Die Anfrage darf nur DNS-Namen enthalten (keine IP-Adressen, E-Mail-Adressen oder Wildcards), jeder Name muss zu den erlaubten Domains passen, und die Grenzen der Sub-CA (Name Constraints, maximale Gültigkeit) gelten. Ausgestellt wird ein TLS-Server-Zertifikat mit dem Besitzer `est:<bezeichnung>`. Fehlversuche bei der Anmeldung sperren die Quelle wie beim Login. Jede Ausstellung steht im Audit-Log (`est.enrolled`).
+
+Nicht unterstützt: serverseitige Schlüsselerzeugung (`serverkeygen`), CSR-Attribute (`csrattrs`), Full CMC und Anmeldung per TLS-Client-Zertifikat.

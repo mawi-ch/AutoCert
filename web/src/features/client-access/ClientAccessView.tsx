@@ -9,6 +9,7 @@ import { useVaultState } from "../vault/useVaultState";
 import { VaultContext } from "../vault/VaultContext";
 import { VaultEabTab } from "../vault/tabs/VaultEabTab";
 import { AcmeSourceRow } from "./AcmeSourceRow";
+import { EstProfilesCard } from "./EstProfilesCard";
 import { acmeBaseUrl } from "../../lib/acmeUrl";
 import { LocalhostHint } from "../wizard/LocalhostHint";
 
@@ -106,6 +107,8 @@ export function ClientAccessView() {
               </ul>
             )}
           </section>
+
+          <EstProfilesCard />
 
           <PkiEabTab providers={providers} accounts={accounts} onCreated={vault.loadExtras} />
           <VaultEabTab />
