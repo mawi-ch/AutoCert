@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,7 +35,8 @@ func newJobTestRepo(t *testing.T) (*Repository, *Tenant, AccessScope) {
 func TestAgentJobPayloadSealedAtRestAndScrubbedAfterAck(t *testing.T) {
 	repo, tn, scope := newJobTestRepo(t)
 	secret := []byte(`{"bundle":{"private_key_pem":"-----BEGIN PRIVATE KEY-----TOPSECRET"}}`)
-	job := &AgentJob{TenantID: tn.ID, AgentID: "agent-1", JobType: "deploy_cert", PayloadJSON: secret}
+	repo.state.Certificates["cert-1"] = &Certificate{ID: "cert-1", TenantID: tn.ID, ThumbprintSHA1: "ABC123"}
+	job := &AgentJob{TenantID: tn.ID, AgentID: "agent-1", JobType: "deploy_cert", CertID: "cert-1", PayloadJSON: secret}
 	if err := repo.EnqueueAgentJob(scope, job); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,7 @@ func TestAgentJobPayloadSealedAtRestAndScrubbedAfterAck(t *testing.T) {
 	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok"); err != nil {
 		t.Fatal(err)
 	}
-	if tg.LastDeployStatus != "ok: ok" || tg.LastDeployedAt == nil {
+	if tg.LastDeployStatus != "ok: ok" || tg.LastDeployedAt == nil || tg.DeployedCertID != "cert-1" || tg.DeployedThumbprint != "ABC123" {
 		t.Fatalf("Zielsystem nicht aus der Quittung aktualisiert: %q", tg.LastDeployStatus)
 	}
 	if err := repo.CompleteAgentJob("agent-1", job.ID, true, "ok"); err == nil {
@@ -90,6 +92,8 @@ func TestAgentJobOrphanedLeaseIsRedeliveredAndStaleJobsExpire(t *testing.T) {
 		t.Fatal("verwaister Lease muss erneut ausgeliefert werden")
 	}
 
+	tg := &Target{ID: "tg-1", TenantID: tn.ID, LastDeployStatus: "queued_for_agent:" + job.ID}
+	repo.state.Targets[tg.ID] = tg
 	repo.state.AgentJobs[job.ID].CreatedAt = time.Now().UTC().Add(-agentJobMaxAge - time.Hour)
 	repo.state.AgentJobs[job.ID].LeasedAt = &old
 	if len(repo.LeaseAgentJobs("agent-1")) != 0 {
@@ -97,6 +101,9 @@ func TestAgentJobOrphanedLeaseIsRedeliveredAndStaleJobsExpire(t *testing.T) {
 	}
 	if j := repo.state.AgentJobs[job.ID]; j.State != "expired" || j.PayloadSealed != nil {
 		t.Fatalf("abgelaufener Job muss 'expired' und bereinigt sein, state=%s", j.State)
+	}
+	if !strings.HasPrefix(tg.LastDeployStatus, "error: ") || tg.DeployFailCount != 1 || tg.LastDeployedAt == nil {
+		t.Fatalf("an expired job must mark its target as failed, got %q", tg.LastDeployStatus)
 	}
 }
 

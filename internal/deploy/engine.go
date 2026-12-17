@@ -172,6 +172,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 			AgentID:       target.AgentID,
 			JobType:       "deploy_cert",
 			ConnectorType: target.ConnectorType,
+			CertID:        cert.ID,
 			PayloadJSON:   jobPayload,
 		}
 		if err := e.repo.EnqueueAgentJob(scope, job); err != nil {
@@ -202,6 +203,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 	target.LastDeployedAt = &now
 	if err != nil {
 		target.LastDeployStatus = "error: " + err.Error()
+		target.DeployFailCount++
 		_ = e.repo.SaveTarget(scope, target)
 		e.audit.Record(target.TenantID, scope.Actor, "internal", "deploy.failed", "target", target.ID, map[string]string{"error": err.Error()})
 		return nil, err
@@ -209,6 +211,7 @@ func (e *Engine) DeployToTarget(ctx context.Context, scope store.AccessScope, ta
 
 	res.Message = res.Text(i18n.Default)
 	target.LastDeployStatus = "ok: " + res.ObjectName
+	target.DeployedCertID, target.DeployedThumbprint, target.DeployFailCount = cert.ID, cert.ThumbprintSHA1, 0
 	_ = e.repo.SaveTarget(scope, target)
 	e.audit.Record(target.TenantID, scope.Actor, "internal", "deploy.succeeded", "target", target.ID, map[string]string{
 		"connector": target.ConnectorType,

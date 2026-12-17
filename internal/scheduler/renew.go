@@ -327,6 +327,23 @@ func (s *Service) runCertLifecycle(ctx context.Context, super store.AccessScope)
 	return renewed, nil
 }
 
+// reconcileDeployments rolls out the assigned certificate again on targets whose installed certificate differs
+// (failed deployment after a renewal, new assignment), with the renewal backoff. Targets never deployed are left to
+// the operator, and targets waiting for an agent are skipped.
+func (s *Service) reconcileDeployments(ctx context.Context, super store.AccessScope) {
+	now := time.Now().UTC()
+	for _, tg := range s.repo.ListTargets(super) {
+		if !tg.Enabled || tg.AssignedCertID == "" || tg.DeployedCertID == tg.AssignedCertID || tg.LastDeployedAt == nil ||
+			strings.HasPrefix(tg.LastDeployStatus, "queued_for_agent:") {
+			continue
+		}
+		if tg.DeployFailCount > 0 && now.Before(tg.LastDeployedAt.Add(renewalBackoff(tg.DeployFailCount, nil))) {
+			continue
+		}
+		_ = s.DeployAndReport(ctx, super, tg.ID)
+	}
+}
+
 func (s *Service) moduleEnabled(c *store.Certificate) bool {
 	if c.SourceType == "public_acme" {
 		return s.acme != nil && s.repo.IsPublicACMEEnabled()

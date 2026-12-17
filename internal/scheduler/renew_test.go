@@ -3,11 +3,14 @@ package scheduler
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/monitor"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -111,5 +114,72 @@ func TestCertLifecycle(t *testing.T) {
 	}
 	if Renewable(legacyAgentCert) {
 		t.Fatal("expected Renewable(legacy Agent mTLS prefix) to be false")
+	}
+}
+
+type flakyConnector struct{ fail bool }
+
+func (c *flakyConnector) Type() string                         { return "flaky" }
+func (c *flakyConnector) ValidateConfig(json.RawMessage) error { return nil }
+func (c *flakyConnector) Deploy(context.Context, deploy.CertBundle, json.RawMessage, json.RawMessage) (*deploy.DeployResult, error) {
+	if c.fail {
+		return nil, errors.New("target unreachable")
+	}
+	return &deploy.DeployResult{ObjectName: "ok"}, nil
+}
+
+func TestReconcileDeploymentsRetriesWithBackoff(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	tenant, _ := repo.CreateTenant(super, "tt", "T", "t@example.com")
+	engine := pki.NewEngine(repo, vault, "http://crl.test:8080")
+	root, _ := engine.CreateRootCA(super, tenant.ID, "rr", "R", "T", "ECDSA-P256", "RootPass#2026-long", 5)
+	sub, _ := engine.CreateIssuingSubCAFromRoot(super, tenant.ID, root.ID, "RootPass#2026-long", "ss", "S", "T", "ECDSA-P256", 2, nil)
+	certA, _ := engine.IssueCertificate(super, tenant.ID, sub.ID, "a", "tls_server", "a.t.test", nil, nil, "ECDSA-P256", 30)
+	certB, err := engine.IssueCertificate(super, tenant.ID, sub.ID, "b", "tls_server", "b.t.test", nil, nil, "ECDSA-P256", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := &flakyConnector{}
+	dep := deploy.NewEngine(repo, vault, audit.NewLogger("", ""))
+	dep.Register(conn)
+	svc := NewService(repo, engine, nil, nil, dep, monitor.NewAlertDispatcher(repo), audit.NewLogger("", ""), time.Minute)
+	ctx := context.Background()
+
+	never := &store.Target{TenantID: tenant.ID, Name: "never", ConnectorType: "flaky", ExecutionMode: "direct", AssignedCertID: certA.ID, Enabled: true}
+	tg := &store.Target{TenantID: tenant.ID, Name: "web", ConnectorType: "flaky", ExecutionMode: "direct", AssignedCertID: certA.ID, Enabled: true}
+	_ = repo.SaveTarget(super, never)
+	_ = repo.SaveTarget(super, tg)
+	if _, err := dep.DeployToTarget(ctx, super, tg.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// New assignment, first rollout fails: one failure, then backoff holds further attempts.
+	got, _ := repo.GetTarget(super, tg.ID)
+	got.AssignedCertID = certB.ID
+	_ = repo.SaveTarget(super, got)
+	conn.fail = true
+	svc.reconcileDeployments(ctx, super)
+	svc.reconcileDeployments(ctx, super)
+	got, _ = repo.GetTarget(super, tg.ID)
+	if got.DeployFailCount != 1 || got.DeployedCertID != certA.ID {
+		t.Fatalf("expected one failed attempt within the backoff, got %d (deployed %s)", got.DeployFailCount, got.DeployedCertID)
+	}
+
+	// Backoff elapsed: the retry installs the assigned certificate.
+	past := time.Now().Add(-time.Hour)
+	got.LastDeployedAt = &past
+	_ = repo.SaveTarget(super, got)
+	conn.fail = false
+	svc.reconcileDeployments(ctx, super)
+	got, _ = repo.GetTarget(super, tg.ID)
+	if got.DeployedCertID != certB.ID || got.DeployedThumbprint != certB.ThumbprintSHA1 || got.DeployFailCount != 0 {
+		t.Fatalf("retry did not roll out the assigned certificate: %+v", got)
+	}
+	if n, _ := repo.GetTarget(super, never.ID); n.LastDeployedAt != nil {
+		t.Fatal("a target that was never deployed must be left to the operator")
 	}
 }

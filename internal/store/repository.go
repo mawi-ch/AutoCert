@@ -136,6 +136,13 @@ func (s *persistedState) ensureMaps() {
 	if s.TrustedModuleKeys == nil {
 		s.TrustedModuleKeys = make(map[string]*TrustedModuleKey)
 	}
+	// Migration: state written before DeployedCertID existed. A target whose last deployment succeeded counts as up to
+	// date, so the scheduler does not redeploy every target once after the update.
+	for _, tg := range s.Targets {
+		if tg.DeployedCertID == "" && strings.HasPrefix(tg.LastDeployStatus, "ok") {
+			tg.DeployedCertID = tg.AssignedCertID
+		}
+	}
 }
 
 func NewRepository(vault *crypto.EnvelopeVault, dataDir string) (*Repository, error) {

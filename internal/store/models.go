@@ -242,8 +242,13 @@ type Target struct {
 	AssignedCertID    string             `json:"assigned_cert_id,omitempty"`
 	LastDeployedAt    *time.Time         `json:"last_deployed_at,omitempty"`
 	LastDeployStatus  string             `json:"last_deploy_status,omitempty"`
-	Enabled           bool               `json:"enabled"`
-	CreatedAt         time.Time          `json:"created_at"`
+	// DeployedCertID is the certificate the last successful deployment installed; differs from AssignedCertID while a
+	// new certificate is not rolled out yet. DeployedThumbprint is its SHA-1 thumbprint (Windows certificate store).
+	DeployedCertID     string    `json:"deployed_cert_id,omitempty"`
+	DeployedThumbprint string    `json:"deployed_thumbprint,omitempty"`
+	DeployFailCount    int       `json:"deploy_fail_count,omitempty"`
+	Enabled            bool      `json:"enabled"`
+	CreatedAt          time.Time `json:"created_at"`
 }
 
 type AgentJob struct {
@@ -253,6 +258,7 @@ type AgentJob struct {
 	TargetID      string          `json:"target_id,omitempty"`
 	JobType       string          `json:"job_type"` // deploy_cert, publish_crl, tls_probe, agent_update
 	ConnectorType string          `json:"connector_type,omitempty"`
+	CertID        string          `json:"cert_id,omitempty"` // deploy_cert: the certificate in the payload
 	PayloadJSON   json.RawMessage `json:"payload_json,omitempty"`
 	// PayloadSealed keeps the payload (including private key & credentials) tenant-encrypted at rest.
 	PayloadSealed *crypto.SealedBlob `json:"payload_sealed,omitempty"`

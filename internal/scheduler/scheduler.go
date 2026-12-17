@@ -144,6 +144,7 @@ func (s *Service) RunOnce(ctx context.Context) Status {
 		super := store.AccessScope{IsSuperAdmin: true, Actor: "scheduler"}
 		probes, errP = s.runEndpointProbes(ctx, super)
 		renewed, errR = s.runCertLifecycle(ctx, super)
+		s.reconcileDeployments(ctx, super)
 		crls, errC = s.runCRLRefresh(ctx, super)
 		s.runCAAChecks(ctx, super)
 		s.runAgentHealthCheck(ctx, super)

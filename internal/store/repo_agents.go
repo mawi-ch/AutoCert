@@ -240,6 +240,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 			j.State = "expired"
 			j.ResultMessage = "job not picked up in time"
 			scrubJobLocked(j)
+			r.finishTargetDeployLocked(j, false, j.ResultMessage, now)
 			changed = true
 			continue
 		}
@@ -251,6 +252,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 			j.State = "failed"
 			j.ResultMessage = "exceeded maximum delivery attempts"
 			scrubJobLocked(j)
+			r.finishTargetDeployLocked(j, false, j.ResultMessage, now)
 			changed = true
 			continue
 		}
@@ -271,6 +273,7 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 				j.State = "failed"
 				j.ResultMessage = "payload cannot be decrypted"
 				scrubJobLocked(j)
+				r.finishTargetDeployLocked(j, false, j.ResultMessage, now)
 				changed = true
 				continue
 			}
@@ -292,6 +295,27 @@ func (r *Repository) LeaseAgentJobs(agentID string) []*AgentJob {
 		}
 	}
 	return out
+}
+
+// finishTargetDeployLocked records the outcome of a deploy job on the target waiting for it with
+// "queued_for_agent:<job>" – also for jobs that expire or fail undelivered, so the target does not wait forever.
+func (r *Repository) finishTargetDeployLocked(j *AgentJob, success bool, message string, now time.Time) {
+	for _, tg := range r.state.Targets {
+		if tg.TenantID != j.TenantID || tg.LastDeployStatus != "queued_for_agent:"+j.ID {
+			continue
+		}
+		tg.LastDeployedAt = &now
+		if !success {
+			tg.LastDeployStatus = "error: " + message
+			tg.DeployFailCount++
+			continue
+		}
+		tg.LastDeployStatus = "ok: " + message
+		tg.DeployedCertID, tg.DeployFailCount = j.CertID, 0
+		if c, ok := r.state.Certificates[j.CertID]; ok {
+			tg.DeployedThumbprint = c.ThumbprintSHA1
+		}
+	}
 }
 
 func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, message string) error {
@@ -316,18 +340,7 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	} else {
 		j.State = "failed"
 	}
-	// The target system or CRL publisher waits with "queued_for_agent:<job>" for this acknowledgement.
-	for _, tg := range r.state.Targets {
-		if tg.TenantID != j.TenantID || tg.LastDeployStatus != "queued_for_agent:"+jobID {
-			continue
-		}
-		tg.LastDeployedAt = &now
-		if success {
-			tg.LastDeployStatus = "ok: " + message
-		} else {
-			tg.LastDeployStatus = "error: " + message
-		}
-	}
+	r.finishTargetDeployLocked(j, success, message, now)
 	for _, pub := range r.state.Publishers {
 		if pub.TenantID != j.TenantID || (pub.LastStatus != "queued_for_agent:"+jobID && (j.TargetID == "" || pub.ID != j.TargetID)) {
 			continue
