@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.13-alpha] – 2026-12-17
+
+### Added
+- **EST: client certificates for 802.1X:** An EST profile issues TLS server, client (EAP-TLS) or combined certificates. Existing profiles stay with TLS server.
+- **EST `csrattrs`:** Devices that ask for the desired attributes before the request receive the RFC-compliant answer 204 (no requirements).
+- **EST renewal with the device certificate:** `simplereenroll` accepts the device's current certificate as TLS client authentication; no password is needed then. Port 8444 optionally asks for a client certificate for this; ACME clients are not affected.
+
+### Changed
+- **IIS CCS cleans up:** PFX files of DNS names a renewed certificate no longer contains are deleted – only if they hold the previously deployed certificate.
+
 ## [0.9.12-alpha] – 2026-12-17
 
 ### Fixed
@@ -19,14 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **IIS Central Certificate Store:** New agent target `agent_windows_iis_ccs` places one PFX file per DNS name, protected with the CCS password, into the central certificate store (local or share). IIS loads them itself (chapter 5).
 - **EST server (RFC 7030):** Devices such as switches, access points and printers get certificates via `/.well-known/est/<label>/` on `:8444` (`cacerts`, `simpleenroll`, `simplereenroll`). Per profile: sub-CA, validity, allowed domains, own user with a generated password (chapter 4).
 - **dns-persist-01:** The public ACME client uses a persistent `_validation-persist` record when the CA offers it (drafts -01 to -03, recognised from the challenge object) and otherwise names the record to set once in the order log. The internal ACME server offers dns-persist-01 per draft -03 (chapters 3 and 4).
-- **EST: client certificates for 802.1X:** An EST profile issues TLS server, client (EAP-TLS) or combined certificates. Existing profiles stay with TLS server.
-- **EST `csrattrs`:** Devices that ask for the desired attributes before the request receive the RFC-compliant answer 204 (no requirements).
-- **EST renewal with the device certificate:** `simplereenroll` accepts the device's current certificate as TLS client authentication; no password is needed then. Port 8444 optionally asks for a client certificate for this; ACME clients are not affected.
 
 ### Changed
 - **Scheduled backups include certificate timelines:** The automatic `.enc` backups now also contain the certificate timelines (field `cert_events`, visible with `autocert-cli backup-extract`).
 - **Steps of failed orders and DNS tests are kept:** When a new public ACME order or a DNS-01 test fails, the audit entry (`cert.public_acme_failed`, `dns.provider_tested`) now holds all steps with their times (`steps`, replaces `last_step`). Before, they were lost on a restart.
-- **IIS CCS cleans up:** PFX files of DNS names a renewed certificate no longer contains are deleted – only if they hold the previously deployed certificate.
 
 ### Security
 - **Outbound connections through a proxy:** With `HTTPS_PROXY`/`HTTP_PROXY`, AutoCert checks the target itself and opens the CONNECT tunnel to the checked IP. The proxy no longer resolves the name a second time, so DNS rebinding between the two lookups is no longer possible. Targets only the proxy can resolve are still passed to it by name.
