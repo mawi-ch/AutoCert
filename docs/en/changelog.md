@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Next renewal:** The detail view shows when the scheduler renews the certificate (threshold or point in the ARI window), failed attempts with the next attempt, and per target whether the current certificate is rolled out. The API adds `next_renewal_at` to certificates and `deployed_cert_id` and `deploy_fail_count` to targets.
 - **ARI in the internal ACME server (RFC 9773):** The directory of a sub-CA lists `renewalInfo`. ACME clients such as Caddy/certmagic, win-acme, certbot or acme.sh ask for the renewal window themselves (2/3 to 5/6 of the lifetime, immediately for revoked certificates) and point to the old certificate with `replaces`; AutoCert links both, so the old one is no longer reported as expiring. Not for the public ACME proxy.
 - **Preferred chain:** A public ACME account can name a preferred certificate chain (common name of the issuer of the topmost certificate, like certbot's `--preferred-chain`). If the CA offers a matching alternate chain (RFC 8555 §7.4.2, `Link: rel="alternate"`), it is stored; otherwise the default chain.
+- **Issuer fallback:** A public certificate can have a second ACME account (*Details › Targets & Lifecycle*, `fallback_acme_account_id`). After three failed renewals in a row the scheduler orders there; afterwards the two accounts swap roles. The switch shows up in the timeline.
 
 ---
 

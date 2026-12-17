@@ -28,6 +28,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Nächste Erneuerung:** Die Detailansicht zeigt, wann der Scheduler das Zertifikat erneuert (Schwellwert oder Zeitpunkt im ARI-Fenster), Fehlversuche mit nächstem Versuch und pro Ziel, ob das aktuelle Zertifikat ausgerollt ist. Die API liefert dazu `next_renewal_at` am Zertifikat sowie `deployed_cert_id` und `deploy_fail_count` am Ziel.
 - **ARI im internen ACME-Server (RFC 9773):** Das Directory einer Sub-CA nennt `renewalInfo`. ACME-Clients wie Caddy/certmagic, win-acme, certbot oder acme.sh fragen damit selbst nach dem Erneuerungsfenster (2/3 bis 5/6 der Laufzeit, bei widerrufenen Zertifikaten sofort) und verweisen mit `replaces` auf das alte Zertifikat; AutoCert verknüpft beide, sodass das alte nicht mehr als ablaufend gemeldet wird. Nicht beim Public-ACME-Proxy.
 - **Bevorzugte Kette:** Ein öffentliches ACME-Konto kann eine bevorzugte Zertifikatskette angeben (Common Name des Ausstellers des obersten Zertifikats, wie `--preferred-chain` bei certbot). Bietet die CA passende alternative Ketten an (RFC 8555 §7.4.2, `Link: rel="alternate"`), wird diese gespeichert; sonst die Standardkette.
+- **Ausweich-CA (Issuer-Fallback):** Ein öffentliches Zertifikat kann ein zweites ACME-Konto haben (*Details › Ziele & Lifecycle*, `fallback_acme_account_id`). Nach drei fehlgeschlagenen Erneuerungen in Folge bestellt der Scheduler dort; danach tauschen die beiden Konten die Rollen. Der Wechsel steht im Verlauf.
 
 ---
 

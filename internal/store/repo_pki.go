@@ -112,8 +112,10 @@ func (r *Repository) SaveCertificate(scope AccessScope, cert *Certificate) error
 	return r.persistLocked()
 }
 
-// UpdateCertificateMetadata changes owner, notes, and optionally renewBeforeDays under the lock so parallel renewals are not overwritten.
-func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner, notes string, renewBeforeDays ...*int) (*Certificate, error) {
+// UpdateCertificateMetadata changes descriptive fields under the lock so parallel renewals are not overwritten; nil pointers
+// keep the current value. A fallback ACME account must
+// belong to the certificate's tenant and differ from its issuing account; "" clears it.
+func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner, notes string, renewBeforeDays *int, fallbackACMEAccountID *string) (*Certificate, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, ok := r.state.Certificates[certID]
@@ -123,9 +125,18 @@ func (r *Repository) UpdateCertificateMetadata(scope AccessScope, certID, owner,
 	if err := AssertScope(scope, c.TenantID); err != nil {
 		return nil, err
 	}
+	if fb := fallbackACMEAccountID; fb != nil && *fb != "" {
+		acc, ok := r.state.ACMEAccounts[*fb]
+		if c.SourceType != "public_acme" || !ok || acc.TenantID != c.TenantID || *fb == c.ACMEAccountID {
+			return nil, i18n.New("msg.store.fallback_account_invalid")
+		}
+	}
 	c.Owner, c.Notes = owner, notes
-	if len(renewBeforeDays) > 0 && renewBeforeDays[0] != nil {
-		c.RenewBeforeDays = *renewBeforeDays[0]
+	if renewBeforeDays != nil {
+		c.RenewBeforeDays = *renewBeforeDays
+	}
+	if fallbackACMEAccountID != nil {
+		c.FallbackACMEAccountID = *fallbackACMEAccountID
 	}
 	if err := r.persistLocked(); err != nil {
 		return nil, err

@@ -132,6 +132,7 @@ var en = map[string]string{
 	"msg.store.user_not_found":                  "User not found",
 	"msg.store.ca_not_found":                    "CA not found",
 	"msg.store.cert_not_found":                  "Certificate not found",
+	"msg.store.fallback_account_invalid":        "The fallback account must be another ACME account of the same tenant (public certificates only)",
 	"msg.store.serial_unknown":                  "Serial number unknown",
 	"msg.store.dns_provider_not_found":          "DNS provider not found",
 	"msg.store.acme_account_not_found":          "ACME account not found",

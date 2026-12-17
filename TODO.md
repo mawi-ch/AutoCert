@@ -12,7 +12,8 @@ Open items from the repo audit of 2026-12-11 and the comparison with certmagic, 
 
 ## Next (RFC fidelity and interoperability)
 
-- **Issuer fallback** (as in certmagic): optional second ACME account per certificate, used after repeated failures.
+- **tls-alpn-01 (RFC 8737) in the internal ACME server:** the FortiGate ACME client prefers it; today only http-01 and dns-01.
+- **Agent status:** mTLS certificate expiry, open and failed jobs per agent, outdated-version hint, last contact in local time.
 
 ## Later, only on demand
 

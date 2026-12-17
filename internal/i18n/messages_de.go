@@ -132,6 +132,7 @@ var de = map[string]string{
 	"msg.store.user_not_found":                  "Benutzer nicht gefunden",
 	"msg.store.ca_not_found":                    "CA nicht gefunden",
 	"msg.store.cert_not_found":                  "Zertifikat nicht gefunden",
+	"msg.store.fallback_account_invalid":        "Das Ausweich-Konto muss ein anderes ACME-Konto desselben Mandanten sein (nur für öffentliche Zertifikate)",
 	"msg.store.serial_unknown":                  "Seriennummer unbekannt",
 	"msg.store.dns_provider_not_found":          "DNS-Provider nicht gefunden",
 	"msg.store.acme_account_not_found":          "ACME-Account nicht gefunden",

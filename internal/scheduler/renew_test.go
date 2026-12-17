@@ -214,3 +214,44 @@ func TestCertLifecycleRenewsInParallel(t *testing.T) {
 		t.Fatalf("expected %d renewals in one cycle, got %d", n, got)
 	}
 }
+
+func TestIssuerFallbackAfterRepeatedFailures(t *testing.T) {
+	kek := make([]byte, acrypto.KeySize)
+	_, _ = rand.Read(kek)
+	vault, _ := acrypto.NewEnvelopeVault(kek)
+	repo, _ := store.NewRepository(vault, "")
+	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
+	tenant, _ := repo.CreateTenant(super, "ta", "A", "a@example.com")
+	other, _ := repo.CreateTenant(super, "tb", "B", "b@example.com")
+	primary := &store.ACMEAccount{TenantID: tenant.ID, Name: "LE"}
+	fallback := &store.ACMEAccount{TenantID: tenant.ID, Name: "ZeroSSL"}
+	foreign := &store.ACMEAccount{TenantID: other.ID, Name: "foreign"}
+	for _, a := range []*store.ACMEAccount{primary, fallback, foreign} {
+		if err := repo.SaveACMEAccount(super, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := &store.Certificate{TenantID: tenant.ID, Name: "w", SourceType: "public_acme", CommonName: "w.example.com",
+		ACMEAccountID: primary.ID, Status: "issued", NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour)}
+	if err := repo.SaveCertificate(super, c); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, bad := range []string{primary.ID, foreign.ID, "missing"} {
+		if _, err := repo.UpdateCertificateMetadata(super, c.ID, "", "", nil, &bad); err == nil {
+			t.Fatalf("fallback %q must be rejected", bad)
+		}
+	}
+	if _, err := repo.UpdateCertificateMetadata(super, c.ID, "", "", nil, &fallback.ID); err != nil {
+		t.Fatal(err)
+	}
+	c, _ = repo.GetCertificate(super, c.ID)
+	c.RenewalFailCount = fallbackAfterFailures - 1
+	if issuerFallback(repo, super, c) != nil {
+		t.Fatal("fallback must wait for repeated failures")
+	}
+	c.RenewalFailCount = fallbackAfterFailures
+	if got := issuerFallback(repo, super, c); got == nil || got.ID != fallback.ID {
+		t.Fatalf("expected the fallback account, got %+v", got)
+	}
+}

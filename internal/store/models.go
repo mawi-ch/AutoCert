@@ -112,40 +112,41 @@ type ACMEAccount struct {
 }
 
 type Certificate struct {
-	ID               string             `json:"id"`
-	TenantID         string             `json:"tenant_id"`
-	Name             string             `json:"name"`
-	SourceType       string             `json:"source_type"` // public_acme, internal_ca, imported
-	ACMEAccountID    string             `json:"acme_account_id,omitempty"`
-	DNSProviderID    string             `json:"dns_provider_id,omitempty"`
-	IssuingCAID      string             `json:"issuing_ca_id,omitempty"`
-	Profile          string             `json:"profile"` // tls_server, tls_client, domain_controller, nps_radius, exchange_mail
-	CommonName       string             `json:"common_name"`
-	SANDNS           []string           `json:"san_dns"`
-	SANIPs           []string           `json:"san_ips,omitempty"`
-	SANEmails        []string           `json:"san_emails,omitempty"`
-	SubjectOrg       string             `json:"subject_org,omitempty"`
-	SubjectOU        string             `json:"subject_ou,omitempty"`
-	SubjectCountry   string             `json:"subject_country,omitempty"`
-	SubjectLocality  string             `json:"subject_locality,omitempty"`
-	Owner            string             `json:"owner,omitempty"`
-	Notes            string             `json:"notes,omitempty"`
-	KeyAlgorithm     string             `json:"key_algorithm"`
-	RenewBeforeDays  int                `json:"renew_before_days"`
-	SerialNumber     string             `json:"serial_number"`
-	ThumbprintSHA256 string             `json:"thumbprint_sha256"`
-	ThumbprintSHA1   string             `json:"thumbprint_sha1"`
-	CertPEM          string             `json:"cert_pem"`
-	ChainPEM         string             `json:"chain_pem"`
-	PrivateKeySealed *crypto.SealedBlob `json:"private_key_sealed,omitempty"`
-	Status           string             `json:"status"` // pending, issued, expiring_soon, expired, revoked, error
-	RevokedAt        *time.Time         `json:"revoked_at,omitempty"`
-	RevocationReason int                `json:"revocation_reason,omitempty"`
-	NotBefore        time.Time          `json:"not_before"`
-	NotAfter         time.Time          `json:"not_after"`
-	LastRenewedAt    *time.Time         `json:"last_renewed_at,omitempty"`
-	LastError        string             `json:"last_error,omitempty"`
-	CreatedAt        time.Time          `json:"created_at"`
+	ID                    string             `json:"id"`
+	TenantID              string             `json:"tenant_id"`
+	Name                  string             `json:"name"`
+	SourceType            string             `json:"source_type"` // public_acme, internal_ca, imported
+	ACMEAccountID         string             `json:"acme_account_id,omitempty"`
+	FallbackACMEAccountID string             `json:"fallback_acme_account_id,omitempty"` // second CA after repeated renewal failures
+	DNSProviderID         string             `json:"dns_provider_id,omitempty"`
+	IssuingCAID           string             `json:"issuing_ca_id,omitempty"`
+	Profile               string             `json:"profile"` // tls_server, tls_client, domain_controller, nps_radius, exchange_mail
+	CommonName            string             `json:"common_name"`
+	SANDNS                []string           `json:"san_dns"`
+	SANIPs                []string           `json:"san_ips,omitempty"`
+	SANEmails             []string           `json:"san_emails,omitempty"`
+	SubjectOrg            string             `json:"subject_org,omitempty"`
+	SubjectOU             string             `json:"subject_ou,omitempty"`
+	SubjectCountry        string             `json:"subject_country,omitempty"`
+	SubjectLocality       string             `json:"subject_locality,omitempty"`
+	Owner                 string             `json:"owner,omitempty"`
+	Notes                 string             `json:"notes,omitempty"`
+	KeyAlgorithm          string             `json:"key_algorithm"`
+	RenewBeforeDays       int                `json:"renew_before_days"`
+	SerialNumber          string             `json:"serial_number"`
+	ThumbprintSHA256      string             `json:"thumbprint_sha256"`
+	ThumbprintSHA1        string             `json:"thumbprint_sha1"`
+	CertPEM               string             `json:"cert_pem"`
+	ChainPEM              string             `json:"chain_pem"`
+	PrivateKeySealed      *crypto.SealedBlob `json:"private_key_sealed,omitempty"`
+	Status                string             `json:"status"` // pending, issued, expiring_soon, expired, revoked, error
+	RevokedAt             *time.Time         `json:"revoked_at,omitempty"`
+	RevocationReason      int                `json:"revocation_reason,omitempty"`
+	NotBefore             time.Time          `json:"not_before"`
+	NotAfter              time.Time          `json:"not_after"`
+	LastRenewedAt         *time.Time         `json:"last_renewed_at,omitempty"`
+	LastError             string             `json:"last_error,omitempty"`
+	CreatedAt             time.Time          `json:"created_at"`
 	// RenewedByID points to the successor certificate; RevokeAt revokes the replaced certificate at that time (superseded).
 	RenewedByID          string     `json:"renewed_by_id,omitempty"`
 	ReplacesCertID       string     `json:"replaces_cert_id,omitempty"`

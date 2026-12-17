@@ -16,6 +16,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/pki"
 	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -131,9 +132,10 @@ func (p *Platform) handleCertificateEvents(w http.ResponseWriter, r *http.Reques
 
 func (p *Platform) handleUpdateCertificateMetadata(w http.ResponseWriter, r *http.Request, claims *auth.SessionClaims, scope store.AccessScope) {
 	var req struct {
-		Owner           string `json:"owner"`
-		Notes           string `json:"notes"`
-		RenewBeforeDays *int   `json:"renew_before_days"`
+		Owner                 string  `json:"owner"`
+		Notes                 string  `json:"notes"`
+		RenewBeforeDays       *int    `json:"renew_before_days"`
+		FallbackACMEAccountID *string `json:"fallback_acme_account_id"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
 		p.fail(w, r, http.StatusBadRequest, "msg.api.invalid_json")
@@ -148,9 +150,13 @@ func (p *Platform) handleUpdateCertificateMetadata(w http.ResponseWriter, r *htt
 		p.fail(w, r, http.StatusBadRequest, "msg.api.cert_metadata_too_long")
 		return
 	}
-	cert, err := p.Repo.UpdateCertificateMetadata(scope, r.PathValue("id"), req.Owner, req.Notes, req.RenewBeforeDays)
+	cert, err := p.Repo.UpdateCertificateMetadata(scope, r.PathValue("id"), req.Owner, req.Notes, req.RenewBeforeDays, req.FallbackACMEAccountID)
 	if err != nil {
-		p.failErr(w, r, http.StatusNotFound, err)
+		status := http.StatusNotFound
+		if i18n.Key(err) == "msg.store.fallback_account_invalid" {
+			status = http.StatusBadRequest
+		}
+		p.failErr(w, r, status, err)
 		return
 	}
 	p.Audit.Record(cert.TenantID, claims.Username, r.RemoteAddr, "cert.metadata_updated", "certificate", cert.ID, map[string]string{"owner": cert.Owner})

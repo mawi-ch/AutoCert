@@ -21,6 +21,7 @@ const eventTexts: Record<string, MessageKey> = {
   deploy_failed: "vault.evDeployFailed",
   deploy_queued: "vault.evDeployQueued",
   revoked: "vault.evRevoked",
+  issuer_fallback: "vault.evIssuerFallback",
 };
 
 const isoDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;

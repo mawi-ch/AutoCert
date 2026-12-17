@@ -132,6 +132,7 @@ export interface CertItem {
   source_type?: string;
   issuing_ca_id?: string;
   acme_account_id?: string;
+  fallback_acme_account_id?: string;
   dns_provider_id?: string;
   acme_profile?: string;
   common_name: string;

@@ -166,6 +166,10 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 		if leaf, pErr := pki.ParseCertPEM(old.CertPEM); pErr == nil {
 			replacesCertID, _ = acmeclient.ComputeARICertID(leaf)
 		}
+		if fb := issuerFallback(s.repo, scope, old); fb != nil {
+			acc, replacesCertID = fb, "" // RFC 9773 §5: replaces only names certificates of the same CA
+			s.repo.RecordCertEvent(old.TenantID, old.ID, "issuer_fallback", map[string]string{"account": fb.Name})
+		}
 		orderCtx := acmeclient.WithProgress(ctx, func(code string, args map[string]string) {
 			s.repo.RecordCertEvent(old.TenantID, old.ID, code, args)
 		})
@@ -196,6 +200,10 @@ func (s *Service) RenewCertificate(ctx context.Context, scope store.AccessScope,
 	next.Owner, next.Notes = old.Owner, old.Notes
 	next.ReplacesCertID = old.ID
 	next.ACMEProfile = old.ACMEProfile
+	next.FallbackACMEAccountID = old.FallbackACMEAccountID
+	if old.SourceType == "public_acme" && next.ACMEAccountID != old.ACMEAccountID {
+		next.FallbackACMEAccountID = old.ACMEAccountID // the fallback issued: the former primary becomes the fallback
+	}
 	if old.RenewBeforeDays > 0 {
 		next.RenewBeforeDays = old.RenewBeforeDays
 	}
@@ -487,4 +495,20 @@ func (s *Service) runAgentHealthCheck(ctx context.Context, super store.AccessSco
 			s.alerts.ReportRecovery(ctx, super, ag.TenantID, dedup)
 		}
 	}
+}
+
+// fallbackAfterFailures is how many failed renewals in a row switch to the certificate's fallback ACME account.
+const fallbackAfterFailures = 3
+
+// issuerFallback returns the fallback ACME account once renewals failed fallbackAfterFailures times in a row
+// (like certmagic's issuer list), or nil to keep the issuing account.
+func issuerFallback(repo *store.Repository, scope store.AccessScope, c *store.Certificate) *store.ACMEAccount {
+	if c.FallbackACMEAccountID == "" || c.RenewalFailCount < fallbackAfterFailures {
+		return nil
+	}
+	acc, err := repo.GetACMEAccount(scope, c.FallbackACMEAccountID)
+	if err != nil || acc.TenantID != c.TenantID {
+		return nil
+	}
+	return acc
 }
