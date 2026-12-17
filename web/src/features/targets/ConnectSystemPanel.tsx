@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Bot, Check, CircleAlert, Info, Network, Play, Server, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, Check, CircleAlert, Network, Play, Server, ShieldCheck } from "lucide-react";
 import { apiRequest, type CertItem, type TargetFieldSpec, type TargetTemplate } from "../../api";
 import { useApp } from "../../app/AppContext";
 import { useI18n } from "../../i18n";
 import { plainInputProps, secretInputProps } from "../../lib/noAutofill";
 import { Button } from "../../components/ui/Button";
 import { SidePanel } from "../../components/ui/SidePanel";
+import { Hint, StepBar, fieldInput, fieldLabel } from "../../components/ui/Steps";
 import { ModuleCatalogHint } from "../modules/ModuleCatalogHint";
 import { CATEGORY_ORDER, useModuleLabels } from "../modules/labels";
 import { AgentInstallSteps, registerAgent, type AgentOnboarding } from "./AgentInstallSteps";
@@ -17,9 +18,8 @@ type Mode = TargetTemplate["default_mode"];
 type Values = Record<string, string | number | boolean>;
 
 const HELP_CHAPTER = "05-target-connectors-and-agent.md";
-const input =
-  "w-full min-w-0 h-9 px-3 rounded-lg bg-inset border border-line-strong text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent-ink";
-const label = "block text-xs font-medium text-ink-muted mb-1";
+const input = fieldInput;
+const label = fieldLabel;
 
 /** Required fields without a value; checkboxes always have one. */
 const missing = (fields: TargetFieldSpec[], values: Values | Record<string, string>) =>
@@ -204,25 +204,7 @@ export function ConnectSystemPanel({ initialCertId, onClose }: { initialCertId?:
   return (
     <SidePanel title={t("targets.connectTitle")} onClose={onClose} footer={footer}>
       <div className="space-y-6">
-        <ol className="grid grid-cols-5 gap-1.5" aria-label={t("wizard.steps")}>
-          {steps.map((s, i) => (
-            <li key={s}>
-              <button
-                type="button"
-                // Earlier steps stay reachable; later ones only through "Next" so nothing is skipped.
-                disabled={i > step || !!savedId}
-                onClick={() => setStep(i)}
-                aria-current={i === step ? "step" : undefined}
-                className="w-full text-left cursor-pointer disabled:cursor-default"
-              >
-                <span className={`block h-1 rounded-full ${i <= step ? "bg-accent-ink" : "bg-line-strong"}`} />
-                <span className={`block mt-1.5 text-xs truncate ${i === step ? "text-ink font-semibold" : "text-ink-faint"}`}>
-                  {i + 1}. {s}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <StepBar steps={steps} step={step} onStep={setStep} locked={!!savedId} />
 
         <ConnectionPath mode={execMode} system={name || t("targets.connectSystem")} agent={agent?.name} focus={step} />
 
@@ -540,24 +522,6 @@ const MODE_HINT = {
   site_relay: "targets.connectModeRelayHint",
   agent_local: "targets.connectModeAgentHint",
 } as const;
-
-/** The one hint of a step, optionally with a link into the manual. */
-function Hint({ children, onMore }: { children: ReactNode; onMore?: () => void }) {
-  const { t } = useI18n();
-  return (
-    <p className="flex items-start gap-2 text-sm text-ink-muted">
-      <Info className="w-4 h-4 mt-0.5 shrink-0 text-accent-ink" aria-hidden="true" />
-      <span className="min-w-0">
-        {children}{" "}
-        {onMore && (
-          <button type="button" onClick={onMore} className="text-accent-ink hover:underline cursor-pointer">
-            {t("targets.connectMore")}
-          </button>
-        )}
-      </span>
-    </p>
-  );
-}
 
 function Row({ k, v }: { k: string; v: string }) {
   return (

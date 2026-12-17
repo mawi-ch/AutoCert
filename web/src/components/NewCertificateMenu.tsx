@@ -3,13 +3,13 @@ import { useApp } from "../app/AppContext";
 import { useI18n } from "../i18n";
 import { ActionMenu, type ActionMenuItem } from "./ui/ActionMenu";
 
-/** The ways to a certificate; the forms stay in their sections. */
+/** The ways to a certificate: internal and public run through the guided flow, import opens its panel. */
 function useCertificateItems(onImport: () => void): ActionMenuItem[] {
   const { t } = useI18n();
   const { navigate } = useApp();
   return [
-    { icon: <Award />, label: t("vault.newInternal"), hint: t("vault.newInternalHint"), onSelect: () => navigate("pki", "overview") },
-    { icon: <Globe />, label: t("vault.newPublic"), hint: t("vault.newPublicHint"), onSelect: () => navigate("public_acme", "order") },
+    { icon: <Award />, label: t("vault.newInternal"), hint: t("vault.newInternalHint"), onSelect: () => navigate("vault", "new/internal") },
+    { icon: <Globe />, label: t("vault.newPublic"), hint: t("vault.newPublicHint"), onSelect: () => navigate("vault", "new/public") },
     { icon: <Upload />, label: t("vault.importExistingCertificatePfx"), hint: t("vault.newImportHint"), onSelect: onImport },
   ];
 }

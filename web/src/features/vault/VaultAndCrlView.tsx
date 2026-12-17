@@ -13,6 +13,7 @@ import { CertRenewForm } from "./CertRenewForm";
 import { CertTimeline } from "./CertTimeline";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SidePanel } from "../../components/ui/SidePanel";
+import { NewCertificatePanel } from "./NewCertificatePanel";
 import { buttonClass } from "../../components/ui/Button";
 import { Lifeline } from "../../components/Lifeline";
 import { ErrorText } from "../../components/ErrorText";
@@ -249,6 +250,15 @@ export default function VaultAndCrlView(props: Props) {
         <PageHeader icon={<FileKey2 />} title={t("vault.certificatesTitle")} description={t("vault.centralManagementPublicInternal")} />
 
         <VaultCertificatesTab />
+
+        {/* #/vault/new[/internal|/public] (from "New") opens the guided flow. */}
+        {subTab.startsWith("new") && (
+          <NewCertificatePanel
+            initial={subTab === "new/internal" ? "internal" : subTab === "new/public" ? "public" : undefined}
+            onClose={() => navigate("vault")}
+            onImport={() => navigate("vault", "import")}
+          />
+        )}
 
         {/* Certificate detail: side panel next to the list, lifeline and what needs doing on top. */}
         {selectedCert && (

@@ -61,6 +61,7 @@ Die Lösung ist ein **einmaliger CNAME-Eintrag** auf deiner Hauptdomain (`exampl
 
 ## 5. Bestellung nachverfolgen, DNS-01-Testlauf, häufige Fehler
 
+- **Geführt bestellen:** *Zertifikate › Neues Zertifikat › Öffentlich bestellen* führt durch Namen, Prüfung, Bestellung und Ausrollen (siehe Kapitel 4, Abschnitt 2); das Formular unter *Zertifizierungsstellen › Öffentlich* bietet zusätzlich ACME-Profile.
 - **Bestellung als Hintergrund-Job:** Eine Bestellung läuft unabhängig vom Browser weiter (`POST /api/v1/certificates/public` antwortet sofort mit `202 {"job_id": …}`). Das WebGUI zeigt jeden Schritt live: Verzeichnis, CAA, ACME-Konto, Order, TXT gesetzt, Warten auf die Nameserver, Challenge, Validierung, Ausstellung, Aufräumen. Schlägt die Validierung fehl, steht die **Begründung der CA** im Log (z. B. „No TXT record found at _acme-challenge.www.example.ch“). Dieselben Schritte stehen im Server-Log (`[ACME] …`). Status abfragen: `GET /api/v1/acme-jobs/{id}`.
 - **Verlauf:** Unter dem Bestellformular stehen die letzten 20 Bestellungen und DNS-Tests des Mandanten mit ihrem Schrittverlauf (bis zum Neustart des Servers; dauerhaft bleiben die Audit-Einträge).
 - **Propagation:** Vor dem Auslösen der Challenge fragt AutoCert **jeden autoritativen Nameserver** der Zone direkt nach dem TXT und wartet, bis alle ihn liefern (höchstens die Propagationszeit des Providers, Standard 90 s). Fehlt er danach noch, bricht AutoCert mit den fehlenden Nameservern ab, statt die CA scheitern zu lassen.

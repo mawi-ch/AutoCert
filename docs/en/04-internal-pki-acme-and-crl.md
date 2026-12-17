@@ -19,7 +19,9 @@ AutoCert supports two operating models for your internal PKI:
 
 ## 2. Certificate Vault: Audited `.pfx` Export & Third-Party Import
 
-In the menu **Certificate Vault (.pfx) & Revocation Lists** the following functions are available for all certificates:
+**New certificate step by step:** *Certificates › New certificate* (or *New* at the top right) leads to a certificate in four steps: source (internal, public or import), names, issue or order, roll out to connected systems. While typing, the flow checks the names against the name constraints of the sub-CA (RFC 5280, 4.2.1.10) or the allowed domains of the DNS provider and – for public certificates – on request CAA, DNSSEC and name servers. CSR signing, IP addresses, subject fields and ACME profiles stay in the full form under *Certificate authorities › Internal* or *› Public*.
+
+Under **Certificates** the following functions are available for all certificates:
 - **Public PEM download:** single certificate (`.crt`) and full chain (`fullchain.pem`).
 - **Password-protected PKCS#12 (`.pfx`) & PEM key export:** Requires a protection password (at least 12 characters, 100,000 PBKDF2 iterations) and the dedicated permission `certs:export_key` (roles `PKIOperator`, `TenantAdmin`, `GlobalSuperAdmin`; a `DeployOperator` may deploy to existing targets but neither download keys nor create targets, since a new target decides where the key is sent). `.cer`, `.chain.pem` and `.p7b` (PKCS#7) exports are also included. Every key export – and every denied attempt – is recorded immutably in the SHA-256 audit hash chain (`cert.private_key_exported` / `cert.private_key_export_denied`).
 - **Import of existing certificates:** Existing `.pfx`/`.p12` files or PEM pairs can be uploaded into the vault (including a cryptographic check that private and public key match).

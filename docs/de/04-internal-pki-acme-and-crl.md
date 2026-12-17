@@ -19,7 +19,9 @@ AutoCert unterstützt zwei Betriebsmodelle für deine interne PKI:
 
 ## 2. Zertifikatsspeicher: Auditierter `.pfx`-Export & Fremd-Import
 
-Im Menü **Zertifikatsspeicher (.pfx) & Sperrlisten** stehen für alle Zertifikate folgende Funktionen bereit:
+**Neues Zertifikat Schritt für Schritt:** *Zertifikate › Neues Zertifikat* (oder *Neu* oben rechts) führt in vier Schritten zum Zertifikat: Quelle (intern, öffentlich oder Import), Namen, Ausstellen bzw. Bestellen, Ausrollen auf angebundene Systeme. Schon beim Eintippen prüft der Ablauf die Namen gegen die Namensbeschränkungen der Sub-CA (RFC 5280, 4.2.1.10) bzw. die freigegebenen Domains des DNS-Providers und – bei öffentlichen Zertifikaten – auf Wunsch CAA, DNSSEC und Nameserver. CSR-Signatur, IP-Adressen, Subject-Felder und ACME-Profile bleiben im vollständigen Formular unter *Zertifizierungsstellen › Intern* bzw. *› Öffentlich*.
+
+Unter **Zertifikate** stehen für alle Zertifikate folgende Funktionen bereit:
 - **Öffentlicher PEM-Download:** Einzelzertifikat (`.crt`) und vollständige Kette (`fullchain.pem`).
 - **Passwortgeschützter PKCS#12 (`.pfx`) & PEM-Key-Export:** Erfordert ein Schutzpasswort (mindestens 12 Zeichen, 100'000 PBKDF2-Iterationen) und die eigene Berechtigung `certs:export_key` (Rollen `PKIOperator`, `TenantAdmin`, `GlobalSuperAdmin`; ein `DeployOperator` darf auf bestehende Ziele ausrollen, aber weder Schlüssel herunterladen noch Ziele anlegen, da ein neues Ziel bestimmt, wohin der Schlüssel geht). Daneben stehen `.cer`, `.chain.pem` und `.p7b` (PKCS#7) zur Verfügung. Jeder Schlüssel-Export – und jeder abgelehnte Versuch – wird unveränderlich als `cert.private_key_exported` bzw. `cert.private_key_export_denied` in der SHA-256-Audit-Hashkette protokolliert.
 - **Import bestehender Zertifikate:** Vorhandene `.pfx`/`.p12`-Dateien oder PEM-Paare können per Datei-Upload in den Tresor geladen werden (inkl. kryptografischer Prüfung, ob Private Key und Public Key zusammenpassen).

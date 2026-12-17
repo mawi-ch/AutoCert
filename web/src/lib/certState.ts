@@ -126,3 +126,25 @@ const attentionKeys = {
 /** One sentence for a work list entry. */
 export const attentionTitle = (t: TFunction, a: Attention) =>
   t(attentionKeys[a.kind], { name: a.name ?? "", days: a.days ?? 0, count: a.count ?? 0 });
+
+/**
+ * dNSName name constraints, RFC 5280 §4.2.1.10: "example.com" covers the name and every subdomain,
+ * ".example.com" only subdomains (as Go's crypto/x509 reads it). Excluded wins; no permitted list allows all.
+ * A wildcard "*.example.com" is checked like a subdomain of example.com.
+ */
+export function dnsAllowed(name: string, permitted: string[] = [], excluded: string[] = []) {
+  const n = name.trim().toLowerCase().replace(/^\*\./, "x.").replace(/\.$/, "");
+  const within = (raw: string) => {
+    const c = raw.toLowerCase();
+    return c.startsWith(".") ? n.endsWith(c) : n === c || n.endsWith("." + c);
+  };
+  if (excluded.some(within)) return false;
+  return permitted.length === 0 || permitted.some(within);
+}
+
+/** "a.example, b.example" -> unique, trimmed names. */
+export const splitNames = (raw: string) =>
+  raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s, i, all) => s && all.indexOf(s) === i);

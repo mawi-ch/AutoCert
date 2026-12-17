@@ -61,6 +61,7 @@ The solution is a **one-time CNAME record** on your main domain (`example.org`):
 
 ## 5. Tracking an order, DNS-01 test run, common errors
 
+- **Guided order:** *Certificates › New certificate › Order publicly* leads through names, checks, order and rollout (see chapter 4, section 2); the form under *Certificate authorities › Public* additionally offers ACME profiles.
 - **Order as a background job:** an order keeps running independently of the browser (`POST /api/v1/certificates/public` answers immediately with `202 {"job_id": …}`). The web UI shows every step live: directory, CAA, ACME account, order, TXT set, waiting for the name servers, challenge, validation, issuance, cleanup. If validation fails, the **CA's reason** is in the log (e.g. "No TXT record found at _acme-challenge.www.example.ch"). The same steps are in the server log (`[ACME] …`). Status: `GET /api/v1/acme-jobs/{id}`.
 - **History:** below the order form are the tenant's last 20 orders and DNS tests with their steps (until the server restarts; the audit entries are permanent).
 - **Propagation:** before triggering the challenge, AutoCert asks **every authoritative name server** of the zone directly for the TXT and waits until all return it (at most the provider's propagation time, default 90 s). If it is still missing, AutoCert stops and names the missing name servers instead of letting the CA fail.

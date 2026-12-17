@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CertItem, TargetItem } from "../api/types.ts";
-import { attention, errorHint, groupRepeats, lifeline } from "./certState.ts";
+import { attention, dnsAllowed, errorHint, groupRepeats, lifeline, splitNames } from "./certState.ts";
 
 const day = 86_400_000;
 const now = Date.parse("2026-12-17T00:00:00Z");
@@ -77,4 +77,15 @@ test("errorHint recognizes the common connection failures", () => {
   assert.equal(errorHint("context deadline exceeded"), "timeout");
   assert.equal(errorHint("something else"), null);
   assert.equal(errorHint(undefined), null);
+});
+
+test("dnsAllowed follows RFC 5280 dNSName constraints", () => {
+  assert.equal(dnsAllowed("web.muster.lan", ["muster.lan"]), true);
+  assert.equal(dnsAllowed("muster.lan", ["muster.lan"]), true);
+  assert.equal(dnsAllowed("muster.lan", [".muster.lan"]), false);
+  assert.equal(dnsAllowed("evilmuster.lan", ["muster.lan"]), false);
+  assert.equal(dnsAllowed("*.Muster.LAN", ["muster.lan"]), true);
+  assert.equal(dnsAllowed("dmz.muster.lan", ["muster.lan"], ["dmz.muster.lan"]), false);
+  assert.equal(dnsAllowed("any.example", []), true);
+  assert.deepEqual(splitNames(" a.example, ,b.example,a.example "), ["a.example", "b.example"]);
 });
