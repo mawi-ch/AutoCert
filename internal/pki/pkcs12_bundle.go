@@ -21,12 +21,6 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-// ExportPKCS12 creates a password-protected PKCS#12 (.pfx) archive including the certificate chain
-// using modern AES-256-CBC / SHA-256 encryption with 100,000 PBKDF2 iterations.
-func ExportPKCS12(certPEM, chainPEM, keyPEM, exportPassword string) ([]byte, error) {
-	return ExportPKCS12WithOptions(certPEM, chainPEM, keyPEM, exportPassword, false)
-}
-
 // ExportPKCS12WithOptions creates a password-protected PKCS#12 (.pfx) archive, supporting optional legacy 3DES/SHA-1 encoding.
 func ExportPKCS12WithOptions(certPEM, chainPEM, keyPEM, exportPassword string, legacy bool) ([]byte, error) {
 	if len(exportPassword) < 12 {

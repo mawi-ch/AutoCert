@@ -12,7 +12,7 @@ func TestEnvelopeVaultTenantIsolationAndRootPassphrase(t *testing.T) {
 	if _, err := rand.Read(kek); err != nil {
 		t.Fatal(err)
 	}
-	vault, err := NewEnvelopeVault(kek)
+	vault, err := NewConfigurableEnvelopeVault(kek, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestArgon2idAndEd25519ReleaseSigning(t *testing.T) {
 func TestHKDFSubkeyAndLegacyFallback(t *testing.T) {
 	kek := make([]byte, KeySize)
 	_, _ = rand.Read(kek)
-	v, err := NewEnvelopeVault(kek)
+	v, err := NewConfigurableEnvelopeVault(kek, true)
 	if err != nil {
 		t.Fatal(err)
 	}

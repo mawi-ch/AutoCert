@@ -44,11 +44,6 @@ type SealedBlob struct {
 	Salt       string `json:"salt,omitempty"` // only for passphrase-protected root CA keys
 }
 
-// NewEnvelopeVault initializes the vault with a 32-byte master KEK (encryption enabled by default).
-func NewEnvelopeVault(masterKEK []byte) (*EnvelopeVault, error) {
-	return NewConfigurableEnvelopeVault(masterKEK, true)
-}
-
 // NewConfigurableEnvelopeVault initializes the vault with a selectable initial state for DB field encryption.
 func NewConfigurableEnvelopeVault(masterKEK []byte, encryptionEnabled bool) (*EnvelopeVault, error) {
 	if len(masterKEK) != KeySize {

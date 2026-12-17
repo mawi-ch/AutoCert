@@ -40,7 +40,7 @@ func newRBACEnv(t *testing.T) *rbacEnv {
 	t.Helper()
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	engine := pki.NewEngine(repo, vault, "http://crl.test")
 	plat := &Platform{
@@ -421,8 +421,8 @@ func TestAlertAndSSOEndpointsMaskSecrets(t *testing.T) {
 
 func TestRBACSystemLogs(t *testing.T) {
 	e := newRBACEnv(t)
-	e.plat.AppLog.Record("info", "Scheduler", "run completed")
-	e.plat.AppLog.Record("error", "TLS", "handshake failed")
+	_, _ = e.plat.AppLog.Writer().Write([]byte("[Scheduler] run completed\n"))
+	_, _ = e.plat.AppLog.Writer().Write([]byte("[TLS] handshake failed\n"))
 
 	for role, want := range map[string]int{
 		"super": 200, "gauditor": 200, "tadmin": 403, "pki": 403, "deploy": 403, "tauditor": 403,

@@ -147,7 +147,7 @@ func (c *testClient) finalize(order map[string]any, names ...string) (int, map[s
 func TestACMEServerFlows(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenant, err := repo.CreateTenant(super, "alpha", "Alpha AG", "pki@alpha.ch")
@@ -445,7 +445,7 @@ func TestACMEServerFlows(t *testing.T) {
 func TestACMEServerRejectsWeakCSRsAndCapsNoncesAndDoubleFinalize(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenant, err := repo.CreateTenant(super, "alpha", "Alpha AG", "pki@alpha.ch")

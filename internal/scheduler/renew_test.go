@@ -20,7 +20,7 @@ import (
 func TestCertLifecycle(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenant, err := repo.CreateTenant(super, "tt", "T", "t@example.com")
@@ -132,7 +132,7 @@ func (c *flakyConnector) Deploy(context.Context, deploy.CertBundle, json.RawMess
 func TestReconcileDeploymentsRetriesWithBackoff(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenant, _ := repo.CreateTenant(super, "tt", "T", "t@example.com")
@@ -192,7 +192,7 @@ func TestReconcileDeploymentsRetriesWithBackoff(t *testing.T) {
 func TestCertLifecycleRenewsInParallel(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenant, _ := repo.CreateTenant(super, "tt", "T", "t@example.com")
@@ -218,7 +218,7 @@ func TestCertLifecycleRenewsInParallel(t *testing.T) {
 func TestIssuerFallbackAfterRepeatedFailures(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenant, _ := repo.CreateTenant(super, "ta", "A", "a@example.com")

@@ -24,7 +24,7 @@ func TestRotateKEKOfflineCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	vault, _ := acrypto.NewEnvelopeVault(oldKEK)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(oldKEK, true)
 	repo, _ := store.NewRepository(vault, dataDir)
 	auditLog := audit.NewLogger("", "cef")
 	auditLog.SetMACKey(audit.DeriveAuditMACKey(oldKEK))
@@ -65,7 +65,7 @@ func TestRotateKEKOfflineCommand(t *testing.T) {
 	}
 
 	// Re-open with new KEK: tenant DEK, global SSO secret, and audit chain MAC must all verify cleanly.
-	vault2, _ := acrypto.NewEnvelopeVault(newKEK)
+	vault2, _ := acrypto.NewConfigurableEnvelopeVault(newKEK, true)
 	repo2, _ := store.NewRepository(vault2, dataDir)
 	auditLog2 := audit.NewLogger("", "cef")
 	auditLog2.SetMACKey(audit.DeriveAuditMACKey(newKEK))

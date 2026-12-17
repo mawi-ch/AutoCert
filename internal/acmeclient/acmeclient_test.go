@@ -262,7 +262,7 @@ func TestRevokePublicCertRFC8555(t *testing.T) {
 
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	ten, _ := repo.CreateTenant(super, "pub-rev", "Pub Rev", "ops@pub.test")

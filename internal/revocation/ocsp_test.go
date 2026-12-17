@@ -22,7 +22,7 @@ func setupOCSPService(t *testing.T) (*Service, string, *x509.Certificate, *big.I
 	t.Helper()
 	kek := make([]byte, crypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, err := crypto.NewEnvelopeVault(kek)
+	vault, err := crypto.NewConfigurableEnvelopeVault(kek, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,11 +100,11 @@ func TestHandleOCSPRequestHardening(t *testing.T) {
 
 	// 1. Non-nonce requests populate cache and return identical bytes on repeat
 	reqDER := buildOCSPReq(t, caCert, []*big.Int{serial}, nil)
-	resp1, err := svc.HandleOCSPRequest(slug, reqDER)
+	resp1, err := handleOCSP(svc, slug, reqDER)
 	if err != nil {
 		t.Fatalf("HandleOCSPRequest: %v", err)
 	}
-	resp2, err := svc.HandleOCSPRequest(slug, reqDER)
+	resp2, err := handleOCSP(svc, slug, reqDER)
 	if err != nil || !bytes.Equal(resp1, resp2) {
 		t.Fatalf("expected cached response on identical non-nonce request, err=%v", err)
 	}
@@ -114,19 +114,19 @@ func TestHandleOCSPRequestHardening(t *testing.T) {
 	for i := range many {
 		many[i] = serial
 	}
-	if _, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, many, nil)); err == nil {
+	if _, err := handleOCSP(svc, slug, buildOCSPReq(t, caCert, many, nil)); err == nil {
 		t.Fatal("expected oversized OCSP batch request to be rejected")
 	}
 
 	// 3. Invalid nonce length (> maxOCSPNonceBytes bytes or 0 bytes) must be rejected
-	if _, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, make([]byte, maxOCSPNonceBytes+1))); err == nil {
+	if _, err := handleOCSP(svc, slug, buildOCSPReq(t, caCert, []*big.Int{serial}, make([]byte, maxOCSPNonceBytes+1))); err == nil {
 		t.Fatalf("expected >%d-byte OCSP nonce to be rejected", maxOCSPNonceBytes)
 	}
 	// RFC 9654 allows up to 128-byte nonces
-	if resp128, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, make([]byte, 64))); err != nil || len(resp128) == 0 {
+	if resp128, err := handleOCSP(svc, slug, buildOCSPReq(t, caCert, []*big.Int{serial}, make([]byte, 64))); err != nil || len(resp128) == 0 {
 		t.Fatalf("expected 64-byte RFC 9654 nonce to succeed, got err=%v", err)
 	}
-	if _, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, []byte{})); err == nil {
+	if _, err := handleOCSP(svc, slug, buildOCSPReq(t, caCert, []*big.Int{serial}, []byte{})); err == nil {
 		t.Fatal("expected empty OCSP nonce to be rejected")
 	}
 
@@ -135,7 +135,7 @@ func TestHandleOCSPRequestHardening(t *testing.T) {
 	cacheLenBefore := len(svc.ocspCache)
 	svc.cacheMu.Unlock()
 
-	respNonce, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, []byte{1, 2, 3, 4}))
+	respNonce, err := handleOCSP(svc, slug, buildOCSPReq(t, caCert, []*big.Int{serial}, []byte{1, 2, 3, 4}))
 	if err != nil || bytes.Equal(respNonce, ocspTryLater) {
 		t.Fatalf("expected valid nonce request to succeed, err=%v", err)
 	}
@@ -148,7 +148,7 @@ func TestHandleOCSPRequestHardening(t *testing.T) {
 
 	var gotTryLater bool
 	for i := 0; i < maxNonceOCSPPerSec+5; i++ {
-		r, err := svc.HandleOCSPRequest(slug, buildOCSPReq(t, caCert, []*big.Int{serial}, []byte{1, 2, 3, byte(i)}))
+		r, err := handleOCSP(svc, slug, buildOCSPReq(t, caCert, []*big.Int{serial}, []byte{1, 2, 3, byte(i)}))
 		if err != nil {
 			t.Fatalf("unexpected error during nonce burst: %v", err)
 		}
@@ -165,7 +165,7 @@ func TestHandleOCSPRequestHardening(t *testing.T) {
 func TestOCSPRSASignatureIncludesASN1NullAndRootCRLServed(t *testing.T) {
 	kek := make([]byte, crypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := crypto.NewEnvelopeVault(kek)
+	vault, _ := crypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	ten, _ := repo.CreateTenant(super, "rsa-ocsp", "RSA OCSP", "pki@example.com")
@@ -266,7 +266,7 @@ func TestOCSPHardeningAndNeedsCRLRefresh(t *testing.T) {
 func TestCRLIDPAndDelegatedOCSPResponder(t *testing.T) {
 	kek := make([]byte, crypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := crypto.NewEnvelopeVault(kek)
+	vault, _ := crypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	ten, _ := repo.CreateTenant(super, "idp-ocsp", "IDP OCSP", "pki@example.com")
@@ -322,7 +322,7 @@ func TestCRLIDPAndDelegatedOCSPResponder(t *testing.T) {
 	leafCert, _ := pki.ParseCertPEM(leaf.CertPEM)
 	serial := new(big.Int)
 	serial.SetString(leaf.SerialNumber, 16)
-	respDER, err := svc.HandleOCSPRequest(sub.Slug, buildOCSPReq(t, subCert, []*big.Int{serial}, nil))
+	respDER, err := handleOCSP(svc, sub.Slug, buildOCSPReq(t, subCert, []*big.Int{serial}, nil))
 	if err != nil {
 		t.Fatalf("delegated OCSP request failed: %v", err)
 	}
@@ -333,4 +333,10 @@ func TestCRLIDPAndDelegatedOCSPResponder(t *testing.T) {
 	if parsedOCSP.Status != ocsp.Good {
 		t.Fatalf("expected OCSP Good status, got %d", parsedOCSP.Status)
 	}
+}
+
+// handleOCSP returns only the DER response.
+func handleOCSP(s *Service, caSlug string, reqDER []byte) ([]byte, error) {
+	res, err := s.HandleOCSPRequestWithMeta(caSlug, reqDER)
+	return res.DER, err
 }

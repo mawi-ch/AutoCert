@@ -17,7 +17,7 @@ func TestAgentDNSSolverQueuesJobAndWaitsForAck(t *testing.T) {
 	agentDNSPoll, agentDNSTimeout = 20*time.Millisecond, 2*time.Second
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tn, err := repo.CreateTenant(super, "kunde-a", "Kunde A", "a@example.ch")

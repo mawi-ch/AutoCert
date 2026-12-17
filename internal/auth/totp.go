@@ -30,12 +30,6 @@ func GenerateTOTPSecret(issuer, accountName string) (secretBase32 string, otpaut
 	return secret, u, nil
 }
 
-// VerifyTOTP checks a 6-digit RFC 6238 TOTP code with a tolerance of +/- 1 time window (30s).
-func VerifyTOTP(secretBase32, code string, now time.Time) bool {
-	_, ok := VerifyTOTPStep(secretBase32, code, now)
-	return ok
-}
-
 // VerifyTOTPStep works like VerifyTOTP and also returns the time step of the accepted code. The caller stores it
 // and rejects codes with a step <= the last accepted one (protection against reuse/replay).
 // The comparison runs in constant time.

@@ -18,7 +18,7 @@ import (
 func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	kek := bytes.Repeat([]byte{7}, 32)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	if _, err := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "rt-kunde", "RT", "rt@test.ch"); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestPortableBackupRestoreRoundTrip(t *testing.T) {
 	if err != nil || !bytes.Equal(loadedKEK, kek) {
 		t.Fatalf("Master-Key nicht wiederhergestellt: %v", err)
 	}
-	v2, _ := acrypto.NewEnvelopeVault(loadedKEK)
+	v2, _ := acrypto.NewConfigurableEnvelopeVault(loadedKEK, true)
 	r2, _ := store.NewRepository(v2, dataDir)
 	backend, err := store.NewSQLiteBackend(context.Background(), filepath.Join(dataDir, "autocert.db"))
 	if err != nil {

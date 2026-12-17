@@ -49,7 +49,7 @@ func TestLiveTLSProbeAndIncidentDeduplication(t *testing.T) {
 
 	// check PSA/ticket deduplication & auto-resolve
 	kek := make([]byte, acrypto.KeySize)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	ten, _ := repo.CreateTenant(super, "t1", "Tenant 1", "ops@t1.ch")
@@ -99,7 +99,7 @@ func TestAlertChannelTest(t *testing.T) {
 }
 
 func TestBuildMonitoringSummarySkipsRenewedCertificates(t *testing.T) {
-	vault, err := acrypto.NewEnvelopeVault(make([]byte, acrypto.KeySize))
+	vault, err := acrypto.NewConfigurableEnvelopeVault(make([]byte, acrypto.KeySize), true)
 	if err != nil {
 		t.Fatalf("NewEnvelopeVault: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestExpiryThresholdsShortLived(t *testing.T) {
 		t.Fatalf("6d thresholds unexpected: warn=%v crit=%v", w6, c6)
 	}
 
-	vault, _ := acrypto.NewEnvelopeVault(make([]byte, acrypto.KeySize))
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(make([]byte, acrypto.KeySize), true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	ten, _ := repo.CreateTenant(super, "short", "Short AG", "ops@short.test")

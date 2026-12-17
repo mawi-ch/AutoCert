@@ -546,11 +546,6 @@ type CNAMEDiagnostic struct {
 	Message            string   `json:"message"`
 }
 
-// CheckCNAMEDelegation checks the CNAME delegation using the system resolver; Message is in the language lang.
-func CheckCNAMEDelegation(ctx context.Context, domain, challengeAliasDomain string, lang i18n.Lang) CNAMEDiagnostic {
-	return CheckCNAMEDelegationVia(ctx, "", domain, challengeAliasDomain, lang)
-}
-
 // CheckCNAMEDelegationVia checks the CNAME delegation via a configured DNS resolver (host:port); Message is in lang.
 func CheckCNAMEDelegationVia(ctx context.Context, dnsServer, domain, challengeAliasDomain string, lang i18n.Lang) CNAMEDiagnostic {
 	cleanDom := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), "*.")

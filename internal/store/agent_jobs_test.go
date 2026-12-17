@@ -15,7 +15,7 @@ func newJobTestRepo(t *testing.T) (*Repository, *Tenant, AccessScope) {
 	t.Helper()
 	kek := make([]byte, crypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, err := crypto.NewEnvelopeVault(kek)
+	vault, err := crypto.NewConfigurableEnvelopeVault(kek, true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -60,7 +60,7 @@ func TestRenewalBackoffAndARIWindow(t *testing.T) {
 	}
 
 	// Verify runCertLifecycle skips certs whose NextRenewalAttemptAt is still in the future.
-	vault, _ := acrypto.NewEnvelopeVault(make([]byte, acrypto.KeySize))
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(make([]byte, acrypto.KeySize), true)
 	repo, err := store.NewRepository(vault, "")
 	if err != nil {
 		t.Fatalf("NewRepository: %v", err)

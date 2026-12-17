@@ -4,11 +4,6 @@ export const SUPPORTED_LANGS = ["de", "en"] as const;
 export type Lang = (typeof SUPPORTED_LANGS)[number];
 export const DEFAULT_LANG: Lang = "de";
 
-export const LOCALE_LABELS: Record<Lang, string> = {
-  de: "Deutsch",
-  en: "English",
-};
-
 /** Structure of all translations: namespace → key → text. The German language file is the reference. */
 export type Messages = {
   [N in keyof typeof de]: { [K in keyof (typeof de)[N]]: string };

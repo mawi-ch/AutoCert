@@ -63,11 +63,6 @@ func NormalizeLang(lang string) string {
 	return DefaultLang
 }
 
-// LoadAll returns the changelog and manual in the default language (backward compatibility).
-func LoadAll() (changelog string, chapters []DocEntry) {
-	return LoadAllForLang(DefaultLang)
-}
-
 // LoadAllForLang returns the changelog and consecutively numbered manual chapters (1..N) in the requested language.
 // If a file is missing in the target language, it falls back to the default language.
 func LoadAllForLang(lang string) (changelog string, chapters []DocEntry) {

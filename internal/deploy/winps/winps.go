@@ -100,41 +100,6 @@ try {
 if (-not $importedCert) { throw "The certificate package contains no private key." }
 `
 
-// ImportScriptWithOptions builds a custom PFX import snippet with optional friendly name and exportable key flag.
-func ImportScriptWithOptions(friendlyName string, exportable bool) string {
-	flags := "MachineKeySet,PersistKeySet"
-	if exportable {
-		flags = "MachineKeySet,PersistKeySet,Exportable"
-	}
-	fnAssign := `$cn = $c.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
-                if ($cn) { $c.FriendlyName = "AutoCert - " + $cn }`
-	if strings.TrimSpace(friendlyName) != "" {
-		fnAssign = `$c.FriendlyName = ` + Quote(strings.TrimSpace(friendlyName))
-	}
-	return fmt.Sprintf(`$ErrorActionPreference = "Stop"
-$flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]'%s'
-$coll = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
-$coll.Import([Convert]::FromBase64String($pfxB64), $pfxPw, $flags)
-$importedCert = $null
-$my = New-Object System.Security.Cryptography.X509Certificates.X509Store("My", "LocalMachine")
-$ca = New-Object System.Security.Cryptography.X509Certificates.X509Store("CA", "LocalMachine")
-$my.Open("ReadWrite"); $ca.Open("ReadWrite")
-try {
-    foreach ($c in $coll) {
-        if ($c.HasPrivateKey) {
-            %s
-            $my.Add($c); $importedCert = $c
-        } elseif ($c.Subject -ne $c.Issuer) {
-            $ca.Add($c)
-        }
-    }
-} finally {
-    $my.Close(); $ca.Close()
-}
-if (-not $importedCert) { throw "The certificate package contains no private key." }
-`, flags, fnAssign)
-}
-
 // GrantPrivateKeyReadACL grants read permission on $importedCert's CNG/CSP private key container to account.
 func GrantPrivateKeyReadACL(account string) string {
 	return fmt.Sprintf(`$acct = %s

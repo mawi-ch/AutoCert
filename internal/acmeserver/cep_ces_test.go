@@ -28,7 +28,7 @@ import (
 func TestCEPCESPoliciesAndWSTEPCSRAndModuleToggle(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	auditLog := audit.NewLogger("", "cef")
 	pkiEng := pki.NewEngine(repo, vault, "http://localhost:8080")

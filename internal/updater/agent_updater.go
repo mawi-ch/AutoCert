@@ -27,12 +27,6 @@ type ReleaseManifest struct {
 	DownloadURL  string `json:"download_url"`
 }
 
-// ApplySignedAgentUpdate verifies the SHA-256 + Ed25519 signature of the downloaded binary,
-// runs a self-test (--self-test) and atomically swaps the running agent binary with rollback protection.
-func ApplySignedAgentUpdate(pubKey ed25519.PublicKey, manifest ReleaseManifest, newBinary []byte, currentExecPath string) error {
-	return ApplySignedAgentUpdateChecked(pubKey, "", runtime.GOOS+"/"+runtime.GOARCH, manifest, newBinary, currentExecPath)
-}
-
 // ApplySignedAgentUpdateChecked enforces target OS/arch matching and strict version progression
 // (anti-downgrade) in addition to SHA-256 + Ed25519 signature checks and self-test execution.
 func ApplySignedAgentUpdateChecked(pubKey ed25519.PublicKey, currentVersion, expectedOSArch string, manifest ReleaseManifest, newBinary []byte, currentExecPath string) error {

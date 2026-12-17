@@ -39,7 +39,7 @@ func (f *fakeConnector) Deploy(_ context.Context, b CertBundle, _ json.RawMessag
 func TestDeployEngineDirectFallbackAgentAndIsolation(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenA, _ := repo.CreateTenant(super, "ten-a", "Tenant A", "a@test.ch")

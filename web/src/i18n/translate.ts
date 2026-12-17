@@ -36,7 +36,7 @@ function lookup(lang: Lang, key: string): string | undefined {
 }
 
 /** Replaces `{name}` placeholders. Unknown placeholders stay visible (so errors stand out). */
-export function interpolate(message: string, params?: MessageParams): string {
+function interpolate(message: string, params?: MessageParams): string {
   if (!params) return message;
   return message.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }

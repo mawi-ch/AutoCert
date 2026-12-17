@@ -22,7 +22,7 @@ import (
 func TestListenerIsolation(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	auditLog := audit.NewLogger("", "cef")
 	pkiEng := pki.NewEngine(repo, vault, "http://localhost:8080")
@@ -65,7 +65,7 @@ func TestListenerIsolation(t *testing.T) {
 func TestFirewallRuleGeneration(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	ten, err := repo.CreateTenant(super, "fw-test", "FW Test AG", "fw@test.ch")
@@ -130,7 +130,7 @@ func TestFirewallRuleGeneration(t *testing.T) {
 func TestUnauthenticatedFailuresDoNotFloodAudit(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	auditLog := audit.NewLogger("", "cef")
 	plat := &Platform{Cfg: &config.ServerConfig{}, Vault: vault, Repo: repo, Audit: auditLog,

@@ -130,12 +130,9 @@ func TestTranslateAndErrors(t *testing.T) {
 
 	// nesting: the cause is translated as well
 	inner := New("msg.store.user_not_found")
-	outer := Wrap("msg.api.subca_not_found", inner)
+	outer := New("msg.api.subca_not_found", inner)
 	if got := outer.Localize(EN); got != "Issuing sub-CA not found: User not found" {
 		t.Errorf("nested: %q", got)
-	}
-	if !errors.Is(outer, inner) {
-		t.Error("Wrap must keep inner error reachable")
 	}
 	if got := Message(EN, errors.New("technical error")); got != "technical error" {
 		t.Errorf("foreign errors must remain unchanged: %q", got)

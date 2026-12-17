@@ -461,20 +461,6 @@ func Server(configured string) (string, error) {
 	return configured, nil
 }
 
-// Forbidden returns the first CAA result that forbids the issuer from issuing for one of the names.
-// Names that cannot be resolved do not block – the CA itself decides then.
-func Forbidden(ctx context.Context, server, issuer string, names []string) *Result {
-	if strings.TrimSpace(issuer) == "" {
-		return nil
-	}
-	return ForbiddenAny(ctx, server, []string{issuer}, names)
-}
-
-// ForbiddenAny returns the first CAA result that forbids all of the given CAA identities for any of the names.
-func ForbiddenAny(ctx context.Context, server string, issuers []string, names []string) *Result {
-	return ForbiddenAnyWithAccount(ctx, server, issuers, names, "")
-}
-
 // ForbiddenAnyWithAccount returns the first CAA result that forbids issuance for any name, enforcing RFC 8657 accounturi and treating DNSSEC SERVFAIL as blocking.
 func ForbiddenAnyWithAccount(ctx context.Context, server string, issuers []string, names []string, accountURI string) *Result {
 	if len(issuers) == 0 {

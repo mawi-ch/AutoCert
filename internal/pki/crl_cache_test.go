@@ -14,7 +14,7 @@ import (
 func TestCRLCacheAndMonotonicCRLNumber(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	super := store.AccessScope{IsSuperAdmin: true, Actor: "test"}
 	tenant, err := repo.CreateTenant(super, "kunde-cache", "Kunde Cache", "c@example.ch")

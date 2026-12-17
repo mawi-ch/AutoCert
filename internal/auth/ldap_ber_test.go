@@ -10,9 +10,8 @@ import (
 func TestBindPacketLongLengths(t *testing.T) {
 	long := strings.Repeat("a", 300)
 	p := buildLDAPSimpleBindPacket(1, "CN="+long, long)
-	n, ok := ldapMessageLen(p)
-	if !ok || n != len(p) {
-		t.Fatalf("Länge inkonsistent: %d/%d ok=%v", n, len(p), ok)
+	if rest, err := asn1.Unmarshal(p, &asn1.RawValue{}); err != nil || len(rest) != 0 {
+		t.Fatalf("inconsistent BER length: %v, %d trailing bytes", err, len(rest))
 	}
 }
 

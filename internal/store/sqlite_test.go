@@ -73,7 +73,7 @@ func TestSQLiteBackendPersistenceAndAudit(t *testing.T) {
 func TestSetDatabaseEncryptionModeIncludesTOTPAndAgentJobs(t *testing.T) {
 	kek := make([]byte, crypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, err := crypto.NewEnvelopeVault(kek)
+	vault, err := crypto.NewConfigurableEnvelopeVault(kek, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestStoreIsolationHeartbeatThrottlingAndPruning(t *testing.T) {
 
 	kek := make([]byte, crypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := crypto.NewEnvelopeVault(kek)
+	vault, _ := crypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := NewRepository(vault, "")
 	if err := repo.AttachBackend(ctx, sq, "sqlite", audit.NewLogger("", "")); err != nil {
 		t.Fatal(err)

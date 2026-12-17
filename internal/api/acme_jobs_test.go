@@ -35,7 +35,7 @@ func TestRedundantWildcardAndAlias(t *testing.T) {
 
 func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 	e := newRBACEnv(t)
-	j := e.plat.jobs.start(e.tenant.ID, "order", "www.example.ch", func(context.Context) (string, error) {
+	j := startJob(&e.plat.jobs, e.tenant.ID, "order", "www.example.ch", func(context.Context) (string, error) {
 		return "", i18n.New("msg.acme.challenge_invalid", "www.example.ch", "No TXT record found")
 	})
 	var code int
@@ -49,7 +49,7 @@ func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 	if code != 200 || !strings.Contains(body, `"status":"failed"`) || !strings.Contains(body, "No TXT record found") {
 		t.Fatalf("eigener Job: %d %s", code, body)
 	}
-	other := e.plat.jobs.start("anderer-mandant", "order", "x", func(context.Context) (string, error) { return "", errors.New("x") })
+	other := startJob(&e.plat.jobs, "anderer-mandant", "order", "x", func(context.Context) (string, error) { return "", errors.New("x") })
 	if code, _ := e.do("tauditor", "GET", "/api/v1/acme-jobs/"+other.ID, nil); code != 404 {
 		t.Errorf("fremder Job: erwartet 404, erhalten %d", code)
 	}
@@ -57,7 +57,7 @@ func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 		t.Error("Liste enthält fremden Job")
 	}
 	for range jobsPerTenant + 5 {
-		e.plat.jobs.start(e.tenant.ID, "dns_test", "y", func(context.Context) (string, error) { return "", nil })
+		startJob(&e.plat.jobs, e.tenant.ID, "dns_test", "y", func(context.Context) (string, error) { return "", nil })
 	}
 	e.plat.jobs.mu.Lock()
 	n := 0
@@ -70,4 +70,9 @@ func TestACMEJobsTenantIsolationAndCap(t *testing.T) {
 	if n > jobsPerTenant {
 		t.Errorf("%d Jobs behalten, höchstens %d erwartet", n, jobsPerTenant)
 	}
+}
+
+func startJob(s *acmeJobs, tenantID, kind, subject string, run func(ctx context.Context) (string, error)) *acmeJob {
+	j, _ := s.tryStart(tenantID, kind, subject, run)
+	return j
 }

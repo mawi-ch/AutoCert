@@ -94,22 +94,14 @@ func T(lang Lang, key string, args ...any) string {
 
 // Error is a localizable error. Error() returns the default-language message (for logs), Localize the target language.
 type Error struct {
-	Key   string
-	Args  []any
-	cause error
+	Key  string
+	Args []any
 }
 
 // New creates a localizable error.
 func New(key string, args ...any) *Error { return &Error{Key: key, Args: args} }
 
-// Wrap creates a localizable error that wraps a cause. The cause is the last argument
-// (the message text contains a %s for it) and stays reachable via errors.Unwrap.
-func Wrap(key string, cause error, args ...any) *Error {
-	return &Error{Key: key, Args: append(append([]any{}, args...), cause), cause: cause}
-}
-
 func (e *Error) Error() string             { return T(Default, e.Key, e.Args...) }
-func (e *Error) Unwrap() error             { return e.cause }
 func (e *Error) Localize(lang Lang) string { return T(lang, e.Key, e.Args...) }
 
 // Message returns the message of any error in the target language. Localizable errors are

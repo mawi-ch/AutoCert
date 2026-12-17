@@ -56,13 +56,6 @@ func (s *acmeJobs) setBaseContext(ctx context.Context) {
 	s.mu.Unlock()
 }
 
-// start creates a job and runs run in the background – independent of the HTTP request, so reloading
-// the page does not abort the order.
-func (s *acmeJobs) start(tenantID, kind, subject string, run func(ctx context.Context) (string, error)) *acmeJob {
-	j, _ := s.tryStart(tenantID, kind, subject, run)
-	return j
-}
-
 func (s *acmeJobs) tryStart(tenantID, kind, subject string, run func(ctx context.Context) (string, error)) (*acmeJob, bool) {
 	j := &acmeJob{ID: store.NewUUID(), TenantID: tenantID, Kind: kind, Subject: subject, Status: "running", Steps: []jobStep{}, Started: time.Now().UTC()}
 	s.mu.Lock()

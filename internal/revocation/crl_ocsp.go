@@ -454,17 +454,6 @@ type singleResponseASN1 struct {
 	NextUpdate time.Time `asn1:"generalized,optional,explicit,tag:0"`
 }
 
-// HandleOCSPRequest processes an incoming RFC 6960 DER OCSP request and signs the response.
-// Requests without a nonce are cached by canonical cert-ID tuple; nonce requests (RFC 9654, 1–128 bytes)
-// bypass cache mutation and are rate-limited to mitigate unauthenticated CPU DoS.
-func (s *Service) HandleOCSPRequest(caSlug string, reqDER []byte) ([]byte, error) {
-	res, err := s.HandleOCSPRequestWithMeta(caSlug, reqDER)
-	if err != nil {
-		return nil, err
-	}
-	return res.DER, nil
-}
-
 // HandleOCSPRequestWithMeta returns a DER OCSPResponse (even on protocol errors) plus HTTP caching metadata.
 func (s *Service) HandleOCSPRequestWithMeta(caSlug string, reqDER []byte) (OCSPResult, error) {
 	ca, err := s.repo.GetCABySlugUnauthenticated(caSlug)

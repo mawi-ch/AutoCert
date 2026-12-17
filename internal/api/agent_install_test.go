@@ -12,7 +12,7 @@ import (
 func TestAgentInstallScripts(t *testing.T) {
 	cert := "-----BEGIN CERTIFICATE-----\r\nQUJD\r\n-----END CERTIFICATE-----\r\n"
 	key := "-----BEGIN EC PRIVATE KEY-----\nREVG\n-----END EC PRIVATE KEY-----\n"
-	win, linux := agentInstallScripts("web\n01", "https://ac.example:8446", "1111-2222", cert, key, "")
+	win, linux := agentInstallScriptsForArch("web\n01", "https://ac.example:8446", "1111-2222", "linux/amd64", cert, key, "")
 	for name, s := range map[string]string{"windows": win, "linux": linux} {
 		for _, want := range []string{"https://ac.example:8446", "1111-2222", "REVG", "QUJD"} {
 			if !strings.Contains(s, want) {
@@ -38,7 +38,7 @@ func TestAgentInstallScripts(t *testing.T) {
 func TestAgentComposeFile(t *testing.T) {
 	cert := "-----BEGIN CERTIFICATE-----\r\nQUJD\r\n-----END CERTIFICATE-----\r\n"
 	key := "-----BEGIN EC PRIVATE KEY-----\nREVG\n-----END EC PRIVATE KEY-----\n"
-	y := agentComposeFile("relay\n1", "https://ac.example:8446", "1111-2222", cert, key, "")
+	y := agentComposeFileForArch("relay\n1", "https://ac.example:8446", "1111-2222", "linux/amd64", cert, key, "")
 	for _, want := range []string{`AUTOCERT_SERVER_URL: "https://ac.example:8446"`, `AUTOCERT_AGENT_ID: "1111-2222"`,
 		`AUTOCERT_AGENT_CONTAINER: "1"`, "      REVG\n", "      -----END EC PRIVATE KEY-----\n", "./autocert-agent-linux-amd64:/autocert-agent:ro"} {
 		if !strings.Contains(y, want) {

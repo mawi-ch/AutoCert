@@ -30,7 +30,7 @@ func TestBackupAlwaysEncrypted(t *testing.T) {
 }
 
 func TestPortableBackupV4KDFParamsBoundToAAD(t *testing.T) {
-	v, _ := NewEnvelopeVault(bytes.Repeat([]byte{9}, KeySize))
+	v, _ := NewConfigurableEnvelopeVault(bytes.Repeat([]byte{9}, KeySize), true)
 	pkg, err := v.SealPortableBackup([]byte(`{"t":1}`), []byte(`[]`), "test", "Strong-Backup-Pass-2026")
 	if err != nil {
 		t.Fatal(err)

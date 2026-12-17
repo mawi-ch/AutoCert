@@ -54,28 +54,6 @@ type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
-// Record adds a structured operational log entry directly.
-func (b *Buffer) Record(level, component, message string) Entry {
-	level = strings.ToLower(strings.TrimSpace(level))
-	if level != "warn" && level != "error" {
-		level = "info"
-	}
-	component = strings.TrimSpace(component)
-	if component == "" {
-		component = "server"
-	}
-	entry := Entry{
-		Timestamp: time.Now().UTC(),
-		Level:     level,
-		Component: component,
-		Message:   redactSecrets(strings.TrimSpace(message)),
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.appendLocked(&entry)
-	return entry
-}
-
 func (b *Buffer) appendLocked(e *Entry) {
 	b.nextSeq++
 	e.Seq = b.nextSeq

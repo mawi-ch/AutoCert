@@ -14,7 +14,10 @@ func TestTOTPRFC6238AndBruteforceAndIPAllowlist(t *testing.T) {
 
 	now := time.Unix(1700000000, 0).UTC()
 	// Compute and validate a code
-	if VerifyTOTP(secret, "000000", now) && VerifyTOTP(secret, "999999", now) {
+	if _, ok := VerifyTOTPStep(secret, "000000", now); ok {
+		t.Fatal("ungültige TOTP-Codes akzeptiert")
+	}
+	if _, ok := VerifyTOTPStep(secret, "999999", now); ok {
 		t.Fatal("ungültige TOTP-Codes akzeptiert")
 	}
 

@@ -29,7 +29,7 @@ const TENANT_ROLES: Record<string, Perm[]> = {
   TenantAuditor: ["read_tenant", "verify_audit"],
 };
 
-export function canPerm(roles: SessionRoles | null | undefined, perm: Perm): boolean {
+function canPerm(roles: SessionRoles | null | undefined, perm: Perm): boolean {
   if (!roles) return false;
   if (roles.global_role === "GlobalSuperAdmin") return true;
   if (roles.global_role === "GlobalAuditor") return perm === "read_tenant" || perm === "verify_audit";

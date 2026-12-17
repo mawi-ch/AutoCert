@@ -143,11 +143,6 @@ type ARIInfo struct {
 	RetryAfter     time.Duration
 }
 
-// RequestOrRenewPublicCert runs the complete outbound ACME DNS-01 flow (including CNAME delegation).
-func (m *Manager) RequestOrRenewPublicCert(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider) (*store.Certificate, error) {
-	return m.order(ctx, scope, tenantID, name, commonName, sanDNS, keyAlg, acmeAcc, dnsProv, nil, OrderOptions{})
-}
-
 // RequestOrRenewPublicCertWithOptions runs outbound ACME DNS-01 with optional ACME profile and ARI replaces CertID.
 func (m *Manager) RequestOrRenewPublicCertWithOptions(ctx context.Context, scope store.AccessScope, tenantID, name, commonName string, sanDNS []string, keyAlg string, acmeAcc *store.ACMEAccount, dnsProv *store.DNSProvider, opts OrderOptions) (*store.Certificate, error) {
 	return m.order(ctx, scope, tenantID, name, commonName, sanDNS, keyAlg, acmeAcc, dnsProv, nil, opts)

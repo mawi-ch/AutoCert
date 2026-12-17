@@ -12,11 +12,6 @@ func linuxBinaryForArch(osArch string) string {
 	return "autocert-agent-linux-amd64"
 }
 
-// agentInstallScripts creates one install script each for Windows and Linux (amd64 default).
-func agentInstallScripts(name, serverURL, agentID, certPEM, keyPEM, chainPEM string) (win, linux string) {
-	return agentInstallScriptsForArch(name, serverURL, agentID, "linux/amd64", certPEM, keyPEM, chainPEM)
-}
-
 // agentInstallScriptsForArch creates hardened install scripts for Windows (amd64) and Linux (amd64/arm64).
 func agentInstallScriptsForArch(name, serverURL, agentID, osArch, certPEM, keyPEM, chainPEM string) (win, linux string) {
 	pem := func(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\r", "")) }
@@ -116,11 +111,6 @@ systemctl restart autocert-agent
 echo "AutoCert Agent runs as service autocert-agent (journalctl -u autocert-agent)."
 `, label, serverURL, agentID, cert, key, chain, linuxBin)
 	return win, linux
-}
-
-// agentComposeFile creates a docker-compose.yml (amd64 default).
-func agentComposeFile(name, serverURL, agentID, certPEM, keyPEM, chainPEM string) string {
-	return agentComposeFileForArch(name, serverURL, agentID, "linux/amd64", certPEM, keyPEM, chainPEM)
 }
 
 // agentComposeFileForArch creates a hardened docker-compose.yml that runs the Linux agent in a distroless container.

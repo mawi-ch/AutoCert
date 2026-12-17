@@ -23,7 +23,7 @@ import (
 func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, err := acrypto.NewEnvelopeVault(kek)
+	vault, err := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +131,8 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 		t.Fatalf("asn1.Marshal OCSP request fehlgeschlagen: %v", mErr)
 	}
 
-	ocspResp, err := revSvc.HandleOCSPRequest(subCA.Slug, reqDER)
-	if err != nil || len(ocspResp) == 0 {
+	ocspResp, err := revSvc.HandleOCSPRequestWithMeta(subCA.Slug, reqDER)
+	if err != nil || len(ocspResp.DER) == 0 {
 		t.Fatalf("OCSP-Responder fehlgeschlagen: %v", err)
 	}
 
@@ -153,7 +153,7 @@ func TestTwoTierPKIIssuanceRevocationCRLandOCSP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pfxBytes, err := pki.ExportPKCS12(srvCert.CertPEM, srvCert.ChainPEM, string(privPEM), "SwissPfx#2026")
+	pfxBytes, err := pki.ExportPKCS12WithOptions(srvCert.CertPEM, srvCert.ChainPEM, string(privPEM), "SwissPfx#2026", false)
 	if err != nil || len(pfxBytes) == 0 {
 		t.Fatalf("ExportPKCS12 fehlgeschlagen: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestResolveRevocationURLs(t *testing.T) {
 func TestKeyUsagePerAlgorithmAndCodeSigning(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	tenant, err := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "ku-test", "KU", "ku@test.ch")
 	if err != nil {
@@ -230,7 +230,7 @@ func TestKeyUsagePerAlgorithmAndCodeSigning(t *testing.T) {
 func TestActivateExternalSubCAValidation(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	tenant, _ := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "ext-ca", "Ext CA", "pki@test.ch")
 	scope := store.AccessScope{TenantID: tenant.ID, IsSuperAdmin: true, Actor: "test"}
@@ -347,7 +347,7 @@ func TestBuildNTSecurityExtensionAndADUPN(t *testing.T) {
 func TestSubCAConstraintsRevocationExternalCSRAndEd25519(t *testing.T) {
 	kek := make([]byte, acrypto.KeySize)
 	_, _ = rand.Read(kek)
-	vault, _ := acrypto.NewEnvelopeVault(kek)
+	vault, _ := acrypto.NewConfigurableEnvelopeVault(kek, true)
 	repo, _ := store.NewRepository(vault, "")
 	tenant, _ := repo.CreateTenant(store.AccessScope{IsSuperAdmin: true}, "sub-cons", "Cons AG", "pki@cons.ch")
 	scope := store.AccessScope{TenantID: tenant.ID, IsSuperAdmin: true, Actor: "test"}
@@ -402,7 +402,7 @@ func TestSubCAConstraintsRevocationExternalCSRAndEd25519(t *testing.T) {
 	if _, err := engine.ImportCertificate(scope, tenant.ID, "reimport-ed", nil, "", edCert.CertPEM, edCert.ChainPEM, string(edPriv)); err != nil {
 		t.Fatalf("Ed25519 PEM import failed: %v", err)
 	}
-	if _, err := pki.ExportPKCS12(edCert.CertPEM, edCert.ChainPEM, string(edPriv), "short"); err == nil {
+	if _, err := pki.ExportPKCS12WithOptions(edCert.CertPEM, edCert.ChainPEM, string(edPriv), "short", false); err == nil {
 		t.Fatal("expected PFX password < 12 chars to fail")
 	}
 

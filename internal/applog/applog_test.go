@@ -49,7 +49,9 @@ func TestBufferIngestFilterRedactAndRing(t *testing.T) {
 	if totalAfter != 0 || len(after) != 0 {
 		t.Fatalf("expected empty buffer after Clear, got %d", totalAfter)
 	}
-	rec := buf.Record("info", "Audit", "seq check")
+	logger.Printf("[Audit] seq check")
+	latest, _, _ := buf.List("", "", "", 1)
+	rec := latest[0]
 	if rec.Seq <= entries[0].Seq {
 		t.Fatalf("expected monotonic seq after Clear: got %d <= %d", rec.Seq, entries[0].Seq)
 	}

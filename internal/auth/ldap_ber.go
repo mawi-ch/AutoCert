@@ -159,30 +159,6 @@ func formatWindowsSID(raw []byte) string {
 	return b.String()
 }
 
-// ldapMessageLen returns the total length of the first LDAPMessage in the buffer; ok=false if it is still incomplete.
-func ldapMessageLen(buf []byte) (int, bool) {
-	if len(buf) < 2 || buf[0] != 0x30 {
-		return 0, false
-	}
-	l := int(buf[1])
-	hdr := 2
-	if l&0x80 != 0 {
-		nb := l & 0x7f
-		if nb == 0 || nb > 3 || len(buf) < 2+nb {
-			return 0, false
-		}
-		l = 0
-		for _, b := range buf[2 : 2+nb] {
-			l = l<<8 | int(b)
-		}
-		hdr = 2 + nb
-	}
-	if len(buf) < hdr+l {
-		return 0, false
-	}
-	return hdr + l, true
-}
-
 // isLDAPBindSuccess parses the LDAPMessage strictly (SEQUENCE{ messageID, [APPLICATION 1] BindResponse{ resultCode … } })
 // and only accepts resultCode 0 with the expected messageID.
 func isLDAPBindSuccess(packet []byte, wantMsgID int) bool {
