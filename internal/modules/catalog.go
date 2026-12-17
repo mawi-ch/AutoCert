@@ -162,8 +162,7 @@ func httpsGet(ctx context.Context, client *http.Client, u string, limit int64) (
 	c := *client
 	if c.Transport == nil {
 		c.Transport = &http.Transport{
-			Proxy:           netguard.Proxy(netguard.Options{BlockLoopback: true, BlockPrivate: true}),
-			DialContext:     netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true, BlockPrivate: true}).DialContext,
+			DialContext:     netguard.DialContext(15*time.Second, netguard.Options{BlockLoopback: true, BlockPrivate: true}),
 			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 		}
 	}

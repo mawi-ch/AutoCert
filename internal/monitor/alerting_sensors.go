@@ -129,8 +129,7 @@ func postJSON(ctx context.Context, target string, body []byte, hdr map[string]st
 	client := &http.Client{
 		Timeout: 10 * time.Second,
 		Transport: &http.Transport{
-			Proxy:       netguard.Proxy(netguard.Options{BlockLoopback: true}),
-			DialContext: netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			DialContext: netguard.DialContext(10*time.Second, netguard.Options{BlockLoopback: true}),
 		},
 		CheckRedirect: netguard.NoRedirects,
 	}
@@ -231,8 +230,7 @@ func sendM365GraphMail(ctx context.Context, tenantID, clientID, clientSecret, se
 	client := &http.Client{
 		Timeout: 12 * time.Second,
 		Transport: &http.Transport{
-			Proxy:       netguard.Proxy(netguard.Options{BlockLoopback: true}),
-			DialContext: netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			DialContext: netguard.DialContext(10*time.Second, netguard.Options{BlockLoopback: true}),
 		},
 		CheckRedirect: netguard.NoRedirects,
 	}

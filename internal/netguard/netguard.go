@@ -1,6 +1,11 @@
 package netguard
 
 import (
+	"bufio"
+	"context"
+	"crypto/tls"
+	"encoding/base64"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -122,32 +127,95 @@ func Dialer(timeout time.Duration, opts Options) *net.Dialer {
 	}
 }
 
-// Proxy wraps http.ProxyFromEnvironment for transports that use Dialer: with a proxy the dialer only
-// sees the proxy address, so the target host is resolved and checked against the same rules here.
-// A target that does not resolve locally is left to the proxy (common with proxy-only DNS).
-// shortcut: the proxy resolves the name again (DNS rebinding between both lookups is possible); upgrade to
-// a CONNECT with a pinned IP if a proxy setup must be fully SSRF-proof.
-func Proxy(opts Options) func(*http.Request) (*url.URL, error) {
-	check := Control(opts)
-	return func(req *http.Request) (*url.URL, error) {
-		proxyURL, err := http.ProxyFromEnvironment(req)
-		if err != nil || proxyURL == nil {
-			return proxyURL, err
-		}
-		addrs, lookupErr := net.DefaultResolver.LookupNetIP(req.Context(), "ip", req.URL.Hostname())
-		if lookupErr != nil {
-			return proxyURL, nil
-		}
-		for _, a := range addrs {
-			if err := check("tcp", net.JoinHostPort(a.String(), "0"), nil); err != nil {
-				return nil, err
-			}
-		}
-		return proxyURL, nil
-	}
-}
-
 // NoRedirects refuses HTTP redirects so credentials or request bodies cannot be forwarded to another host.
 func NoRedirects(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
+}
+
+// proxyFromEnvironment is replaceable in tests (net/http reads the environment only once per process).
+var proxyFromEnvironment = http.ProxyFromEnvironment
+
+// DialContext is the guarded dial function for HTTP transports (leave Transport.Proxy unset). Without a proxy it dials
+// like Dialer. With HTTP(S)_PROXY it resolves and checks the target itself and opens the CONNECT tunnel to the checked
+// IP, so the proxy cannot resolve the name to another address (DNS rebinding); TLS still verifies the host name.
+// A target that does not resolve locally is left to the proxy by name (proxy-only DNS).
+func DialContext(timeout time.Duration, opts Options) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	d := Dialer(timeout, opts)
+	check := Control(opts)
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		scheme := "https" // the dialer does not see the URL: port 80 is taken as http, anything else as https
+		if port == "80" {
+			scheme = "http"
+		}
+		proxyURL, err := proxyFromEnvironment(&http.Request{URL: &url.URL{Scheme: scheme, Host: addr}})
+		if err != nil || proxyURL == nil {
+			if err != nil {
+				return nil, err
+			}
+			return d.DialContext(ctx, network, addr)
+		}
+		target := addr
+		if ips, lookupErr := net.DefaultResolver.LookupNetIP(ctx, "ip", host); lookupErr == nil && len(ips) > 0 {
+			for _, ip := range ips {
+				if err := check("tcp", net.JoinHostPort(ip.String(), port), nil); err != nil {
+					return nil, err
+				}
+			}
+			target = net.JoinHostPort(ips[0].Unmap().String(), port)
+		}
+		return connectTunnel(ctx, d, proxyURL, target)
+	}
+}
+
+// connectTunnel opens an HTTP CONNECT tunnel (RFC 9110 §9.3.6) to target through the proxy.
+func connectTunnel(ctx context.Context, d *net.Dialer, proxyURL *url.URL, target string) (net.Conn, error) {
+	proxyAddr := proxyURL.Host
+	if proxyURL.Port() == "" {
+		port := "80"
+		if proxyURL.Scheme == "https" {
+			port = "443"
+		}
+		proxyAddr = net.JoinHostPort(proxyURL.Hostname(), port)
+	}
+	conn, err := d.DialContext(ctx, "tcp", proxyAddr)
+	if err != nil {
+		return nil, err
+	}
+	if proxyURL.Scheme == "https" {
+		tc := tls.Client(conn, &tls.Config{ServerName: proxyURL.Hostname(), MinVersion: tls.VersionTLS12})
+		if err := tc.HandshakeContext(ctx); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+		conn = tc
+	}
+	if dl, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(dl)
+	}
+	req := &http.Request{Method: http.MethodConnect, URL: &url.URL{Opaque: target}, Host: target, Header: http.Header{}}
+	if u := proxyURL.User; u != nil {
+		pw, _ := u.Password()
+		req.Header.Set("Proxy-Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(u.Username()+":"+pw)))
+	}
+	if err := req.Write(conn); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	br := bufio.NewReader(conn)
+	resp, err := http.ReadResponse(br, req)
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || br.Buffered() > 0 {
+		_ = conn.Close()
+		return nil, fmt.Errorf("proxy CONNECT %s: %s", target, resp.Status)
+	}
+	_ = conn.SetDeadline(time.Time{})
+	return conn, nil
 }

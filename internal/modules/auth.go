@@ -25,8 +25,7 @@ var (
 	now            = time.Now
 	tokenTransport = func() http.RoundTripper {
 		return &http.Transport{
-			Proxy:           netguard.Proxy(netguard.Options{BlockLoopback: true}),
-			DialContext:     netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			DialContext:     netguard.DialContext(15*time.Second, netguard.Options{BlockLoopback: true}),
 			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 		}
 	}

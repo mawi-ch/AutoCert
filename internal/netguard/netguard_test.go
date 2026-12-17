@@ -1,8 +1,14 @@
 package netguard
 
 import (
+	"bufio"
+	"context"
+	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"testing"
+	"time"
 )
 
 func TestControlBlocksMetadataLoopbackAndPrivate(t *testing.T) {
@@ -42,16 +48,59 @@ func TestControlBlocksMetadataLoopbackAndPrivate(t *testing.T) {
 	}
 }
 
-// Behind a proxy the dialer only sees the proxy, so Proxy must check the target itself.
-func TestProxyChecksTargetBehindProxy(t *testing.T) {
-	t.Setenv("HTTPS_PROXY", "http://proxy.invalid:3128") // read once per process by net/http
-	p := Proxy(Options{BlockLoopback: true})
-	bad, _ := http.NewRequest(http.MethodGet, "https://169.254.169.254/latest/meta-data", nil)
-	if u, err := p(bad); err == nil {
-		t.Fatalf("metadata address must be refused behind a proxy, got proxy %v", u)
+// Behind a proxy the target is checked here and the CONNECT tunnel names the checked IP (no second lookup by the proxy).
+func TestDialContextPinsTargetBehindProxy(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
-	ok, _ := http.NewRequest(http.MethodGet, "https://1.1.1.1/", nil)
-	if u, err := p(ok); err != nil || u == nil || u.Host != "proxy.invalid:3128" {
-		t.Fatalf("public target must use the proxy: %v %v", u, err)
+	defer ln.Close()
+	type seen struct{ line, auth string }
+	got := make(chan seen, 4)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				br := bufio.NewReader(c)
+				req, err := http.ReadRequest(br)
+				if err != nil {
+					return
+				}
+				got <- seen{req.Method + " " + req.Host, req.Header.Get("Proxy-Authorization")}
+				_, _ = c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n"))
+				_, _ = io.Copy(c, br) // echo
+			}(c)
+		}
+	}()
+	proxy := &url.URL{Scheme: "http", Host: ln.Addr().String(), User: url.UserPassword("u", "p")}
+	prev := proxyFromEnvironment
+	proxyFromEnvironment = func(*http.Request) (*url.URL, error) { return proxy, nil }
+	t.Cleanup(func() { proxyFromEnvironment = prev })
+	dial := DialContext(5*time.Second, Options{})
+
+	if _, err := dial(context.Background(), "tcp", "169.254.169.254:443"); err == nil {
+		t.Fatal("metadata address must be refused before reaching the proxy")
+	}
+	conn, err := dial(context.Background(), "tcp", "localhost:443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = conn.Write([]byte("pong"))
+	buf := make([]byte, 4)
+	_, _ = io.ReadFull(conn, buf)
+	_ = conn.Close()
+	s := <-got
+	if (s.line != "CONNECT 127.0.0.1:443" && s.line != "CONNECT [::1]:443") || s.auth != "Basic dTpw" || string(buf) != "pong" {
+		t.Fatalf("tunnel: %+v %q", s, buf)
+	}
+	if conn, err := dial(context.Background(), "tcp", "name.invalid:443"); err == nil {
+		_ = conn.Close()
+		if s := <-got; s.line != "CONNECT name.invalid:443" {
+			t.Fatalf("unresolvable name must go to the proxy by name, got %q", s.line)
+		}
 	}
 }

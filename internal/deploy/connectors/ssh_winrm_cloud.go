@@ -269,8 +269,7 @@ func (c *CloudWebhookConnector) Deploy(ctx context.Context, bundle deploy.CertBu
 	client := &http.Client{
 		Timeout: 20 * time.Second,
 		Transport: &http.Transport{
-			Proxy:       netguard.Proxy(netguard.Options{BlockLoopback: true}),
-			DialContext: netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			DialContext: netguard.DialContext(15*time.Second, netguard.Options{BlockLoopback: true}),
 		},
 		CheckRedirect: netguard.NoRedirects,
 	}

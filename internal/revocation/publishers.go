@@ -273,8 +273,7 @@ func (d *PublisherDispatcher) publishViaWebhookREST(ctx context.Context, pub *st
 	client := &http.Client{
 		Timeout: 15 * time.Second,
 		Transport: &http.Transport{
-			Proxy:       netguard.Proxy(netguard.Options{BlockLoopback: true}),
-			DialContext: netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			DialContext: netguard.DialContext(15*time.Second, netguard.Options{BlockLoopback: true}),
 		},
 		CheckRedirect: netguard.NoRedirects,
 	}
@@ -314,8 +313,7 @@ func (d *PublisherDispatcher) publishViaS3Put(ctx context.Context, pub *store.CR
 	client := &http.Client{
 		Timeout: 20 * time.Second,
 		Transport: &http.Transport{
-			Proxy:       netguard.Proxy(netguard.Options{BlockLoopback: true}),
-			DialContext: netguard.Dialer(15*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+			DialContext: netguard.DialContext(15*time.Second, netguard.Options{BlockLoopback: true}),
 		},
 		CheckRedirect: netguard.NoRedirects,
 	}

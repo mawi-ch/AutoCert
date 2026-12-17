@@ -727,8 +727,7 @@ func downloadAgentUpdateBinary(ctx context.Context, agentClient *http.Client, ba
 		dlClient = &http.Client{
 			Timeout: 60 * time.Second,
 			Transport: &http.Transport{
-				Proxy:           netguard.Proxy(netguard.Options{BlockLoopback: true}),
-				DialContext:     netguard.Dialer(10*time.Second, netguard.Options{BlockLoopback: true}).DialContext,
+				DialContext:     netguard.DialContext(10*time.Second, netguard.Options{BlockLoopback: true}),
 				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 			},
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
