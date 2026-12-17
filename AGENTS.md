@@ -87,7 +87,7 @@ They apply to every change, in this order:
 
 ## Operating the test instance
 
-The maintainer runs a local test stack (`docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build`): admin UI on `https://localhost:8443` (self-signed certificate – use `-k`). Rebuild and recreate only the server container with `up -d --no-deps autocert-server`; the instance uses SQLite, the `autocert_data` volume holds its data – do not delete volumes without being asked. For destructive or load tests spin up a throw-away container with its own SQLite volume and different ports instead of using the maintainer's instance.
+The maintainer runs a local test stack (`docker compose -f deploy/docker/docker-compose.yml --env-file .env up -d --build`): admin UI on `https://localhost:8443` (self-signed certificate – use `-k`). Rebuild and recreate only the server container with `up -d --no-deps autocert-server`; the instance uses SQLite, its data lives in the Docker volume `autocert_autocert_data` (compose project `autocert` + volume `autocert_data`; a bare `docker run -v autocert_data:…` silently creates a new, empty volume) – do not delete volumes without being asked. For destructive or load tests spin up a throw-away container with its own SQLite volume and different ports instead of using the maintainer's instance.
 
 ## UI checks
 

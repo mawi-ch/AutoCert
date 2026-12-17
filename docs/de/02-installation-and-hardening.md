@@ -30,7 +30,7 @@ Für jeden Listener lässt sich unter **System** eine eigene CIDR-Allowlist hint
 
 ## 3. Schnellstart mit Docker Compose
 
-1. `.env` aus `.env.example` anlegen (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). Die Daten liegen in einer eingebetteten SQLite-Datenbank im Volume `autocert_data`.
+1. `.env` aus `.env.example` anlegen (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). Die Daten liegen in einer eingebetteten SQLite-Datenbank im Volume `autocert_data` (für `docker` ausserhalb von Compose: `autocert_autocert_data`).
 2. 32-Byte-Master-KEK erzeugen: `openssl rand -hex 32 > secrets/autocert_master_key && chmod 600 secrets/autocert_master_key`.
 3. Den gehärteten Stack starten (`distroless/static-debian12:nonroot`, read-only Root-Dateisystem, `cap_drop: ALL`):
    ```bash

@@ -30,7 +30,7 @@ Each listener has its own CIDR allow-list under **System** (default: RFC 1918 + 
 
 ## 3. Quick Start with Docker Compose
 
-1. Create `.env` from `.env.example` (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). Data is stored in an embedded SQLite database in the `autocert_data` volume.
+1. Create `.env` from `.env.example` (`AUTOCERT_BASE_DOMAIN`, `AUTOCERT_ADMIN_IP_ALLOWLIST`). Data is stored in an embedded SQLite database in the `autocert_data` volume (`autocert_autocert_data` for `docker` outside Compose).
 2. Generate the 32-byte master KEK: `openssl rand -hex 32 > secrets/autocert_master_key && chmod 600 secrets/autocert_master_key`.
 3. Start the hardened stack (`distroless/static-debian12:nonroot`, read-only root file system, `cap_drop: ALL`):
    ```bash
