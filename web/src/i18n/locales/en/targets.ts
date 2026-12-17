@@ -107,6 +107,12 @@ const targets: Messages["targets"] = {
   probeChainFail: "Chain invalid",
   probeHostOk: "Hostname valid",
   probeHostFail: "Hostname mismatch",
+  iisSitesLoad: "Load IIS sites from the agent",
+  iisSitesLoading: "Asking the agent …",
+  iisSitesPick: "Choose site and binding",
+  iisSitesNone: "There are no IIS sites on this server.",
+  iisBindingLabel: "{site} – {binding}",
+  iisNoHttpsBinding: "{site} – no HTTPS binding yet",
   pqcKex: "PQC: {kex}",
 };
 

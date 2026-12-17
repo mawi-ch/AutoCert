@@ -340,8 +340,12 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 	now := time.Now().UTC()
 	scrubJobLocked(j) // Delete private key & credentials immediately after completion
 	j.CompletedAt = &now
-	if len(message) > 2000 {
-		message = message[:2000]
+	limit := 2000
+	if j.JobType == "iis_sites" { // the answer is the site list itself
+		limit = 32 * 1024
+	}
+	if len(message) > limit {
+		message = message[:limit]
 	}
 	j.ResultMessage = message
 	if success {

@@ -204,6 +204,7 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/agents", p.withAuth(auth.PermReadTenant, p.handleListAgents))
 	mux.HandleFunc("POST /api/v1/agents", p.withAuth(auth.PermManagePKI, p.handleCreateAgent))
 	mux.HandleFunc("DELETE /api/v1/agents/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteAgent))
+	mux.HandleFunc("POST /api/v1/agents/{id}/iis-sites", p.withAuth(auth.PermExportKey, p.handleListIISSites))
 	mux.HandleFunc("GET /api/v1/agents/releases/{file}", p.withSession(func(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
 		p.handleDownloadAgentBinary(w, r)
 	}))

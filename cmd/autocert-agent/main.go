@@ -507,6 +507,16 @@ func pollAndExecuteJobs(
 				msg = out
 			}
 
+		case "iis_sites":
+			if cfg.mode == "relay" {
+				ok, msg = false, "agent running in relay-only mode: iis_sites job rejected"
+			} else if sites, sErr := agent.ListIISSites(jobCtx); sErr != nil {
+				ok, msg = false, sErr.Error()
+			} else {
+				encoded, _ := json.Marshal(sites)
+				msg = string(encoded)
+			}
+
 		case "tls_probe":
 			if cfg.mode == "local" {
 				ok, msg = false, "agent running in local-only mode: tls_probe job rejected"

@@ -109,5 +109,11 @@ export default {
   probeChainFail: "Kette ungültig",
   probeHostOk: "Hostname passt",
   probeHostFail: "Hostname ungültig",
+  iisSitesLoad: "IIS-Sites vom Agent laden",
+  iisSitesLoading: "Agent wird abgefragt …",
+  iisSitesPick: "Site und Binding wählen",
+  iisSitesNone: "Auf diesem Server gibt es keine IIS-Sites.",
+  iisBindingLabel: "{site} – {binding}",
+  iisNoHttpsBinding: "{site} – noch kein HTTPS-Binding",
   pqcKex: "PQC: {kex}",
 } as const;

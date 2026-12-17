@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mawi-ch/AutoCert/internal/agent"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
 	"github.com/mawi-ch/AutoCert/internal/store"
@@ -214,4 +215,58 @@ func (p *Platform) handleDownloadAgentBinary(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, file))
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, fullPath)
+}
+
+// iisSitesWait bounds how long the request waits for the agent's next poll (default interval 20 s).
+var iisSitesWait = 90 * time.Second
+
+// handleListIISSites asks a Windows agent for the HTTPS bindings of its IIS sites, to choose them for an
+// agent_windows_iis target. The agent answers through its normal job queue.
+func (p *Platform) handleListIISSites(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+	ag, err := p.Repo.GetAgent(scope, r.PathValue("id"))
+	if err != nil {
+		p.failErr(w, r, http.StatusNotFound, err)
+		return
+	}
+	if !strings.HasPrefix(ag.OSArch, "windows") {
+		p.fail(w, r, http.StatusBadRequest, "msg.api.iis_sites_not_windows", ag.Name)
+		return
+	}
+	job := &store.AgentJob{TenantID: ag.TenantID, AgentID: ag.ID, JobType: "iis_sites"}
+	if err := p.Repo.EnqueueAgentJob(scope, job); err != nil {
+		p.failErr(w, r, http.StatusInternalServerError, err)
+		return
+	}
+	deadline := time.NewTimer(iisSitesWait)
+	defer deadline.Stop()
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-deadline.C:
+			p.fail(w, r, http.StatusGatewayTimeout, "msg.api.iis_sites_timeout", ag.Name)
+			return
+		case <-tick.C:
+		}
+		j, err := p.Repo.GetAgentJob(scope, job.ID)
+		if err != nil {
+			p.failErr(w, r, http.StatusInternalServerError, err)
+			return
+		}
+		switch j.State {
+		case "completed":
+			var sites []agent.IISBinding
+			if err := json.Unmarshal([]byte(j.ResultMessage), &sites); err != nil {
+				p.fail(w, r, http.StatusBadGateway, "msg.api.iis_sites_failed", err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, sites)
+			return
+		case "failed", "expired":
+			p.fail(w, r, http.StatusBadGateway, "msg.api.iis_sites_failed", j.ResultMessage)
+			return
+		}
+	}
 }

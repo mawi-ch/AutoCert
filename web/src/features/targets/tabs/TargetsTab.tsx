@@ -8,6 +8,7 @@ import { useTargetsCtx } from "../TargetsContext";
 import { useApp } from "../../../app/AppContext";
 import { plainInputProps, secretInputProps } from "../../../lib/noAutofill";
 import { ModuleCatalogHint } from "../../modules/ModuleCatalogHint";
+import { IISSitePicker } from "../IISSitePicker";
 import { CATEGORY_ORDER, useModuleLabels } from "../../modules/labels";
 
 export function TargetsTab() {
@@ -223,7 +224,10 @@ export function TargetsTab() {
                 >
                   {templateGroups.map(([group, list]) =>
                     group ? (
-                      <optgroup key={group} label={moduleLabels.category(group)}>
+                      <optgroup
+                        key={group}
+                        label={moduleLabels.category(group)}
+                      >
                         {list.map((tpl) => (
                           <option key={tpl.type} value={tpl.type}>
                             {tpl.name}
@@ -453,6 +457,15 @@ export function TargetsTab() {
                         </option>
                       ))}
                     </select>
+                    {currentTpl?.type === "agent_windows_iis" &&
+                      selectedAgentId && (
+                        <div className="mt-2">
+                          <IISSitePicker
+                            agentId={selectedAgentId}
+                            onPick={(c) => setCfgValues({ ...cfgValues, ...c })}
+                          />
+                        </div>
+                      )}
                   </div>
                 ))}
 

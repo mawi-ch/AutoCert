@@ -13,6 +13,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ### Hinzugefügt
 - **Audit-Archiv prüfen:** `autocert-cli audit-archive-verify <datei>…` prüft exportierte Audit-Archive offline – Hashkette, Anschluss aufeinanderfolgender Dateien und mit `AUTOCERT_MASTER_KEY_FILE` alle MACs.
+- **IIS-Site-Erkennung über den Agent:** Beim Anlegen eines IIS-Ziels listet „IIS-Sites vom Agent laden“ die Sites und HTTPS-Bindings des Windows-Servers. Die Auswahl füllt Site-Name, Host-Header und Port aus (Kapitel 5).
 
 ### Geändert
 - **Geplante Backups mit Zertifikats-Zeitleiste:** Die automatischen `.enc`-Backups enthalten jetzt auch die Zeitleisten der Zertifikate (Feld `cert_events`, sichtbar mit `autocert-cli backup-extract`).
