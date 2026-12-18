@@ -305,6 +305,17 @@ const system: Messages["system"] = {
   logsComponentFilter: "Filter component",
   logsComponentAll: "All components",
   logsEmpty: "No matching log entries found.",
+  agentReleaseTitle: "Agent updates",
+  agentReleaseHint: "AutoCert only distributes the signed agent programs of its own server version. Every agent checks the signature with its built-in key before installing.",
+  agentReleaseReady: "Version {version} is available ({platforms}, {source}).",
+  agentReleaseMissing: "Version {version} is not available yet. Fetch it from GitHub or import the files.",
+  agentReleaseNoKey: "This build has no agent release key built in – automatic agent updates are not possible. Update agents by hand instead.",
+  agentReleaseSourceGithub: "fetched from GitHub",
+  agentReleaseSourceImport: "imported",
+  agentReleaseFetch: "Fetch from GitHub",
+  agentReleaseImport: "Import files",
+  agentReleaseImportHint: "Without internet: download agent-release.json and the agent programs from the GitHub release of the server version and select them here together.",
+  agentReleaseStored: "Agent programs of version {version} are available.",
 };
 
 export default system;

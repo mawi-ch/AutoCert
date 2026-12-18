@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Bot, Download, Plus, ShieldCheck, Trash2, Wifi } from "lucide-react";
-import { apiRequest, downloadAuthorizedFile, type AgentItem } from "../../../api";
+import { Bot, Download, Plus, RefreshCw, ShieldCheck, Trash2, Wifi } from "lucide-react";
+import { apiRequest, downloadAuthorizedFile, type AgentItem, type AgentUpdateSettings } from "../../../api";
 import { useI18n } from "../../../i18n";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import { useCan } from "../../../lib/permissions";
@@ -11,6 +11,7 @@ import { AgentInstallSteps, registerAgent, type AgentOnboarding } from "../Agent
 import { Button, buttonClass } from "../../../components/ui/Button";
 import { SidePanel } from "../../../components/ui/SidePanel";
 import { ListPanel, listRow } from "../../../components/ui/ListPanel";
+import { AgentUpdatePolicy } from "../AgentUpdatePolicy";
 
 const field = "w-full min-w-0 h-9 px-3 rounded-lg bg-inset border border-line-strong text-sm font-normal";
 
@@ -18,7 +19,7 @@ export function AgentsTab() {
   const { t, lang } = useI18n();
   const confirm = useConfirm();
   const can = useCan();
-  const { navigate, subTab } = useApp();
+  const { navigate, subTab, selectedTenantId } = useApp();
   const {
     cas,
     onRefresh,
@@ -37,6 +38,17 @@ export function AgentsTab() {
   const [agentCAId, setAgentCAId] = useState("");
   const [onboardingResult, setOnboardingResult] = useState<AgentOnboarding | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [updateSettings, setUpdateSettings] = useState<AgentUpdateSettings | null>(null);
+  useEffect(() => {
+    setUpdateSettings(null);
+    if (!selectedTenantId) return;
+    const ac = new AbortController();
+    apiRequest<AgentUpdateSettings>("/api/v1/agent-updates", { signal: ac.signal })
+      .then(setUpdateSettings)
+      .catch(() => undefined); // without a tenant or on old servers the section simply stays hidden
+    return () => ac.abort();
+  }, [selectedTenantId]);
+  const updatable = agents.filter((a) => a.updatable);
   // #/targets/agents/new (from "New") opens the registration directly.
   useEffect(() => {
     if (subTab !== "agents/new") return;
@@ -79,6 +91,44 @@ export function AgentsTab() {
       );
       await loadViewData();
       await onRefresh();
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function handleUpdateAgent(a: AgentItem) {
+    const decision = await confirm({
+      title: t("targets.agentUpdateConfirmTitle"),
+      message: t("targets.agentUpdateConfirm", { name: a.name, version: updateSettings?.server_version ?? "" }),
+      confirmLabel: t("targets.agentUpdate"),
+      danger: false,
+    });
+    if (!decision.ok) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/agents/${a.id}/update`, { method: "POST" });
+      pushToast("ok", t("targets.agentUpdateQueued", { name: a.name }));
+      await loadViewData();
+    } catch (err) {
+      pushToast("err", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function handleUpdateAll() {
+    const decision = await confirm({
+      title: t("targets.agentUpdateAllConfirmTitle"),
+      message: t("targets.agentUpdateAllConfirm", { count: updatable.length, version: updateSettings?.server_version ?? "" }),
+      confirmLabel: t("targets.agentUpdateAll"),
+      danger: false,
+    });
+    if (!decision.ok) return;
+    setBusy(true);
+    try {
+      const res = await apiRequest<{ started: number; skipped: number }>("/api/v1/agents/update-all", { method: "POST" });
+      pushToast(res.skipped > 0 ? "err" : "ok", t("targets.agentUpdateAllQueued", { started: res.started, skipped: res.skipped }));
+      await loadViewData();
     } catch (err) {
       pushToast("err", (err as Error).message);
     } finally {
@@ -200,9 +250,16 @@ export function AgentsTab() {
         <ListPanel
           title={t("targets.registeredAgents", { count: agents.length })}
           action={
-            <Button variant="primary" size="sm" onClick={() => setPanelOpen(true)}>
-              <Plus className="w-4 h-4" aria-hidden="true" /> {t("targets.connectAgentNew")}
-            </Button>
+            <div className="flex flex-wrap gap-2 justify-end">
+              {can("manage_pki") && updatable.length > 0 && (
+                <Button variant="secondary" size="sm" onClick={handleUpdateAll} disabled={busy}>
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" /> {t("targets.agentUpdateAll")}
+                </Button>
+              )}
+              <Button variant="primary" size="sm" onClick={() => setPanelOpen(true)}>
+                <Plus className="w-4 h-4" aria-hidden="true" /> {t("targets.connectAgentNew")}
+              </Button>
+            </div>
           }
           empty={agents.length === 0 ? <p>{t("targets.agentRegisteredTenantYet")}</p> : undefined}
         >
@@ -252,26 +309,57 @@ export function AgentsTab() {
                       )}
                     </div>
                   ) : null}
-                  {a.outdated && (
-                    <div className="text-xs mt-0.5 text-warn-ink">{t("targets.agentOutdated")}</div>
+                  {a.update?.state === "pending" ? (
+                    <div className="text-xs mt-0.5 text-accent-ink">
+                      {t("targets.agentUpdateRunning", { version: a.update.version })}
+                    </div>
+                  ) : (
+                    a.outdated && (
+                      <div className="text-xs mt-0.5 text-warn-ink break-words">
+                        {t("targets.agentOutdated")}
+                        {a.update_hint ? ` · ${a.update_hint}` : ""}
+                      </div>
+                    )
+                  )}
+                  {a.update?.state === "failed" && a.update_error && (
+                    <div className="text-xs mt-0.5 text-bad-ink break-words">
+                      {t("targets.agentUpdateFailed", { reason: a.update_error })}
+                    </div>
                   )}
                   <div className="text-[11px] text-ink-faint font-mono mt-0.5 break-all">{a.id}</div>
                 </div>
                 {can("manage_pki") && (
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteAgent(a.id)}
-                    disabled={busy}
-                    aria-label={t("targets.deleteAgent")}
-                    className="p-1.5 rounded-lg hover:bg-bad/20 text-bad-ink cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {a.updatable && (
+                      <Button variant="secondary" size="sm" onClick={() => handleUpdateAgent(a)} disabled={busy}>
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {t("targets.agentUpdate")}
+                      </Button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAgent(a.id)}
+                      disabled={busy}
+                      aria-label={t("targets.deleteAgent")}
+                      className="p-1.5 rounded-lg hover:bg-bad/20 text-bad-ink cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 )}
               </li>
             );
           })}
         </ListPanel>
+
+        {updateSettings && agents.length > 0 && (
+          <AgentUpdatePolicy
+            settings={updateSettings}
+            onSaved={setUpdateSettings}
+            busy={busy}
+            setBusy={setBusy}
+            pushToast={pushToast}
+          />
+        )}
 
         {/* Binary download bar */}
         <div className="px-5 py-4 rounded-xl bg-surface border border-line flex flex-wrap items-center justify-between gap-4">

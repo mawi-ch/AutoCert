@@ -135,3 +135,20 @@ export function previewSlug(raw: string): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
 }
+
+/** Uploads files as multipart/form-data (field name `field`) with the session token and returns the JSON answer. */
+export async function uploadFiles<T>(path: string, field: string, files: File[]): Promise<T> {
+  await refreshSessionIfDue(path);
+  const headers: Record<string, string> = { "Accept-Language": currentLang() };
+  const tok = sessionStorage.getItem("autocert_token") ?? "";
+  if (tok) headers["Authorization"] = `Bearer ${tok}`;
+  const form = new FormData();
+  for (const f of files) form.append(field, f, f.name);
+  const res = await fetch(path, { method: "POST", headers, body: form });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && onUnauthorizedHandler) onUnauthorizedHandler();
+  if (!res.ok) {
+    throw new Error(data.error || translate(currentLang(), "common.requestFailed", { status: res.status }));
+  }
+  return data as T;
+}

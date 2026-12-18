@@ -246,7 +246,32 @@ export interface AgentItem {
   mtls_not_after?: string;
   jobs?: { open: number; failed: number };
   outdated?: boolean;
+  /** An update to the server version can start now; otherwise update_hint says why not. */
+  updatable?: boolean;
+  update_hint?: string;
+  update_error?: string;
+  container?: boolean;
+  update?: { version: string; state: "pending" | "failed"; at: string };
   created_at: string;
+}
+
+/** Signed agent release of the server version (superadmin). */
+export interface AgentReleaseStatus {
+  version: string;
+  ready: boolean;
+  os_arch: string[] | null;
+  key_configured: boolean;
+  source: string;
+}
+
+/** Agent update policy of the selected tenant. */
+export interface AgentUpdateSettings {
+  policy: "manual" | "window";
+  window_start: string;
+  window_hours: number;
+  server_version: string;
+  release_ready: boolean;
+  server_time: string;
 }
 
 export interface MonitoredEndpointItem {

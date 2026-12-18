@@ -5,6 +5,7 @@ import { apiRequest, asArray, type Tenant, type SchedulerStatusItem } from "../.
 import { useApp } from "../../../app/AppContext";
 import { useSystemCtx } from "../SystemContext";
 import { BackupDownloadCard } from "../BackupDownloadCard";
+import { AgentReleaseCard } from "../AgentReleaseCard";
 import { Button } from "../../../components/ui/Button";
 import { Section } from "../../../components/ui/Section";
 
@@ -121,6 +122,7 @@ export function SystemSecurityTab() {
         <p className="text-xs text-ink-muted">{t("system.controlsWhetherPrivateKeys")}</p>
       </Section>
       {sys?.is_superadmin && <BackupDownloadCard />}
+      {sys?.is_superadmin && <AgentReleaseCard />}
     </div>
   );
 }
