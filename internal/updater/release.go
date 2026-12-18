@@ -15,7 +15,7 @@ import (
 // OfficialAgentKeyHex is the Ed25519 public key that signs official agent releases in the GitHub release
 // workflow (secret AGENT_SIGNING_KEY). It is built into the agent so a compromised AutoCert server cannot
 // push foreign code to the systems running an agent. Own builds pass another key with --release-pubkey.
-const OfficialAgentKeyHex = ""
+const OfficialAgentKeyHex = "675460cbb1b118b15a4132293bec67769bd2088558eb730b6301a4578e89e796"
 
 // ReleaseSetFile is the release asset listing the signed agent binaries of one version.
 const ReleaseSetFile = "agent-release.json"

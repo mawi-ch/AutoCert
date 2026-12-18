@@ -7,6 +7,12 @@ import (
 	"testing"
 )
 
+func TestOfficialAgentKeyParses(t *testing.T) {
+	if _, err := ParsePublicKey(OfficialAgentKeyHex); err != nil {
+		t.Fatalf("official agent key: %v", err)
+	}
+}
+
 func TestReleaseSetSignAndVerify(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	otherPub, _, _ := ed25519.GenerateKey(nil)
