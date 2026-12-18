@@ -7,6 +7,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+## [0.9.14-alpha] – 2026-12-18
+
 ### Geändert
 - **Handbuch neu gegliedert:** Die Kapitel sind durchgehend 1–9 nummeriert. Der veraltete Architektur- und Implementierungsplan ist als Kapitel 9 „Architektur & Sicherheitskonzept“ neu geschrieben; das Design-Interview heisst jetzt `design-decisions.md` und gehört als Hintergrund nicht zum Handbuch.
 - **Einheitliches Erscheinungsbild:** Alle Seiten nutzen die volle Breite wie die Listen; Formularfelder stehen dafür in zwei oder drei Spalten (auch Windows AD, Anmeldung & SSO, Mein Konto, Backup, Zertifikat bestellen, Einmal prüfen, Einrichtung). Knöpfe sind überall gleich gross und gleich gestaltet, Speichern steht rechts; Status-Farben (ok, Warnung, Fehler) kommen aus einem gemeinsamen Satz und sind hell wie dunkel gut lesbar; Platzhalter erscheinen nicht mehr in Schreibmaschinenschrift.

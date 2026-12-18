@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.14-alpha] – 2026-12-18
+
 ### Changed
 - **Manual restructured:** Chapters are numbered 1–9 throughout. The outdated architecture and implementation plan has been rewritten as chapter 9 "Architecture & security concept"; the design interview is now `design-decisions.md` and, as background, not part of the manual.
 - **Consistent look:** All pages use the full width like the lists; form fields sit in two or three columns instead (also Windows AD, sign-in & SSO, my account, backup, order certificate, one-off check, setup). Buttons share one size and style everywhere, save sits on the right; status colours (ok, warning, error) come from one shared set and read well in light and dark mode; placeholders no longer use the monospace font.
