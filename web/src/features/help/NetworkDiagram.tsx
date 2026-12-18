@@ -1,29 +1,8 @@
 import { useI18n, type MessageKey } from "../../i18n";
+import { DiagramFrame, FLOWS, TONES, textMain, textSub, type Flow, type Tone } from "./diagramParts";
 
 // Network map for the manual (chapter 1): zones above and below a central firewall,
 // arrows show who opens the connection. Embedded in Markdown via the code fence "diagram network".
-
-type Tone = "slate" | "amber" | "emerald" | "indigo" | "sky" | "orange" | "violet" | "teal";
-type Flow = "push" | "agent" | "acme" | "plain" | "vpn";
-
-const TONES: Record<Tone, { zone: string; title: string }> = {
-  slate: { zone: "fill-slate-100 stroke-slate-300 dark:fill-slate-800/60 dark:stroke-slate-600", title: "fill-slate-700 dark:fill-slate-200" },
-  amber: { zone: "fill-amber-50 stroke-amber-300 dark:fill-amber-950/40 dark:stroke-amber-800", title: "fill-amber-800 dark:fill-amber-300" },
-  emerald: { zone: "fill-emerald-50 stroke-emerald-300 dark:fill-emerald-950/40 dark:stroke-emerald-800", title: "fill-emerald-800 dark:fill-emerald-300" },
-  indigo: { zone: "fill-indigo-50 stroke-indigo-300 dark:fill-indigo-950/40 dark:stroke-indigo-800", title: "fill-indigo-800 dark:fill-indigo-300" },
-  sky: { zone: "fill-sky-100 stroke-sky-400 dark:fill-sky-950/60 dark:stroke-sky-600", title: "fill-sky-800 dark:fill-sky-300" },
-  orange: { zone: "fill-orange-50 stroke-orange-300 dark:fill-orange-950/40 dark:stroke-orange-800", title: "fill-orange-800 dark:fill-orange-300" },
-  violet: { zone: "fill-violet-50 stroke-violet-300 dark:fill-violet-950/40 dark:stroke-violet-800", title: "fill-violet-800 dark:fill-violet-300" },
-  teal: { zone: "fill-teal-50 stroke-teal-300 dark:fill-teal-950/40 dark:stroke-teal-800", title: "fill-teal-800 dark:fill-teal-300" },
-};
-
-const FLOWS: Record<Flow, { line: string; head: string; dash?: string }> = {
-  push: { line: "stroke-sky-500", head: "fill-sky-500" },
-  agent: { line: "stroke-emerald-500", head: "fill-emerald-500", dash: "7 5" },
-  acme: { line: "stroke-violet-500", head: "fill-violet-500", dash: "2 5" },
-  plain: { line: "stroke-slate-500 dark:stroke-slate-400", head: "fill-slate-500 dark:fill-slate-400" },
-  vpn: { line: "stroke-amber-500", head: "fill-amber-500" },
-};
 
 interface NodeDef {
   title: MessageKey;
@@ -152,8 +131,6 @@ const BOTTOM_Y = BAR_Y + BAR_H + 50;
 const LEGEND_Y = BOTTOM_Y + ZONE_H + 36;
 const H = LEGEND_Y + 30;
 
-const textMain = "fill-slate-800 dark:fill-slate-100";
-const textSub = "fill-slate-500 dark:fill-slate-400";
 
 function Head({ x, y, up, cls }: { x: number; y: number; up: boolean; cls: string }) {
   const d = up ? `${x},${y} ${x - 6},${y + 10} ${x + 6},${y + 10}` : `${x},${y} ${x - 6},${y - 10} ${x + 6},${y - 10}`;
@@ -244,9 +221,7 @@ function Zone({ def, x, y, top }: { def: ZoneDef; x: number; y: number; top: boo
 export function NetworkDiagram() {
   const { t } = useI18n();
   return (
-    <figure className="overflow-x-auto rounded-xl border border-line bg-inset p-3">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("help.dgAria")} className="w-full h-auto min-w-[760px]" fontFamily="inherit">
-        <title>{t("help.dgAria")}</title>
+    <DiagramFrame aria="help.dgAria" width={W} height={H} minWidth={760}>
         {TOP.map((z, i) => (
           <Zone key={z.title} def={z} x={ZONE_X[i]} y={TOP_Y} top />
         ))}
@@ -282,7 +257,6 @@ export function NetworkDiagram() {
             </g>
           );
         })}
-      </svg>
-    </figure>
+    </DiagramFrame>
   );
 }
