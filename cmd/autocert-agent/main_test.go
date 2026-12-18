@@ -58,3 +58,27 @@ func TestRelayRunsModuleJob(t *testing.T) {
 		}
 	}
 }
+
+// An update may only come from this agent's release route on its own server, never from another host or agent.
+func TestDownloadAgentUpdateOnlyFromOwnReleaseRoute(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "binary:"+r.URL.Path)
+	}))
+	defer srv.Close()
+	const id = "6f1c2f3e-0b6a-4f57-9a59-0f8d3b1f0c11"
+	for _, bad := range []string{
+		"https://evil.example/autocert-agent-linux-amd64",
+		"//evil.example/agent/v1/" + id + "/release/autocert-agent-linux-amd64",
+		"/agent/v1/other-agent/release/autocert-agent-linux-amd64",
+		"/agent/v1/" + id + "/release/../../etc/passwd",
+		"/agent/v1/" + id + "/trust",
+	} {
+		if _, err := downloadAgentUpdateBinary(context.Background(), srv.Client(), srv.URL, id, bad); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	got, err := downloadAgentUpdateBinary(context.Background(), srv.Client(), srv.URL, id, "/agent/v1/"+id+"/release/autocert-agent-linux-amd64")
+	if err != nil || !strings.HasSuffix(string(got), "/release/autocert-agent-linux-amd64") {
+		t.Fatalf("own release route: %q, %v", got, err)
+	}
+}

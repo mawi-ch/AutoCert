@@ -21,6 +21,7 @@ jobs:
           for f in internal/version/version.go web/package.json; do
             grep -qF "\"${GITHUB_REF_NAME#v}\"" "$f" || { echo "::error::$f does not match tag $GITHUB_REF_NAME"; exit 1; }
           done
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/autocert-agent-linux-arm64 ./cmd/autocert-agent
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -66,6 +67,7 @@ jobs:
               GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "dist/autocert-$c-$os-$arch$ext" "./cmd/autocert-$c"
             done
           done
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/autocert-agent-linux-arm64 ./cmd/autocert-agent
           docker run --rm -v "$PWD:/src:ro" anchore/syft:v1.57.2 scan dir:/src \
             --exclude './dist/**' --exclude './.github/**' --exclude './web/node_modules/**' --exclude './internal/ui/dist/**' \
             --source-name AutoCert --source-version "${GITHUB_REF_NAME#v}" -o cyclonedx-json -q > dist/SBOM.cdx.json
@@ -87,7 +89,7 @@ jobs:
         with:
           name: release-dist
           path: dist
-      - name: Sign Windows binaries and compute checksums
+      - name: Sign Windows binaries
         env:
           # Optional: without these secrets the Windows binaries stay unsigned.
           WINDOWS_SIGN_PFX_B64: ${{ secrets.WINDOWS_SIGN_PFX_B64 }}
@@ -102,7 +104,19 @@ jobs:
             sh deploy/sign-windows.sh "$RUNNER_TEMP/sign.pfx" "$RUNNER_TEMP/sign.pass" dist/*.exe
             rm -f "$RUNNER_TEMP/sign.pfx" "$RUNNER_TEMP/sign.pass"
           fi
-          cd dist && sha256sum * > SHA256SUMS.txt
+      - name: Sign agent binaries for automatic updates
+        env:
+          # Ed25519 seed (hex) from `autocert-cli module-keygen`; its public key is updater.OfficialAgentKeyHex.
+          AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}
+        run: |
+          if [ -z "$AGENT_SIGNING_KEY" ]; then echo "::error::secret AGENT_SIGNING_KEY is missing"; exit 1; fi
+          trap 'rm -f "$RUNNER_TEMP/agent.key"' EXIT
+          printf '%s' "$AGENT_SIGNING_KEY" > "$RUNNER_TEMP/agent.key"
+          chmod +x dist/autocert-cli-linux-amd64
+          # After Authenticode: that signature changes the .exe.
+          dist/autocert-cli-linux-amd64 agent-release-sign "$RUNNER_TEMP/agent.key" "${GITHUB_REF_NAME#v}" dist/autocert-agent-*
+      - name: Compute checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt
       - name: Create GitHub release or attach assets
         env:
           GH_TOKEN: ${{ github.token }}

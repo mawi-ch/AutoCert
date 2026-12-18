@@ -4,14 +4,12 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
-	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -26,6 +24,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -52,7 +51,11 @@ const (
 	maxAgentLogBytes   = 10 << 20 // 10 MiB log rotation cap
 	mtlsRenewBefore    = 30 * 24 * time.Hour
 	jobTimeout         = 5 * time.Minute
+	exitAfterUpdate    = 3 // exit code after a successful update, so the service manager restarts the agent
 )
+
+// inContainer reports the container image (set in deploy/docker/Dockerfile); there updates come with a new image.
+func inContainer() bool { return os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" }
 
 func envOr(key, fallback string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
@@ -70,7 +73,7 @@ func main() {
 		clientCert        = flag.String("cert", os.Getenv("AUTOCERT_AGENT_CERT"), "mTLS client certificate (PEM)")
 		clientKey         = flag.String("key", os.Getenv("AUTOCERT_AGENT_KEY"), "mTLS client private key (PEM)")
 		caCert            = flag.String("ca", os.Getenv("AUTOCERT_CA_CERT"), "Root/sub-CA certificate for verifying the server (PEM)")
-		releasePubHex     = flag.String("release-pubkey", os.Getenv("AUTOCERT_RELEASE_PUBKEY_HEX"), "Ed25519 public key for signed agent auto-updates")
+		releasePubHex     = flag.String("release-pubkey", envOr("AUTOCERT_RELEASE_PUBKEY_HEX", updater.OfficialAgentKeyHex), "Ed25519 public key for signed agent updates (default: the key of the official releases)")
 		agentMode         = flag.String("mode", envOr("AUTOCERT_AGENT_MODE", "all"), "Execution mode: all, local, or relay")
 		allowedRelayCIDRs = flag.String("allowed-relay-cidrs", os.Getenv("AUTOCERT_ALLOWED_RELAY_CIDRS"), "Optional comma-separated CIDRs permitted for relay/probe targets")
 		pollInterval      = flag.Duration("interval", 20*time.Second, "Polling interval for new jobs (outbound only)")
@@ -231,8 +234,9 @@ func runAgent(ctx context.Context, httpClient *http.Client, cfg agentRunConfig,
 
 		okPoll, updated := pollAndExecuteJobs(ctx, httpClient, cfg, localInstaller, relayConnectors)
 		if updated {
-			log.Println("Agent updated successfully; exiting cleanly for service restart into new binary.")
-			os.Exit(0)
+			// A non-zero code makes both the Windows service recovery and systemd (Restart=always) start the new binary.
+			log.Println("Agent updated successfully; exiting so the service manager restarts the new binary.")
+			os.Exit(exitAfterUpdate)
 		}
 		if okPoll {
 			consecutiveErrs = 0
@@ -389,7 +393,8 @@ func pollAndExecuteJobs(
 	relayConnectors map[string]deploy.TargetConnector,
 ) (pollOK bool, updated bool) {
 	pollURL := fmt.Sprintf("%s/agent/v1/%s/jobs", cfg.serverURL, cfg.agentID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pollURL, bytes.NewReader([]byte(fmt.Sprintf(`{"version":%q,"os_arch":"%s/%s"}`, AgentVersion, runtime.GOOS, runtime.GOARCH))))
+	hb, _ := json.Marshal(map[string]any{"version": AgentVersion, "os_arch": runtime.GOOS + "/" + runtime.GOARCH, "container": inContainer()})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pollURL, bytes.NewReader(hb))
 	if err != nil {
 		return false, false
 	}
@@ -556,24 +561,21 @@ func pollAndExecuteJobs(
 			}
 
 		case "agent_update":
-			if os.Getenv("AUTOCERT_AGENT_CONTAINER") == "1" {
+			if inContainer() {
 				ok = false
 				msg = "agent runs in a container: update with a new image or binary and restart the container"
-			} else if cfg.releasePubHex == "" {
-				ok = false
-				msg = "no Ed25519 release public key configured"
 			} else {
 				var m updater.ReleaseManifest
-				pubBytes, hErr := hex.DecodeString(strings.TrimSpace(cfg.releasePubHex))
+				pub, kErr := updater.ParsePublicKey(cfg.releasePubHex)
 				if uErr := json.Unmarshal(job.PayloadJSON, &m); uErr != nil {
 					ok, msg = false, fmt.Sprintf("invalid update manifest: %v", uErr)
-				} else if hErr != nil || len(pubBytes) != ed25519.PublicKeySize {
-					ok, msg = false, "invalid Ed25519 release public key"
-				} else if newBin, dErr := downloadAgentUpdateBinary(jobCtx, client, cfg.serverURL, m.DownloadURL); dErr != nil {
+				} else if kErr != nil {
+					ok, msg = false, kErr.Error()
+				} else if newBin, dErr := downloadAgentUpdateBinary(jobCtx, client, cfg.serverURL, cfg.agentID, m.DownloadURL); dErr != nil {
 					ok, msg = false, dErr.Error()
 				} else if execPath, eErr := os.Executable(); eErr != nil {
 					ok, msg = false, fmt.Sprintf("cannot determine executable path: %v", eErr)
-				} else if uErr := updater.ApplySignedAgentUpdateChecked(ed25519.PublicKey(pubBytes), AgentVersion, runtime.GOOS+"/"+runtime.GOARCH, m, newBin, execPath); uErr != nil {
+				} else if uErr := updater.ApplySignedAgentUpdateChecked(pub, AgentVersion, runtime.GOOS+"/"+runtime.GOARCH, m, newBin, execPath); uErr != nil {
 					ok, msg = false, uErr.Error()
 				} else {
 					msg = "signed agent update installed: " + m.Version
@@ -726,39 +728,21 @@ func handleServiceCommand(action string) error {
 	return fmt.Errorf("unknown --service command %q (allowed: install, uninstall, status)", action)
 }
 
-func downloadAgentUpdateBinary(ctx context.Context, agentClient *http.Client, baseURL, rawURL string) ([]byte, error) {
-	dlURL, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil || dlURL.Scheme != "https" || dlURL.Host == "" {
-		return nil, fmt.Errorf("invalid agent update download URL %q (https required)", rawURL)
+// agentReleasePath matches the only place an update may come from: the agent's own release route on the server.
+var agentReleasePath = regexp.MustCompile(`^/agent/v1/[A-Za-z0-9-]+/release/autocert-agent-[a-z0-9-]+(\.exe)?$`)
+
+// downloadAgentUpdateBinary fetches an update over the agent's existing mTLS connection. Only a path on the
+// agent's own server is accepted, so the update source cannot be redirected to another host.
+func downloadAgentUpdateBinary(ctx context.Context, agentClient *http.Client, baseURL, agentID, path string) ([]byte, error) {
+	if !agentReleasePath.MatchString(path) || !strings.HasPrefix(path, "/agent/v1/"+agentID+"/") {
+		return nil, fmt.Errorf("invalid agent update download path %q (expected this agent's release route)", path)
 	}
-	srvURL, _ := url.Parse(baseURL)
-	var dlClient *http.Client
-	if srvURL != nil && dlURL.Scheme == srvURL.Scheme && strings.EqualFold(dlURL.Host, srvURL.Host) {
-		dlClient = &http.Client{
-			Transport:     agentClient.Transport,
-			Timeout:       60 * time.Second,
-			CheckRedirect: netguard.NoRedirects,
-		}
-	} else {
-		// Never present the agent's mTLS client certificate to third-party hosts (e.g. GitHub/CDN).
-		dlClient = &http.Client{
-			Timeout: 60 * time.Second,
-			Transport: &http.Transport{
-				DialContext:     netguard.DialContext(10*time.Second, netguard.Options{BlockLoopback: true}),
-				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
-			},
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) >= 5 {
-					return fmt.Errorf("too many redirects downloading agent update")
-				}
-				if req.URL.Scheme != "https" {
-					return fmt.Errorf("redirect to non-https URL rejected")
-				}
-				return nil
-			},
-		}
+	dlClient := &http.Client{
+		Transport:     agentClient.Transport,
+		Timeout:       2 * time.Minute,
+		CheckRedirect: netguard.NoRedirects,
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, dlURL.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+path, nil)
 	if err != nil {
 		return nil, err
 	}

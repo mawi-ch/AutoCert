@@ -172,6 +172,13 @@ func main() {
 		if err := rotateKEK(args[1:]); err != nil {
 			fatalf("%v", err)
 		}
+	case "agent-release-sign":
+		if len(args) < 4 {
+			fatalf("Usage: agent-release-sign <keyfile> <version> <agent binaries…>")
+		}
+		if err := agentReleaseSign(args[1], args[2], args[3:]); err != nil {
+			fatalf("%v", err)
+		}
 	case "module-keygen", "module-sign", "module-check", "module-test", "module-pack", "module-catalog":
 		var err error
 		switch {
@@ -225,7 +232,10 @@ Commands:
   module-pack <dir> <outdir>          Write <id>.zip of a module folder (module.json, .sig, README.md)
   module-catalog <outdir>             Write catalog.json for all module ZIPs in outdir
   module-keygen <keyfile>             Create an Ed25519 key for module publishers (prints the public key)
-  module-sign <keyfile> <module.json> Check module.json and write module.json.sig next to it`)
+  module-sign <keyfile> <module.json> Check module.json and write module.json.sig next to it
+  agent-release-sign <keyfile> <version> <agent binaries…>
+                                      Sign agent binaries, write agent-release.json (release workflow;
+                                      a key from module-keygen)`)
 }
 
 func envOr(k, def string) string {
