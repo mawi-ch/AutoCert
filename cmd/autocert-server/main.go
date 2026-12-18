@@ -19,6 +19,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
+	"github.com/mawi-ch/AutoCert/internal/agentrelease"
 	"github.com/mawi-ch/AutoCert/internal/api"
 	"github.com/mawi-ch/AutoCert/internal/applog"
 	"github.com/mawi-ch/AutoCert/internal/audit"
@@ -32,6 +33,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/revocation"
 	"github.com/mawi-ch/AutoCert/internal/scheduler"
 	"github.com/mawi-ch/AutoCert/internal/store"
+	"github.com/mawi-ch/AutoCert/internal/updater"
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
 
@@ -241,24 +243,32 @@ func runServer(ctx context.Context) {
 	alerts := monitor.NewAlertDispatcher(repo)
 	sched := scheduler.NewService(repo, pkiEngine, revSvc, pubDisp, deployEngine, alerts, auditLog, 15*time.Minute)
 	sched.SetPublicACME(pubACME)
+	// AUTOCERT_AGENT_RELEASE_PUBKEY_HEX is for own builds signed with another key; agents check their own pinned key anyway.
+	releaseKey := updater.OfficialAgentKeyHex
+	if k := os.Getenv("AUTOCERT_AGENT_RELEASE_PUBKEY_HEX"); k != "" {
+		releaseKey = k
+	}
+	agentReleases := agentrelease.New(cfg.DataDir, version.Version, releaseKey)
+	sched.SetAgentReleases(agentReleases)
 
 	platform := &api.Platform{
-		Cfg:        cfg,
-		Vault:      vault,
-		Repo:       repo,
-		Audit:      auditLog,
-		AppLog:     appLog,
-		Auth:       authMgr,
-		Bruteforce: bruteforce,
-		PKI:        pkiEngine,
-		Revocation: revSvc,
-		Publishers: pubDisp,
-		ACMEServer: intACME,
-		CEPCES:     cepCES,
-		ACMEClient: pubACME,
-		Deploy:     deployEngine,
-		Alerts:     alerts,
-		Scheduler:  sched,
+		Cfg:           cfg,
+		Vault:         vault,
+		Repo:          repo,
+		Audit:         auditLog,
+		AppLog:        appLog,
+		Auth:          authMgr,
+		Bruteforce:    bruteforce,
+		PKI:           pkiEngine,
+		Revocation:    revSvc,
+		Publishers:    pubDisp,
+		ACMEServer:    intACME,
+		CEPCES:        cepCES,
+		ACMEClient:    pubACME,
+		Deploy:        deployEngine,
+		Alerts:        alerts,
+		Scheduler:     sched,
+		AgentReleases: agentReleases,
 	}
 	platform.SetBaseContext(ctx)
 
@@ -280,7 +290,7 @@ func runServer(ctx context.Context) {
 
 	adminSrv := &http.Server{
 		Addr:              cfg.AdminListenAddr,
-		Handler:           http.MaxBytesHandler(platform.BuildAdminHandler(), maxRequestBody),
+		Handler:           bodyLimit(platform.BuildAdminHandler(), maxRequestBody, api.AgentReleaseImportPath, api.MaxReleaseImport),
 		TLSConfig:         hardenedTLS.Clone(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -383,4 +393,18 @@ func runServer(ctx context.Context) {
 	}
 	shutWG.Wait()
 	bgWG.Wait()
+}
+
+// bodyLimit is http.MaxBytesHandler with a larger limit for one upload path (the offline agent release import,
+// superadmin only; the handler checks the session before it reads the body).
+func bodyLimit(h http.Handler, n int64, largePath string, largeN int64) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limit := n
+		if r.Method == http.MethodPost && r.URL.Path == largePath {
+			limit = largeN
+		}
+		r2 := *r
+		r2.Body = http.MaxBytesReader(w, r.Body, limit)
+		h.ServeHTTP(w, &r2)
+	})
 }

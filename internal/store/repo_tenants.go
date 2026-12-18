@@ -41,7 +41,7 @@ func (r *Repository) CreateTenant(scope AccessScope, slug, name, email string) (
 		Name:              name,
 		ContactEmail:      email,
 		WrappedDEK:        wrappedDEK,
-		AgentUpdatePolicy: "maintenance_window",
+		AgentUpdatePolicy: AgentUpdateManual,
 		IPAllowlist:       []string{},
 		Active:            true,
 		CreatedAt:         time.Now().UTC(),

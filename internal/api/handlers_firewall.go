@@ -199,6 +199,17 @@ func BuildFirewallMatrix(cfg *config.ServerConfig, repo *store.Repository, scope
 		Status:      status(winCAStatus, winCAPending),
 	})
 
+	// Signed agent binaries of the server version (automatic agent updates; an offline import works without).
+	add(FirewallRule{
+		Direction:   "outbound",
+		Source:      host,
+		Destination: "github.com, release-assets.githubusercontent.com, objects.githubusercontent.com",
+		PortProto:   "443/TCP (HTTPS)",
+		Category:    tx("msg.fw.cat_agent_updates"),
+		Purpose:     tx("msg.fw.purpose_agent_updates"),
+		Status:      "active",
+	})
+
 	if repo != nil {
 		// 2. Public ACME CAs (outbound)
 		acmeSeen := map[string]bool{}

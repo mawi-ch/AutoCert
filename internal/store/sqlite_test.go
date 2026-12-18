@@ -221,13 +221,13 @@ func TestStoreIsolationHeartbeatThrottlingAndPruning(t *testing.T) {
 		t.Fatal(err)
 	}
 	// First heartbeat switches status to online -> persists
-	repo.TouchAgentHeartbeat(ag.ID, "1.0.0", "linux/amd64")
+	repo.TouchAgentHeartbeat(ag.ID, "1.0.0", "linux/amd64", false)
 	// Second immediate heartbeat with same metadata should update LastSeenAt in RAM without triggering a DB write
 	repo.mu.Lock()
 	firstPersist := repo.lastHeartbeatPersist[ag.ID]
 	repo.mu.Unlock()
 	time.Sleep(5 * time.Millisecond)
-	repo.TouchAgentHeartbeat(ag.ID, "1.0.0", "linux/amd64")
+	repo.TouchAgentHeartbeat(ag.ID, "1.0.0", "linux/amd64", false)
 	repo.mu.Lock()
 	secondPersist := repo.lastHeartbeatPersist[ag.ID]
 	repo.mu.Unlock()

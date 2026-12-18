@@ -7,6 +7,7 @@ import (
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
 	"github.com/mawi-ch/AutoCert/internal/acmeserver"
+	"github.com/mawi-ch/AutoCert/internal/agentrelease"
 	"github.com/mawi-ch/AutoCert/internal/applog"
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/auth"
@@ -45,6 +46,8 @@ type Platform struct {
 	Deploy     *deploy.Engine
 	Alerts     *monitor.AlertDispatcher
 	Scheduler  *scheduler.Service
+	// AgentReleases provides the signed agent binaries for automatic updates (nil: updates disabled).
+	AgentReleases *agentrelease.Store
 
 	cfgMu       sync.RWMutex
 	jobs        acmeJobs // public ACME orders and DNS-01 tests in the background
@@ -111,6 +114,9 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/system/modules", p.withSession(p.handleToggleModules))
 	mux.HandleFunc("POST /api/v1/system/encryption", p.withSession(p.handleToggleDBEncryption))
 	mux.HandleFunc("POST /api/v1/system/backup/download", p.withSession(p.handleBackupDownload))
+	mux.HandleFunc("GET /api/v1/system/agent-release", p.withSession(p.handleAgentReleaseStatus))
+	mux.HandleFunc("POST /api/v1/system/agent-release/fetch", p.withSession(p.handleAgentReleaseFetch))
+	mux.HandleFunc("POST "+AgentReleaseImportPath, p.withSession(p.handleAgentReleaseImport))
 	mux.HandleFunc("GET /api/v1/modules", p.withSession(p.handleListModules))
 	mux.HandleFunc("POST /api/v1/modules/upload", p.withSession(p.handleUploadModule))
 	mux.HandleFunc("POST /api/v1/modules/import", p.withSession(p.handleImportModule))
@@ -208,6 +214,10 @@ func (p *Platform) BuildAdminHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/agents", p.withAuth(auth.PermReadTenant, p.handleListAgents))
 	mux.HandleFunc("POST /api/v1/agents", p.withAuth(auth.PermManagePKI, p.handleCreateAgent))
 	mux.HandleFunc("DELETE /api/v1/agents/{id}", p.withAuth(auth.PermManagePKI, p.handleDeleteAgent))
+	mux.HandleFunc("POST /api/v1/agents/{id}/update", p.withAuth(auth.PermManagePKI, p.handleUpdateAgent))
+	mux.HandleFunc("POST /api/v1/agents/update-all", p.withAuth(auth.PermManagePKI, p.handleUpdateAllAgents))
+	mux.HandleFunc("GET /api/v1/agent-updates", p.withAuth(auth.PermReadTenant, p.handleGetAgentUpdateSettings))
+	mux.HandleFunc("PUT /api/v1/agent-updates", p.withAuth(auth.PermManagePKI, p.handleSetAgentUpdateSettings))
 	mux.HandleFunc("POST /api/v1/agents/{id}/iis-sites", p.withAuth(auth.PermExportKey, p.handleListIISSites))
 	mux.HandleFunc("GET /api/v1/agents/releases/{file}", p.withSession(func(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims) {
 		p.handleDownloadAgentBinary(w, r)
@@ -267,6 +277,7 @@ func (p *Platform) BuildAgentHandler() http.Handler {
 	mux.HandleFunc("POST /agent/v1/{agentID}/jobs/{jobID}/ack", p.withAgentMTLS(p.handleAgentAckJob))
 	mux.HandleFunc("POST /agent/v1/{agentID}/renew", p.withAgentMTLS(p.handleAgentRenewMTLS))
 	mux.HandleFunc("GET /agent/v1/{agentID}/trust", p.withAgentMTLS(p.handleAgentTrustBundle))
+	mux.HandleFunc("GET /agent/v1/{agentID}/release/{file}", p.withAgentMTLS(p.handleAgentReleaseDownload))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "listener": "agent-8446"})
 	})

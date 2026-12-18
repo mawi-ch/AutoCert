@@ -30,11 +30,17 @@ func (p *Platform) handleAgentPing(w http.ResponseWriter, r *http.Request) {
 func (p *Platform) handleAgentLeaseJobs(w http.ResponseWriter, r *http.Request) {
 	agentID := r.PathValue("agentID")
 	var hb struct {
-		Version string `json:"version"`
-		OSArch  string `json:"os_arch"`
+		Version   string `json:"version"`
+		OSArch    string `json:"os_arch"`
+		Container bool   `json:"container"`
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&hb)
-	p.Repo.TouchAgentHeartbeat(agentID, hb.Version, hb.OSArch)
+	if v := p.Repo.TouchAgentHeartbeat(agentID, hb.Version, hb.OSArch, hb.Container); v != "" {
+		if ag, err := p.Repo.GetAgent(store.AccessScope{IsSuperAdmin: true, Actor: "agent:" + agentID}, agentID); err == nil {
+			p.Audit.Record(ag.TenantID, "agent:"+agentID, auth.ExtractRemoteIP(r).String(), "agent.updated", "agent", agentID, map[string]any{"version": v})
+			p.Repo.SyncAudit()
+		}
+	}
 
 	jobs := p.Repo.LeaseAgentJobs(agentID)
 	if jobs == nil {

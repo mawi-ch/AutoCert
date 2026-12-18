@@ -14,6 +14,7 @@ import (
 	"github.com/mawi-ch/AutoCert/internal/agent"
 	"github.com/mawi-ch/AutoCert/internal/auth"
 	acrypto "github.com/mawi-ch/AutoCert/internal/crypto"
+	"github.com/mawi-ch/AutoCert/internal/i18n"
 	"github.com/mawi-ch/AutoCert/internal/store"
 	"github.com/mawi-ch/AutoCert/internal/version"
 )
@@ -25,9 +26,13 @@ type agentView struct {
 	MTLSNotAfter *time.Time          `json:"mtls_not_after,omitempty"`
 	Jobs         store.AgentJobCount `json:"jobs"`
 	Outdated     bool                `json:"outdated"`
+	// Updatable: an update to the server version can start now; otherwise UpdateHint says why not.
+	Updatable   bool   `json:"updatable"`
+	UpdateHint  string `json:"update_hint,omitempty"`
+	UpdateError string `json:"update_error,omitempty"`
 }
 
-func (p *Platform) handleListAgents(w http.ResponseWriter, _ *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
+func (p *Platform) handleListAgents(w http.ResponseWriter, r *http.Request, _ *auth.SessionClaims, scope store.AccessScope) {
 	notAfter := map[string]time.Time{}
 	for _, c := range p.Repo.ListCertificates(scope) {
 		if c.ManagedBy == "agent_mtls" && c.Status != "revoked" {
@@ -39,6 +44,7 @@ func (p *Platform) handleListAgents(w http.ResponseWriter, _ *http.Request, _ *a
 	out := make([]agentView, 0, len(agents))
 	for _, a := range agents {
 		v := agentView{Agent: a, Jobs: jobs[a.ID], Outdated: a.Version != "" && a.Version != version.Version}
+		p.describeAgentUpdate(&v, i18n.FromRequest(r))
 		if t, ok := notAfter[strings.ToUpper(a.MTLSCertThumbprint)]; ok {
 			v.MTLSNotAfter = &t
 		}

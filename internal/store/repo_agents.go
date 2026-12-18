@@ -25,6 +25,8 @@ func (r *Repository) SaveAgent(scope AccessScope, a *Agent) error {
 			return err
 		}
 		a.CreatedAt = prev.CreatedAt
+		// Reported by the agent and owned by the update logic, not by callers holding an older copy.
+		a.Container, a.Update = prev.Container, prev.Update
 	} else {
 		a.CreatedAt = time.Now().UTC() // new agent; callers may preset the ID (the agent handler does)
 	}
@@ -144,7 +146,8 @@ const (
 	maxFinishedAgentJobs          = 200
 )
 
-func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
+// TouchAgentHeartbeat records a poll of the agent. It returns the version of an update that this poll completed.
+func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string, container bool) (updated string) {
 	if len(version) > 64 {
 		version = version[:64]
 	}
@@ -160,7 +163,7 @@ func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
 	now := time.Now().UTC()
 	changedMeta := a.Status != "online" ||
 		(version != "" && a.Version != version) ||
-		(osArch != "" && a.OSArch != osArch)
+		(osArch != "" && a.OSArch != osArch) || a.Container != container
 	a.LastSeenAt = now
 	a.Status = "online"
 	if version != "" {
@@ -168,6 +171,14 @@ func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
 	}
 	if osArch != "" {
 		a.OSArch = osArch
+	}
+	a.Container = container
+	if a.Update != nil {
+		before := a.Update
+		noteAgentVersionLocked(a)
+		if a.Update == nil {
+			updated, changedMeta = before.Version, true
+		}
 	}
 	if r.lastHeartbeatPersist == nil {
 		r.lastHeartbeatPersist = make(map[string]time.Time)
@@ -180,6 +191,7 @@ func (r *Repository) TouchAgentHeartbeat(agentID, version, osArch string) {
 	if err := r.persistLocked(); err != nil {
 		log.Printf("[store] heartbeat persist failed for agent %s: %v", agentID, err)
 	}
+	return updated
 }
 
 func (r *Repository) EnqueueAgentJob(scope AccessScope, job *AgentJob) error {
@@ -359,6 +371,9 @@ func (r *Repository) CompleteAgentJob(agentID, jobID string, success bool, messa
 		text = &raw
 	}
 	r.finishTargetDeployLocked(j, success, *text, now)
+	if j.JobType == "agent_update" {
+		r.finishAgentUpdateLocked(j, success, *text)
+	}
 	for _, pub := range r.state.Publishers {
 		if pub.TenantID != j.TenantID || (pub.LastStatus != "queued_for_agent:"+jobID && (j.TargetID == "" || pub.ID != j.TargetID)) {
 			continue

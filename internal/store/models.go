@@ -14,10 +14,13 @@ type Tenant struct {
 	Name              string             `json:"name"`
 	ContactEmail      string             `json:"contact_email"`
 	WrappedDEK        *crypto.SealedBlob `json:"wrapped_dek"`
-	AgentUpdatePolicy string             `json:"agent_update_policy"`
-	IPAllowlist       []string           `json:"ip_allowlist"`
-	Active            bool               `json:"active"`
-	CreatedAt         time.Time          `json:"created_at"`
+	AgentUpdatePolicy string             `json:"agent_update_policy"` // manual (default) or window
+	// AgentUpdateWindowStart ("HH:MM", server time) and AgentUpdateWindowHours bound automatic agent updates.
+	AgentUpdateWindowStart string    `json:"agent_update_window_start,omitempty"`
+	AgentUpdateWindowHours int       `json:"agent_update_window_hours,omitempty"`
+	IPAllowlist            []string  `json:"ip_allowlist"`
+	Active                 bool      `json:"active"`
+	CreatedAt              time.Time `json:"created_at"`
 }
 
 type User struct {
@@ -222,21 +225,23 @@ type CRLPublisher struct {
 }
 
 type Agent struct {
-	ID                     string    `json:"id"`
-	TenantID               string    `json:"tenant_id"`
-	Name                   string    `json:"name"`
-	Hostname               string    `json:"hostname"`
-	OSArch                 string    `json:"os_arch"`
-	Version                string    `json:"version"`
-	Capabilities           []string  `json:"capabilities"`
-	IsSiteRelay            bool      `json:"is_site_relay"`
-	IssuingCAID            string    `json:"issuing_ca_id,omitempty"`
-	MTLSCertThumbprint     string    `json:"mtls_cert_thumbprint,omitempty"`
-	NextMTLSCertThumbprint string    `json:"next_mtls_cert_thumbprint,omitempty"`
-	EnrollmentTokenHash    string    `json:"enrollment_token_hash,omitempty"`
-	Status                 string    `json:"status"` // pending, online, offline
-	LastSeenAt             time.Time `json:"last_seen_at"`
-	CreatedAt              time.Time `json:"created_at"`
+	ID                     string       `json:"id"`
+	TenantID               string       `json:"tenant_id"`
+	Name                   string       `json:"name"`
+	Hostname               string       `json:"hostname"`
+	OSArch                 string       `json:"os_arch"`
+	Version                string       `json:"version"`
+	Capabilities           []string     `json:"capabilities"`
+	IsSiteRelay            bool         `json:"is_site_relay"`
+	IssuingCAID            string       `json:"issuing_ca_id,omitempty"`
+	MTLSCertThumbprint     string       `json:"mtls_cert_thumbprint,omitempty"`
+	NextMTLSCertThumbprint string       `json:"next_mtls_cert_thumbprint,omitempty"`
+	EnrollmentTokenHash    string       `json:"enrollment_token_hash,omitempty"`
+	Status                 string       `json:"status"`    // pending, online, offline
+	Container              bool         `json:"container"` // runs as container image: updated with a new image, never by AutoCert
+	Update                 *AgentUpdate `json:"update,omitempty"`
+	LastSeenAt             time.Time    `json:"last_seen_at"`
+	CreatedAt              time.Time    `json:"created_at"`
 }
 
 type Target struct {
@@ -450,4 +455,14 @@ type ESTProfile struct {
 	AllowedDomains []string  `json:"allowed_domains"`
 	PasswordHash   string    `json:"password_hash"` // never sent to clients: handlers answer with a view without it
 	CreatedAt      time.Time `json:"created_at"`
+}
+
+// AgentUpdate is the state of the last requested agent update. It ends when the agent reports the new version
+// (the record is removed) or fails (State "failed" with a reason).
+type AgentUpdate struct {
+	Version string    `json:"version"`
+	State   string    `json:"state"` // pending, failed
+	Text    *I18nText `json:"text,omitempty"`
+	JobID   string    `json:"job_id,omitempty"`
+	At      time.Time `json:"at"`
 }

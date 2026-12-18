@@ -97,7 +97,7 @@ func TestFirewallRuleGeneration(t *testing.T) {
 	}
 
 	mOff := BuildFirewallMatrix(cfg, repo, scope, false, i18n.DE)
-	if mOff.InboundCount != 5 || mOff.OutboundCount != 1 || mOff.AgentsCount != 1 {
+	if mOff.InboundCount != 5 || mOff.OutboundCount != 2 || mOff.AgentsCount != 1 { // outbound: target + agent updates (GitHub)
 		t.Fatalf("unexpected rule count with winCA=false: inbound=%d outbound=%d agents=%d", mOff.InboundCount, mOff.OutboundCount, mOff.AgentsCount)
 	}
 	mOn := BuildFirewallMatrix(cfg, repo, scope, true, i18n.DE)

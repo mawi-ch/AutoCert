@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mawi-ch/AutoCert/internal/acmeclient"
+	"github.com/mawi-ch/AutoCert/internal/agentrelease"
 	"github.com/mawi-ch/AutoCert/internal/audit"
 	"github.com/mawi-ch/AutoCert/internal/deploy"
 	"github.com/mawi-ch/AutoCert/internal/monitor"
@@ -53,6 +54,10 @@ type Service struct {
 	// revokeMu serializes revokeDue: parallel renewals would otherwise revoke and audit one certificate twice.
 	revokeMu sync.Mutex
 	inFlight map[string]bool
+
+	// releases provides signed agent binaries; lastReleaseFetch is only used by the agent update loop.
+	releases         *agentrelease.Store
+	lastReleaseFetch time.Time
 }
 
 func NewService(
@@ -92,6 +97,7 @@ func (s *Service) Status() Status {
 }
 
 func (s *Service) Start(ctx context.Context) {
+	s.startAgentUpdates(ctx)
 	s.mu.Lock()
 	s.status.NextRunAt = time.Now().UTC().Add(30 * time.Second)
 	s.mu.Unlock()
