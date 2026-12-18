@@ -2,7 +2,7 @@
 
 This document records all architecture, security and design decisions made during the planning phase (`/grill-me` & `/plan`) for **AutoCert**.
 
-> **Note:** The log reflects the decisions as taken at the time. Since then the listener model has grown from three to five listeners (separate agent listener `:8446` and optional Windows CA listener `:8445`); see [chapter 1](./01-implementation-plan.md) for the current architecture.
+> **Note:** This log is background and not part of the manual. It reflects the decisions as taken at the time; since then the listener model has grown from three to five listeners (separate agent listener `:8446` and optional Windows CA listener `:8445`). See [chapter 9](./09-architecture.md) for the current architecture.
 
 ---
 

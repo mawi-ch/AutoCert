@@ -1,6 +1,13 @@
-# Interne PKI, Zertifikatsspeicher (`.pfx`), ACME-EAB & Sperrlisten
+# 04 – Interne PKI, Zertifikatsspeicher (`.pfx`), ACME-EAB & Sperrlisten
 
 ## 1. Zweistufige CA-Hierarchie & Anbindung an Offline-Root-CAs (XCA / OpenSSL / AD CS)
+
+```diagram pki-hierarchy
+[Root-CA]  Passphrase, im Normalbetrieb gesperrt
+   ├── [Sub-CA Server]  ──> Server-, Client-, DC-Zertifikate (ACME, EST, Oberfläche)
+   └── [Sub-CA Geräte]  ──> …
+Sperrinformationen: http://<autocert>:8080/crl/<sub-ca>.crl · /ocsp/<sub-ca> · /ca/<slug>.pem
+```
 
 AutoCert unterstützt zwei Betriebsmodelle für deine interne PKI:
 
@@ -75,6 +82,8 @@ Die Auswahlfelder zeigen dazu jeweils einen Hinweis. Kurzfassung:
 
 ---
 
+<a id="acme-clients"></a>
+
 ## 5. Andere ACME-Clients an AutoCert anbinden
 
 AutoCert bietet zwei Arten von ACME-Verzeichnissen auf Port `8444`:
@@ -89,6 +98,40 @@ Gemeinsam für alle Clients:
 - **Vertrauen:** Der Client muss dem TLS-Zertifikat von Port `8444` vertrauen. Bei der internen CA braucht er zusätzlich die Root-CA (`http://<autocert>:8080/ca/<slug>.pem`), damit er die ausgestellte Kette prüfen kann.
 - **EAB:** Key-ID und HMAC-Schlüssel stammen aus *Geräte & Clients › EAB-Tokens*. Ohne EAB geht es nur mit „Zugang ohne EAB“ für die Quelle, beschränkt auf Netze und Domains.
 - **Erneuern:** Die interne CA nennt im Directory `renewalInfo` (ARI, RFC 9773). Clients mit ARI-Unterstützung (z. B. Caddy/certmagic und aktuelle Versionen von certbot und win-acme) erneuern dann selbst im empfohlenen Fenster, nach einem Widerruf sofort. Andere erneuern nach ihrem eigenen Zeitplan.
+
+### So läuft eine Bestellung
+
+```diagram acme-client
+Client                                   AutoCert :8444
+ 1. Directory laden          ─────────>  URLs, Nonce, renewalInfo
+ 2. Konto anlegen (+ EAB)    ─────────>  Konto an Sub-CA bzw. Proxy gebunden
+ 3. Bestellung (Namen)       ─────────>  Namen gegen Token bzw. Quelle prüfen
+ 4. Challenge erfüllen       ─────────>  http-01 / dns-01 / tls-alpn-01 prüfen
+    (entfällt bei allow_preauthorized und beim Public-Proxy)
+ 5. Finalize (CSR)           ─────────>  Sub-CA stellt aus  |  Proxy: öffentliche CA per DNS-01
+ 6. Zertifikat laden         <─────────  Kette
+```
+
+Der Client erzeugt seinen Schlüssel selbst; der private Schlüssel verlässt das System nie. AutoCert sieht nur den CSR. Ein Konto gilt nur für die Sub-CA bzw. den Proxy, unter dem es angelegt wurde; pro Konto sind standardmässig höchstens 60 Zertifikate pro Stunde möglich (beim EAB-Token einstellbar).
+
+### Grenzen des Public-ACME-Proxys
+
+- **Kein Widerruf über ACME:** `revokeCert` am Proxy lehnt AutoCert ab. Öffentliche Zertifikate sperrst du in der Oberfläche (*Zertifikate*, Detail).
+- **Kein ARI vom Proxy:** Das Erneuerungsfenster bestimmt die öffentliche CA; AutoCert selbst erneuert nach ARI (Kapitel 3), der Client nach seinem eigenen Zeitplan.
+- **Limits der CA gelten:** Jede Bestellung über den Proxy zählt bei der öffentlichen CA (z. B. Let's Encrypt: Zertifikate pro Domain und Woche). Clients nicht zu häufig neu bestellen lassen.
+- **Nur Namen des DNS-Providers:** Bestellbar sind nur Namen in den Domains, die beim DNS-Provider freigegeben sind.
+
+### Häufige Fehler
+
+| Meldung des Clients | Ursache | Abhilfe |
+| :--- | :--- | :--- |
+| `certificate verify failed`, `unknown authority` | Client vertraut dem Zertifikat von `:8444` nicht | ausstellende CA bzw. Root ins Vertrauen des Clients importieren |
+| `externalAccountRequired` | Quelle verlangt EAB, Client sendet keins | EAB-Token anlegen und mitgeben, oder „Zugang ohne EAB“ für Netz und Domains |
+| `rejectedIdentifier` … `not allowed by the policy` | Name passt nicht zum Token bzw. zur Quelle | Domain-Muster unter *Geräte & Clients* prüfen |
+| `unauthorized` … `source IP is not allowed` | Quell-IP nicht in den Netzen des Tokens bzw. der Quelle | Netze unter *Geräte & Clients* prüfen |
+| `rateLimited` | Kontingent pro Stunde erreicht | warten oder Quota des Tokens erhöhen |
+| Challenge `invalid` | AutoCert erreicht Port 80/443 nicht bzw. findet den TXT nicht | Firewall vom AutoCert-Server zum Client, DNS-Server pro Zone (Abschnitt 3) |
+| `connection refused` / Timeout | Port `8444` gesperrt oder IP-Allowlist | Firewall und Allowlist von `8444` unter *System* |
 
 ### win-acme (Windows, IIS)
 

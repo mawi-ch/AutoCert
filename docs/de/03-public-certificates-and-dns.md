@@ -1,4 +1,4 @@
-# Öffentliche Zertifikate, DNS-01 Provider & CNAME-Delegation
+# 03 – Öffentliche Zertifikate, DNS-01-Provider & CNAME-Delegation
 
 ## 1. Wie funktioniert ACME DNS-01 (ohne eingehende Firewall-Ports)?
 
@@ -20,6 +20,14 @@ Im WebGUI unter **Öffentl. SSL & DNS-01** stehen sowohl direkte API-Treiber (DA
 ## 2. Was ist CNAME-Delegation und warum ist sie so sicher?
 
 Viele Webhoster bieten im Standard-Kundenpanel **keine API** für automatische TXT-Einträge an — oder ein API-Key würde Vollzugriff auf alle DNS-Records (inkl. `MX`, `A`, `SPF`) deiner Hauptdomain geben.
+
+```diagram dns01-cname
+ example.org (Hoster, ohne API)          acme-auth.example.com (Challenge-Zone mit API)
+ _acme-challenge.app  --- CNAME --->      _acme-challenge.app.example.org   TXT "…"
+        ^                                         ^
+        | 3. CA fragt und folgt dem CNAME          | 1. AutoCert setzt den TXT über die API
+ [Öffentliche CA]  <--- 2. Bestellung ---  [AutoCert]
+```
 
 Die Lösung ist ein **einmaliger CNAME-Eintrag** auf deiner Hauptdomain (`example.org`):
 1. Du legst bei einem API-fähigen Provider (z. B. **Cloudflare**, **Hetzner**, **Infomaniak** oder **Exoscale**) eine kleine, isolierte **Challenge-Zone** an (z. B. `acme-auth.example.com`).

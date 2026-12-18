@@ -1,10 +1,16 @@
 # 05 – System-Konnektoren, Windows/Linux-Agent & Site-Relay
 
-> **Konnektoren, Module & Agent:** Eingebaute Konnektoren (SSH für NGINX/Apache/HAProxy nativ über `golang.org/x/crypto/ssh`, WinRM, Webhook, Agent) sowie aktivierte Erweiterungsmodule und das Agent-Onboarding inkl. Binary-Download (`autocert-agent-windows-amd64.exe`, `autocert-agent-linux-amd64` & `autocert-agent-linux-arm64`) und mTLS-Client-Zertifikatserzeugung stehen unter **„Ziele & Agenten“** bereit.
+> **Wo in der Oberfläche:** Systeme bindest du unter *Systeme* an, Agenten registrierst du unter *Systeme › Agenten* (Programm für Windows und Linux, Installationsskript, mTLS-Client-Zertifikat). Eingebaut sind SSH (NGINX, Apache, HAProxy), WinRM, Webhook und der Agent; Firewalls, Load-Balancer und Cloud-Dienste kommen als Erweiterungsmodule (Kapitel 8).
 
 ## 1. Übersicht der Verteilmodelle
 
 Wie die drei Modelle im Netzwerk zusammenspielen (Segmente, Filialen, Firewall-Freigaben) und wann ein Standard-ACME-Client die bessere Wahl ist, zeigt die Netzwerkkarte in Kapitel 1.
+
+```diagram deploy-modes
+direct:       AutoCert --(API/SSH/WinRM)--> System
+site_relay:   Agent im anderen Netz --(:8446 mTLS, ausgehend)--> AutoCert;  Agent --(API/SSH/WinRM)--> Systeme im LAN
+agent_local:  Agent auf dem Server --(:8446 mTLS, ausgehend)--> AutoCert;  Agent installiert lokal
+```
 
 1. **`direct` (Agentless Push):** AutoCert installiert das Zertifikat direkt per HTTPS-REST-API oder SSH (ideal für Appliances im selben Netz/VPN).
 2. **`site_relay` (anderes Netzwerk – Segment, Filiale, Partner- oder Kundennetz – auch ohne VPN und ohne eingehende Firewall-Ports):** Ein einziger `autocert-agent` in diesem Netz verbindet sich **rein ausgehend** per HTTPS/mTLS zu Port `8446` (Agent-Listener, mTLS-Client-Zertifikat Pflicht) und führt dort lokal im LAN alle Konnektoren und Module (z. B. FortiGate, NetScaler, NGINX/Apache) sowie AD-CRL-Updates aus.
@@ -20,7 +26,47 @@ Wie die drei Modelle im Netzwerk zusammenspielen (Segmente, Filialen, Firewall-F
 
 ---
 
-## 2. Konfiguration & Minimalberechtigungen der Konnektoren
+<a id="agent"></a>
+
+## 2. Was der Agent kann
+
+Der Agent fragt alle 20 Sekunden (`--interval`) über eine ausgehende mTLS-Verbindung nach Aufträgen, führt sie aus und meldet das Ergebnis. Er hat keine eigene Logik, wann etwas passiert – das entscheidet AutoCert.
+
+```diagram agent-cycle
+1. Registrieren   Systeme › Agenten: AutoCert stellt ein Client-Zertifikat aus (an die Agent-ID gebunden)
+2. Abfragen       Agent -> AutoCert :8446 (mTLS, ausgehend): "Gibt es Aufträge?"  + Heartbeat
+3. Ausführen      Auftrag entschlüsseln und lokal bzw. im LAN ausführen
+4. Melden         Agent -> AutoCert: Ergebnis; AutoCert löscht die Nutzlast, schreibt Audit und Status
+```
+
+| Aufgabe | Auftrag | Betriebsart | Mehr dazu |
+| :--- | :--- | :--- | :--- |
+| Zertifikat auf dem eigenen Server installieren (DC, Exchange, NPS, RDS, IIS, IIS-CCS, Linux-Dateien mit Test und Rollback) | `deploy_cert` | lokal | Abschnitt 4 |
+| Zertifikat auf Systeme im LAN ausrollen (SSH, WinRM, Erweiterungsmodule wie FortiGate oder NetScaler) | `deploy_cert` | Relay | Abschnitt 1, Kapitel 8 |
+| Sperrliste im Kundennetz veröffentlichen (AD-LDAP-CDP, SMB-Freigabe, SFTP …) | `publish_crl` | Relay | Kapitel 4 |
+| DNS-01 über einen Windows-DNS-Server (TXT setzen und entfernen) | `dns_txt` | beide | Kapitel 3 |
+| TLS-Endpunkte im lokalen Netz prüfen (Ablauf, Fingerabdruck) | `tls_probe` | Relay | Kapitel 6 |
+| IIS-Sites und HTTPS-Bindings auslesen (Auswahl beim Anbinden) | `iis_sites` | lokal | Abschnitt 4 |
+| Signiertes Update einspielen (SHA-256 + Ed25519, `--self-test`) | `agent_update` | beide | siehe unten |
+
+**Betriebsart begrenzen:** `--mode all` (Standard) erlaubt alles; `--mode local` lehnt Relay-Aufträge (`site_relay`, Module, Sperrlisten, Prüfungen) ab, `--mode relay` lehnt lokale Installationen ab. `--allowed-relay-cidrs 10.20.0.0/16,10.30.5.0/24` beschränkt zusätzlich, welche Adressen ein Relay-Agent ansprechen darf – auch nach DNS-Auflösung. Ein Proxy geht über `HTTPS_PROXY`.
+
+**Sicherheit:** Jeder Auftrag ist verschlüsselt gespeichert, wird erst bei der Abholung entschlüsselt und nach der Quittung gelöscht; nicht abgeholte Aufträge verfallen nach 24 Stunden. Reload-Befehle auf Linux laufen nur aus einer festen Liste erlaubter Befehle.
+
+**Updates:** Der Agent installiert ein Update nur, wenn Prüfsumme und Ed25519-Signatur stimmen (`--release-pubkey`) und das neue Programm seinen Selbsttest besteht. Der Server verteilt solche Updates derzeit noch nicht automatisch: Aktualisiere den Agent, indem du das neue Programm installierst (`install-agent.ps1`/`.sh` erneut ausführen oder Datei ersetzen und Dienst neu starten). Die Agentenliste zeigt, wenn ein Agent eine andere Version als der Server hat. Im Container gilt: neues Image bzw. Programm, Container neu starten.
+
+**Fehlersuche:**
+- `autocert-agent --check` (mit denselben Parametern wie der Dienst) prüft Zertifikat und Verbindung und beendet sich.
+- Protokoll: Windows `C:\ProgramData\AutoCert\agent.log`, Linux `journalctl -u autocert-agent`, Container `docker compose logs`.
+- Status **„Keine Verbindung“** (kein Heartbeat seit 10 Minuten): Firewall zu `:8446`, IP-Allowlist des Agent-Ports und Ablauf des Client-Zertifikats prüfen.
+- TLS-Fehler „unknown authority“ nach einem Wechsel des Server-Zertifikats: Der Agent braucht ein neues `ca.crt` (Abschnitt 4).
+- Auftrag abgelehnt mit „local-only mode“ oder „relay-only mode“: `--mode` passt nicht zur Betriebsart des Systems.
+
+---
+
+<a id="connectors"></a>
+
+## 3. Konfiguration & Minimalberechtigungen der Konnektoren
 
 ### Firewalls, Load Balancer, Hypervisoren, Storage und Cloud (Module)
 FortiGate, FortiMail, FortiPAM, Citrix NetScaler, Palo Alto PAN-OS, Sophos SFOS, Kemp, F5, Synology, Proxmox VE/PBS, vCenter, OPNsense, pfSense, Cisco FMC, TrueNAS, VMware NSX, Kubernetes, HashiCorp Vault, AWS ACM, Azure Key Vault und Cloudflare sind **Erweiterungsmodule** (Kapitel 8). Sie sind signiert mitgeliefert und erscheinen beim Anbinden eines Systems, sobald ein Superadmin sie unter *Verwaltung › Erweiterungsmodule* aktiviert hat. Felder und die minimal nötigen Rechte beschreibt das README des Moduls. Module laufen direkt, über einen Site-Relay-Agent oder einen lokalen Agent.
@@ -58,7 +104,7 @@ HAProxy (SSH) und eine signierte Cloud-/Webhook-Schnittstelle stehen als geführ
 
 ---
 
-## 3. Windows Tier-0/Tier-1 Installation über `autocert-agent`
+## 4. Windows Tier-0/Tier-1 Installation über `autocert-agent`
 
 Der einfachste Weg führt über die Oberfläche: **Systeme › Agenten › Agent registrieren**. Danach bietet AutoCert drei Downloads an: das Programm, ein Installationsskript (`install-agent.ps1` bzw. `install-agent.sh` mit Zertifikat, Schlüssel und CA-Kette) und den passenden Befehl. Beide Dateien in einen Ordner legen und dort ausführen:
 
@@ -91,7 +137,7 @@ Unterstützte lokale Windows-Module (Speicher-Import ohne Klartext-Keydateien au
 - **`agent_linux`:** Unterstützt zusätzlich `combined_pem_path` (z. B. HAProxy) und `test_command` mit automatischem Rollback der Zertifikatsdateien bei Fehler.
 - **Warum On-Prem-Windows-Ziele eingebaut bleiben:** Deklarative Erweiterungsmodule (Kapitel 8) führen ausschliesslich signierte **HTTPS-REST-Aufrufe** ohne Code-/Shell-Ausführung aus. Lokale Microsoft-/Windows-Dienste (IIS, AD/LDAPS, Exchange, NPS, RDS, Windows DNS) sowie WinRM benötigen Windows-CryptoAPI, NTLM/HTTPS-WS-Management oder lokale PowerShell-Cmdlets und bleiben deshalb fest im Server und Agent verdrahtet. Cloud-APIs wie Azure Key Vault und Azure DNS sind bereits als Erweiterungsmodule ausgelagert.
 
-## 4. Agent als Container
+## 5. Agent als Container
 
 Ein Linux-Agent kann auch als schlanker Container laufen (distroless, ohne Shell, Benutzer `nonroot`). Nach der Registrierung bietet *Systeme › Agenten* unter „Als Docker-Container betreiben“ eine `docker-compose.yml` an. Sie enthält Zertifikat, Schlüssel und CA als Compose-Configs. Daneben gehört die Programmdatei `autocert-agent-linux-amd64`:
 

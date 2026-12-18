@@ -2,7 +2,8 @@
 // web UI can serve the manual and changelog without extra files.
 //
 // Layout: one folder per language with identical file names, e.g. docs/de/02-installation-and-hardening.md
-// and docs/en/02-installation-and-hardening.md. The changelog is changelog.md in each folder.
+// and docs/en/02-installation-and-hardening.md. Manual chapters are the files with a two-digit prefix ("NN-");
+// files without it (changelog.md, design-decisions.md) are not chapters.
 package docs
 
 import (
@@ -43,12 +44,8 @@ type DocEntry struct {
 
 const changelogFile = "changelog.md"
 
-// Chapters that are not part of the numbered manual (decision log & architecture plan).
-var excludedFromManual = map[string]bool{
-	changelogFile:               true,
-	"00-design-interview.md":    true,
-	"01-implementation-plan.md": true,
-}
+// chapterFile matches manual chapters; the two-digit prefix gives the order.
+var chapterFile = regexp.MustCompile(`^\d{2}-[a-z0-9-]+\.md$`)
 
 var leadingNumPrefix = regexp.MustCompile(`^(?:\d{1,2}\s*[–\-.:]\s*)`)
 
@@ -87,7 +84,7 @@ func LoadAllForLang(lang string) (changelog string, chapters []DocEntry) {
 	}
 	var names []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") && !excludedFromManual[e.Name()] {
+		if !e.IsDir() && chapterFile.MatchString(e.Name()) {
 			names = append(names, e.Name())
 		}
 	}

@@ -70,8 +70,6 @@ Die Dokumentation liegt zweisprachig unter [`docs/de`](./docs/de) und [`docs/en`
 
 | Kapitel | Deutsch | English |
 | :--- | :--- | :--- |
-| 00 Design-Interview & Entscheidungen | [de](./docs/de/00-design-interview.md) | [en](./docs/en/00-design-interview.md) |
-| 01 Architektur- & Implementierungsplan | [de](./docs/de/01-implementation-plan.md) | [en](./docs/en/01-implementation-plan.md) |
 | 01 Einführung & Netzwerkkarte | [de](./docs/de/01-introduction-and-network.md) | [en](./docs/en/01-introduction-and-network.md) |
 | 02 Installation, Härtung & Updates | [de](./docs/de/02-installation-and-hardening.md) | [en](./docs/en/02-installation-and-hardening.md) |
 | 03 Öffentliche Zertifikate & DNS | [de](./docs/de/03-public-certificates-and-dns.md) | [en](./docs/en/03-public-certificates-and-dns.md) |
@@ -80,7 +78,10 @@ Die Dokumentation liegt zweisprachig unter [`docs/de`](./docs/de) und [`docs/en`
 | 06 Monitoring & Betrieb | [de](./docs/de/06-monitoring-and-operations.md) | [en](./docs/en/06-monitoring-and-operations.md) |
 | 07 SBOM & Komponenten | [de](./docs/de/07-sbom-and-components.md) | [en](./docs/en/07-sbom-and-components.md) |
 | 08 Erweiterungsmodule | [de](./docs/de/08-extension-modules.md) | [en](./docs/en/08-extension-modules.md) |
+| 09 Architektur & Sicherheitskonzept | [de](./docs/de/09-architecture.md) | [en](./docs/en/09-architecture.md) |
 | Changelog | [de](./docs/de/changelog.md) | [en](./docs/en/changelog.md) |
+
+Hintergrund: [Planungsentscheidungen](./docs/de/design-decisions.md) ([en](./docs/en/design-decisions.md)) – das ursprüngliche Entscheidungsprotokoll, nicht Teil des Handbuchs.
 
 ---
 

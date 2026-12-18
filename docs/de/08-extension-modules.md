@@ -1,4 +1,4 @@
-# Erweiterungsmodule: Systeme und DNS-Provider
+# 08 – Erweiterungsmodule: Systeme und DNS-Provider
 
 Firewalls, Load Balancer, Hypervisoren, Storage, Cloud-Dienste und die meisten DNS-Provider bindet AutoCert über **Module** an. Ein Modul ist eine Datei `module.json`: Formularfelder plus eine feste Folge von HTTPS-Aufrufen – kein Code. So lassen sich Integrationen unabhängig von einem AutoCert-Release korrigieren und ergänzen.
 

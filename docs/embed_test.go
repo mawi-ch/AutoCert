@@ -1,6 +1,8 @@
 package docs
 
 import (
+	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -30,6 +32,28 @@ func TestEveryLanguageHasTheSameFiles(t *testing.T) {
 	}
 }
 
+// Deep links from the UI ("05-…md#agent") use explicit <a id="…"></a> anchors; each one must exist in every
+// language, otherwise the link silently lands at the top of the chapter in that language.
+func TestAnchorsExistInEveryLanguage(t *testing.T) {
+	anchor := regexp.MustCompile(`(?m)^<a id="([a-z0-9-]+)"></a>$`)
+	entries, err := embeddedFS.ReadDir(DefaultLang)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		want, _ := embeddedFS.ReadFile(DefaultLang + "/" + e.Name())
+		ids := anchor.FindAllStringSubmatch(string(want), -1)
+		for _, lang := range Supported[1:] {
+			got, _ := embeddedFS.ReadFile(lang + "/" + e.Name())
+			for _, id := range ids {
+				if !strings.Contains(string(got), id[0]) {
+					t.Errorf("%s/%s lacks the anchor %q", lang, e.Name(), id[1])
+				}
+			}
+		}
+	}
+}
+
 func TestLoadAllForLangNumbersChaptersAndFallsBack(t *testing.T) {
 	for _, lang := range Supported {
 		changelog, chapters := LoadAllForLang(lang)
@@ -46,6 +70,15 @@ func TestLoadAllForLangNumbersChaptersAndFallsBack(t *testing.T) {
 			if strings.Contains(c.ID, "und-") {
 				t.Errorf("Dateiname %q ist nicht sprachneutral (englische Slugs erwartet)", c.ID)
 			}
+		}
+	}
+	_, chapters := LoadAllForLang(DefaultLang)
+	for i, c := range chapters {
+		if want := fmt.Sprintf("%02d-", i+1); !strings.HasPrefix(c.ID, want) {
+			t.Errorf("chapter file %q should start with %q: numbers must be unique and without gaps", c.ID, want)
+		}
+		if c.ID == changelogFile || c.ID == "design-decisions.md" {
+			t.Errorf("%q must not be a manual chapter", c.ID)
 		}
 	}
 	if NormalizeLang("EN-us") != "en" || NormalizeLang("fr") != "de" || NormalizeLang("") != "de" {

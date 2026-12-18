@@ -70,8 +70,6 @@ The documentation is bilingual under [`docs/de`](./docs/de) and [`docs/en`](./do
 
 | Chapter | Deutsch | English |
 | :--- | :--- | :--- |
-| 00 Design interview & decisions | [de](./docs/de/00-design-interview.md) | [en](./docs/en/00-design-interview.md) |
-| 01 Architecture & implementation plan | [de](./docs/de/01-implementation-plan.md) | [en](./docs/en/01-implementation-plan.md) |
 | 01 Introduction & network map | [de](./docs/de/01-introduction-and-network.md) | [en](./docs/en/01-introduction-and-network.md) |
 | 02 Installation, hardening & updates | [de](./docs/de/02-installation-and-hardening.md) | [en](./docs/en/02-installation-and-hardening.md) |
 | 03 Public certificates & DNS | [de](./docs/de/03-public-certificates-and-dns.md) | [en](./docs/en/03-public-certificates-and-dns.md) |
@@ -80,7 +78,10 @@ The documentation is bilingual under [`docs/de`](./docs/de) and [`docs/en`](./do
 | 06 Monitoring & operations | [de](./docs/de/06-monitoring-and-operations.md) | [en](./docs/en/06-monitoring-and-operations.md) |
 | 07 SBOM & components | [de](./docs/de/07-sbom-and-components.md) | [en](./docs/en/07-sbom-and-components.md) |
 | 08 Extension modules | [de](./docs/de/08-extension-modules.md) | [en](./docs/en/08-extension-modules.md) |
+| 09 Architecture & security concept | [de](./docs/de/09-architecture.md) | [en](./docs/en/09-architecture.md) |
 | Changelog | [de](./docs/de/changelog.md) | [en](./docs/en/changelog.md) |
+
+Background: [planning decisions](./docs/en/design-decisions.md) ([de](./docs/de/design-decisions.md)) – the original decision log, not part of the manual.
 
 ---
 

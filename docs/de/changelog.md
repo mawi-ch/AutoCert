@@ -8,6 +8,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 ## [Unreleased]
 
 ### Geändert
+- **Handbuch neu gegliedert:** Die Kapitel sind durchgehend 1–9 nummeriert. Der veraltete Architektur- und Implementierungsplan ist als Kapitel 9 „Architektur & Sicherheitskonzept“ neu geschrieben; das Design-Interview heisst jetzt `design-decisions.md` und gehört als Hintergrund nicht zum Handbuch.
 - **Einheitliches Erscheinungsbild:** Alle Seiten nutzen die volle Breite wie die Listen; Formularfelder stehen dafür in zwei oder drei Spalten (auch Windows AD, Anmeldung & SSO, Mein Konto, Backup, Zertifikat bestellen, Einmal prüfen, Einrichtung). Knöpfe sind überall gleich gross und gleich gestaltet, Speichern steht rechts; Status-Farben (ok, Warnung, Fehler) kommen aus einem gemeinsamen Satz und sind hell wie dunkel gut lesbar; Platzhalter erscheinen nicht mehr in Schreibmaschinenschrift.
 - **Geräte & Clients aufgeräumt:** ACME, EAB-Token, EST und Windows AD sind je ein eigener Tab. EAB-Token erscheinen als Liste; ein neuer Token entsteht im Seitenpanel, der HMAC-Schlüssel wird danach einmalig über der Liste gezeigt.
 - **Einheitliche Begriffe:** Oberfläche, Server-Meldungen und Handbuch sagen durchgehend „System“ statt „Zielsystem“ bzw. „Ziel“ und „ausrollen“ statt „verteilen“.
@@ -24,6 +25,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Einstellungs- und Werkzeugseiten aufgeräumt:** System (Grundeinstellungen, Sicherheit & Backup, Audit-Archiv), SSO, AD-Registrierung, Konto, Agenten, „Einmal prüfen“, „Zertifikat bestellen“, EAB sowie Root- und Sub-CA anlegen sind in klare Abschnitte mit Titel, einem Satz und der Aktion im Kopf gegliedert statt Karten in Karten. Knöpfe haben überall dieselbe Grösse und stehen rechts statt über die ganze Breite; Schalter wie Feldverschlüsselung oder das Windows-CA-Modul zeigen nur noch die Aktion, die gerade möglich ist. Die Agentenliste steht vor der Erklärung, das Prüfergebnis unter dem Formular. Hinweise (z. B. „Gespeichert“) erscheinen oben rechts und verdecken keine Knöpfe im Seitenpanel mehr. Aufklappbare Abschnitte wie „Wie funktioniert ein AutoCert-Agent?“ haben einen Pfeil, der zeigt, dass sie sich öffnen lassen.
 
 ### Hinzugefügt
+- **Handbuch mit Unterkapiteln und Grafiken:** Unter dem gewählten Kapitel stehen seine Abschnitte zum Anspringen; die Suche bietet passende Abschnitte direkt an. Neue Grafiken zeigen Lebenszyklus, CNAME-Delegation, CA-Hierarchie, ACME-Ablauf, Verbindungswege, Agent-Ablauf und Architektur. „Mehr dazu“ beim Anbinden eines Systems und das Fragezeichen bei *Geräte & Clients* öffnen direkt den passenden Abschnitt. Auf schmalen Bildschirmen wählst du Kapitel und Abschnitt aus einer Liste.
+- **Agent und ACME-Clients besser erklärt:** Kapitel 5 zeigt neu, was der Agent alles kann (Aufträge, Betriebsarten, Updates, Fehlersuche); Kapitel 4 zeigt den Ablauf einer ACME-Bestellung, die Grenzen des Public-Proxys und häufige Fehler.
 - **Neues Zertifikat Schritt für Schritt:** *Zertifikate › Neues Zertifikat* (auch über *Neu*) führt in vier Schritten von der Quelle (intern, öffentlich, Import) über die Namen und das Ausstellen bzw. Bestellen bis zum Ausrollen auf mehrere Systeme. Die Namen werden schon beim Eintippen gegen die Namensbeschränkungen der Sub-CA bzw. die freigegebenen Domains des DNS-Providers geprüft; fehlende Voraussetzungen (Sub-CA, ACME-Konto, DNS-Provider) nennt der erste Schritt mit direktem Link. Seltene Optionen bleiben im vollständigen Formular.
 - **System Schritt für Schritt anbinden:** *Systeme › System anbinden* (auch über *Neu*) führt in fünf Schritten von der Vorlage über Verbindungsweg, Einstellungen und Zertifikat bis zum Speichern mit Testlauf. Ein neuer Agent lässt sich unterwegs registrieren; der Ablauf zeigt die Installationsschritte und meldet, sobald der Agent verbunden ist. Ein Schema zeigt jeweils den Weg zwischen AutoCert und dem System, jeder Schritt hat höchstens einen Hinweis. Die Liste der Zielsysteme zeigt Vorlage, Verbindungsweg und den letzten Ausroll-Status in Worten; reine Client-Zertifikate (Agent-mTLS, 802.1X) werden nicht mehr zum Ausrollen angeboten.
 - **System bearbeiten:** Ein angebundenes System lässt sich über den Stift in der Systemliste mit denselben Schritten ändern (`PUT /api/v1/targets/{id}`). Gespeicherte Zugangsdaten werden nie angezeigt; leere Felder behalten sie. Eine geänderte Verbindung setzt den Ausroll-Status zurück.
@@ -31,6 +34,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **Schnellsuche legt auch Neues an:** Ctrl+K bietet dieselben Einträge wie *Neu* (Zertifikat intern/öffentlich/Import, System, Agent).
 
 ### Behoben
+- **Handbuch sprang beim Kapitelwechsel nicht an den Anfang:** Ein neues Kapitel öffnet jetzt oben; Links zwischen Kapiteln funktionieren.
+- **Handbuch versprach automatische Agent-Updates:** Der Agent spielt signierte Updates ein, der Server verteilt sie aber noch nicht. Kapitel 2 und 5 sagen das jetzt und beschreiben das manuelle Update.
 - **Agenten verloren nach dem Neuerstellen des Containers die Verbindung:** Ohne `AUTOCERT_TLS_CERT_FILE` lagen Server-Zertifikat und Bootstrap-CA ausserhalb des Datenverzeichnisses und wurden neu erzeugt. Sie liegen jetzt standardmässig unter `<AUTOCERT_DATA_DIR>/tls`. War der Pfad bei dir nicht gesetzt, entsteht beim nächsten Start einmalig eine neue Bootstrap-CA; die Agents brauchen dann ein neues `ca.crt`.
 - **Anzeigefehler beim Bestellen eines öffentlichen Zertifikats:** Ein DNS-Provider ohne freigegebene Domains führte beim Eintippen des Namens zu „can't access property "length", t is null“.
 - **Kurzlebige Zertifikate ohne Automatik erschienen spät in „Braucht dich“:** Sie erscheinen jetzt fest ab 21 Tagen vor Ablauf, ab 7 Tagen als Problem.
@@ -282,8 +287,6 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 - **GUI – Bestätigungsdialoge:** Zertifikat widerrufen (Grund wählbar statt fest „Key Compromise“, CN muss eingetippt werden), Benutzer/Agent/ACME-Account löschen (Name eintippen), Target/DNS-Provider/CRL-Publisher/Überwachung löschen, EAB-Token sperren, Private-Key-Export und das Abschalten der DB-Verschlüsselung (`KLARTEXT` eintippen). Zugänglicher Dialog (`alertdialog`, Fokusfalle, Escape, Fokus auf „Abbrechen“).
 - **GUI – rollenabhängige Anzeige:** Widerrufen-, Export-, Lösch- und Scanner-Bedienelemente werden nur noch bei passender Berechtigung angezeigt (reine Darstellung; durchgesetzt wird im Backend).
 - **GUI-Fix:** Ein falsches aktuelles Passwort beim Ändern beendete bisher die Sitzung (jedes 401 wurde als „abgelaufen“ gewertet).
-
-- Vorbereitung der ersten Beta-Phase (`0.9.x-beta` / `1.0.0`): Automatisierte E2E-Browser-Tests, Multi-Node-HA-Optionen und erweiterte Entra-ID-Gruppen-Mappings.
 
 ---
 

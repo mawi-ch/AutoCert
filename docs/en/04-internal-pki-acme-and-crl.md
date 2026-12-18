@@ -1,6 +1,13 @@
-# Internal PKI, Certificate Vault (`.pfx`), ACME EAB & Revocation Lists
+# 04 – Internal PKI, Certificate Vault (`.pfx`), ACME EAB & Revocation Lists
 
 ## 1. Two-Tier CA Hierarchy & Attachment to Offline Root CAs (XCA / OpenSSL / AD CS)
+
+```diagram pki-hierarchy
+[Root CA]  passphrase, locked in normal operation
+   ├── [Sub-CA servers]  ──> server, client, DC certificates (ACME, EST, UI)
+   └── [Sub-CA devices]  ──> …
+Revocation info: http://<autocert>:8080/crl/<sub-ca>.crl · /ocsp/<sub-ca> · /ca/<slug>.pem
+```
 
 AutoCert supports two operating models for your internal PKI:
 
@@ -75,6 +82,8 @@ Each select field shows a hint. In short:
 
 ---
 
+<a id="acme-clients"></a>
+
 ## 5. Connecting other ACME clients to AutoCert
 
 AutoCert offers two kinds of ACME directories on port `8444`:
@@ -89,6 +98,40 @@ Common to all clients:
 - **Trust:** The client must trust the TLS certificate of port `8444`. For the internal CA it also needs the root CA (`http://<autocert>:8080/ca/<slug>.pem`) to verify the issued chain.
 - **EAB:** Key ID and HMAC key come from *Devices & clients › EAB tokens*. Without EAB, only "access without EAB" for the source works, restricted to networks and domains.
 - **Renewal:** The internal CA lists `renewalInfo` in its directory (ARI, RFC 9773). Clients with ARI support (e.g. Caddy/certmagic and current versions of certbot and win-acme) then renew on their own within the suggested window, and immediately after a revocation. Others renew on their own schedule.
+
+### How an order works
+
+```diagram acme-client
+Client                                   AutoCert :8444
+ 1. Load directory           ─────────>  URLs, nonce, renewalInfo
+ 2. Create account (+ EAB)   ─────────>  account bound to sub-CA or proxy
+ 3. Order (names)            ─────────>  check names against token or source
+ 4. Complete challenge       ─────────>  validate http-01 / dns-01 / tls-alpn-01
+    (skipped with allow_preauthorized and for the public proxy)
+ 5. Finalize (CSR)           ─────────>  sub-CA issues  |  proxy: public CA via DNS-01
+ 6. Download certificate     <─────────  chain
+```
+
+The client generates its key itself; the private key never leaves the system. AutoCert only sees the CSR. An account is valid only for the sub-CA or proxy it was created under; by default an account can get at most 60 certificates per hour (adjustable on the EAB token).
+
+### Limits of the public ACME proxy
+
+- **No revocation via ACME:** AutoCert rejects `revokeCert` on the proxy. You revoke public certificates in the UI (*Certificates*, detail).
+- **No ARI from the proxy:** The public CA decides the renewal window; AutoCert itself renews following ARI (chapter 3), the client on its own schedule.
+- **The CA's limits apply:** Every order through the proxy counts at the public CA (e.g. Let's Encrypt: certificates per domain and week). Don't let clients reorder too often.
+- **Only names of the DNS provider:** Only names in the domains allowed for the DNS provider can be ordered.
+
+### Common errors
+
+| Client message | Cause | Fix |
+| :--- | :--- | :--- |
+| `certificate verify failed`, `unknown authority` | client does not trust the certificate of `:8444` | import the issuing CA or root into the client's trust store |
+| `externalAccountRequired` | source requires EAB, client sends none | create and pass an EAB token, or allow "access without EAB" for networks and domains |
+| `rejectedIdentifier` … `not allowed by the policy` | name does not match the token or source | check the domain patterns under *Devices & clients* |
+| `unauthorized` … `source IP is not allowed` | source IP is not in the networks of the token or source | check the networks under *Devices & clients* |
+| `rateLimited` | hourly quota reached | wait or raise the token quota |
+| challenge `invalid` | AutoCert cannot reach port 80/443 or cannot find the TXT | firewall from the AutoCert server to the client, DNS server per zone (section 3) |
+| `connection refused` / timeout | port `8444` blocked or IP allowlist | firewall and allowlist of `8444` under *System* |
 
 ### win-acme (Windows, IIS)
 

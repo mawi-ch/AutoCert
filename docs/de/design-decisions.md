@@ -2,7 +2,7 @@
 
 Dieses Dokument protokolliert sämtliche Architektur-, Sicherheits- und Designentscheidungen aus der Planungsphase (`/grill-me` & `/plan`) für **AutoCert**.
 
-> **Hinweis:** Das Protokoll gibt die damaligen Entscheidungen wieder. Das Listener-Modell ist inzwischen von drei auf fünf Listener gewachsen (eigener Agent-Listener `:8446`, optionaler Windows-CA-Listener `:8445`); die aktuelle Architektur steht in [Kapitel 1](./01-implementation-plan.md).
+> **Hinweis:** Dieses Protokoll ist Hintergrund und gehört nicht zum Handbuch. Es gibt die damaligen Entscheidungen wieder; das Listener-Modell ist inzwischen von drei auf fünf Listener gewachsen (eigener Agent-Listener `:8446`, optionaler Windows-CA-Listener `:8445`). Die aktuelle Architektur steht in [Kapitel 9](./09-architecture.md).
 
 ---
 

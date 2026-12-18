@@ -12,6 +12,11 @@ AutoCert manages certificates in one central place: it orders, issues, deploys, 
 - **Monitoring** of the delivered certificates, alerts and tickets (chapter 6).
 - **Tenants:** several companies or departments can be run strictly separated in one installation.
 
+```diagram lifecycle
+Issue / order -> Deploy -> Monitor -> Renew (before expiry, ARI) -> Deploy …
+                                       \-> Revoke (CRL/OCSP) when needed
+```
+
 ---
 
 ## 2. Network map
@@ -141,7 +146,7 @@ Appliances ask for the same values in their ACME settings: custom CA or director
 | Domain controller, Exchange, NPS, RDS | Agent (`agent_local`) |
 | Network without VPN and without a rule from the AutoCert server | Site relay agent, or ACME client with access to `:8444` |
 
-EAB tokens, domain patterns and access without EAB: chapter 4.
+EAB tokens, domain patterns and access without EAB, plus how an order works, limits of the public proxy and common errors: chapter 4, section 5.
 
 ---
 

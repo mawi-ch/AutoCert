@@ -1,4 +1,4 @@
-# Public Certificates, DNS-01 Providers & CNAME Delegation
+# 03 – Public Certificates, DNS-01 Providers & CNAME Delegation
 
 ## 1. How ACME DNS-01 Works (without inbound firewall ports)
 
@@ -20,6 +20,14 @@ In the web UI under **Public SSL & DNS-01** there are both direct API drivers (D
 ## 2. What is CNAME Delegation and Why Is It So Safe?
 
 Many web hosters offer **no API** in the standard customer panel for automatic TXT records — or an API key would give full access to all DNS records (including `MX`, `A`, `SPF`) of your main domain.
+
+```diagram dns01-cname
+ example.org (hoster, no API)            acme-auth.example.com (challenge zone with API)
+ _acme-challenge.app  --- CNAME --->      _acme-challenge.app.example.org   TXT "…"
+        ^                                         ^
+        | 3. CA queries and follows the CNAME      | 1. AutoCert sets the TXT via the API
+ [Public CA]  <--- 2. order ---  [AutoCert]
+```
 
 The solution is a **one-time CNAME record** on your main domain (`example.org`):
 1. At an API-capable provider (e.g. **Cloudflare**, **Hetzner**, **Infomaniak** or **Exoscale**) you create a small, isolated **challenge zone** (e.g. `acme-auth.example.com`).

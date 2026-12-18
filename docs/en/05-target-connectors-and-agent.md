@@ -1,10 +1,16 @@
 # 05 – Target Connectors, Windows/Linux Agent & Site Relay
 
-> **Connectors, modules & agent:** Built-in connectors (native SSH for NGINX/Apache/HAProxy via `golang.org/x/crypto/ssh`, WinRM, webhook, agent) as well as enabled extension modules and one-click agent onboarding including binary download (`autocert-agent-windows-amd64.exe`, `autocert-agent-linux-amd64` & `autocert-agent-linux-arm64`) and mTLS client certificate issuance are available under **"Targets & Agents"** in the web UI.
+> **Where in the UI:** You connect systems under *Systems* and register agents under *Systems › Agents* (program for Windows and Linux, install script, mTLS client certificate). Built in are SSH (NGINX, Apache, HAProxy), WinRM, webhook and the agent; firewalls, load balancers and cloud services come as extension modules (chapter 8).
 
 ## 1. Overview of the Distribution Models
 
 How the three models fit into the network (segments, branch offices, firewall rules) and when a standard ACME client is the better choice is shown by the network map in chapter 1.
+
+```diagram deploy-modes
+direct:       AutoCert --(API/SSH/WinRM)--> system
+site_relay:   agent in another network --(:8446 mTLS, outbound)--> AutoCert;  agent --(API/SSH/WinRM)--> systems in the LAN
+agent_local:  agent on the server --(:8446 mTLS, outbound)--> AutoCert;  agent installs locally
+```
 
 1. **`direct` (agentless push):** AutoCert installs the certificate directly via HTTPS REST API or SSH (ideal for appliances in the same network/VPN).
 2. **`site_relay` (another network – segment, branch office, partner or customer network – even without VPN and without inbound firewall ports):** A single `autocert-agent` in that network connects **outbound only** via HTTPS/mTLS to port `8446` (agent listener, client certificate mandatory) and executes all connectors and modules (e.g. FortiGate, NetScaler, NGINX/Apache) and AD CRL updates locally in the LAN.
@@ -18,7 +24,47 @@ How the three models fit into the network (segments, branch offices, firewall ru
 
 ---
 
-## 2. Configuration & Minimal Permissions of the Connectors
+<a id="agent"></a>
+
+## 2. What the Agent Can Do
+
+The agent asks for jobs every 20 seconds (`--interval`) over an outbound mTLS connection, runs them and reports the result. It has no logic of its own about when something happens – AutoCert decides that.
+
+```diagram agent-cycle
+1. Register   Systems › Agents: AutoCert issues a client certificate (bound to the agent ID)
+2. Poll       agent -> AutoCert :8446 (mTLS, outbound): "any jobs?"  + heartbeat
+3. Run        decrypt the job and run it locally or in the LAN
+4. Report     agent -> AutoCert: result; AutoCert deletes the payload, writes audit and status
+```
+
+| Task | Job | Mode | More |
+| :--- | :--- | :--- | :--- |
+| Install a certificate on its own server (DC, Exchange, NPS, RDS, IIS, IIS CCS, Linux files with test and rollback) | `deploy_cert` | local | section 4 |
+| Deploy a certificate to systems in the LAN (SSH, WinRM, extension modules such as FortiGate or NetScaler) | `deploy_cert` | relay | section 1, chapter 8 |
+| Publish a revocation list in the customer network (AD LDAP CDP, SMB share, SFTP …) | `publish_crl` | relay | chapter 4 |
+| DNS-01 via a Windows DNS server (set and remove TXT) | `dns_txt` | both | chapter 3 |
+| Check TLS endpoints in the local network (expiry, fingerprint) | `tls_probe` | relay | chapter 6 |
+| Read IIS sites and HTTPS bindings (selection when connecting) | `iis_sites` | local | section 4 |
+| Install a signed update (SHA-256 + Ed25519, `--self-test`) | `agent_update` | both | see below |
+
+**Limiting the mode:** `--mode all` (default) allows everything; `--mode local` rejects relay jobs (`site_relay`, modules, revocation lists, probes), `--mode relay` rejects local installations. `--allowed-relay-cidrs 10.20.0.0/16,10.30.5.0/24` additionally limits which addresses a relay agent may reach – also after DNS resolution. A proxy is set with `HTTPS_PROXY`.
+
+**Security:** Every job is stored encrypted, decrypted only when it is fetched and deleted after the acknowledgement; jobs that are never fetched expire after 24 hours. Reload commands on Linux only come from a fixed list of allowed commands.
+
+**Updates:** The agent installs an update only if checksum and Ed25519 signature match (`--release-pubkey`) and the new program passes its self-test. The server does not yet distribute such updates automatically: update the agent by installing the new program (run `install-agent.ps1`/`.sh` again, or replace the file and restart the service). The agent list shows when an agent runs another version than the server. In a container: new image or program, restart the container.
+
+**Troubleshooting:**
+- `autocert-agent --check` (with the same parameters as the service) checks the certificate and the connection and exits.
+- Log: Windows `C:\ProgramData\AutoCert\agent.log`, Linux `journalctl -u autocert-agent`, container `docker compose logs`.
+- Status **"No connection"** (no heartbeat for 10 minutes): check the firewall to `:8446`, the IP allowlist of the agent port and the expiry of the client certificate.
+- TLS error "unknown authority" after changing the server certificate: the agent needs a new `ca.crt` (section 4).
+- Job rejected with "local-only mode" or "relay-only mode": `--mode` does not match the connection path of the system.
+
+---
+
+<a id="connectors"></a>
+
+## 3. Configuration & Minimal Permissions of the Connectors
 
 ### Firewalls, load balancers, hypervisors, storage and cloud (modules)
 FortiGate, FortiMail, FortiPAM, Citrix NetScaler, Palo Alto PAN-OS, Sophos SFOS, Kemp, F5, Synology, Proxmox VE/PBS, vCenter, OPNsense, pfSense, Cisco FMC, TrueNAS, VMware NSX, Kubernetes, HashiCorp Vault, AWS ACM, Azure Key Vault and Cloudflare are **extension modules** (chapter 8). They ship signed with AutoCert and appear when you connect a system once a superadmin has activated them under *Administration › Extension modules*. The module README describes the fields and the minimal permissions. Modules run directly, through a site-relay agent or a local agent.
@@ -53,7 +99,7 @@ HAProxy (SSH) and a signed cloud/webhook interface are available as guided templ
 
 ---
 
-## 3. Windows Tier-0/Tier-1 Installation via `autocert-agent`
+## 4. Windows Tier-0/Tier-1 Installation via `autocert-agent`
 
 The easiest way is the UI: **Systems › Agents › Register agent**. AutoCert then offers three downloads: the program, an install script (`install-agent.ps1` or `install-agent.sh`, containing certificate, key and CA chain) and the matching command. Put both files in one folder and run it there:
 
@@ -86,7 +132,7 @@ Supported local Windows modules (store import without plaintext key files on dis
 - **`agent_linux`:** Also supports `combined_pem_path` (e.g. HAProxy) and `test_command` with automatic certificate file rollback on failure.
 - **Why on-premises Windows targets remain built in:** Declarative extension modules (chapter 8) strictly execute **HTTPS REST** requests without code or shell execution. Local Microsoft/Windows services (IIS, AD/LDAPS, Exchange, NPS, RDS, Windows DNS) and WinRM require Windows CryptoAPI, NTLM/WS-Management or local PowerShell cmdlets and therefore remain built into the server and agent. Cloud APIs such as Azure Key Vault and Azure DNS already live as extension modules.
 
-## 4. Agent as a container
+## 5. Agent as a container
 
 A Linux agent can also run as a small container (distroless, no shell, user `nonroot`). After registration, *Deployment › Agents* offers a `docker-compose.yml` under “Run as a Docker container”. It contains certificate, key and CA as Compose configs. Put the program file `autocert-agent-linux-amd64` next to it:
 

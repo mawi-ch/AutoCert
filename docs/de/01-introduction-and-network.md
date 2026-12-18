@@ -12,6 +12,11 @@ AutoCert verwaltet Zertifikate an einem zentralen Ort: Es bestellt, stellt aus, 
 - **Überwachung** der ausgelieferten Zertifikate, Alarme und Tickets (Kapitel 6).
 - **Mandanten:** Mehrere Firmen oder Bereiche lassen sich in einer Installation strikt getrennt führen.
 
+```diagram lifecycle
+Ausstellen / Bestellen -> Ausrollen -> Überwachen -> Erneuern (vor Ablauf, ARI) -> Ausrollen …
+                                                   \-> Sperren (CRL/OCSP) bei Bedarf
+```
+
 ---
 
 ## 2. Netzwerkkarte
@@ -141,7 +146,7 @@ Appliances fragen dieselben Werte in ihrer ACME-Einstellung ab: eigene CA- bzw. 
 | Domain Controller, Exchange, NPS, RDS | Agent (`agent_local`) |
 | Netz ohne VPN und ohne Freigabe vom AutoCert-Server | Site-Relay-Agent, oder ACME-Client mit Freigabe auf `:8444` |
 
-Details zu EAB-Tokens, Domain-Mustern und Zugang ohne EAB: Kapitel 4.
+Details zu EAB-Tokens, Domain-Mustern und Zugang ohne EAB sowie Ablauf einer Bestellung, Grenzen des Public-Proxys und häufige Fehler: Kapitel 4, Abschnitt 5.
 
 ---
 
