@@ -17,7 +17,9 @@ import { useTargetsCtx } from "./TargetsContext";
 type Mode = TargetTemplate["default_mode"];
 type Values = Record<string, string | number | boolean>;
 
+// Manual section per connection path: the agent overview, or the connectors for direct push.
 const HELP_CHAPTER = "05-target-connectors-and-agent.md";
+const helpTarget = (mode: string) => `${HELP_CHAPTER}#${mode === "direct" ? "connectors" : "agent"}`;
 const input = fieldInput;
 const label = fieldLabel;
 
@@ -325,7 +327,7 @@ export function ConnectSystemPanel({ initialCertId, edit, onClose }: { initialCe
                 ))}
               </div>
             )}
-            <Hint onMore={() => setHelpOpen(HELP_CHAPTER)}>{t(MODE_HINT[execMode])}</Hint>
+            <Hint onMore={() => setHelpOpen(helpTarget(execMode))}>{t(MODE_HINT[execMode])}</Hint>
 
             {usesAgent && (
               <div className="space-y-3">

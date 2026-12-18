@@ -14,13 +14,13 @@ import { HelpAndChangelogModal } from "./features/help/HelpAndChangelogModal";
 import { CommandPalette } from "./components/CommandPalette";
 import type { TabKey } from "./app/types";
 
-// Manual chapter (file name in docs/) for the active page: the "?" opens the matching help directly.
+// Manual chapter (file name in docs/, optionally "#anchor") for the active page: the "?" opens the matching help directly.
 const HELP_CHAPTER: Partial<Record<TabKey, string>> = {
   dashboard: "01-introduction-and-network.md",
   vault: "03-public-certificates-and-dns.md",
   public_acme: "03-public-certificates-and-dns.md",
   pki: "04-internal-pki-acme-and-crl.md",
-  client_access: "04-internal-pki-acme-and-crl.md",
+  client_access: "04-internal-pki-acme-and-crl.md#acme-clients",
   targets: "05-target-connectors-and-agent.md",
   monitoring: "06-monitoring-and-operations.md",
   modules: "08-extension-modules.md",
