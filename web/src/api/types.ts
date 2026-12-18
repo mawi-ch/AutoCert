@@ -262,6 +262,7 @@ export interface AgentReleaseStatus {
   os_arch: string[] | null;
   key_configured: boolean;
   source: string;
+  release_url: string;
 }
 
 /** Agent update policy of the selected tenant. */

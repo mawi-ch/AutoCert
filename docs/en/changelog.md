@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- **Offline import of the agent programs:** The hint under *System › Security & backup* links the GitHub release page of the server version and names the files under "Assets".
+
 ## [0.9.14-alpha] – 2026-12-18
 
 ### Changed

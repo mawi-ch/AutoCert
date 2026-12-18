@@ -314,7 +314,8 @@ const system: Messages["system"] = {
   agentReleaseSourceImport: "imported",
   agentReleaseFetch: "Fetch from GitHub",
   agentReleaseImport: "Import files",
-  agentReleaseImportHint: "Without internet: download agent-release.json and the agent programs from the GitHub release of the server version and select them here together.",
+  agentReleaseImportHint: "Without internet: under “Assets” of release {version}, download agent-release.json and the agent programs (autocert-agent-…) and select them here together.",
+  agentReleaseImportLink: "Open release {version} on GitHub",
   agentReleaseStored: "Agent programs of version {version} are available.",
 };
 

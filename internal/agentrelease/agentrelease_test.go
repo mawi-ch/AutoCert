@@ -64,7 +64,7 @@ func TestFetchVerifiesAndStores(t *testing.T) {
 		t.Fatalf("fetch: %v (requests %v)", err, paths)
 	}
 	st := s.Status()
-	if !st.Ready || st.Source != "github" || len(st.OSArch) != 2 {
+	if !st.Ready || st.Source != "github" || len(st.OSArch) != 2 || st.ReleaseURL != releasePageBase+"/v1.2.3" {
 		t.Fatalf("status after fetch: %+v", st)
 	}
 	p, ok := s.Path("linux/amd64")

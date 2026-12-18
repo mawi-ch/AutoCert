@@ -26,6 +26,9 @@ import (
 // DownloadBase is where official releases live; the asset URL is <base>/v<version>/<file>. Replaceable in tests.
 var DownloadBase = "https://github.com/mawi-ch/AutoCert/releases/download"
 
+// releasePageBase is the human-readable release page (<base>/v<version>) shown for the offline import.
+const releasePageBase = "https://github.com/mawi-ch/AutoCert/releases/tag"
+
 // githubHosts are the hosts a release download may go to (GitHub redirects assets to its CDN).
 var githubHosts = []string{"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
 
@@ -42,6 +45,7 @@ type Status struct {
 	OSArch        []string `json:"os_arch"`        // platforms in the stored release
 	KeyConfigured bool     `json:"key_configured"` // without a release key nothing can be verified
 	Source        string   `json:"source"`         // "github" or "import"
+	ReleaseURL    string   `json:"release_url"`    // GitHub release page of the server version
 }
 
 // Store keeps the verified release of the server version under <dataDir>/agent-releases/<version>/.
@@ -102,7 +106,7 @@ func (s *Store) load() {
 func (s *Store) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := Status{Version: s.version, KeyConfigured: s.pub != nil, Source: s.source}
+	st := Status{Version: s.version, KeyConfigured: s.pub != nil, Source: s.source, ReleaseURL: releasePageBase + "/v" + s.version}
 	if s.set != nil {
 		st.Ready = true
 		for _, f := range s.set.Files {

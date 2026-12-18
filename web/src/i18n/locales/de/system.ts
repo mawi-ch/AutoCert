@@ -313,6 +313,7 @@ export default {
   agentReleaseSourceImport: "importiert",
   agentReleaseFetch: "Von GitHub laden",
   agentReleaseImport: "Dateien importieren",
-  agentReleaseImportHint: "Ohne Internet: Lade agent-release.json und die Agent-Programme aus dem GitHub-Release der Serverversion herunter und wähle sie hier gemeinsam aus.",
+  agentReleaseImportHint: "Ohne Internet: Lade unter „Assets“ des Release {version} agent-release.json und die Agent-Programme (autocert-agent-…) herunter und wähle sie hier gemeinsam aus.",
+  agentReleaseImportLink: "Release {version} auf GitHub öffnen",
   agentReleaseStored: "Agent-Programme von Version {version} liegen bereit.",
 } as const;

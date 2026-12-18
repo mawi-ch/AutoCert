@@ -87,7 +87,17 @@ export function AgentReleaseCard() {
               />
             </label>
           </div>
-          <p className="text-[11px] text-ink-muted break-words">{t("system.agentReleaseImportHint")}</p>
+          <p className="text-[11px] text-ink-muted break-words">
+            {t("system.agentReleaseImportHint", { version: status.version })}{" "}
+            <a
+              href={status.release_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent-ink underline decoration-sky-400/50 hover:decoration-current"
+            >
+              {t("system.agentReleaseImportLink", { version: status.version })}
+            </a>
+          </p>
         </div>
       )}
     </Section>
