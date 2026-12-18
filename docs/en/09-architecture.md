@@ -49,6 +49,7 @@ Revocation lists and OCSP deliberately use plain HTTP (RFC 5280): a client that 
 - **Root CA locked:** The private key of an own root CA is additionally protected with a passphrase (Argon2id) and stays locked in normal operation. It is unlocked briefly only to issue or renew a sub-CA.
 - **Never in responses:** The API never returns encrypted fields. Private keys can only be exported with a dedicated permission, and every export is in the audit log.
 - **Backups:** always encrypted with a password (Argon2id + AES-256-GCM), whether field encryption is switched on or not (chapter 2).
+- **Agent updates:** Only the release pipeline signs agent programs; the private key is a GitHub secret and never on an AutoCert server. The agent checks with its built-in public key and downloads only from its own server over mTLS. Whoever takes over the server can at most bring agents to an official newer release, but cannot distribute own code (chapter 5).
 
 ## 4. Tenants and permissions
 

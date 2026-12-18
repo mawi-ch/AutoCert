@@ -53,7 +53,14 @@ Der Agent fragt alle 20 Sekunden (`--interval`) über eine ausgehende mTLS-Verbi
 
 **Sicherheit:** Jeder Auftrag ist verschlüsselt gespeichert, wird erst bei der Abholung entschlüsselt und nach der Quittung gelöscht; nicht abgeholte Aufträge verfallen nach 24 Stunden. Reload-Befehle auf Linux laufen nur aus einer festen Liste erlaubter Befehle.
 
-**Updates:** Der Agent installiert ein Update nur, wenn Prüfsumme und Ed25519-Signatur stimmen (`--release-pubkey`) und das neue Programm seinen Selbsttest besteht. Der Server verteilt solche Updates derzeit noch nicht automatisch: Aktualisiere den Agent, indem du das neue Programm installierst (`install-agent.ps1`/`.sh` erneut ausführen oder Datei ersetzen und Dienst neu starten). Die Agentenliste zeigt, wenn ein Agent eine andere Version als der Server hat. Im Container gilt: neues Image bzw. Programm, Container neu starten.
+**Updates:** AutoCert aktualisiert Agenten auf die eigene Serverversion.
+
+- *Woher:* Die Agent-Programme signiert ausschliesslich die Release-Pipeline auf GitHub (Ed25519, Datei `agent-release.json`). Der Server lädt die Programme seiner eigenen Version von GitHub oder ein Superadmin importiert sie offline (*Verwaltung › System › Sicherheit & Backup › Agent-Updates*). Andere Versionen bietet der Server nie an.
+- *Prüfung:* Server und Agent prüfen Prüfsumme und Signatur; der Agent mit dem öffentlichen Schlüssel, der in sein Programm eingebaut ist. Ein übernommener AutoCert-Server kann deshalb keinen fremden Code auf deine Server bringen. Der Agent lädt das Programm nur über seine mTLS-Verbindung vom eigenen Server, lehnt ältere Versionen ab, startet das neue Programm zuerst mit `--self-test` und behält das alte als `.prev`.
+- *Wann:* pro Mandant unter *Systeme › Agenten › Agent-Updates*. **Manuell** (Standard): Knopf „Aktualisieren“ pro Agent oder „Alle aktualisieren“. **Automatisch im Wartungsfenster:** Beginn (Serverzeit) und Dauer; der Server aktualisiert einen Agent nach dem anderen und versucht einen fehlgeschlagenen Agent erst im nächsten Fenster wieder. Fehlt das Release, lädt er es im Fenster selbst von GitHub (ausgehend `github.com:443`, siehe Firewall-Matrix).
+- *Ablauf:* Nach dem Tausch beendet sich der Agent; der Windows-Dienst bzw. systemd startet ihn mit der neuen Version neu. Das Update gilt erst als erledigt, wenn sich der Agent mit der neuen Version meldet – sonst zeigt die Agentenliste nach 20 Minuten „fehlgeschlagen“ mit Grund.
+- *Container* aktualisiert AutoCert nie: neues Image, Container neu starten.
+- *Agenten bis 0.9.13* kennen den Release-Schlüssel noch nicht: Installiere sie einmal neu (`install-agent.ps1`/`.sh` erneut ausführen); danach laufen Updates automatisch.
 
 **Fehlersuche:**
 - `autocert-agent --check` (mit denselben Parametern wie der Dienst) prüft Zertifikat und Verbindung und beendet sich.

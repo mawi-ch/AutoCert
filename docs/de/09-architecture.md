@@ -49,6 +49,7 @@ Sperrlisten und OCSP laufen bewusst über einfaches HTTP (RFC 5280): Ein Client,
 - **Root-CA gesperrt:** Der private Schlüssel einer eigenen Root-CA ist zusätzlich mit einer Passphrase geschützt (Argon2id) und im Normalbetrieb gesperrt. Er wird nur zum Ausstellen oder Erneuern einer Sub-CA kurz entsperrt.
 - **Nie in Antworten:** Die API gibt verschlüsselte Felder nie heraus. Private Schlüssel lassen sich nur mit eigenem Recht exportieren, und jeder Export steht im Audit-Log.
 - **Backups:** immer mit Passwort verschlüsselt (Argon2id + AES-256-GCM), unabhängig davon, ob die Feldverschlüsselung eingeschaltet ist (Kapitel 2).
+- **Agent-Updates:** Agent-Programme signiert nur die Release-Pipeline; der private Schlüssel liegt als Secret bei GitHub, nie auf einem AutoCert-Server. Der Agent prüft mit seinem eingebauten öffentlichen Schlüssel und lädt nur vom eigenen Server über mTLS. Wer den Server übernimmt, kann Agenten deshalb höchstens auf ein offizielles neueres Release bringen, aber keinen eigenen Code verteilen (Kapitel 5).
 
 ## 4. Mandanten und Rechte
 

@@ -51,7 +51,14 @@ The agent asks for jobs every 20 seconds (`--interval`) over an outbound mTLS co
 
 **Security:** Every job is stored encrypted, decrypted only when it is fetched and deleted after the acknowledgement; jobs that are never fetched expire after 24 hours. Reload commands on Linux only come from a fixed list of allowed commands.
 
-**Updates:** The agent installs an update only if checksum and Ed25519 signature match (`--release-pubkey`) and the new program passes its self-test. The server does not yet distribute such updates automatically: update the agent by installing the new program (run `install-agent.ps1`/`.sh` again, or replace the file and restart the service). The agent list shows when an agent runs another version than the server. In a container: new image or program, restart the container.
+**Updates:** AutoCert updates agents to its own server version.
+
+- *Source:* Only the release pipeline on GitHub signs the agent programs (Ed25519, file `agent-release.json`). The server downloads the programs of its own version from GitHub, or a super admin imports them offline (*Administration › System › Security & backup › Agent updates*). The server never offers another version.
+- *Checks:* Server and agent check checksum and signature; the agent uses the public key built into its program. A compromised AutoCert server therefore cannot bring foreign code onto your servers. The agent downloads the program only from its own server over its mTLS connection, rejects older versions, first starts the new program with `--self-test` and keeps the old one as `.prev`.
+- *When:* per tenant under *Systems › Agents › Agent updates*. **Manual** (default): button "Update" per agent or "Update all". **Automatic in a maintenance window:** start (server time) and duration; the server updates one agent after the other and retries a failed agent only in the next window. If the release is missing, it fetches it from GitHub itself during the window (outbound `github.com:443`, see firewall matrix).
+- *Flow:* After the swap the agent exits; the Windows service or systemd restarts it with the new version. The update counts as done only when the agent reports the new version – otherwise the agent list shows "failed" with the reason after 20 minutes.
+- AutoCert never updates *containers*: new image, restart the container.
+- *Agents up to 0.9.13* do not know the release key yet: reinstall them once (run `install-agent.ps1`/`.sh` again); after that, updates run automatically.
 
 **Troubleshooting:**
 - `autocert-agent --check` (with the same parameters as the service) checks the certificate and the connection and exits.

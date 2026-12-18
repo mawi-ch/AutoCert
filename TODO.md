@@ -14,6 +14,8 @@ Follow-ups of the 0.9.12 features (build when a real setup needs them):
   follow the draft (now -03) until it becomes an RFC.
 - Field tests: IIS site discovery and CCS on a Windows Server, EST with a real device, dns-persist-01 against
   Google Trust Services / Let's Encrypt staging.
+- Field test of automatic agent updates on a Windows Server: the service restarts after the swap (exit code 3,
+  recovery actions) and reports the new version; the first release must carry the `AGENT_SIGNING_KEY` signature.
 
 Deliberately not planned: HTTP-01/TLS-ALPN-01 in the public client (needs inbound ports), on-demand TLS (a web server
 feature), DNS APIs as Go code (extension modules instead), SCEP (shared-secret legacy protocol).
